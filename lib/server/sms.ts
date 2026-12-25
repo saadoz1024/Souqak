@@ -6,7 +6,7 @@
 //   SOUQAK_SMS_URL=http://mailpit:8025   the page of Mailpit, on this computer or a neighbour in Compose
 // It uses Mailpit's own way to hand over a message (POST /api/v1/send), as mailbox.ts does, and not SMTP: the
 // setting is the address of the page, and so SMS works in tests without the mail block.
-import { isLocal, readAddress, wrongSetting, type Sms, type SmsTestSettings } from "./integrations.ts";
+import { isLocal, readAddress, within, wrongSetting, type Sms, type SmsTestSettings } from "./integrations.ts";
 import { notSent, servedHere } from "./outbox.ts";
 import type { SendSms } from "./profile.ts";
 
@@ -26,14 +26,16 @@ export function testSms({ url }: SmsTestSettings, origin: string | undefined, li
       if (!/^\+\d{8,15}$/.test(phone)) throw notSent("SMS_PHONE", "refused");
       let status: number;
       try {
-        const response = await fetch(page.origin + "/api/v1/send", {
-          method: "POST", redirect: "error", signal: AbortSignal.timeout(limitMs),
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ From: { Email: "sms@souqak.invalid", Name: "Souqak SMS" },
-            To: [{ Email: phone.slice(1) + "@sms.souqak.invalid" }], Subject: "SMS " + phone, Text: text }),
+        status = await within(limitMs, async signal => {
+          const response = await fetch(page.origin + "/api/v1/send", {
+            method: "POST", redirect: "error", signal,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ From: { Email: "sms@souqak.invalid", Name: "Souqak SMS" },
+              To: [{ Email: phone.slice(1) + "@sms.souqak.invalid" }], Subject: "SMS " + phone, Text: text }),
+          });
+          await response.arrayBuffer();
+          return response.status;
         });
-        await response.arrayBuffer();
-        status = response.status;
       } catch (error) {
         // fetch says why only in the cause. Without a connection nothing was handed over.
         const { code } = ((error as { cause?: unknown }).cause ?? {}) as { code?: unknown };

@@ -109,7 +109,7 @@ test("the home page keeps Souqak's own items and leaves out what shows a store",
 test("pictures of stores and reviews are not public, pictures of products are", async t => {
   const id = "f-00000000-0000-4000-8000-000000000002";
   const file = (purpose: string, permissions: string[], signedIn: "nobody" | "shopper" | "member") => {
-    const { query } = database({ public: true, file: { id, purpose, name: "a.png", mediaType: "image/png" }, permissions,
+    const { query } = database({ public: true, file: { id, purpose, name: "a.png", mediaType: "image/png", bytes: 1 }, permissions,
       storageKey: "k", sha256: "s" });
     const own = { ...person(query), merchantId: "shop-a", memberships: [{ userId: "user-a", merchantId: "shop-a",
       active: true, permissions: ["vendor.store.read"] }] };
@@ -223,7 +223,7 @@ test("photos of returned goods and pictures of another supplier open for a store
   const names = ["vendor.return.read", "vendor.quote.request", "vendor.catalog.read"];
   const files = (purpose: string, owner: string | null, open = false) => {
     const { query } = database({ public: open, store: owner, storageKey: "k", sha256: "s", permissions: [...names, "shopper.return.request"],
-      file: { id, purpose, name: "a.png", mediaType: "image/png" }, files: [{ id }], history: [],
+      file: { id, purpose, name: "a.png", mediaType: "image/png", bytes: 1 }, files: [{ id }], history: [],
       ownerKind: owner ? "store" : "person", readPermissions: names, writePermissions: names });
     const own = { ...person(query), merchantId: "shop-a",
       memberships: [{ userId: "user-a", merchantId: "shop-a", active: true, permissions: names }] };

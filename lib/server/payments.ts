@@ -12,7 +12,7 @@
 // sq_payments: guests and shoppers share sq_app, so it may not call settle_payment, payment_started or a refund.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { shopperPermits } from "../membership.ts";
-import type { Notice, Payment, PaymentStart, PaymentTestSettings, Refund, RefundRequest } from "./integrations.ts";
+import { within, type Notice, type Payment, type PaymentStart, type PaymentTestSettings, type Refund, type RefundRequest } from "./integrations.ts";
 import { ask, createOrderDoor, isOrderId, refuse, type Answer } from "./orders.ts";
 import type { Person } from "./request.ts";
 import { answer as reply, refuse as refuseRequest } from "./route.ts";
@@ -282,16 +282,16 @@ export function testPaymentCompany(settings: PaymentTestSettings, origin: string
   const base = settings.url.replace(/\/$/, "");
   if (!near.test(base)) throw wrongSetting("SOUQAK_PAYMENT_URL", "must be an http address of this computer");
 
-  async function call(path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const call = (path: string, body?: Record<string, unknown>) => within(10_000, async signal => {
     const response = await fetch(base + path, {
-      method: body ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(10_000),
+      method: body ? "POST" : "GET", redirect: "error", signal,
       headers: { Authorization: `Bearer ${settings.key}`, ...(body && { "Content-Type": "application/json" }) },
       ...(body && { body: JSON.stringify(body) }),
     });
     const text = await response.text();
     if (!response.ok) throw Object.assign(new Error("The test payment company refused"), { code: response.status });
     return JSON.parse(text) as Record<string, unknown>;
-  }
+  });
   const read = (told: Record<string, unknown>): Notice => checkNotice({
     reference: told.payment as string, eventId: told.event as string, result: statuses.get(told.status)!,
     amountMinor: told.amount as number, currency: told.currency as string,

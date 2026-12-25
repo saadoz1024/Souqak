@@ -170,6 +170,8 @@ test("an existing pilot database upgrades to the same access as a new one, and k
     fresh.run(runner, "--initialize");
     fresh.sql("CREATE ROLE sq_pilot_buyer IN ROLE sq_shopper");
     assert.deepEqual(access(old.sql), access(fresh.sql));
+    // Without a payment company the shopper says how a simulated payment ended. Only the local pilot gives this right.
+    assert.equal(fresh.sql("SELECT has_function_privilege('sq_app', 'souqak.settle_simulated_payment(text,text)', 'EXECUTE')"), "t");
 
     // The website's login can use the accounts, and a second run changes nothing.
     old.sql("CREATE ROLE app_login LOGIN IN ROLE sq_app");

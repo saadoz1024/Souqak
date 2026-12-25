@@ -202,7 +202,7 @@ const scanner: Block<VirusScanner, ScannerSettings> = {
 import { smtpMail } from "./mail.ts";
 const mail: Block<Mail, MailSettings> = {
   needs: { url: "SOUQAK_SMTP_URL", from: "SOUQAK_MAIL_FROM" },
-  make: settings => smtpMail(settings),
+  make: smtpMail,
 };
 
 // SMS (T1.4). A real company is one more entry.

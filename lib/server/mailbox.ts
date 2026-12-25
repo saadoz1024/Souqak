@@ -8,6 +8,7 @@
 import { setTimeout as pause } from "node:timers/promises";
 import type { Purpose } from "./account-store.ts";
 import type { CodeRules } from "./auth.ts";
+import type { Mail } from "./integrations.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -22,6 +23,22 @@ const texts: Record<Purpose, readonly [subject: string, line: string]> = {
 
 // The answer goes out first. Otherwise the work of sending could make it slower for an address without an account.
 const afterAnswerMs = 50;
+
+/** Hands a code to the mail server of SOUQAK_SMTP_URL. */
+export function codeMailbox(mail: Mail) {
+  const deliver = async (recipient: string, purpose: Purpose, code: string): Promise<void> => {
+    const [subject, line] = texts[purpose];
+    await pause(afterAnswerMs);
+    try {
+      await mail.send({ to: recipient, subject, text: `${line}\n\n${code}\n` });
+    } catch (error) {
+      // The errors of mail.ts hold neither the address nor the code.
+      console.error("The mail server did not take a mail:", (error as { code?: unknown }).code);
+      throw error;
+    }
+  };
+  return { deliver, ready: mail.ready };
+}
 
 /** Hands a code to the mailbox of this computer. Null without one. Throws when the setting points anywhere else. */
 export function localMailbox(env: Env, origin: string) {

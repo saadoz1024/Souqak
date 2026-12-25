@@ -180,15 +180,20 @@ test("a refused refund stays refused under its key, and a new key works", async 
 });
 
 test("a company that is silent: every call ends within the 10 seconds of the contract", { timeout: 5_000 }, async t => {
-  const limits = [], after = AbortSignal.timeout.bind(AbortSignal);
-  t.mock.method(AbortSignal, "timeout", ms => { limits.push(ms); return after(20); });
-  const silent = createServer(() => {});
+  let asked = 0, ended = 0;
+  const silent = createServer(() => { asked += 1; });
   t.after(() => { silent.closeAllConnections(); silent.close(); });
   const url = `http://127.0.0.1:${await listen(silent)}`;
   const payment = testPaymentCompany({ url, key, noticeSecret: secret }, "http://127.0.0.1:3000");
-  const calls = [payment.start({}), payment.look("pay_1"), payment.refund({ reference: "pay_1" }), payment.lookRefund("ref_1")];
-  await Promise.all(calls.map(call => assert.rejects(call, { name: "TimeoutError" })));
-  assert.deepEqual(limits, calls.map(() => 10_000));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const calls = [payment.start({}), payment.look("pay_1"), payment.refund({ reference: "pay_1" }), payment.lookRefund("ref_1")]
+    .map(call => assert.rejects(call, { name: "TimeoutError" }).then(() => { ended += 1; }));
+  while (asked < calls.length) await new Promise(setImmediate);
+  t.mock.timers.tick(9_999);
+  await new Promise(setImmediate);
+  assert.equal(ended, 0, "a slow company still has its time");
+  t.mock.timers.tick(1);
+  await Promise.all(calls);
 });
 
 test("the company answers only with the key, and never sends anything away from this computer", async t => {

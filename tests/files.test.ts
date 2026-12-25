@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { cleanName, inspect } from "../lib/server/file-content.ts";
 import { fileServices, type FileServices } from "../lib/server/file-store.ts";
 import { createFiles } from "../lib/server/files.ts";
+import { readIntegrations } from "../lib/server/integrations.ts";
 import type { Member, Person } from "../lib/server/request.ts";
 import { createSimulatedFileStore } from "../lib/server/simulated-file-store.ts";
 import * as mine from "../app/api/files/mine/[purpose]/[[...record]]/route.ts";
@@ -87,8 +88,24 @@ const upload = (content: Uint8Array, extra: Record<string, string> = {}) => requ
 const json = (body: unknown) => request("PUT", JSON.stringify(body), { "content-type": "application/json" });
 const said = async (response: Response) => [response.status, await response.json()];
 
-test("without a storage and a scanner nobody can upload, and no setting changes that", async () => {
+test("without both blocks, storage and scanner, nobody can upload", async () => {
   assert.equal(fileServices(), null);
+  const storage = { SOUQAK_S3_ENDPOINT: "https://s3.example", SOUQAK_S3_REGION: "auto", SOUQAK_S3_BUCKET: "files",
+    SOUQAK_S3_KEY: "invented", SOUQAK_S3_SECRET: "invented" };
+  const scanner = { SOUQAK_CLAMAV: "scanner:3310" };
+  assert.equal(readIntegrations(storage).files, null);
+  assert.equal(readIntegrations(scanner).files, null);
+  assert.notEqual(readIntegrations({ ...storage, ...scanner }).files, null);
+  // The routes ask fileServices(), which reads the settings of the process once.
+  const shared = globalThis as typeof globalThis & { souqakIntegrations?: unknown };
+  delete shared.souqakIntegrations;
+  Object.assign(process.env, storage, scanner);
+  try {
+    assert.notEqual(fileServices(), null);
+  } finally {
+    for (const setting of Object.keys({ ...storage, ...scanner })) delete process.env[setting];
+    delete shared.souqakIntegrations;
+  }
   const closed = files({ file_limits: rule, read_files: { outcome: "ok", files: [], history: [] } });
   assert.deepEqual(await said(await closed.box(upload(png(600, 600)), "shop-a", "product-picture", "cup")),
     [503, { error: "closed" }]);
@@ -249,6 +266,21 @@ test("a failure is not reported as saved, and a lost answer is not reported as f
     { answer: [409, { error: "too_many" }], kept: 0, forgotten: true });
   // The storage may still take it after it said no, so its key stays noted for the cleaning.
   assert.deepEqual(await run({}, true), { answer: [503, { error: "unavailable" }], kept: 0, forgotten: false });
+});
+
+test("content with another length than at its upload is not handed out", async () => {
+  const opened = { outcome: "ok", public: true, sha256: "invented", storageKey: click,
+    file: { id, name: "a.png", mediaType: "image/png", bytes: 5, scan: "clean" } };
+  for (const [content, expected] of [["whole", 200], ["<html>another page</html>", 503]] as const) {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({ pull(controller) { controller.enqueue(Buffer.from(content)); controller.close(); },
+      cancel() { cancelled = true; } }, { highWaterMark: 0 });
+    const services = { store: { get: async () => ({ bytes: content.length, stream }) } } as unknown as FileServices;
+    const answer = await files({ open_file: opened }, { services }).file(request("GET"), id);
+    assert.equal(answer.status, expected);
+    assert.equal(cancelled, expected === 503, "the storage can stop sending");
+    if (expected === 200) assert.equal(await answer.text(), content);
+  }
 });
 
 test("who may not read learns nothing, and nobody gets content before its scan", async () => {

@@ -1,9 +1,9 @@
 // Where the content of files is kept, and who looks for viruses in it. Server only.
 //
-// Neither is chosen yet, so fileServices() is null and nobody can upload. That is code on purpose:
-// no setting may switch on a storage or a scanner that Souqak's owner has not approved.
+// The settings choose both (see integrations.ts). Without both, fileServices() is null and nobody can upload.
 // simulated-file-store.ts has the invented ones for tests. Nothing in the app may import it.
 import type { Query } from "./db.ts";
+import { integrations } from "./integrations.ts";
 
 /**
  * One key is one content, which never changes. Each call gives up by itself within a minute. For the stream of
@@ -27,9 +27,9 @@ export type VirusScanner = Readonly<{
 
 export type FileServices = Readonly<{ store: FileStore; scanner: VirusScanner }>;
 
-/** Null until both are chosen: a file that nobody scans could never be opened. */
+/** Null until both are set: a file that nobody scans could never be opened. */
 export function fileServices(): FileServices | null {
-  return null;
+  return integrations().files;
 }
 
 /**

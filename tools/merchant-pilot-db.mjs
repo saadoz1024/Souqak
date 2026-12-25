@@ -124,6 +124,15 @@ SELECT NOT EXISTS (SELECT FROM pilot_bootstrap.history WHERE position = ${positi
 ${body}
 INSERT INTO pilot_bootstrap.history VALUES ${values};
 \endif`).join("\n")}
+-- The local pilot only: here the shopper says how a simulated payment ended. A product database never gets this.
+-- A list that ends before the orders has no such function yet.
+DO $$
+BEGIN
+    IF to_regprocedure('souqak.settle_simulated_payment(text,text)') IS NOT NULL THEN
+        GRANT EXECUTE ON FUNCTION souqak.settle_simulated_payment(text,text) TO sq_app;
+    END IF;
+END
+$$;
 COMMIT;
 \echo Merchant pilot database ready.
 `;

@@ -74,5 +74,6 @@ export async function startServer(t) {
     password: appPassword }, a.id, b.id);
   pool = new pg.Pool({ ...connection, user: "souqak_app", password: appPassword, max: 4,
     options: "-c jit=off" }); // As lib/server/db.ts does.
-  return { a, b, db: createDatabase(pool), admin: async (sql, values) => (await admin.query(sql, values)).rows };
+  return { a, b, db: createDatabase(pool), connection: { ...connection, password: appPassword },
+    admin: async (sql, values) => (await admin.query(sql, values)).rows };
 }

@@ -136,9 +136,11 @@ test("nobody can upload without both storage and scanner", () => {
 
 test("a test company stops the start of an app that is not on this computer", () => {
   // There real people would wait for a code that only a test page shows, or pay with a card that does not exist.
-  for (const name of ["sms", "payment", "delivery"]) {
-    const { env } = blocks.find(block => block.name === name)!;
+  const mailpit = { SOUQAK_SMTP_URL: "smtp://mailpit:1025", SOUQAK_MAIL_FROM: "invented-1@souqak.invalid" };
+  const companies = ["sms", "payment", "delivery"].map(name => blocks.find(block => block.name === name)!.env);
+  for (const env of [mailpit, ...companies]) {
     const setting = Object.keys(env)[0]!;
+    assert.doesNotThrow(() => readIntegrations({ ...env, ...here }), setting);
     for (const origin of ["https://souqak.example", "http://127.invented.example", ""])
       refuses({ ...env, SOUQAK_ORIGIN: origin }, [setting]);
     refuses(env, [setting]);

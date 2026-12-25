@@ -5,7 +5,7 @@ import { beforeEach, test } from "node:test";
 import { GET } from "../app/api/health/route.ts";
 import { createDatabase, type Database, type Pool } from "../lib/server/db.ts";
 
-const shared = globalThis as typeof globalThis & { souqakDatabase?: Promise<Database> };
+const shared = globalThis as typeof globalThis & { souqakDatabase?: Promise<Database>; souqakIntegrations?: unknown };
 const secret = "postgresql://souqak_app:hunter2@database.example/souqak";
 let connections = 0;
 
@@ -38,6 +38,7 @@ beforeEach(t => {
   delete process.env.SOUQAK_DATABASE_URL;
   delete process.env.SOUQAK_ADDRESS_HEADER;
   delete shared.souqakDatabase;
+  delete shared.souqakIntegrations;
   if ("mock" in t) t.mock.method(console, "error", () => {});
 });
 
@@ -76,6 +77,25 @@ test("not ready with a key for digital codes that would only switch them off", a
     assert.deepEqual(await ask(), notReady);
     assert.deepEqual(said.mock.calls.at(-1)?.arguments, ["Not ready:", "SOUQAK_CODES_KEY"]);
   }
+});
+
+test("not ready with a half-filled block of settings, and the log names the missing one", async t => {
+  const said = t.mock.method(console, "error", () => {});
+  for (const [missing, half] of Object.entries({
+    SOUQAK_MAIL_FROM: { SOUQAK_SMTP_URL: "smtp://mailpit:1025" },
+    SOUQAK_PAYMENT_KEY: { SOUQAK_PAYMENT: "test", SOUQAK_PAYMENT_URL: "http://127.0.0.1:4000" },
+  })) {
+    connect();
+    Object.assign(process.env, half);
+    try {
+      assert.deepEqual(await ask(), notReady, missing);
+      assert.deepEqual(said.mock.calls.at(-1)?.arguments, ["Not ready:", missing]);
+    } finally {
+      for (const setting of Object.keys(half)) delete process.env[setting];
+    }
+  }
+  connect();
+  assert.equal((await ask()).status, 200);
 });
 
 test("alive does not ask the database", async () => {

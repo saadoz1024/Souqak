@@ -10,7 +10,8 @@ import { privateActions, type Membership } from "../membership.ts";
 import type { CodeRules, StoredAuth } from "./auth.ts";
 import { appDatabase, type Database, type Query } from "./db.ts";
 import { createAccountSecurity, type AccountSecurity } from "./security.ts";
-import { localMailbox, readCodeRules } from "./mailbox.ts";
+import { integrations } from "./integrations.ts";
+import { codeMailbox, localMailbox, readCodeRules } from "./mailbox.ts";
 import { rememberEmail } from "./profile.ts";
 import { WrongAccount } from "./route.ts";
 import { deviceCookie, sessionCookie, type Cookie } from "./session-cookie.ts";
@@ -206,8 +207,9 @@ export async function accounts(): Promise<Accounts | null> {
   if (!database) return null;
   if (shared.souqakAccounts?.database !== database) {
     const settings = readSettings(process.env);
-    // No mail company is connected yet, so a code cannot leave this computer.
-    const mailbox = localMailbox(process.env, settings.origin!);
+    const { mail } = integrations();
+    // Without a mail server a code cannot leave this computer.
+    const mailbox = mail ? codeMailbox(mail) : localMailbox(process.env, settings.origin!);
     const codes = { ...readCodeRules(process.env), ready: mailbox?.ready };
     const noMailbox = () => { throw new Error("No mailbox is connected"); };
     shared.souqakAccounts = { database, accounts: createAccounts(database, settings,

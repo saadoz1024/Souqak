@@ -37,7 +37,7 @@ const problems = ["open", "empty", "stale", "missing", "cannot_order", "too_many
 export type Problem = { code: typeof problems[number] | "unavailable"; order?: Order };
 
 /** `account` is the one that the page was opened for: every read and write here says so. */
-async function call(send: Send, account: string, path: string, input?: unknown): Promise<{ status: number; body: Record<string, unknown> } | null> {
+export async function call(send: Send, account: string, path: string, input?: unknown): Promise<{ status: number; body: Record<string, unknown> } | null> {
   try {
     const response = await send(path, {
       credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20_000),
@@ -51,6 +51,7 @@ async function call(send: Send, account: string, path: string, input?: unknown):
     return null;
   }
 }
+export type Reply = Awaited<ReturnType<typeof call>>;
 
 /** What the chosen lines cost with this delivery. It changes nothing on the server. */
 export async function askReview(account: string, { lines, delivery }: Choice, address: Address | null, send: Send = fetch): Promise<{ review: Review } | { problem: Problem }> {

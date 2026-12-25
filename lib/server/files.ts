@@ -268,7 +268,7 @@ export function createFiles({ who, guest, origin }: App, services: FileServices 
   }
 
   async function show(request: Request, opened: Answer): Promise<Response> {
-    const { name, mediaType, id } = opened.file!;
+    const { name, mediaType, id, bytes } = opened.file!;
     const headers: Record<string, string> = {
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "X-Content-Type-Options": "nosniff",
@@ -284,6 +284,12 @@ export function createFiles({ who, guest, origin }: App, services: FileServices 
     const content = await services.store.get(opened.storageKey as string);
     if (!content) {
       console.error("The content of a file is missing:", id);
+      return refuse(503, "unavailable");
+    }
+    // Not what was uploaded and scanned.
+    if (content.bytes !== bytes) {
+      await content.stream.cancel();
+      console.error("The content of a file has another length than at its upload:", id);
       return refuse(503, "unavailable");
     }
     const kept = encodeURIComponent(name).replace(/['()*]/g, sign => `%${sign.charCodeAt(0).toString(16)}`);
