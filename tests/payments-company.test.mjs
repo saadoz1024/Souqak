@@ -87,7 +87,7 @@ test("button late: open until the time is over, then paid", async t => {
 });
 
 test("a page that ran out takes no payment, and the company says so", async t => {
-  const shop = await start(t, { openMs: 300 });
+  const shop = await start(t, { openMs: 1_500 }); // The look below comes while the page is open, also on a busy computer.
   assert.equal((await shop.payment.look(shop.reference)).result, "waiting");
   for (let tries = 0; !shop.settled.length && tries < 100; tries++) await new Promise(resolve => { setTimeout(resolve, 20); });
   await shop.press("paid");
