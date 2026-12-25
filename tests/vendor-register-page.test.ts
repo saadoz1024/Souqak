@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import type { Kind } from "../lib/vendor-register.ts";
-import { openKinds } from "../lib/vendor-register.ts";
+import { chooseAgainPage, openKinds } from "../lib/vendor-register.ts";
 import { browser, show, type Sent } from "./fixtures/alive.ts";
 import { component } from "./fixtures/draw.ts";
 
@@ -13,11 +13,11 @@ const frame = "data:text/javascript," + encodeURIComponent(`import { createEleme
   export const StepPage = ({ children }) => make("main", null, children), Pair = StepPage, Forward = ({ children }) => make("span", null, children);
   export const Card = ({ title, lead, onSubmit, children }) => make("form", { onSubmit }, make("h1", null, title), make("p", null, lead), children);
   export const Press = ({ busy, soft, end, ...rest }) => make("button", { ...rest, "aria-disabled": busy || undefined });
-  export const Onward = ({ soft, ...rest }) => make("a", rest), Trouble = ({ children }) => make("div", { role: "alert" }, children);
+  export const Onward = ({ soft, ...rest }) => make("a", rest), Trouble = ({ children }) => make("div", { role: "alert" }, children), Links = ({ children }) => make("p", null, children);
   export const TextField = ({ label, note, error, ...rest }) => make("label", null, label, make("input", rest), error ?? note);
   export const SelectField = ({ label, error, children, ...rest }) => make("label", null, label, make("select", rest, children), error);`);
 registerHooks({ resolve: (specifier, context, next) => specifier === "./register-steps" ? { shortCircuit: true, url: frame } : next(specifier, context) });
-const { AddressStep, KindChoice, StoreStep } = await component("store/vendor-register");
+const { ActivityStep, AddressStep, KindChoice, StoreStep } = await component("store/vendor-register");
 const { ApplyAgain, VendorDocuments } = await component("store/vendor-documents");
 
 const others = { supplier: "/supplier/start", factory: "/factory/start", investor: "/investor/start" } as const;
@@ -33,12 +33,14 @@ test("the documents panel works from the page it stands on, and without one it i
     const papers = { ...props, application: { id: "app-1", revision: "7", reason: null } }, again = { ...props, reason: "Blurred scan" };
     for (const [part, given, press, words] of [[VendorDocuments, papers, "Send request", "العودة إلى الرئيسية"], [ApplyAgain, again, "Start a new application", "العودة إلى الرئيسية"]] as const) {
       const { went } = browser(server), here = await show(part, given);
-      // On the page of the application there is no other home to go back to.
-      assert.deepEqual(here.all("a").filter(({ props }) => !props.download).map(({ props }) => props.href), own ? [] : ["/vendor/start"], `${page}: ${press}`);
+      // On the page of the application there is no other home to go back to. A vendor's draft has the way back to the choice.
+      assert.deepEqual(here.all("a").filter(({ props }) => !props.download).map(({ props }) => props.href), own ? [] : part === VendorDocuments ? ["/vendor/start", chooseAgainPage] : ["/vendor/start"], `${page}: ${press}`);
       assert.equal((await show(part, { ...given, lang: "ar" })).text().includes(words), !own);
       await here.act(() => here.button(press).props.onClick());
       assert.deepEqual(went, [page], press);
     }
+    browser(server);
+    assert.equal((await show(VendorDocuments, { ...papers, application: { ...papers.application, reason: "Blurred scan" } })).all("a").some(({ props }) => props.href === chooseAgainPage), false, "staff asked for more, so the kind stays");
     // Whoever has to sign in first comes back to the same page.
     const out = browser(() => refusal("signed_out", 401));
     await show(VendorDocuments, papers);
@@ -57,6 +59,31 @@ test("all four kinds of business can be chosen, and the merchant is chosen first
     assert.deepEqual(choices().filter(([, checked]) => checked), [[value, true]]);
     await page.act(() => page.one("form").props.onSubmit({ preventDefault() {} }));
     assert.deepEqual(went, [end]);
+  }
+});
+
+test("whoever chooses again finds their own kind marked and named, never the merchant without a word", async () => {
+  const named = { investor: ["كمستثمر", "as an investor"], vendor: ["كتاجر", "as a merchant"], supplier: ["كمورّد", "as a supplier"], factory: ["كمصنع", "as a factory"] };
+  for (const [n, lang] of ["ar", "en"].entries()) for (const kind of openKinds) {
+    const choice = async () => { const { went } = browser(() => refusal("not asked")); return { went, page: await show(KindChoice, { lang, kinds: openKinds, own: kind }) }; };
+    const same = await choice(), marked = () => same.page.all("input").filter(({ props }) => props.checked).map(({ props }) => props.value), lead = same.page.words(same.page.one("p"));
+    assert.deepEqual(marked(), [kind]);
+    assert.ok(lead.startsWith(["أنت تسجّل ", "You are registering "][n]! + named[kind][n] + "."), lead);
+    await same.page.act(() => same.page.one("form").props.onSubmit({ preventDefault() {} }));
+    assert.deepEqual(same.went, ["/vendor/register"], "the same kind: on where they stopped");
+    for (const other of openKinds.filter(one => one !== kind)) {
+      const { went, page } = await choice();
+      await page.act(() => page.one("input", ({ props }) => props.value === other).props.onChange());
+      await page.act(() => page.one("form").props.onSubmit({ preventDefault() {} }));
+      assert.deepEqual(went, ["/vendor/register/account?kind=" + other]);
+    }
+    // The first step after the account says it as well, with the way back. After staff asked for more the kind stays.
+    for (const [status, links] of [["draft", [chooseAgainPage]], ["more", []]] as const) {
+      browser(() => refusal("not asked"));
+      const step = await show(ActivityStep, { lang, account: "a-1", application: { id: "app-1", kind, status, revision: "4", steps: {}, uploadsOpen: true } });
+      assert.deepEqual(step.all("a").map(({ props }) => props.href), links, status);
+      assert.equal(step.text().includes(named[kind][n]!), status === "draft");
+    }
   }
 });
 

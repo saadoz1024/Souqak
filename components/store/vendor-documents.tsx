@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { deleteDraft, readBox, saveDocuments, sendApplication, startAgain, upload, type Box, type Document, type DocumentsScreen, type Failure } from "../../lib/vendor-documents";
+import { chooseAgainPage } from "../../lib/vendor-register";
 import { MenuIcon } from "./dashboard-icons";
 import start from "./vendor-start.module.css";
 import css from "./vendor-documents.module.css";
@@ -211,6 +212,8 @@ export function VendorDocuments({ lang, account, application, own }: { lang: Loc
         {!own && <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>}
       </div>
       {why && <p className={start.why} id="send-why">{why}</p>}
+      {/* The first page leads a draft with all its steps here, so the way back to the choice is here too. After staff asked for more the kind stays. */}
+      {!own && !application.reason && <p className={css.change}><span>{t("أنت تسجّل كتاجر.", "You are registering as a merchant.")}</span><a href={chooseAgainPage}>{t("تغيير نوع الحساب", "Change your kind of account")}</a></p>}
     </Shell>
   );
 }

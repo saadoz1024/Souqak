@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { KindChoice, RegisterNotice } from "../../../../components/store/vendor-register";
-import { onward, ownApplication } from "../../../../lib/server/vendor-register";
+import { choiceScreen } from "../../../../lib/server/vendor-register";
 import { openKinds } from "../../../../lib/vendor-register";
 
 export const dynamic = "force-dynamic";
@@ -12,12 +12,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: await locale() === "en" ? "Souqak | Register" : "سوقك | التسجيل" };
 }
 
-/** V002. Somebody who began before goes on where they stopped. */
-export default async function RegisterPage() {
-  const lang = await locale(), read = await ownApplication(await headers());
-  if (read.kind === "closed" || read.kind === "denied") return <RegisterNotice lang={lang} kind={read.kind} />;
-  const page = read.kind === "read" ? onward(read.application) : null;
-  if (page) redirect(page);
-  // Without an answer the choice still works. The next page reads again.
-  return <KindChoice lang={lang} kinds={openKinds} />;
+/** V002. With ?again=1 somebody who chose the wrong kind chooses once more. */
+export default async function RegisterPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { again } = await searchParams, lang = await locale(), screen = await choiceScreen(await headers(), again !== undefined);
+  switch (screen.kind) {
+    case "go": redirect(screen.page);
+    case "choice": return <KindChoice lang={lang} kinds={openKinds} own={screen.own} />;
+    default: return <RegisterNotice lang={lang} kind={screen.kind} />;
+  }
 }

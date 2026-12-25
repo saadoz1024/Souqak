@@ -5,11 +5,11 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import type { Locale } from "../../lib/catalog";
 import { deleteDraft, type Document, type Failure } from "../../lib/vendor-documents";
 import {
-  accountPage, activities, addressErrors, buildings, documentsPage, fieldWords, latinDigits, linkOf, pictureWords, readPictures, saveStep, saveWords, statusPage,
+  accountPage, activities, addressErrors, buildings, chooseAgainPage, documentsPage, fieldWords, latinDigits, linkOf, pictureWords, readPictures, saveStep, saveWords, statusPage,
   stepNumber, stepPage, stepsInAll, storeErrors, triedAgain, uploadPicture, type Activity, type Address, type Kind, type OpenApplication, type Step, type Store, type Tried,
 } from "../../lib/vendor-register";
 import { CityField } from "./city-field";
-import { Card, Forward, Onward, Pair, Press, SelectField, StepPage, TextField, Trouble } from "./register-steps";
+import { Card, Forward, Links, Onward, Pair, Press, SelectField, StepPage, TextField, Trouble } from "./register-steps";
 import css from "./vendor-register.module.css";
 
 type Own = { lang: Locale; account: string; application: OpenApplication };
@@ -21,34 +21,43 @@ const Icon = ({ children, size = 18 }: { children: ReactNode; size?: number }) =
 // ---------------------------------------------------------------- What to register as
 
 type Choice = Kind | "customer";
-/** In the order of the approved page. */
-const choices: { value: Choice; picture?: string; title: [string, string]; text: [string, string] }[] = [
-  { value: "investor", picture: "investor", title: ["سجّل كمستثمر", "Register as an investor"], text: ["اكتشف فرصًا استثمارية في الأسواق.", "Discover investment opportunities in the markets."] },
-  { value: "vendor", picture: "seller", title: ["سجّل كتاجر", "Register as a merchant"], text: ["بع منتجاتك عبر متجرك الخاص.", "Sell your products from a store of your own."] },
-  { value: "customer", picture: "customer", title: ["سجّل كعميل", "Register as a customer"], text: ["تسوّق وتابع طلباتك.", "Shop and track your orders."] },
-  { value: "supplier", title: ["سجّل كمورّد", "Register as a supplier"], text: ["وفّر المنتجات للتجار ووسّع توزيعك.", "Supply products to merchants and expand your distribution."] },
-  { value: "factory", title: ["سجّل كمصنع", "Register as a factory"], text: ["اعرض منتجاتك للتجار بسهولة.", "Showcase your products to merchants."] },
+/** In the order of the approved page. `as` stands after "Register" and "You are registering". */
+const choices: { value: Choice; picture?: string; as: [string, string]; text: [string, string] }[] = [
+  { value: "investor", picture: "investor", as: ["كمستثمر", "as an investor"], text: ["اكتشف فرصًا استثمارية في الأسواق.", "Discover investment opportunities in the markets."] },
+  { value: "vendor", picture: "seller", as: ["كتاجر", "as a merchant"], text: ["بع منتجاتك عبر متجرك الخاص.", "Sell your products from a store of your own."] },
+  { value: "customer", picture: "customer", as: ["كعميل", "as a customer"], text: ["تسوّق وتابع طلباتك.", "Shop and track your orders."] },
+  { value: "supplier", as: ["كمورّد", "as a supplier"], text: ["وفّر المنتجات للتجار ووسّع توزيعك.", "Supply products to merchants and expand your distribution."] },
+  { value: "factory", as: ["كمصنع", "as a factory"], text: ["اعرض منتجاتك للتجار بسهولة.", "Showcase your products to merchants."] },
 ];
 
-/** V002. Only what somebody can finish today is a choice: `kinds` names it. */
-export function KindChoice({ lang, kinds }: { lang: Locale; kinds: readonly Kind[] }) {
+/** What an open application says now, in words. */
+const nowAs = (kind: Kind, t: ReturnType<typeof say>) => {
+  const [ar, en] = choices.find(({ value }) => value === kind)!.as;
+  return t(`أنت تسجّل ${ar}.`, `You are registering ${en}.`);
+};
+
+/** V002. Only what somebody can finish today is a choice: `kinds` names it. `own` is the kind of an open application: it is marked then,
+ * because "Continue" under the merchant of the approved page would turn a supplier into one without a word. */
+export function KindChoice({ lang, kinds, own }: { lang: Locale; kinds: readonly Kind[]; own?: Kind }) {
   const t = say(lang), shown = choices.filter(({ value }) => value === "customer" || kinds.includes(value));
-  const [chosen, setChosen] = useState<Choice>(kinds.includes("vendor") ? "vendor" : "customer");
+  const [chosen, setChosen] = useState<Choice>(own ?? (kinds.includes("vendor") ? "vendor" : "customer"));
   const send = (event: FormEvent) => {
     event.preventDefault();
-    location.assign(chosen === "customer" ? "/register" : accountPage(chosen));
+    // The same kind once more changes nothing: the first page leads to where they stopped.
+    location.assign(chosen === "customer" ? "/register" : chosen === own ? "/vendor/register" : accountPage(chosen));
   };
   return (
     <StepPage lang={lang} steps={[1, stepsInAll]}>
       <form className={css.kinds} onSubmit={send}>
         <h1 id="kinds-title">{t("ابدأ رحلتك مع التجارة الإلكترونية", "Start your e-commerce journey")}</h1>
-        <p className={css.lead}>{t("اختر نوع حسابك. كل ما تحتاجه متاح هنا في مكان واحد.", "Choose your kind of account. Everything you need is here in one place.")}</p>
+        <p className={css.lead}>{own ? nowAs(own, t) + " " + t("اختر نوعًا آخر لتغييره. ما أدخلته يبقى محفوظًا.", "Choose another kind to change it. What you entered stays saved.")
+          : t("اختر نوع حسابك. كل ما تحتاجه متاح هنا في مكان واحد.", "Choose your kind of account. Everything you need is here in one place.")}</p>
         <div className={css.kindList} role="radiogroup" aria-labelledby="kinds-title">
-          {shown.map(({ value, picture, title: [ar, en], text: [textAr, textEn] }) => (
+          {shown.map(({ value, picture, as: [ar, en], text: [textAr, textEn] }) => (
             <label key={value} className={css.kind}>
               <input type="radio" name="kind" value={value} checked={chosen === value} onChange={() => setChosen(value)} />
               {picture && <img src={`/design/registration/${picture}.webp`} alt="" height="120" />}
-              <span className={css.kindTitle}>{t(ar, en)}</span><span className={css.kindText}>{t(textAr, textEn)}</span>
+              <span className={css.kindTitle}>{t(`سجّل ${ar}`, `Register ${en}`)}</span><span className={css.kindText}>{t(textAr, textEn)}</span>
             </label>
           ))}
         </div>
@@ -57,6 +66,12 @@ export function KindChoice({ lang, kinds }: { lang: Locale; kinds: readonly Kind
     </StepPage>
   );
 }
+
+/** The way back to the choice, until the application is sent. */
+const ChangeKind = ({ lang, kind }: { lang: Locale; kind: Kind }) => {
+  const t = say(lang);
+  return <Links><span>{nowAs(kind, t)}</span><a href={chooseAgainPage}>{t("تغيير نوع الحساب", "Change your kind of account")}</a></Links>;
+};
 
 // ---------------------------------------------------------------- Saving a step
 
@@ -182,6 +197,7 @@ export function ActivityStep(own: Own) {
         <div role="alert">{error && <p className={css.error} id="activities-error">{error}</p>}</div>
         <Trouble>{trouble}</Trouble>
         <Press busy={busy}>{busy ? t("جارٍ الحفظ…", "Saving…") : <Forward>{t("التالي", "Next")}</Forward>}</Press>
+        {application.status === "draft" && <ChangeKind lang={lang} kind={application.kind} />}
       </Card>
     </StepPage>
   );

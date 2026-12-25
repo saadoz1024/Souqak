@@ -20,6 +20,8 @@ const pages = { person: "/vendor/register/account", activities: "/vendor/registe
 export type Step = Exclude<keyof typeof pages, "person">;
 export const accountPage = (kind: Kind) => pages.person + "?kind=" + kind;
 export const stepPage = (step: Step) => pages[step];
+/** The first page (V002) for somebody who wants to register as something else. */
+export const chooseAgainPage = "/vendor/register?again=1";
 /** The page that says how an application stands. */
 export const statusPage = (kind: Kind) => `/${kind}/start`;
 /** Where the documents are sent, after the address, and where somebody applies again. Only a vendor has a page of its own for that. */
@@ -36,7 +38,7 @@ export function earlierPage(kind: Kind, steps: Record<string, unknown>, step: St
   return missing ? pages[missing] : null;
 }
 
-export type OpenApplication = Pick<Application, "id" | "kind" | "revision" | "steps" | "uploadsOpen">;
+export type OpenApplication = Pick<Application, "id" | "kind" | "status" | "revision" | "steps" | "uploadsOpen">;
 export type RegisterScreen =
   /** none: nobody chose yet what to register as. */
   | { kind: "closed" | "failed" | "denied" | "signed_out" | "none" }

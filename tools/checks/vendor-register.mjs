@@ -18,7 +18,7 @@ const words = {
   unknown: ["ليست في القائمة. نحفظها كما كتبتها.", "Not in the list. We save it as you wrote it."],
   lost: ["انقطع الاتصال.", "The connection broke."], stale: ["تغيّر طلبك في نافذة أخرى.", "Your application was changed in another window."],
   ended: ["انتهت جلستك.", "Your session has ended."], noUploads: ["رفع الشعار وصورة الغلاف غير متاح بعد.", "Uploading a logo and a cover is not available yet."],
-  type: ["اختر صورة JPG أو PNG أو GIF.", "Choose a JPG, PNG or GIF picture."],
+  type: ["اختر صورة JPG أو PNG أو GIF.", "Choose a JPG, PNG or GIF picture."], change: ["تغيير نوع الحساب", "Change your kind of account"],
 };
 const titles = {
   "": ["ابدأ رحلتك مع التجارة الإلكترونية", "Start your e-commerce journey"], activity: ["اختر نشاطك", "Choose your business activity"],
@@ -129,6 +129,35 @@ export default async function check({ origin, people, addPerson, applicants, upl
         await lands(page, end);
         await context.close();
       }
+    });
+    // Whoever chose the wrong kind: from the activity back to the choice, where their own kind is marked. Nothing changes before the page of the account.
+    for (const width of [1440, 390]) add(`again-${lang}-${width}`, async () => {
+      const me = `again-${lang}-${width}`, read = await begin(me, {}), { context, page, errors, main, n, shows } = await open(me, lang, width, "activity");
+      await shows("activity");
+      await settle(page);
+      await shot(page, `register-activity-draft-${lang}-${width}`);
+      await healthy(page, errors, width);
+      await main.getByRole("link", { name: words.change[n], exact: true }).click();
+      await lands(page, at("") + "?again=1");
+      await shows("");
+      await settle(page);
+      assert.deepEqual(await main.locator("input:checked").evaluateAll(all => all.map(one => one.value)), ["vendor"]);
+      assert.equal(await main.getByText(["أنت تسجّل كتاجر.", "You are registering as a merchant."][n]).count(), 1, "the page says what they are now");
+      await shot(page, `register-again-${lang}-${width}`);
+      await healthy(page, errors, width);
+      const go = main.getByRole("button", { name: words.go[n], exact: true });
+      await go.click();
+      await lands(page, at("activity"));
+      await page.goto(origin + at("") + "?again=1");
+      await settle(page);
+      await main.locator("input[value=supplier]").check();
+      await go.click();
+      await lands(page, at("account") + "?kind=supplier");
+      assert.equal((await read()).kind, "vendor");
+      await context.clearCookies({ name: /session/ });
+      await page.goto(origin + at("") + "?again=1");
+      await lands(page, "/sign-in?next=" + encodeURIComponent(at("") + "?again=1"));
+      await context.close();
     });
     add(`keyboard-${lang}`, async () => {
       for (const step of ["activity", "store", "address"]) {

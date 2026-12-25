@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
 import { activities as known, checkStep, kinds } from "../lib/server/applications.ts";
-import { onward, registerScreen } from "../lib/server/vendor-register.ts";
+import { choiceScreen, onward, registerScreen } from "../lib/server/vendor-register.ts";
 import { accountPage, activities, addressErrors, documentsPage, earlierPage, fieldWords, latinDigits, linkOf, openKinds, saveStep, statusPage, storeErrors, uploadPicture } from "../lib/vendor-register.ts";
 
 const ar = (words: string) => words;
@@ -89,6 +89,30 @@ test("somebody who began before goes on where they stopped", () => {
     assert.deepEqual([at(own), at({ ...own, steps: full }), at({ ...own, status: "more", steps: full }), at({ ...own, status: "submitted" }), at({ ...own, status: "refused" }), at({ ...own, status: "approved" })],
       ["/vendor/register/store", page, page, page, page, null], kind);
   }
+});
+
+test("whoever chose the wrong kind can choose again until the application is sent, and the page knows what they are now", async () => {
+  const first = (application: object | null, again = true, signedIn = true) => choiceScreen(new Headers(), again, having(application, signedIn));
+  const steps = { ...draft.steps, store: {}, address: {} };
+  for (const kind of openKinds) for (const own of [{ ...draft, kind }, { ...draft, kind, steps }]) {
+    assert.deepEqual(await first(own), { kind: "choice", own: kind });
+    const usual = await first(own, false);
+    assert.equal(usual.kind, "go", "without asking they go on where they stopped");
+    // From here on the database keeps the kind, so asking changes nothing.
+    for (const status of ["more", "submitted", "refused"]) {
+      const there = await first({ ...own, status });
+      assert.equal(there.kind, "go", status);
+      assert.deepEqual(there, await first({ ...own, status }, false), status);
+    }
+  }
+  // Nothing is open, so the page is the one of a newcomer.
+  for (const again of [true, false]) for (const none of [null, { ...draft, status: "approved" }]) assert.deepEqual(await first(none, again), { kind: "choice" });
+  assert.deepEqual(await first(draft, false, false), { kind: "choice" }, "a guest");
+  assert.deepEqual(await first(draft, true, false), { kind: "go", page: "/sign-in?next=%2Fvendor%2Fregister%3Fagain%3D1" }, "the session ended");
+  const logged = console.error;
+  console.error = () => {};
+  // Nobody knows what is open already: a choice made now would write over it.
+  try { for (const again of [true, false]) assert.deepEqual(await choiceScreen(new Headers(), again, async () => { throw Error("down"); }), { kind: "failed" }); } finally { console.error = logged; }
 });
 
 test("a step and a picture are sent for the account of the page, and a lost answer is no success", async () => {

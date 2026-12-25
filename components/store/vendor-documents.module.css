@@ -43,8 +43,13 @@
 .trouble p { flex: 1; min-inline-size: 200px; }
 .end { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block-start: 24px; }
 .end + p { text-align: start; }
+/* The same line as under the activity (Links of register-steps). */
+.change { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 12px; margin-block-start: 24px; color: var(--grey); font-size: 14px; line-height: 24px; }
+.change a { display: inline-flex; align-items: center; min-block-size: 44px; margin-block: -10px; color: var(--purple); font-weight: 500; }
+.change a:hover { text-decoration: underline; }
 
 @media (max-width: 760px) {
+  .change a { margin-block: 0; }
   .card { padding: 24px 12px 16px; }
   .files { padding: 6px; }
   .file, [dir="rtl"] .file { flex-wrap: wrap; padding: 12px 8px; }
