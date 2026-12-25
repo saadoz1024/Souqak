@@ -8,6 +8,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { saveApplication, startApplication } from "../../lib/server/applications.ts";
 import { png } from "../../tests/file-samples.ts";
 import { launch, settle } from "../frames/gallery.mjs";
+import { smallPresses } from "./supplier-browser.mjs";
 
 const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
 const at = step => "/vendor/register" + (step && "/" + step), signIn = step => "/sign-in?next=" + encodeURIComponent(at(step));
@@ -87,12 +88,14 @@ export default async function check({ origin, people, addPerson, applicants, upl
       return [...box.querySelectorAll("*")].filter(e => e.checkVisibility() && !e.closest("[class*=spoken], input") && (e.getBoundingClientRect().left < edge.left - 1 || e.getBoundingClientRect().right > edge.right + 1)).map(e => e.textContent || e.tagName);
     })), [], "nothing reaches out of its box");
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main *")].filter(e => e.childElementCount === 0 && e.textContent.trim() && !e.closest("[class*=spoken],[aria-hidden=true]") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map(e => e.textContent)), [], "no cut words");
-    if (width < 500) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main a, main button, main select, main textarea, main label:has(input)")].filter(e => e.checkVisibility() && (e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5)).map(e => e.textContent || e.id)), [], "at least 44 px");
+    if (width < 1100) assert.deepEqual(await page.evaluate(smallPresses, "main"), [], "a press lands on at least 44 x 44 px");
     assert.deepEqual((await new AxeBuilder({ page }).include("main").analyze()).violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
     assert.deepEqual(errors, []);
   }
-  /** The cards of the choice (V002): none stands half empty, no title touches its round choice, and a picture stands on its card's own colour. */
-  async function cards(page) {
+  /** The cards of the choice (V002): none stands half empty, no title touches its round choice, and above the phone three stand beside each other. */
+  async function filled(page, width) {
+    const rows = await page.evaluate(() => Object.values(Object.groupBy(document.querySelectorAll("main label:has(input[type=radio])"), card => Math.round(card.getBoundingClientRect().top))).map(row => row.length));
+    if (width > 760) assert.deepEqual(rows, [3, 2], "three cards, then two");
     for (const [value, band, below, beside] of await page.evaluate(() => [...document.querySelectorAll("main label:has(input[type=radio])")].map(card => {
       const words = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); };
       const edge = card.getBoundingClientRect(), round = card.querySelector("input").getBoundingClientRect(), [title, text] = [...card.querySelectorAll("span")].map(words);
@@ -104,6 +107,10 @@ export default async function check({ origin, people, addPerson, applicants, upl
       assert.ok(band <= 48, `${value}: ${band} px of the card hold nothing`);
       assert.ok(below >= 4 || beside >= 16, `${value}: the title stands ${beside} px beside the round choice`);
     }
+  }
+  /** The same, and a picture stands on its card's own colour. */
+  async function cards(page, width) {
+    await filled(page, width);
     for (const input of await page.locator("main label:has(img) input[type=radio]").all()) {
       await input.check();
       const picture = input.locator("xpath=../img");
@@ -127,6 +134,19 @@ export default async function check({ origin, people, addPerson, applicants, upl
   const add = (id, work) => wanted.test(id) && cases.push([id, work]);
 
   for (const lang of ["ar", "en"]) {
+    // From the first width above the phone (761) until a card is as wide as drawn (914) the titles break in other places.
+    add(`kinds-between-${lang}`, async () => {
+      const { context, page, errors, shows } = await open("shopper", lang, 1440, "");
+      await shows("");
+      for (const width of [761, 800, 820, 834, 867, 900, 913, 914]) {
+        await page.setViewportSize({ width, height: 1024 });
+        await settle(page);
+        await shot(page, `register-kinds-${lang}-${width}`);
+        await filled(page, width);
+        await healthy(page, errors, width);
+      }
+      await context.close();
+    });
     for (const width of [1440, 1280, 1024, 768, 390, 360]) for (const step of Object.keys(titles)) add(`page-${step || "kinds"}-${lang}-${width}`, async () => {
       const { context, page, errors, main, n, shows, holds } = await open({ "": "shopper", sent: "applicantChecking" }[step] ?? "applicantMore", lang, width, step);
       await shows(step);
@@ -135,7 +155,7 @@ export default async function check({ origin, people, addPerson, applicants, upl
       assert.equal(await page.locator("html").getAttribute("dir"), n ? "ltr" : "rtl");
       // What was saved before stands in the fields. The five choices of the approved page, and the merchant is chosen first.
       if (step === "") assert.deepEqual(await main.getByRole("radio").evaluateAll(all => all.map(one => [one.value, one.checked])), [["investor", false], ["vendor", true], ["customer", false], ["supplier", false], ["factory", false]]);
-      if (step === "") await cards(page);
+      if (step === "") await cards(page, width);
       if (step === "activity") assert.deepEqual(await main.locator("input:checked").evaluateAll(all => all.map(one => one.value)), ["home"]);
       if (step === "store") for (const pair of [["name", "بيت الخشب"], ["link", "wood-ask"], ["description", "متجر تجريبي"]]) await holds(...pair);
       if (step === "address") for (const pair of [["postalCode", "12345"], ["city", "Riyadh"], ["buildingType", "office"], ["fullAddress", "Example street 1"]]) await holds(...pair);

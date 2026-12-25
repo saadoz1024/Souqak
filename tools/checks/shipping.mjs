@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { addSetting, readSettings, saveSetting, simulatedCarrierCheck, testCarrier } from "../../lib/server/store-settings.ts";
 import { launch, settle } from "../frames/gallery.mjs";
+import { smallPresses } from "./supplier-browser.mjs";
 
 const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
 const settings = "/vendor/settings/shipping", companies = settings + "/companies";
@@ -100,7 +101,11 @@ export default async function check({ origin, people, as, addPerson, database })
       const edge = box.getBoundingClientRect();
       return [...box.querySelectorAll("*")].filter(e => e.checkVisibility() && !e.closest("[class*=spoken], input") && (e.getBoundingClientRect().left < edge.left - 1 || e.getBoundingClientRect().right > edge.right + 1)).map(e => e.textContent || e.tagName);
     })), [], "nothing reaches out of its box");
-    if (width < 500) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main a, main button, main label:has(input)")].filter(e => e.checkVisibility() && (e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5)).map(e => e.textContent || e.ariaLabel)), [], "at least 44 px");
+    if (width < 1100) {
+      // For a moment after a window opens or closes no press gets through (components/store/question.ts), and an open window lies over the page.
+      await page.waitForFunction(() => !document.documentElement.hasAttribute("data-hold"));
+      assert.deepEqual(await page.evaluate(smallPresses, await page.locator("main dialog[open]").count() ? "main dialog[open]" : "main"), [], "a press lands on at least 44 x 44 px");
+    }
     assert.deepEqual((await new AxeBuilder({ page }).include("main").analyze()).violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
     assert.deepEqual(errors, []);
   }
@@ -205,7 +210,7 @@ export default async function check({ origin, people, as, addPerson, database })
         await focus("zone-city");
         const city = page.locator("#zone-city");
         await city.pressSequentially(["ريا", "riy"][n]);
-        await page.getByRole("option").first().waitFor();
+        await dialog.getByRole("option").first().waitFor();
         await city.press("ArrowDown");
         await city.press("Enter");
         await holds("zone-city", say("riyadh"));
