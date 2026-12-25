@@ -97,7 +97,7 @@ test("an order that cannot be read is not shown", async () => {
   assert.deepEqual(await readOrder("me", "shop-a", id, answer({ result: { id, stage: "new" } })), { id, stage: "new" });
 });
 
-const number = id.toUpperCase(), now = { id, stage: "cancelled", revision: "9" };
+const number = "#" + id.toUpperCase(), now = { id, stage: "cancelled", revision: "9" };
 const lost = async (): Promise<Response> => { throw new TypeError("network"); };
 /** Takes a step against a server that answers so. The person closes the order while the request of the kind `during` is on its way. */
 async function take(post: () => Promise<Response>, get: () => Promise<Response>, { during = "", lang = "en" as Locale } = {}) {
@@ -130,12 +130,12 @@ test("a step that was done, and a refusal without a change, read nothing more", 
 });
 test("a no or a lost answer reaches the list when the order was closed meanwhile", async () => {
   const stale = answer({ error: "stale" }, 409), read = answer({ result: now });
-  const changed = `Order ${number}: The order changed before you saved. Open it to see how it stands now.`;
+  const changed = `Order \u2068${number}\u2069: The order changed before you saved. Open it to see how it stands now.`;
   assert.deepEqual(await take(stale, read, { during: "POST" }), { order: now, refusal: "stale", late: changed });
   assert.equal((await take(stale, read, { during: "GET" })).late, changed, "closed while the order was read again");
   assert.equal((await take(stale, lost, { during: "GET" })).late, changed, "and it could not be read");
-  assert.equal((await take(lost, lost, { during: "POST" })).late, `Order ${number}: The connection broke, so the change may have been saved. Open it to see how it stands now.`);
-  assert.equal((await take(answer({ error: "denied" }, 403), lost, { during: "POST", lang: "ar" })).late, `الطلب ${number}: ${refusalWords("denied", "ar")}`);
+  assert.equal((await take(lost, lost, { during: "POST" })).late, `Order \u2068${number}\u2069: The connection broke, so the change may have been saved. Open it to see how it stands now.`);
+  assert.equal((await take(answer({ error: "denied" }, 403), lost, { during: "POST", lang: "ar" })).late, `الطلب \u2068${number}\u2069: ${refusalWords("denied", "ar")}`);
   assert.equal((await take(read, lost, { during: "POST" })).late, "", "what was done shows in its row");
 });
 
@@ -154,7 +154,8 @@ test("everything has its words in both languages", () => {
   const refusals: Refusal[] = ["denied", "missing", "stale", "state", "conflict", "changed", "invalid", "unconfirmed", "signed_out", "other_account", "failed"];
   for (const refusal of refusals) {
     const late = [lateWords(number, refusal, "ar"), lateWords(number, refusal, "en")];
-    assert.ok(late[0]!.startsWith(`الطلب ${number}: `) && late[1]!.startsWith(`Order ${number}: `), "the list names the order");
+    // Isolated, as <bdi> does it: otherwise the # stands on the wrong side of the number in Arabic.
+    assert.ok(late[0]!.startsWith(`الطلب \u2068${number}\u2069: `) && late[1]!.startsWith(`Order \u2068${number}\u2069: `), "the list names the order");
     assert.doesNotMatch(late.join(), /هذه حالته الآن|This is how it stands|أغلقه|Close it/, "the order is closed already");
     assert.match(refusalWords(refusal, "ar"), /[\u0600-\u06FF].*\.$/su, refusal);
     assert.match(refusalWords(refusal, "en"), /^[A-Z][^\u0600-\u06FF]*\.$/su, refusal);

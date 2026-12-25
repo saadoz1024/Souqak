@@ -237,5 +237,6 @@ export function lateWords(number: string, refusal: Refusal, lang: Locale): strin
   const words = refusal === "stale" || refusal === "state" || refusal === "conflict" || refusal === "changed" ? t("تغيّر الطلب قبل أن تحفظ.", "The order changed before you saved.") + look
     : refusal === "unconfirmed" ? t("انقطع الاتصال، وقد يكون التغيير حُفظ.", "The connection broke, so the change may have been saved.") + look
       : refusalWords(refusal, lang);
-  return t("الطلب ", "Order ") + number + ": " + words;
+  // The two marks do in a text what <bdi> does on a page: without them the # of the number stands on its wrong side in Arabic.
+  return t("الطلب ", "Order ") + "\u2068" + number + "\u2069: " + words;
 }

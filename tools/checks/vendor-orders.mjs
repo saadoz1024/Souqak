@@ -297,7 +297,8 @@ export default async function check({ origin, as, addPerson, database }) {
     return at;
   };
   // The answer comes after the order was closed, by every way there is. Nobody may believe then that the step was done.
-  cases["trouble-closed"] = async () => {
+  // Refused, because somebody else was faster. Or saved, and the answer never arrives.
+  for (const kind of ["refused", "lost"]) cases["trouble-closed-" + kind] = async () => {
     const at = await open("seller"), { page, drawer } = at, gone = url => !url.search.includes("order=");
     const ways = {
       cross: () => drawer.getByRole("button", { name: "إغلاق" }).click(),
@@ -305,18 +306,17 @@ export default async function check({ origin, as, addPerson, database }) {
       beside: async () => { const { x, width } = await drawer.locator("> div").first().boundingBox(); await page.mouse.click(x > 40 ? 20 : x + width + 20, 500); },
       back: () => page.goBack(),
     };
-    for (const [way, leave] of Object.entries(ways)) for (const lost of [false, true]) {
+    for (const [way, leave] of Object.entries(ways)) {
       const id = await world.order(), line = page.locator("main li", { hasText: id.toUpperCase() });
       let answer;
       const held = new Promise(resolve => { answer = resolve; });
       await at.go(list);
       await at.row(id).click(); await drawer.waitFor(); await step(at, "accept").waitFor(); await rest(page);
-      // Refused, because somebody else was faster. Or saved, and the answer never arrives.
-      if (!lost) await world.move(id, "accept");
+      if (kind === "refused") await world.move(id, "accept");
       await page.route("**/api/vendor/orders/ven-one/" + id, async route => {
         if (route.request().method() !== "POST") return route.continue();
         await held;
-        if (!lost) return route.continue();
+        if (kind === "refused") return route.continue();
         await route.fetch();
         await route.abort();
       });
@@ -326,8 +326,8 @@ export default async function check({ origin, as, addPerson, database }) {
       await page.waitForURL(gone); await rest(page);
       assert.equal(await page.locator("dialog[open]").count(), 0, way);
       answer();
-      await line.getByText(lost ? "قد يكون التغيير حُفظ" : "تغيّر الطلب قبل أن تحفظ").waitFor(); await rest(page);
-      if (way === "cross") await shot(page, `V011-closed-${lost ? "lost" : "refused"}-ar-1440`);
+      await line.getByText(kind === "refused" ? "تغيّر الطلب قبل أن تحفظ" : "قد يكون التغيير حُفظ").waitFor(); await rest(page);
+      if (way === "cross") await shot(page, `V011-closed-${kind}-ar-1440`);
       await at.row(id).click(); await shows(at, "قيد التجهيز");
       await page.keyboard.press("Escape"); await page.waitForURL(gone); await rest(page);
       assert.equal(await line.count(), 0, "opened again, so the words have done their work");
