@@ -17,9 +17,6 @@ test("payments through a company", async t => {
   // As on a server. Every other test database gives the simulated payment back.
   const { admin, db, auth, a, b } = await embeddedApp(t, { simulatedPayment: false });
   await admin("CREATE ROLE payments_login LOGIN IN ROLE sq_payments");
-  // The staff page brings this line with its server code. Until then nobody holds these three.
-  await admin(`GRANT EXECUTE ON FUNCTION souqak.money_payment_troubles(), souqak.money_refund_again(text),
-    souqak.money_return_other_amount(text,text) TO sq_app`);
   const one = async (sql, values) => (await admin(sql, values))[0];
   const ask = async (person, call, values = []) =>
     (await db.query({ personId: person.id }, `SELECT souqak.${call} AS answer`, values)).rows[0].answer;
@@ -58,6 +55,8 @@ test("payments through a company", async t => {
   const refunds = id =>
     admin("SELECT key, amount_minor::int AS amount, state FROM souqak.payment_refunds WHERE order_id=$1 ORDER BY source, again", [id]);
   const overdue = id => admin("UPDATE souqak.shopper_orders SET held_until=now()-interval '1 second' WHERE id=$1", [id]);
+  /** The time ran out and nobody paid. */
+  const over = async id => { await overdue(id); await ask(a, "expire_unpaid_orders(20)"); assert.equal(await status(id), "expired"); };
   const late = async id => (await one("SELECT state FROM souqak.late_payments WHERE order_id=$1", [id]))?.state;
   /** The next refund for the company, and what the company says about one. */
   const nextRefund = async () => (await pays("next_refund('test')")).refund;
@@ -233,8 +232,76 @@ test("payments through a company", async t => {
     }
   });
 
+  await t.test("the list of late payments says what the company does with each", async () => {
+    const { id, reference } = await started();
+    const key = "late:" + id;
+    const atCompany = async state => (await ask(b, "money_late_payments($1,1,100)", [state])).latePayments.payments
+      .find(({ orderId }) => orderId === id)?.atCompany;
+    await settle(reference, "l-1", "failed", 700, "SAR");
+    await settle(reference, "l-2", "succeeded", 700, "SAR");
+    assert.equal(await atCompany("to_return"), "waiting", "on its way, so staff must not send it as well");
+    assert.equal(await told(key, "failed"), "ok");
+    assert.equal(await atCompany("to_return"), "failed", "now they may");
+    assert.equal((await again(key)).outcome, "ok");
+    assert.equal(await atCompany("to_return"), "waiting", "the last try counts");
+    assert.equal(await told(key + ":again-1", "succeeded"), "ok");
+    assert.deepEqual([await atCompany("to_return"), await atCompany("returned")], [undefined, "succeeded"], "given back, and nobody pressed");
+    await admin("DELETE FROM souqak.payment_refunds WHERE order_id=$1", [id]);
+    assert.equal(await atCompany("returned"), null, "no company was asked");
+  });
+
+  await t.test("another amount cannot go back while ours can still come and buy the order", async () => {
+    const { id, reference } = await started();
+    assert.equal(await settle(reference, "b-1", "succeeded", 801, "SAR"), "mismatch");
+    assert.deepEqual([await problems(id), (await sendBack("b-1")).outcome], [[], "conflict"]);
+    assert.equal(await settle(reference, "b-2", "succeeded", 700, "SAR"), "ok");
+    assert.deepEqual([await status(id), await problems(id), await refunds(id)], ["paid", [], []]);
+  });
+
+  await t.test("a refund that the company refused ends when staff paid it another way", async () => {
+    const elsewhere = (key, how = " By bank, number 12 ") => ask(b, "money_refund_paid_elsewhere($1,$2)", [key, how]);
+    const hand = async id => (await troubles(id)).map(({ problem, byHand }) => [problem, byHand]);
+    const { id, key } = await cancelled();
+    assert.equal((await elsewhere(key)).outcome, "conflict", "it is still on its way");
+    assert.equal(await told(key, "failed"), "ok");
+    assert.deepEqual(await hand(id), [["refund_refused", true]]);
+    for (const how of [null, "", "  ", "x".repeat(301)]) assert.equal((await elsewhere(key, how)).outcome, "invalid", String(how).slice(0, 9));
+    assert.equal((await elsewhere("refund:unknown")).outcome, "missing");
+    await rights(["staff.money.read"]);
+    assert.equal((await elsewhere(key)).outcome, "denied");
+    await rights(["staff.money.read", "staff.money.manage"]);
+    const done = await elsewhere(key);
+    assert.deepEqual([done.outcome, done.refund.state], ["ok", "elsewhere"]);
+    assert.deepEqual(await elsewhere(key, "again"), done, "twice counts once");
+    assert.deepEqual([await hand(id), (await again(key)).outcome, await told(key, "succeeded")], [[], "conflict", "conflict"], "an old page, a late word");
+    assert.deepEqual(await one("SELECT elsewhere_by AS who, elsewhere_how AS how, elsewhere_at IS NOT NULL AS noted FROM souqak.payment_refunds WHERE key=$1", [key]),
+      { who: b.id, how: "By bank, number 12", noted: true });
+
+    // Another amount that went back by hand is gone too: ours, or a third amount, cannot send money a second time.
+    const other = await started(), otherKey = "other:" + other.id;
+    await settle(other.reference, "e-1", "succeeded", 801, "SAR");
+    await over(other.id);
+    assert.equal((await sendBack("e-1")).outcome, "ok");
+    assert.equal(await told(otherKey, "failed"), "ok");
+    assert.equal((await elsewhere(otherKey)).outcome, "ok");
+    for (const [event, amount] of [["e-2", 802], ["e-3", 700]]) {
+      assert.equal(await settle(other.reference, event, "succeeded", amount, "SAR"), "mismatch");
+      assert.deepEqual([await problems(other.id), (await sendBack(event)).outcome], [[["only_at_company", event]], "conflict"]);
+    }
+    assert.deepEqual([await refunds(other.id), await late(other.id)], [[{ key: otherKey, amount: 801, state: "elsewhere" }], undefined]);
+
+    // A late payment has its own step.
+    const slow = await started();
+    await settle(slow.reference, "e-4", "failed", 700, "SAR");
+    await settle(slow.reference, "e-5", "succeeded", 700, "SAR");
+    assert.equal(await told("late:" + slow.id, "failed"), "ok");
+    assert.deepEqual([await hand(slow.id), (await elsewhere("late:" + slow.id)).outcome], [[["refund_refused", false]], "conflict"]);
+    assert.equal((await ask(b, "money_return_late($1,1)", [slow.id])).outcome, "ok");
+  });
+
   await t.test("another amount goes back when staff say so, and then it buys nothing", async () => {
     const { id, reference } = await started();
+    await over(id);
     const key = "other:" + id;
     /** A line without a button: the only button there is would not do it either. */
     async function onlyAtCompany(event, why) {
@@ -258,20 +325,18 @@ test("payments through a company", async t => {
     // Our amount after all: sold, or late and sent back, it would be one payment that counts twice.
     assert.equal(await settle(reference, "o-4", "succeeded", 700, "SAR"), "mismatch");
     await onlyAtCompany("o-4", "the other amount is on its way");
-    assert.equal(await status(id), "awaiting_payment");
     assert.deepEqual(await nextRefund(), { key, reference, amountMinor: 900, currency: "USD", refundReference: null });
     assert.equal(await told(key, "succeeded"), "ok");
-    await overdue(id);
     assert.equal(await settle(reference, "o-5", "succeeded", 700, "SAR"), "mismatch");
     assert.deepEqual(await refunds(id), [{ key, amount: 900, state: "succeeded" }]);
     await onlyAtCompany("o-5", "the other amount went back");
-    await ask(a, "expire_unpaid_orders(20)");
   });
 
   await t.test("another amount that the company refuses to send back stops nothing", async () => {
     const { id, reference } = await started();
     const key = "other:" + id;
     assert.equal(await settle(reference, "q-1", "succeeded", 801, "SAR"), "mismatch");
+    await over(id);
     assert.equal((await sendBack("q-1")).outcome, "ok");
     assert.equal(await told(key, "failed"), "ok");
     assert.deepEqual(await problems(id), [["refund_refused", key]], "one line for one problem");
@@ -283,8 +348,9 @@ test("payments through a company", async t => {
     assert.deepEqual(await problems(id), [["only_at_company", "q-1-again"]], "the first amount again, the second on its way");
     assert.equal(await told(key + ":again-1", "failed"), "ok");
     assert.deepEqual(await problems(id), [["other_amount", "q-1-again"], ["refund_refused", key + ":again-1"]], "now either can go back");
-    assert.equal(await settle(reference, "q-3", "succeeded", 700, "SAR"), "ok", "our amount came after all");
-    assert.equal(await status(id), "paid");
+    assert.equal(await settle(reference, "q-3", "succeeded", 700, "SAR"), "conflict", "ours came after all, too late");
+    assert.deepEqual([await status(id), await late(id)], ["expired", "to_return"]);
+    assert.equal(await told("late:" + id, "succeeded"), "ok", "and it goes back");
     for (const answer of [await again(key + ":again-1"), await sendBack("q-2")]) assert.equal(answer.outcome, "conflict");
     assert.deepEqual(await problems(id), []);
   });
@@ -309,13 +375,13 @@ test("payments through a company", async t => {
     assert.deepEqual(await problems(open), [], "we still ask");
     await begun(73);
     assert.deepEqual((await troubles(open)).map(({ at, ...rest }) => [typeof at, rest]), [["string", { problem: "payment_unanswered",
-      orderId: open, provider: "test", reference, amountMinor: 700, currency: "SAR", key: null, eventId: null }]]);
+      orderId: open, provider: "test", reference, amountMinor: 700, currency: "SAR", key: null, eventId: null, byHand: false }]]);
     for (const known of [reference, "pay-unknown"]) assert.equal(await settle(known, "s-0", "waiting", 700, "SAR"), "waiting");
     assert.deepEqual(await problems(open), [], "still open on the last day: the shopper only closed the page");
     await admin("UPDATE souqak.shopper_order_payments SET answered_at=started_at+interval '1 day' WHERE order_id=$1", [open]);
     assert.deepEqual(await problems(open), [["payment_unanswered", null]], "nothing on the last day");
     assert.equal(await settle(reference, "s-1", "succeeded", 1, "SAR"), "mismatch");
-    assert.deepEqual(await problems(open), [["other_amount", "s-1"]], "one line for one problem");
+    assert.deepEqual(await problems(open), [], "its order still waits, so ours can come");
     assert.equal(await settle(reference, "s-2", "abandoned", 700, "SAR"), "ok");
   });
 

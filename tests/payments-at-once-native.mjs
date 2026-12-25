@@ -11,9 +11,6 @@ test("one payment never goes back twice", { timeout: 120_000 }, async t => {
   const { a, b, db, admin } = await startServer(t);
   const one = async (sql, values) => (await admin(sql, values))[0];
   await admin("INSERT INTO souqak.staff VALUES ($1,true,ARRAY['staff.money.read','staff.money.manage'])", [b.id]);
-  // The staff page brings this line with its server code. Until then nobody holds these three.
-  await admin(`GRANT EXECUTE ON FUNCTION souqak.money_payment_troubles(), souqak.money_refund_again(text),
-    souqak.money_return_other_amount(text,text) TO sq_app`);
 
   const password = randomBytes(16).toString("hex");
   await admin(`CREATE ROLE payments_login LOGIN PASSWORD '${password}' IN ROLE sq_payments`);
@@ -102,34 +99,53 @@ test("one payment never goes back twice", { timeout: 120_000 }, async t => {
     assert.deepEqual(await tries(id), ["failed", "waiting"]);
   });
 
+  const over = id => admin("UPDATE souqak.shopper_orders SET status='expired' WHERE id=$1", [id]);
+  await t.test("paid another way, while somebody asks again or says the same", async () => {
+    const elsewhere = id => [staff, "money_refund_paid_elsewhere($1,'By bank')", "other:" + id];
+    for (const [name, first, second, answers, states] of [["asked again first", id => again(id, "other:"), elsewhere, ["ok", "conflict", true], ["failed", "waiting"]],
+      ["paid first", elsewhere, id => again(id, "other:"), ["ok", "conflict", true], ["elsewhere"]], ["two people", elsewhere, elsewhere, ["ok", "ok", true], ["elsewhere"]]]) {
+      const id = await started();
+      await over(id);
+      await now(...settle(id, "e-1", "succeeded", 801));
+      assert.equal((await now(...sendBack(id))).outcome, "ok");
+      assert.equal((await now(server, "settle_refund($1,'ref','failed')", "other:" + id)).outcome, "ok");
+      assert.deepEqual(await overlap(first(id), second(id)), answers, name);
+      assert.deepEqual(await tries(id), states, name);
+    }
+  });
+
   await t.test("sent back as another amount, and bought with ours", async () => {
     const first = await started();
     assert.equal((await now(...settle(first, "e-1", "succeeded", 801))).outcome, "mismatch");
-    assert.deepEqual(await overlap(sendBack(first), settle(first, "e-2", "succeeded")), ["ok", "mismatch", true]);
+    assert.deepEqual(await overlap(sendBack(first), settle(first, "e-2", "succeeded")), ["conflict", "ok", true]);
+    assert.deepEqual(await tries(first), []);
     const second = await started();
     assert.equal((await now(...settle(second, "e-1", "succeeded", 801))).outcome, "mismatch");
     assert.deepEqual(await overlap(settle(second, "e-2", "succeeded"), sendBack(second)), ["ok", "conflict", true]);
     assert.deepEqual(await tries(second), []);
 
-    // The same after the company refused to send the other amount back.
+    // The order is over, and the company refused to send the other amount back.
     for (const ours of ["second", "first"]) {
       const id = await started();
+      await over(id);
       await now(...settle(id, "e-1", "succeeded", 801));
       assert.equal((await now(...sendBack(id))).outcome, "ok");
       assert.equal((await now(server, "settle_refund($1,'ref','failed')", "other:" + id)).outcome, "ok");
       const both = [again(id, "other:"), settle(id, "e-2", "succeeded")];
       if (ours === "first") both.reverse();
-      assert.deepEqual(await overlap(...both), ["ok", ours === "first" ? "conflict" : "mismatch", true]);
-      assert.deepEqual(await tries(id), ours === "first" ? ["failed"] : ["failed", "waiting"]);
+      assert.deepEqual(await overlap(...both), ours === "first" ? ["conflict", "conflict", true] : ["ok", "mismatch", true]);
+      // Never both amounts: ours came too late and goes back itself, or the other amount goes back once more.
+      assert.deepEqual((await admin("SELECT key, state FROM souqak.payment_refunds WHERE order_id=$1 ORDER BY again, key DESC", [id])).map(Object.values),
+        [["other:" + id, "failed"], [ours === "first" ? "late:" + id : `other:${id}:again-1`, "waiting"]]);
     }
   });
 
   await t.test("two workers take two refunds, without waiting for each other", async () => {
     await admin("UPDATE souqak.payment_refunds SET next_try_at=now()-interval '1 minute' WHERE state='waiting'");
     const due = await one("SELECT count(*)::int AS n FROM souqak.payment_refunds WHERE state='waiting'");
-    assert.equal(due.n, 4);
+    assert.equal(due.n, 5);
     assert.deepEqual(await overlap([server, "next_refund('test')"], [server, "next_refund('test')"]), ["ok", "ok", false]);
-    assert.deepEqual((await admin("SELECT tries FROM souqak.payment_refunds WHERE state='waiting' ORDER BY tries")).map(({ tries }) => tries), [0, 0, 1, 1]);
+    assert.deepEqual((await admin("SELECT tries FROM souqak.payment_refunds WHERE state='waiting' ORDER BY tries")).map(({ tries }) => tries), [0, 0, 0, 1, 1]);
   });
 
   // From here on with orders as a shopper makes them, because the cup counts too.

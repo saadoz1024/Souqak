@@ -1,0 +1,28 @@
+/* Souqak's own content, as its team writes it. Values from docs/DESIGN-SYSTEM.md. */
+.said > :not(:empty) { padding: 0 16px; }
+.bar { padding: 16px; }
+.add { flex: none; gap: 8px; }
+.group { border-block-start: 1px solid #f1f3f7; }
+.group > h2 { padding: 12px 16px; color: var(--grey); background: #f9fafc; font-size: 12px; font-weight: 500; line-height: 18px; overflow-wrap: anywhere; }
+.icon { display: inline-flex; align-items: center; gap: 6px; }
+.remove { color: #b92f55; }
+.past { padding: 16px; border-block-start: 1px solid #f1f3f7; }
+.lines { margin-block-start: 16px; }
+
+.whole { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.whole fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.whole legend { margin-block-end: 12px; padding: 0; font-size: 16px; font-weight: 600; line-height: 24px; }
+.whole .long { min-block-size: 280px; }
+.note { display: grid; gap: 12px; padding: 12px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+.icons { position: relative; grid-column: 1 / -1; }
+.icons > svg { position: absolute; inset-block-start: 38px; inset-inline-end: 44px; color: var(--purple); pointer-events: none; }
+
+.picture { display: flex; align-items: flex-start; gap: 16px; }
+.picture > div { display: grid; gap: 8px; min-inline-size: 0; }
+.frame { display: grid; flex: none; place-items: center; inline-size: 120px; block-size: 90px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; color: var(--grey); background: #f9fafc; }
+.frame img { inline-size: 100%; block-size: 100%; object-fit: contain; }
+.choose { position: relative; cursor: pointer; }
+.choose input { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.choose:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+
+@media (max-width: 480px) { .bar, .picture { flex-wrap: wrap; } .bar .add { inline-size: 100%; } }

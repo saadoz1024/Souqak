@@ -3,7 +3,7 @@ import { ChevronDown, CircleCheck, Download, Eye, ImageOff, PackageCheck, Search
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
-import { countPieces, day, exportOrders, fileStage, listAddress, money, moveOrder, pieces, readAddress, readOrder, refusalWords, stages, stageWords, stepsOf,
+import { countPieces, day, exportOrders, fileStage, listAddress, money, pieces, readAddress, refusalWords, stages, stageWords, stepsOf, takeStep,
   type Attempt, type OrderAddress, type OrderPage, type Refusal, type Rights, type Stage, type Step, type WholesaleOrder } from "../../lib/supplier-orders";
 import { changed, openQuestion } from "./question";
 import { SupplierNotice } from "./supplier-frame";
@@ -34,6 +34,9 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
   rights: Rights;
 }) {
   const [message, setMessage] = useState<string[]>([]);
+  // What went wrong with an order after it was closed, by its id. Apart from the message, which every choice takes away: this
+  // may have come while another order lay over the list, so it stays until it is closed or its order is opened.
+  const [late, setLate] = useState<Readonly<Record<string, string>>>({});
   const [exporting, setExporting] = useState(false);
   const [other, setOther] = useState(false);
   // Orders as the server answered after a step. The newest revision is shown until the list has caught up.
@@ -70,7 +73,7 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
     if (wanted) return;
     opener.current = id;
     setShut("");
-    go({ order: id, page: String(page) }, false, () => { pushed.current = true; });
+    go({ order: id, page: String(page) }, false, () => { pushed.current = true; setLate(now => ({ ...now, [id]: "" })); });
   }
   function close() {
     setShut(wanted);
@@ -105,6 +108,7 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
 
   if (other) return <SupplierNotice lang={lang} kind="other" title={{ ar: "الطلبات", en: "Orders" }} />;
   const filtered = !!(address.search || address.stage);
+  const lines = [...Object.values(late).filter(Boolean), ...message.length ? message : lost ? [refusalWords("missing", lang)] : []];
   return (
     <div className={shared.page}>
       <div className={shared.head}>
@@ -168,24 +172,27 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
       <Pager lang={lang} page={page} size={size} total={total} shown={orders.length} chosen={chosen.size} to={n => href(address, { page: n, order: "" })} go={go} />
 
       <div className={shared.messageBox} role="status">
-        {(message.length > 0 || lost) && (
+        {lines.length > 0 && (
           <div className={shared.message}>
-            <ul>{(message.length ? message : [refusalWords("missing", lang)]).map(line => <li key={line}>{line}</li>)}</ul>
-            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { if (message.length) setMessage([]); else close(); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
+            <ul>{lines.map(line => <li key={line}>{line}</li>)}</ul>
+            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setLate({}); if (message.length) setMessage([]); else if (lost) close(); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
           </div>
         )}
       </div>
 
       <Details key={shown?.id ?? "none"} lang={lang} owner={owner} store={store} order={shown} notes={order?.id === shown?.id ? notes : null} rights={rights}
-        here={listAddress(store, address, { page: address.page })} close={close} took={took} other={() => { setOther(true); dispatchEvent(new Event("focus")); }} />
+        here={listAddress(store, address, { page: address.page })} close={close} took={took}
+        missed={(id, words) => setLate(now => ({ ...now, [id]: words }))} other={() => { setOther(true); dispatchEvent(new Event("focus")); }} />
     </div>
   );
 }
 
 /** S011. A new one for each order, so that nothing of the last one stays. */
-function Details({ lang, owner, store, order, notes, rights, here, close, took, other }: {
+function Details({ lang, owner, store, order, notes, rights, here, close, took, missed, other }: {
   lang: Locale; owner: string; store: string; order: WholesaleOrder | null; notes: string | null; rights: Rights;
   here: string; close: () => void; took: (order: WholesaleOrder) => void; other: () => void;
+  /** A step was refused, or its answer was lost, after this order was closed. */
+  missed: (id: string, words: string) => void;
 }) {
   const [menu, setMenu] = useState(false);
   const [sending, setSending] = useState<Step | null>(null);
@@ -202,10 +209,13 @@ function Details({ lang, owner, store, order, notes, rights, here, close, took, 
 
   useLayoutEffect(() => {
     if (!order) return;
+    closing.current = false;
     box.current!.showModal();
     title.current!.focus({ preventScroll: true });
     // The second press of a double click must not reach what has just come under the pointer.
     changed();
+    // The browser's Back takes the order away without `leave`.
+    return () => { closing.current = true; };
   }, []);
   if (!order) return null;
 
@@ -237,18 +247,15 @@ function Details({ lang, owner, store, order, notes, rights, here, close, took, 
     const last = again.current;
     const attempt: Attempt = last && last.action === action && last.reason === why ? last
       : { action, key: crypto.randomUUID(), revision: order.revision, ...(why !== undefined && { reason: why }) };
-    let answer = await moveOrder(owner, store, order.id, attempt);
-    again.current = answer === "unconfirmed" ? attempt : null;
-    if (answer === "other_account") return other();
-    if (typeof answer === "string") {
-      const refusal = answer;
-      if (refusal === "stale" || refusal === "state") {
-        const now = await readOrder(owner, store, order.id);
-        if (now) took(now);
-      }
-      setSaid({ text: refusalWords(refusal, lang), refusal });
-    } else {
-      took(answer);
+    const { order: now, refusal, late } = await takeStep(owner, store, order, attempt, lang, () => !closing.current);
+    again.current = refusal === "unconfirmed" ? attempt : null;
+    if (refusal === "other_account") return other();
+    if (now) took(now);
+    // Closed meanwhile: nobody would read it here. What was done, the list shows by itself.
+    if (late) missed(order.id, late);
+    if (closing.current) return;
+    if (refusal) setSaid({ text: refusalWords(refusal, lang), refusal });
+    else {
       setSaid({ text: t(...done[action]) });
       ask.current?.close();
       setReason("");

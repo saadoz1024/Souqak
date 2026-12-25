@@ -283,5 +283,13 @@
   [
     "2027-01-10-06-file-claims.sql",
     "5d703b3a743fc46007de8373c240be13ad1f1ea671e1887d6a37f633f0e6014a"
+  ],
+  [
+    "2027-01-10-19-staff-payment-troubles.sql",
+    "cc8c077e9222163640991b56f70e76270a66a38972f74a97e2cedb8be0da5306"
+  ],
+  [
+    "2027-01-10-22-payments-sent-twice.sql",
+    "93166968773710087dab74b0bb4d00bb5f418072f84162539d75242c88d1f3a7"
   ]
 ]

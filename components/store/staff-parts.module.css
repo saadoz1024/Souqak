@@ -1,0 +1,75 @@
+/* What the pages of Souqak's team need besides staff-applications.module.css. Values from docs/DESIGN-SYSTEM.md. */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 16px 0; }
+.chips a { display: inline-flex; align-items: center; min-block-size: 36px; padding-inline: 16px; border: 1px solid var(--line); border-radius: 18px; color: var(--grey); background: #fff; font-size: 12px; line-height: 18px; }
+.chips a:hover { color: var(--purple); }
+.chips a[aria-current] { border-color: var(--purple); color: var(--purple); background: rgb(116 68 164 / 5%); font-weight: 500; }
+
+.quiet { border-color: var(--line); color: var(--grey); background: #f9fafc; }
+.small { min-block-size: 24px; padding-inline: 11px; }
+.help { color: var(--grey); font-size: 12px; line-height: 18px; }
+.sub { display: block; color: var(--grey); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+
+.wide { inline-size: min(720px, calc(100% - 32px)); max-block-size: calc(100% - 32px); overflow: auto; text-align: start; }
+.wide h2 { font-size: 20px; line-height: 30px; }
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.close { display: grid; flex: none; place-items: center; inline-size: 44px; block-size: 44px; margin: -8px; border-radius: 12px; color: var(--grey); }
+.close:hover { background: var(--surface); }
+/* A name in the other language stands where the page begins, not where the name begins. */
+.names > * { display: block; overflow-wrap: anywhere; text-align: left; }
+[dir="rtl"] .names > * { text-align: right; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+.buttons > * { flex: 1 1 160px; }
+.switch { flex: none; }
+.pager { margin-block-start: 0; padding: 16px; border-block-start: 1px solid #f1f3f7; }
+
+/* One thing in a list, with room for words: a review, a piece of content. */
+.entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px; }
+.entry + .entry { border-block-start: 1px solid #f1f3f7; }
+.entryHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.entryHead > div { min-inline-size: 0; }
+.entryHead b { font-size: 16px; font-weight: 500; line-height: 24px; }
+.entryLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--grey); font-size: 12px; line-height: 18px; }
+.entryLine > * { overflow-wrap: anywhere; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.past { margin-block-start: 8px; }
+
+/* The start page. */
+.places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-block-start: 16px; }
+.places > li { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 16px; border: 1px solid #f1f3f7; border-radius: 16px; background: #fff; }
+.places > li > div { display: flex; align-items: flex-start; gap: 12px; }
+.places > li > div > div { min-inline-size: 0; }
+.places h2 { font-size: 16px; font-weight: 500; line-height: 24px; }
+.places h2 a { color: var(--purple); }
+.places a:hover { text-decoration: underline; }
+.places p { color: var(--grey); }
+.places ul { border-block-start: 1px solid #f1f3f7; }
+.places ul a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 44px; padding-block: 4px; }
+.places ul b { font-size: 20px; font-weight: 600; line-height: 28px; }
+.places ul b[data-open] { color: var(--purple); }
+.places ul i { flex: none; inline-size: 32px; }
+.places ul em { color: #b54708; font-size: 12px; font-style: normal; line-height: 18px; }
+
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.form > :not([data-half]) { grid-column: 1 / -1; }
+.field { display: grid; align-content: start; gap: 6px; min-inline-size: 0; }
+.field label { font-weight: 500; }
+.field :is(input:not([type="file"]), select, textarea) { inline-size: 100%; min-inline-size: 0; block-size: 48px; padding: 0 12px; border: 1px solid #8d93a2; border-radius: 12px; color: #1f242e; background: #fff; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+.field textarea { display: block; block-size: auto; min-block-size: 116px; padding: 12px; resize: vertical; }
+.field [aria-invalid] { border-color: #c93527; }
+.choice { position: relative; display: flex; align-items: center; }
+.field .choice select { padding-inline-end: 40px; appearance: none; text-overflow: ellipsis; }
+.choice svg { position: absolute; inset-inline-end: 12px; pointer-events: none; }
+
+.pair { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pair > div { min-inline-size: 0; }
+.pair b { display: block; font-weight: 500; }
+
+@media (max-width: 1099px) {
+  .chips a { min-block-size: 44px; border-radius: 22px; }
+  .switch { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; }
+}
+@media (max-width: 1299px) { .places { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .places { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .form { grid-template-columns: minmax(0, 1fr); } }
+@media (forced-colors: active) { .chips a[aria-current] { border-color: Highlight; } }
+.gapAbove { margin-block-start: 16px; }
