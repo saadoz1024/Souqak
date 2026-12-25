@@ -33,7 +33,9 @@ export default async function check({ origin, people, as, addPerson }) {
     context.setDefaultTimeout(8000);
     const page = await context.newPage(), errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    page.on("console", entry => entry.type() === "error" && errors.push(entry.text()));
+    // Until its scan is done, a picture answers 409, and the browser writes that into the console. Every other line counts.
+    const waits = entry => /\b409\b/.test(entry.text()) && /\/api\/files\/f-[0-9a-f-]+\?as=/.test(entry.location().url);
+    page.on("console", entry => entry.type() === "error" && !waits(entry) && errors.push(entry.text()));
     await before?.(page);
     await page.goto(origin + to, { waitUntil: "networkidle" });
     await settle(page);
@@ -336,7 +338,7 @@ export default async function check({ origin, people, as, addPerson }) {
     await page.getByText("Each side needs at least 600 pixels").waitFor();
     await until("two pictures arrived", () => page.getByRole("button", { name: /^Remove image \d/ }).count(), 2);
     await healthy(page, 1440, errors);
-    await press(page, "Make image 2 the main one");
+    await press(page, "Make main: image 2");
     await press(page, "Remove small.png");
     await press(page, "Save changes");
     await page.getByText("The changes are saved").waitFor();
@@ -391,7 +393,7 @@ export default async function check({ origin, people, as, addPerson }) {
     await mine("bad.png").waitFor({ state: "detached" });
     await add("gone.png");
     const [gone] = await filesOf(page, who);
-    assert.equal(await page.evaluate(async ([path, account]) => (await fetch(path, { method: "DELETE", headers: { "X-Souqak-Account": account } })).ok, [`/api/files/${gone.id}?revision=${gone.revision}`, people[who].accountId]), true);
+    assert.equal(await page.evaluate(async ([path, account]) => (await fetch(path, { method: "DELETE", headers: { "X-Souqak-Account": account } })).ok, [`/api/files/${gone.id}?revision=${gone.revision}&as=${store}`, people[who].accountId]), true);
     await press(page, "Save as draft");
     await page.getByText("The images could not be saved just now.").waitFor();
     assert.equal(await mine("gone.png").count(), 0);

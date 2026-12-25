@@ -557,7 +557,7 @@ function NewOption({ lang, owner, store, close, leave }: { lang: Locale; owner: 
     setSaid(answer.code === "unconfirmed" ? t("انقطع الاتصال، وقد تكون السمة حُفظت. حاول مرة أخرى، ولن تُحفظ مرتين.", "The connection broke, so the option may have been saved. Try again. It is never saved twice.")
       : answer.code === "denied" || answer.code === "signed_out" ? refusalWords(answer.code, lang) : t("تعذّر حفظ السمة الآن. حاول مرة أخرى.", "The option could not be saved just now. Try again."));
   }
-  const say = (field: string, code: string) => code === "other_language" ? errorWords(field, code, lang) : field === "name" ? code === "required" ? t("اكتب اسم السمة.", "Write the name of the option.") : t("لا يمكن حفظ هذا الاسم. اكتب اسمًا آخر.", "This name cannot be saved. Write another one.")
+  const say = (field: string, code: string) => field === "name" ? code === "required" ? t("اكتب اسم السمة.", "Write the name of the option.") : t("لا يمكن حفظ هذا الاسم. اكتب اسمًا آخر.", "This name cannot be saved. Write another one.")
     : code === "required" ? t("أضف قيمة واحدة على الأقل.", "Add at least one value.") : t("لا يمكن حفظ إحدى القيم. احذفها أو اكتبها بشكل آخر.", "One of the values cannot be saved. Remove it or write it in another way.");
   const wrongValue = Object.keys(errors).find(field => field.startsWith("values"));
   return (

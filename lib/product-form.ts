@@ -288,7 +288,7 @@ export function nextStep(form: Form, stored: Stored | null, { store, key, page, 
     return { name: "minimum", address: `/api/supplier/quotes/${store}/minimums/${product.id}`, method, body: { quantity: least, revision: had.revision } };
   if (pictures && form.pictures) {
     const extra = pictures.find(({ id }) => !form.pictures!.some(picture => picture.id === id));
-    if (extra) return { name: "remove", address: `/api/files/${extra.id}?revision=${extra.revision}`, method: "DELETE" };
+    if (extra) return { name: "remove", address: `/api/files/${extra.id}?revision=${extra.revision}&as=${store}`, method: "DELETE" };
     if (differ(form.pictures.map(picture => picture.id), pictures.map(picture => picture.id)))
       return { name: "pictures", address: `/api/files/of/${store}/product-picture/${product.id}`, method: "PUT",
         body: { files: form.pictures.map(({ id, revision }) => ({ id, revision: pictures.find(picture => picture.id === id)?.revision ?? revision })) } };
@@ -491,8 +491,9 @@ export async function save(at: At, first: Form, had: Stored | null, lost: Step |
       behind ||= ["options", "details", "remove", "pictures"].includes(step.name);
       adopt(applied(step, form, now, answer.value));
     } else if (answer.code === "unconfirmed") return stop("unconfirmed", {}, step);
-    else if (step.name === "pictures" && (answer.code === "invalid" || answer.code === "missing") && await lookAtPictures())
-      return answer.code === "missing" ? stop("pictures") : stop("invalid", fieldsOf(step, answer.fields));
+    // "refused" comes without a field: the virus scan stopped one of them.
+    else if (step.name === "pictures" && ["invalid", "missing", "refused"].includes(answer.code) && await lookAtPictures())
+      return answer.code === "missing" ? stop("pictures") : stop("invalid", answer.code === "refused" ? { pictures: "refused" } : fieldsOf(step, answer.fields));
     else if (answer.code === "invalid") return stop("invalid", fieldsOf(step, answer.fields));
     else if (now && moved.has(answer.code)) { const refused = await look(null); if (refused) return refused; }
     else return stop(known(answer.code, step));
@@ -505,17 +506,14 @@ const boxes: Record<string, string> = { priceMinor: "price", originalPriceMinor:
   heightMm: "height", weightGrams: "weight", quantity: "minimum", files: "pictures" };
 
 /** The server's names for what is wrong become the boxes of this form. */
-export function fieldsOf({ name, body }: Step, errors: Errors): Errors {
-  const sent = (body?.product ?? {}) as Record<string, unknown>, found: Errors = {};
+export function fieldsOf({ name }: Step, errors: Errors): Errors {
+  const found: Errors = {};
   for (const [field, code] of Object.entries(errors)) {
     const [list, n, part = ""] = field.split("."), last = part || (n === undefined ? list! : "");
     const word = /^(name|description|label|text)(Ar|En)$/.exec(last);
-    // One language was written, and the server still asks for the other one.
-    const twin = word && word[1] + (word[2] === "Ar" ? "En" : "Ar");
-    const wanted = code === "required" && twin && (list === "specifications" || sent[twin]) ? "other_language" : code;
     const place = list === "specifications" ? "specs." + n : list === "combinations" ? n === undefined ? "options" : `rows.${n}` + (boxes[part] || part === "sku" ? "." + (boxes[part] ?? part) : "")
       : list === "stock" ? "count" : list === "options" ? field : name === "pictures" ? "pictures" : word ? word[1]! : boxes[list!] ?? list!;
-    found[place] ??= wanted;
+    found[place] ??= code;
   }
   return found;
 }
@@ -592,7 +590,7 @@ export const createOption = (account: string, store: string, key: string, term: 
 export function termErrors(errors: Errors): Errors {
   return Object.fromEntries(Object.entries(errors).map(([field, code]) => {
     const [list, n] = field.split(".");
-    return [list === "values" && n !== undefined ? `values.${n}` : list === "values" ? "values" : "name", code === "required" && /(Ar|En)$/.test(field) ? "other_language" : code];
+    return [list === "values" && n !== undefined ? `values.${n}` : list === "values" ? "values" : "name", code];
   }));
 }
 
@@ -602,7 +600,8 @@ const drafts = (store: string) => `/api/files/of/${store}/product-picture`;
 /** The product's pictures, or the person's own ones that no product has yet. */
 export const readPictures = (account: string, store: string, product: string | null, send: Send = fetch): Promise<Answer<PictureBox>> =>
   call<PictureBox>(send, account, drafts(store) + (product ? "/" + product : ""), "GET");
-export const deleteDraft = (account: string, { id, revision }: Picture, send: Send = fetch) => call<null>(send, account, `/api/files/${id}?revision=${revision}`, "DELETE");
+/** `as`: the server finds a store's picture only for somebody who acts for the store. */
+export const deleteDraft = (account: string, store: string, { id, revision }: Picture, send: Send = fetch) => call<null>(send, account, `/api/files/${id}?revision=${revision}&as=${store}`, "DELETE");
 
 /** What is wrong with a file before it is sent. */
 export function pictureError(file: Pick<File, "type" | "size">, { mediaTypes, maxBytes }: PictureLimits): "wrong_type" | "too_large" | null {
@@ -672,7 +671,6 @@ export function savedWords(status: Product["status"], was: boolean, supplier: bo
 /** What stands under a box. `now` is the number in stock after a sale. Traders buy from a `supplier`. */
 export function errorWords(field: string, code: string, page: Locale, now?: number | null, supplier = false): string {
   const t = (ar: string, en: string) => page === "ar" ? ar : en, name = field.split(".").at(-1)!;
-  if (code === "other_language") return t("لا يقبل النظام اسمًا أو نصًا بلغة واحدة بعد. كتابتك صحيحة، ولم تُحفظ.", "Souqak does not accept words in one language yet. Yours are right, but they are not saved.");
   if (code === "too_long") return name === "sku" ? t("أقصى طول للرمز 64 حرفًا.", "A code has at most 64 characters.")
     : name === "description" ? t("أقصى طول للوصف 5000 حرف.", "A description has at most 5,000 characters.") : t("هذا النص أطول من المسموح.", "This text is too long.");
   if (name === "count") return code === "changed" ? t(`أصبحت الكمية ${now ?? 0} بعد عملية بيع. اكتب الكمية الصحيحة.`, `The quantity is ${now ?? 0} now, after a sale. Write the right one.`)

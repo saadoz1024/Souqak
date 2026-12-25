@@ -9,7 +9,7 @@ import { validateDetails, validateOptions, validateStock } from "../lib/server/p
 import { validateProduct, type Product } from "../lib/server/products.ts";
 import { setMinimum } from "../lib/server/quotes.ts";
 import { validateTerm, type Term } from "../lib/server/taxonomy.ts";
-import { checkForm, countInAll, errorWords, fieldsOf, formOf, hiddenWords, keyOf, languageOf, nextStep, oneLine, pairOf, pathName, pictureError, refusalWords, save,
+import { checkForm, countInAll, deleteDraft, errorWords, fieldsOf, formOf, hiddenWords, keyOf, languageOf, nextStep, oneLine, pairOf, pathName, pictureError, refusalWords, save,
   shownPrice, stepOf, termBody, termErrors, wholeOf, withOptions, withoutRow, withPrice, withRow,
   type At, type Combination, type Details, type Form, type Minimum, type Picture, type Refusal, type Step, type Stored } from "../lib/product-form.ts";
 import { component } from "./fixtures/draw.ts";
@@ -70,7 +70,8 @@ function shop(first: { product?: Partial<Product>; details?: Partial<Details>; p
       now.product = product(checked.fields!);
       return ok(now.product);
     }
-    if (name === "remove") { now.pictures = now.pictures.filter(({ id, revision }) => !address.endsWith(`/${id}?revision=${revision}`)); return ok(null); }
+    // Without the store in the address the real server knows no such file.
+    if (name === "remove") { now.pictures = now.pictures.filter(({ id, revision }) => !address.endsWith(`/${id}?revision=${revision}&as=shop`)); return ok(null); }
     if (name === "pictures") {
       if (now.pictures.some(old => body.files.find((file: Picture) => file.id === old.id)?.revision !== old.revision)) return no("stale");
       now.pictures = body.files.map((file: Picture) => ({ ...picture(0), ...file, revision: up(file.revision) }));
@@ -361,16 +362,16 @@ test("the form knows the server's rules before it asks", () => {
 });
 
 test("every refusal of the server finds its box, its step and its words", () => {
-  const step = (name: Step["name"], body?: Step["body"]): Step => ({ name, address: "", method: "POST", body });
-  assert.deepEqual(fieldsOf(step("edit", { product: { nameAr: "كوب" } }), { nameEn: "required", descriptionAr: "too_long", originalPriceMinor: "below_price" }), { name: "other_language", description: "too_long", original: "below_price" });
-  assert.deepEqual(fieldsOf(step("create", { product: {} }), { nameEn: "required" }), { name: "required" });
+  const step = (name: Step["name"]): Step => ({ name, address: "", method: "POST" });
+  // The server names the Arabic word when neither language was written.
+  assert.deepEqual(fieldsOf(step("edit"), { nameAr: "required", descriptionEn: "too_long", originalPriceMinor: "below_price" }), { name: "required", description: "too_long", original: "below_price" });
   assert.deepEqual(fieldsOf(step("options"), { "options.1": "missing", "combinations.2.sku": "taken", "combinations.0.onHand": "below_held", "combinations.1.valueIds": "missing", combinations: "too_many" }),
     { "options.1": "missing", "rows.2.sku": "taken", "rows.0.count": "below_held", "rows.1": "missing", options: "too_many" });
-  assert.deepEqual(fieldsOf(step("details"), { weightGrams: "invalid", sku: "taken", "specifications.3.labelEn": "required", categoryId: "missing" }), { weight: "invalid", sku: "taken", "specs.3": "other_language", categoryId: "missing" });
+  assert.deepEqual(fieldsOf(step("details"), { weightGrams: "invalid", sku: "taken", "specifications.3.labelAr": "required", categoryId: "missing" }), { weight: "invalid", sku: "taken", "specs.3": "required", categoryId: "missing" });
   assert.deepEqual([fieldsOf(step("stock"), { "stock.0.onHand": "below_held" }), fieldsOf(step("pictures"), { files: "invalid" })], [{ count: "below_held" }, { pictures: "invalid" }]);
   assert.deepEqual(["name", "specs.3", "categoryId", "pictures", "price", "rows.2.sku", "options.1", "weight"].map(stepOf), [1, 1, 1, 2, 3, 3, 3, 4]);
   const refusals: Refusal[] = ["invalid", "denied", "missing", "stale", "archived", "used", "stock_changed", "pictures", "unconfirmed", "signed_out", "other_account", "failed"];
-  const fields = ["name", "description", "price", "original", "count", "sku", "categoryId", "specs.0", "options.0", "rows.1", "rows.1.count", "weight"].flatMap(field => ["required", "invalid", "too_long", "too_many", "missing", "taken", "changed", "below_price", "below_held", "other_language"].map(code => [field, code] as const));
+  const fields = ["name", "description", "price", "original", "count", "sku", "categoryId", "specs.0", "options.0", "rows.1", "rows.1.count", "weight"].flatMap(field => ["required", "invalid", "too_long", "too_many", "missing", "taken", "changed", "below_price", "below_held"].map(code => [field, code] as const));
   for (const words of [(page: "ar" | "en") => refusals.map(one => refusalWords(one, page)), (page: "ar" | "en") => fields.map(([field, code]) => errorWords(field, code, page))]) {
     for (const text of words("ar")) assert.match(text, /^[^A-Za-z]*[\u0600-\u06ff][^A-Za-z]*$/);
     for (const text of words("en")) assert.match(text, /^[^\u0600-\u06ff]*[A-Za-z][^\u0600-\u06ff]*$/);
@@ -383,6 +384,9 @@ test("a new option is written in one language too, and the server takes it (one 
   const long = validateTerm(termBody("ن".repeat(201), ["ك".repeat(201)], "ar"));
   assert.ok("errors" in long);
   assert.deepEqual(termErrors(long.errors), { name: "too_long", "values.0": "too_long" });
+  const none = validateTerm({ ...termBody("", [], "ar"), values: [{}] });
+  assert.ok("errors" in none);
+  assert.deepEqual(termErrors(none.errors), { name: "required", "values.0": "required" });
   assert.ok("fields" in validateTerm({ ...termBody("نوع النسيج", [], "ar"), nameEn: "Fabric", values: [{ nameAr: "كتان", nameEn: "Linen" }] }));
   assert.equal(pathName({ nameAr: "ساعات", nameEn: "Watches", path: [{ id: "t", nameAr: "إلكترونيات", nameEn: "" }] }, "en"), "إلكترونيات / Watches");
 });
@@ -542,6 +546,12 @@ test("the preview says only what the form says", () => {
   assert.equal(preview(draw("en", withLines())), "Product preview 120 SAR Before the discount: 150 SAR Cup A cup Category Cups Brand Clay House SKU - Available quantity 7 pieces Product weight 0.25 kg");
 });
 
+test("a picture that no product has is deleted in the name of the store", async () => {
+  const asked: string[] = [];
+  const answer = await deleteDraft("u-1", "shop", picture(3), async address => { asked.push(String(address)); return Response.json({ result: null }); });
+  assert.deepEqual([answer.ok, asked], [true, [`/api/files/${picture(3).id}?revision=1&as=shop`]]);
+});
+
 test("pictures: the first is the main one, and a closed box offers no upload", () => {
   const part = (now: object, stored: Stored | null = withLines()) => /<section[^>]*aria-labelledby="step-title-2".*?<\/section>/s.exec(draw("en", stored, { step: 2, ...now }))![0];
   const open = part({ box: { open: true, limits, files: [] } });
@@ -680,7 +690,8 @@ test("when both change a different whole option, the page says that the colleagu
 test("a picture that failed the scan says so after the save, and one that is gone leaves the form", async () => {
   const server = shop({ pictures: [picture(1)] }), had = server.stored(), form = { ...formOf(had, "ar"), pictures: [picture(1), { ...picture(3), scan: "waiting" as const }] };
   server.now.drafts = [{ ...picture(3), scan: "refused" }];
-  server.now.refuse = { name: "pictures", status: 400, body: { error: "invalid", fields: { file: "refused" } } };
+  // As the server says it (lib/server/files.ts): a code of its own, and no field.
+  server.now.refuse = { name: "pictures", status: 409, body: { error: "refused" } };
   const stopped = refused(await saved(server, form, had));
   assert.deepEqual([stopped.refusal, stopped.fields, stopped.form.pictures!.map(one => one.scan)], ["invalid", { pictures: "refused" }, ["clean", "refused"]]);
   server.now.drafts = [];

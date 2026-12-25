@@ -96,7 +96,7 @@ export function ProductPictures({ lang, owner, store, box, files, kept, locked, 
     if (gone.current.has(key)) return;
     const answer = await uploadPicture(owner, store, file, key, percent => mark(key, { percent }));
     // Taken out of the list while it was on its way.
-    if (gone.current.has(key)) { if (answer.ok) await deleteDraft(owner, answer.value); return; }
+    if (gone.current.has(key)) { if (answer.ok) await deleteDraft(owner, store, answer.value); return; }
     if (!answer.ok) return answer.code === "other_account" ? leave() : mark(key, { failed: answer.fields.file ?? answer.code });
     setUploads(now => now.filter(one => one.key !== key));
     change(now => now.some(({ id }) => id === answer.value.id) ? now : [...now, answer.value]);
@@ -112,7 +112,7 @@ export function ProductPictures({ lang, owner, store, box, files, kept, locked, 
     // The product's own picture stays until the product is saved. The other one belongs to nothing yet.
     if (!kept.some(({ id }) => id === picture.id)) {
       setGoing(picture.id);
-      const answer = await deleteDraft(owner, picture);
+      const answer = await deleteDraft(owner, store, picture);
       setGoing(null);
       if (!answer.ok && answer.code === "other_account") return leave();
       if (!answer.ok && answer.code !== "missing") return setSaid({ bad: true, text: answer.code === "signed_out" ? uploadWords("signed_out", limits!, lang) : t("تعذّر حذف الصورة الآن. حاول مرة أخرى.", "The image could not be removed just now. Try again.") });
@@ -149,7 +149,7 @@ export function ProductPictures({ lang, owner, store, box, files, kept, locked, 
             <button type="button" className={css.x} aria-label={t(`حذف الصورة ${n + 1}: `, `Remove image ${n + 1}: `) + picture.name} aria-disabled={going === picture.id || undefined} onClick={() => void remove(picture)}><X size={14} strokeWidth={2} aria-hidden="true" /></button>
             <span>{n === 0 ? t("الصورة الرئيسية", "Main image") : n + 1}</span>
             {picture.scan !== "clean" && <span className={css.scan} data-bad={picture.scan === "refused" ? "" : undefined}>{picture.scan === "refused" ? t("لم تجتز الفحص. احذفها.", "Did not pass the check. Remove it.") : t("قيد الفحص", "Being checked")}</span>}
-            {n > 0 && <button type="button" className={css.link} aria-label={t(`اجعل الصورة ${n + 1} هي الرئيسية`, `Make image ${n + 1} the main one`)} onClick={() => first(picture)}>{t("اجعلها الرئيسية", "Make main")}</button>}
+            {n > 0 && <button type="button" className={css.link} aria-label={t(`اجعلها الرئيسية: الصورة ${n + 1}`, `Make main: image ${n + 1}`)} onClick={() => first(picture)}>{t("اجعلها الرئيسية", "Make main")}</button>}
           </li>)}
           {!shut && <li><button type="button" className={css.more} onClick={() => input.current?.click()}><ImagePlus size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("إضافة صورة", "Add image")}</span></button></li>}
         </ul>}
