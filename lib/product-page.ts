@@ -216,23 +216,39 @@ export function specificationGroups(lines: Specification[], lang: Locale): { nam
 
 export type Compared = { product: ShopProduct; details: Details };
 
+type Name = { ar: string | null; en: string | null };
+const nameKey = ({ ar, en }: Name) => `${ar ?? ""}|${en ?? ""}`.toLowerCase();
+
+/** One store writes "Material" in one language and another in both. That is the same name, unless the word fits two of them:
+ * "الحجم" may be "Size" or "Volume", and nobody guesses which. */
+function fullNames(names: Name[]): (name: Name) => Name {
+  const full = names.filter(({ ar, en }) => ar && en);
+  return name => {
+    if (name.ar && name.en) return name;
+    const word = (name.ar || name.en || "").toLowerCase(), same = full.filter(({ ar, en }) => (name.ar ? ar : en)!.toLowerCase() === word);
+    return same.length && same.every(one => nameKey(one) === nameKey(same[0]!)) ? same[0]! : name;
+  };
+}
+
 /** One row for each specification that any of the products names, with what each of them says. Null: its store did not
  * say, which is not "no". Two stores that use the same words mean the same thing. */
 export function compareRows(products: Pick<Compared, "details">[], lang: Locale): { label: string; cells: (string | null)[] }[] {
-  const name = ({ labelAr, labelEn }: Specification) => `${labelAr}|${labelEn}`.toLowerCase();
-  const groupOf = ({ groupAr, groupEn }: Specification) => groupEn || groupAr;
+  const labelOf = (line: Specification): Name => ({ ar: line.labelAr, en: line.labelEn }), groupOf = (line: Specification): Name => ({ ar: line.groupAr, en: line.groupEn });
+  const all = products.flatMap(({ details }) => details.specifications), fullLabel = fullNames(all.map(labelOf)), fullGroup = fullNames(all.map(groupOf));
+  const columns = products.map(({ details }) => details.specifications.map(line => {
+    const label = fullLabel(labelOf(line)), group = fullGroup(groupOf(line));
+    return { name: nameKey(label), label: inWords(label, lang), under: group.en || group.ar, group: inWords(group, lang), text: said(line, lang) };
+  }));
   // "Size" under Screen and "Size" under Battery are two rows, when one product names both.
-  const twice = new Set(products.flatMap(({ details: { specifications } }) => specifications.filter((line, at) =>
-    specifications.some((other, n) => n !== at && name(other) === name(line) && groupOf(other) !== groupOf(line))).map(name)));
+  const twice = new Set(columns.flatMap(lines => lines.filter(({ name, under }) => lines.some(other => other.name === name && other.under !== under)).map(({ name }) => name)));
   const rows = new Map<string, { label: string; cells: (string | null)[] }>();
-  products.forEach(({ details }, column) => {
-    for (const line of details.specifications) {
-      const label = inWords({ ar: line.labelAr, en: line.labelEn }, lang), group = inWords({ ar: line.groupAr, en: line.groupEn }, lang);
-      const apart = twice.has(name(line)), key = apart ? `${groupOf(line)}|${name(line)}` : name(line);
+  columns.forEach((lines, column) => {
+    for (const { name, label, under, group, text } of lines) {
+      const apart = twice.has(name), key = apart ? `${under}|${name}` : name;
       const row = rows.get(key) ?? { label: apart && group ? `${group}: ${label}` : label, cells: products.map(() => null) };
       rows.set(key, row);
       const cell = row.cells[column];
-      row.cells[column] = cell ? joined([cell, said(line, lang)], lang) : said(line, lang);
+      row.cells[column] = cell ? joined([cell, text], lang) : text;
     }
   });
   return [...rows.values()];

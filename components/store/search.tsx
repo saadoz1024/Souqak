@@ -6,6 +6,7 @@ import { useEffect, useId, useOptimistic, useState, useTransition } from "react"
 import type { Locale, Product } from "../../lib/catalog";
 import { price } from "../../lib/price";
 import { countProducts } from "../../lib/count";
+import { inWords } from "../../lib/product-page";
 import { pageNumbers, priceChoices, type SearchResults } from "../../lib/search-results";
 import type { Basket } from "../../lib/server/shopper-basket";
 import { refusedWords } from "../../lib/shop-basket";
@@ -358,7 +359,7 @@ function Card({ product, picture, lang, t, saved, full, save, add }: {
         {product.rating > 0 && (
           <p className={css.stats}><span className={css.rate}><Star className={css.star} /><span className="spoken">{t("التقييم", "Rating")}</span> <b>{product.rating.toFixed(1)}</b></span></p>
         )}
-        <h3 id={id}><a href={href}>{product.name[lang]}</a></h3>
+        <h3 id={id}><a href={href}>{inWords(product.name, lang)}</a></h3>
         <div className={css.buy}>
           <p>
             <strong className={css.now}><bdi dir="ltr">{price(product.priceHalalas)}</bdi></strong>{" "}

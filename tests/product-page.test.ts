@@ -1,10 +1,13 @@
 // The product page without a browser: what can be chosen, what it costs, what is sent and its words.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   basketWords, choiceWords, compareRows, firstPick, heartWords, inWords, most, named, noDetails, offerOf, openValues, percentOff, pick, readCompared, setHeart, sharePlaces,
   specificationGroups, starFills, storeOf, textBlocks, valuePrices, whyNot, type Details, type HeartProblem,
 } from "../lib/product-page.ts";
+import { component } from "./fixtures/draw.ts";
 
 const arabic = /[\u0600-\u06ff]/;
 const value = (id: string) => ({ id, nameAr: "قيمة " + id, nameEn: id, colour: null });
@@ -157,6 +160,39 @@ test("what a store wrote in one language is shown in both", () => {
   assert.deepEqual(compareRows([{ details: { ...noDetails, specifications } }], "en"), [
     { label: "الشاشة: الحجم", cells: ["6 بوصات"] }, { label: "البطارية: الحجم", cells: ["5000"] }]);
   assert.equal(specificationGroups([line("", "6 بوصات")], "ar")[0]!.name, null, "a group without a name is no group");
+});
+
+test("the page of a product written in one language has no empty place for readers of the other", async () => {
+  const { ProductPage } = await component("store/product-page");
+  for (const [written, lang] of [["en", "ar"], ["ar", "en"]] as const) {
+    const ar = (words: string) => written === "ar" ? words : "", en = (words: string) => written === "en" ? words : "";
+    const details: Details = {
+      soldOut: false, options: [{ slug: "colour", nameAr: ar("one-option"), nameEn: en("one-option"), values: [{ id: "red", nameAr: ar("one-value"), nameEn: en("one-value"), colour: null }] }],
+      combinations: [sold("red", ["red"], 100)],
+      specifications: [{ groupAr: ar("one-group"), groupEn: en("one-group"), labelAr: ar("one-label"), labelEn: en("one-label"), textAr: ar("one-text"), textEn: en("one-text"), yes: null }],
+      warnings: [{ titleAr: ar("one-title"), titleEn: en("one-title"), textAr: ar("one-warning"), textEn: en("one-warning") }],
+    };
+    const product = { slug: "cup", name: { ar: ar("one-name"), en: en("one-name") }, description: { ar: ar("one-description"), en: en("one-description") },
+      category: "home", brand: "Brand", priceHalalas: 100, originalHalalas: 100, image: "", rating: 0, store: "shop" };
+    const html = renderToStaticMarkup(createElement(ProductPage, { lang, product, details, wanted: null, products: [product], pictures: {}, categories: [], visitor: "out", owner: null, first: null })) as string;
+    for (const place of [/<h1[^>]*>one-name</, /<legend>one-option</, /<span>one-value</, /<p>one-description</, /<h2>one-group</, /<table aria-label="one-group"/, /<th scope="row">one-label</,
+      /<bdi>one-text</, /<summary><h2>one-title</, /<p>one-warning</]) assert.match(html, place, `written in ${written}, read in ${lang}`);
+  }
+});
+
+test("a specification that one store named in one language and another in both is one row", () => {
+  const line = (labelAr: string, labelEn: string, text: string, groupAr = "", groupEn = "") => ({ groupAr, groupEn, labelAr, labelEn, textAr: text, textEn: text, yes: null });
+  const rows = (lang: "ar" | "en", ...products: ReturnType<typeof line>[][]) => compareRows(products.map(specifications => ({ details: { ...noDetails, specifications } })), lang).map(({ label, cells }) => [label, ...cells]);
+  const both = [line("المادة", "Material", "cotton")], english = [line("", "material", "wool")], arabic = [line("المادة", "", "linen")];
+  for (const [lang, label] of [["ar", "المادة"], ["en", "Material"]] as const) {
+    assert.deepEqual(rows(lang, both, english, arabic), [[label, "cotton", "wool", "linen"]], lang);
+    assert.deepEqual(rows(lang, english, arabic, both), [[label, "wool", "linen", "cotton"]], "the reader's own word, whoever comes first");
+    assert.deepEqual(rows(lang, english, arabic), [["material", "wool", null], ["المادة", null, "linen"]], "nobody said that these two are one");
+  }
+  const size = [line("الحجم", "Size", "6 in")], volume = [line("الحجم", "Volume", "5 l")], either = [line("الحجم", "", "big")];
+  assert.deepEqual(rows("en", size, volume, either), [["Size", "6 in", null, null], ["Volume", null, "5 l", null], ["الحجم", null, null, "big"]], "a word that fits two names is not guessed");
+  const phone = [line("الحجم", "Size", "6 in", "الشاشة", "Screen"), line("", "Size", "5000", "البطارية", "Battery")], tablet = [line("الحجم", "", "9 in", "الشاشة", "")];
+  assert.deepEqual(rows("en", phone, tablet), [["Screen: Size", "6 in", "9 in"], ["Battery: Size", "5000", null]], "the same for the name of a group");
 });
 
 test("a shared link arrives whole, and only where a page can send one", () => {
