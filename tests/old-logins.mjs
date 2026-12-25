@@ -10,7 +10,7 @@ import { PGlite } from "@electric-sql/pglite";
 // The first file of the one connection. Older logins keep what the files before it give, except `closed`.
 const firstNew = "2026-12-24-01-app-connection.sql";
 
-// New, and still open to an older role. Each needs its reason.
+// New, and not the website's: still open to an older role, or for work in the background. Each needs its reason.
 const exceptions = {
   // Says yes or no about the asking person alone.
   "sq_member: EXECUTE function souqak.staff_allowed(text)": "the person's own staff right",
@@ -21,6 +21,15 @@ const exceptions = {
   "sq_publish: EXECUTE function souqak.catalog_allowed(text,text)": "the row rules of the products",
   "sq_publish: EXECUTE function souqak.hold_store_of(text)": "inside souqak.publish_product",
   "sq_publish: EXECUTE function souqak.listing_review_on()": "inside souqak.publish_product",
+  // The worker, through a login of its own. It reads no table.
+  "sq_worker: USAGE schema souqak": "for the functions below",
+  "sq_worker: EXECUTE function souqak.next_file_scans(integer)": "the next files to scan",
+  "sq_worker: EXECUTE function souqak.set_scan_result(uuid,text)": "what the scanner said",
+  "sq_worker: EXECUTE function souqak.next_file_cleaning(integer)": "files whose content is no longer needed",
+  "sq_worker: EXECUTE function souqak.file_cleaned(uuid)": "the content is gone",
+  "sq_worker: EXECUTE function souqak.expire_unpaid_orders(integer)": "frees the stock of unpaid orders",
+  // What decides about money, through a login of its own.
+  "sq_payments: USAGE schema souqak": "for the functions of the payments piece",
 };
 
 // Taken away on purpose. Each needs its reason.
