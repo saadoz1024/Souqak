@@ -2,13 +2,13 @@
 //   node tools/app-local.mjs 3167 tools/checks/manufacturing.mjs
 // With SOUQAK_TEST_UPLOADS=1 the simulated storage takes files too. The other settings stand in supplier-browser.mjs.
 import assert from "node:assert/strict";
+import { png } from "../../tests/file-samples.ts";
 import { addFactories } from "../../tests/fixtures/factory-people.mjs";
 import { listManufacturing, readManufacturing } from "../../lib/server/manufacturing.ts";
 import { openBrowser, widths } from "./supplier-browser.mjs";
 
 const form = "/supplier/manufacturing/new?store=ask-one";
-const picture = { name: "invented-chair.png", mimeType: "image/png",
-  buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
+const picture = { name: "invented-chair.png", mimeType: "image/png", buffer: png(1, 1) };
 
 export default async function check({ origin, as, uploads }) {
   const world = await addFactories({ as, database: await globalThis.souqakDatabase });
@@ -64,7 +64,7 @@ export default async function check({ origin, as, uploads }) {
     await button(main, "Choose: Invented factory two").click(); await rest(page);
     assert.equal(await chosen.count(), 2);
     await button(main, "Remove: Invented factory one").dblclick(); await rest(page);
-    assert.deepEqual([await chosen.count(), await chosen.innerText().then(text => text.includes("Invented factory two"))], [1, true], "and removes no other one");
+    assert.equal(await chosen.count(), 1, "and removes no other one"); assert.ok((await chosen.innerText()).includes("Invented factory two"));
     await fill(page, chairs);
     await button(page, "Next").dblclick(); await step(page, "Files and designs"); await rest(page);
     await page.getByText("Files and designs").first().waitFor();
