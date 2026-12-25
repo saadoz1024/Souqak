@@ -56,20 +56,28 @@ test("what the pages of Souqak's team read", async t => {
     assert.deepEqual((await looks()).at(-1), { actor: boss, about_id: sara, note: null });
     assert.deepEqual([good(await findPerson(chief, "old@example.sa"))].map(one => [one.personId, one.name, one.email]),
       [[old, null, "old@example.sa"]], "the address that was typed is the one of the account");
-    const lines = await count("service_private.history");
-    await db.query(`INSERT INTO auth_private.accounts (id, email_key, salt, hash, kdf_n, kdf_r, kdf_p, confirm_digest, confirm_expires)
-      VALUES ($1,$2,decode(repeat('00',16),'hex'),decode(repeat('00',64),'hex'),32768,8,1,$2,9e15)`, [randomUUID(), digest("new@example.sa")]);
-    for (const nobody of ["ara@example.sa", "new@example.sa"]) assert.equal(good(await findPerson(chief, nobody)), null, nobody);
-    assert.deepEqual(why(await findPerson(chief, "sara")), { email: "invalid" });
-    assert.deepEqual(why(await findPerson(chief, undefined)), { email: "required" });
-    assert.equal(why(await findPerson(judge, "sara@example.sa")), "denied");
-    assert.equal(why(await findPerson(await app.staff(amal, all), "sara@example.sa")), "denied", "the database asks again");
-    assert.equal(await count("service_private.history"), lines, "nothing is kept of a search that shows nobody");
     // The look is newer than the page that shows version 0.
     good(await changeStaff(chief, sara, "give", "staff.listing.review", "0"));
     const { version } = good(await findPerson(chief, "sara@example.sa"));
     good(await changeStaff(chief, sara, "end", undefined, version));
     assert.equal(why(await changeStaff(chief, sara, "give", "staff.listing.review", version)), "stale");
+  });
+
+  await t.test("every search by email leaves one line, found or not, and never the address", async () => {
+    // This account never confirmed its address, so nobody finds it.
+    await db.query(`INSERT INTO auth_private.accounts (id, email_key, salt, hash, kdf_n, kdf_r, kdf_p, confirm_digest, confirm_expires)
+      VALUES ($1,$2,decode(repeat('00',16),'hex'),decode(repeat('00',64),'hex'),32768,8,1,$2,9e15)`, [randomUUID(), digest("new@example.sa")]);
+    const lines = async () => (await db.query("SELECT to_jsonb(h) - 'id' - 'at' AS line FROM service_private.history h ORDER BY h.id")).rows.map(row => row.line);
+    const before = await lines(), line = { about: "staff", actor: boss, action: "look", revision: null };
+    assert.equal(good(await findPerson(chief, "sara@example.sa")).personId, sara);
+    for (const email of ["ara@example.sa", "new@example.sa", "ara@example.sa"]) assert.equal(good(await findPerson(chief, email)), null, email);
+    const nobody = { ...line, about_id: "*", note: "search" };
+    assert.deepEqual((await lines()).slice(before.length), [{ ...line, about_id: sara, note: null }, nobody, nobody, nobody]);
+    assert.deepEqual(why(await findPerson(chief, "sara")), { email: "invalid" });
+    assert.deepEqual(why(await findPerson(chief, undefined)), { email: "required" });
+    assert.equal(why(await findPerson(judge, "sara@example.sa")), "denied");
+    assert.equal(why(await findPerson(await app.staff(amal, all), "sara@example.sa")), "denied", "the database asks again");
+    assert.equal((await lines()).length, before.length + 4, "these four looked for nobody");
   });
 
   const rights = ["vendor.catalog.read", "vendor.catalog.write", "vendor.catalog.publish"];

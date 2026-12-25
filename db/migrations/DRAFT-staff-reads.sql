@@ -46,8 +46,9 @@ BEGIN
 END
 $$;
 
--- The one confirmed account with exactly this address, by the digest that the accounts keep. This reaches every customer,
--- so whoever is found has the line before the answer leaves. Nothing is kept of a search that finds nobody.
+-- The one confirmed account with exactly this address, by the digest that the accounts keep. This reaches every customer, so
+-- every search leaves one line before its answer leaves: at whoever was found, or at '*' with the word "search" when nobody
+-- was. Without that, trying addresses to learn who has an account would stay unseen. The address itself is never kept.
 CREATE FUNCTION service_private.find_person(address_digest text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -58,9 +59,7 @@ BEGIN
     END IF;
     SELECT i.user_id INTO found_id FROM auth_private.accounts a JOIN souqak.identities i ON i.user_id = a.id
     WHERE a.email_key = address_digest;
-    IF found_id IS NOT NULL THEN
-        PERFORM service_private.add_line('staff', found_id, 'look', NULL, NULL);
-    END IF;
+    PERFORM service_private.add_line('staff', coalesce(found_id, '*'), 'look', NULL, CASE WHEN found_id IS NULL THEN 'search' END);
     RETURN jsonb_build_object('outcome', 'ok', 'person', service_private.staff_person(found_id));
 END
 $$;

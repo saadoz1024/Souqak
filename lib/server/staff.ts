@@ -82,7 +82,7 @@ export async function listStaff(staff: Staff): Promise<Result<(KnownPerson & { h
 }
 
 /** The one confirmed account with exactly this email, staff or not, to give it a first right. `value` is null when there is
- * none. Whoever is found has a line in the history that says who looked. */
+ * none. Every search leaves a line in the history that says who looked, found or not, and never the address. */
 export async function findPerson(staff: Staff, email: unknown): Promise<Result<KnownPerson | null>> {
   if (!staffPermits(staff.granted, "staff.rights.manage")) return refuse("denied");
   const address = typeof email === "string" ? normalizeEmail(email) : "";
