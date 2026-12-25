@@ -29,7 +29,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   list: ProductList;
   /** By product. Null where there is no picture. */
   pictures: Record<string, string | null>;
-  rights: { write?: boolean; publish: boolean; delete: boolean };
+  rights: { write: boolean; publish: boolean; delete: boolean };
   /** The address of this list: the vendor's, or the supplier's. */
   base?: string;
 }) {
@@ -73,7 +73,8 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const pages = Math.max(1, Math.ceil(total / size));
   const picked = items.filter(({ id }) => ticked.has(id));
   const filtered = !!(address.search || address.category || address.status || address.stock);
-  const name = (product: ListedProduct) => lang === "ar" ? product.nameAr : product.nameEn;
+  // One language is enough for a name, and then it stands on both pages.
+  const name = ({ nameAr, nameEn }: ListedProduct) => lang === "ar" ? nameAr || nameEn : nameEn || nameAr;
   const word = ([ar, en]: readonly [string, string]) => t(ar, en);
 
   // Back and Forward change the words too. An answer to what was typed a moment ago does not.
@@ -278,8 +279,9 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const hint = wholesale ? t("ابحث بالاسم أو SKU ...", "Search by name or SKU ...") : t("ابحث باسم المنتج", "Search by product name");
   const priceWord = wholesale ? t("سعر الجملة", "Wholesale price") : t("السعر", "Price"), least = t("الحد الأدنى للطلب", "Minimum order");
   const allTicked = picked.length === items.length;
-  // In a closed store the server allows hiding and nothing else.
+  // In a closed store the server allows hiding and nothing else. So the form does not open there either: it could never be saved.
   const closed = open ? undefined : "closed-note";
+  const add = <><SquarePlus size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("إضافة منتج", "Add product")}</span></>;
   if (other) return <Notice lang={lang} kind="other" />;
 
   return (
@@ -290,11 +292,11 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
           <p><bdi className={css.storeName}>{storeName[lang]}</bdi> · {wholesale ? t("إدارة منتجاتك ومخزونك في مكان واحد", "Manage your products and stock in one place") : t("إدارة منتجات متجرك بسهولة", "Manage your store's products easily")}</p>
         </div>
         {rights.write && <div className={css.add}>
-          <a href={`${base}/new?` + new URLSearchParams({ store })}><SquarePlus size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("إضافة منتج", "Add product")}</span></a>
+          {open ? <a href={`${base}/new?` + new URLSearchParams({ store })}>{add}</a> : <button type="button" disabled aria-describedby={closed}>{add}</button>}
         </div>}
       </div>
 
-      {!open && <p className={css.closed} id="closed-note">{t("متجرك مغلق الآن، فلا يظهر أي منتج للعملاء. يمكنك إخفاء منتج، ولا يمكن نشره أو حذفه قبل فتح المتجر. لإعادة فتحه تواصل مع فريق سوقك.", "Your store is closed, so shoppers see no products. You can hide a product, but not publish or delete one until the store is open. To open it again, ask the Souqak team.")}</p>}
+      {!open && <p className={css.closed} id="closed-note">{t("متجرك مغلق الآن، فلا يظهر أي منتج للعملاء. يمكنك إخفاء منتج، ولا يمكن إضافة منتج أو تعديله أو نشره أو حذفه قبل فتح المتجر. لإعادة فتحه تواصل مع فريق سوقك.", "Your store is closed, so shoppers see no products. You can hide a product, but not add, change, publish or delete one until the store is open. To open it again, ask the Souqak team.")}</p>}
 
       <ul className={css.figures} data-n={figures.length}>
         {figures.map(({ key, name, tone, label, value }) => (
@@ -376,6 +378,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
                 const shown = saving[id] ?? (status === "published" || status === "waiting");
                 const state = shownStatus({ status: saved[id] ?? status, stock, low });
                 const picture = pictures[id];
+                const edit = { className: css.act, "aria-label": t("تعديل: ", "Edit: ") + name(product), children: <SquarePen size={18} strokeWidth={1.5} aria-hidden="true" /> };
                 return (
                   <tr role="row" key={id} aria-busy={busy}>
                     <td role="cell" className={css.cName}>
@@ -406,7 +409,8 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
                           disabled={!rights.publish || status === "archived" || (!open && !shown)} aria-describedby={closed}
                           onChange={event => void save(event.target.checked ? "publish" : "unpublish", [product])} /></label>
                         <span className={css.gap} />
-                        {rights.write && status !== "archived" && <a className={css.act} href={`${base}/${id}?` + new URLSearchParams({ store })} aria-label={t("تعديل: ", "Edit: ") + name(product)}><SquarePen size={18} strokeWidth={1.5} aria-hidden="true" /></a>}
+                        {/* The form does not open an archived product. */}
+                        {rights.write && status !== "archived" && (open ? <a {...edit} href={`${base}/${id}?` + new URLSearchParams({ store })} /> : <button {...edit} type="button" disabled aria-describedby={closed} />)}
                         {([[Eye, t("عرض التفاصيل: ", "View details: ")], [EllipsisVertical, t("المزيد: ", "More: ")]] as const).map(([Icon, label]) => (
                           <button key={label} type="button" className={css.act} disabled aria-describedby="row-note" aria-label={label + name(product)}><Icon size={18} strokeWidth={1.5} aria-hidden="true" /></button>
                         ))}

@@ -5,7 +5,6 @@ import { Dashboard, type HeaderData } from "../../../../components/store/dashboa
 import { Notice, Products, StoreChoice } from "../../../../components/store/products";
 import { publicSnapshot } from "../../../../lib/dashboard-server";
 import { visibleLabels } from "../../../../lib/labels";
-import { productPicture } from "../../../../lib/product-picture";
 import { listProducts } from "../../../../lib/server/products";
 import { app } from "../../../../lib/server/request";
 import { shopVisitor } from "../../../../lib/visitor";
@@ -75,7 +74,8 @@ export default async function ProductsPage({ searchParams }: {
     list = before.value;
   }
 
+  // `pictureId` is the first picture that the virus scan let through. The store's own people open it with ?as=, a draft's too.
   return frame("in", <Products lang={lang} owner={actor!.accountId} store={business.id} storeName={business.name} open={business.active} address={address} list={list}
-    pictures={Object.fromEntries(list.items.map(({ id, slug }) => [id, productPicture(slug)]))}
-    rights={{ publish: business.permissions.includes("vendor.catalog.publish"), delete: business.permissions.includes("vendor.catalog.archive") }} />);
+    pictures={Object.fromEntries(list.items.map(({ id, pictureId }) => [id, pictureId && `/api/files/${pictureId}?as=${business.id}`]))}
+    rights={{ write: business.permissions.includes("vendor.catalog.write"), publish: business.permissions.includes("vendor.catalog.publish"), delete: business.permissions.includes("vendor.catalog.archive") }} />);
 }
