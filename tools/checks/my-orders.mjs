@@ -105,6 +105,37 @@ export default async function check(app) {
     await context.close();
   });
 
+  /** Its digital code went out: the part is still new, and the server lets it go no more. Here for one order, whatever else the two functions ask. */
+  async function goesOut(id) {
+    for (const [name, place, rule] of [
+      ["order_returns_view(text)", "'canCancel', ", `target <> '${id}' AND `],
+      ["cancel_order(text,text,bigint)", "IF NOT souqak.shopper_allowed('shopper.order.cancel') THEN", `IF target = '${id}' THEN RETURN jsonb_build_object('outcome', 'too_late'); END IF; `],
+    ]) {
+      const { words } = await one("SELECT pg_get_functiondef($1::text::regprocedure) AS words", ["souqak." + name]), parts = words.split(place);
+      assert.equal(parts.length, 2, name);
+      await one(parts.join(rule.startsWith("IF") ? rule + place : place + rule));
+    }
+  }
+  const gone = (who, lang, width) => step(`gone ${lang} ${width}: a new part that cannot be cancelled any more says so and has no button for it`, async () => {
+    const context = await device(who, lang, width), { id } = await order(who, { chair: 1 }), { page, errors } = await open(context, "/account/orders/" + id), h = hands(page, lang);
+    const note = page.getByText(h.w("يمكن إلغاء الطلب قبل أن يؤكده المتجر.", "Orders can be cancelled before the store confirms."));
+    assert.deepEqual([await h.cancel.count(), await note.count()], [1, 1]);
+    // While the page is open.
+    await goesOut(id);
+    await press(h.cancel);
+    await healthy(page, errors);
+    await press(h.yesCancel);
+    await h.told.getByText(h.w("لم يعد إلغاء هذا الطلب ممكنًا.", "This order cannot be cancelled any more.")).waitFor();
+    await until("the button goes away", () => h.cancel.count(), 0);
+    assert.deepEqual([await partOf(id, "test-two"), await h.step(), await note.count()], ["new", h.w("بانتظار التأكيد", "Awaiting confirmation"), 0]);
+    await shot(page, `W047-gone-${lang}-${width}-built`);
+    // And for who opens it later.
+    const later = await open(context, "/account/orders/" + id), then = hands(later.page, lang);
+    assert.deepEqual([await then.step(), await then.cancel.count()], [then.w("بانتظار التأكيد", "Awaiting confirmation"), 0]);
+    await healthy(later.page, later.errors);
+    await context.close();
+  });
+
   const lost = (who, lang, width) => step(`lost ${lang} ${width}: a lost answer is looked up, and a refusal by the store is explained`, async () => {
     const { id } = await order(who, { chair: 1 }), context = await device(who, lang, width), { page } = await open(context, "/account/orders/" + id), h = hands(page, lang);
     // Saved, but nobody heard it: the order itself tells, also when the person comes back to the page and that newer read is quicker.
@@ -177,7 +208,7 @@ export default async function check(app) {
   await Promise.all([
     [() => look(ar), () => lost(...ar)],
     [() => look(en), () => unpaid("vendor"), () => cancel(...en)],
-    [() => look(arPhone), () => cancel(...arPhone)],
+    [() => look(arPhone), () => cancel(...arPhone), () => gone(...arPhone)],
     [() => look(enPhone), () => lost(...enPhone)],
   ].map(async cases => { for (const run of cases) await run(); }));
   await on.end();

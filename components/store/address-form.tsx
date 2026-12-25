@@ -21,7 +21,7 @@ export type AddressFormProps = {
   first?: boolean;
   /** The words on the button. Left out: "Confirm and save". */
   button?: string;
-  /** Whether the short National Address is needed. Left out: this server does not keep it, so it is neither drawn nor sent. */
+  /** Whether the short National Address is needed: shortAddressRequired in lib/server/addresses.ts knows. Left out: it is optional. */
   shortAddress?: ShortRule;
   /** `book` is the whole address book now, `id` the address that was saved. */
   saved: (book: Address[], id: string) => void;
@@ -31,12 +31,12 @@ export type AddressFormProps = {
   lost: () => void;
 };
 
-/** The form as it is typed. The short address stands beside it until every address book has one. */
+/** The form as it is typed. The short address stands beside it until draftOf knows it. */
 type Typed = Draft & { shortAddress: string };
 const typed = (address?: Address): Typed => ({ ...draftOf(address), shortAddress: (address as { shortAddress?: string | null } | undefined)?.shortAddress ?? "" });
 
 /** One address of the person's own address book. On a page as it is, or in the dialog below. */
-export function AddressForm({ lang, owner, here, editing, first = false, button, shortAddress: rule, saved, refreshed, lost }: AddressFormProps) {
+export function AddressForm({ lang, owner, here, editing, first = false, button, shortAddress: rule = "optional", saved, refreshed, lost }: AddressFormProps) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const form = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState<Typed>(() => editing ? typed(editing) : { ...typed(), isDefault: first });
@@ -60,14 +60,14 @@ export function AddressForm({ lang, owner, here, editing, first = false, button,
 
   async function save() {
     if (working.current) return;
-    const { shortAddress: short, ...others } = draft, why = rule ? whyNotShort(short, rule) : null;
+    const { shortAddress: short, ...others } = draft, why = whyNotShort(short, rule);
     setProblem(null);
     setWrong(why ? { shortAddress: why } : {});
     if (why) return;
     working.current = true;
     setBusy(true);
-    // A field that the server does not keep would be refused with the whole address.
-    const sent = (rule ? { ...others, shortAddress: readShortAddress(short) ?? "" } : others) as Draft;
+    // Named only where there is one or was one. A server that does not know the field would refuse the whole address.
+    const sent = (short.trim() || typed(target ?? undefined).shortAddress ? { ...others, shortAddress: readShortAddress(short) ?? "" } : others) as Draft;
     const answer = target ? await editAddress(owner, target, sent) : await addAddress(owner, key, sent);
     if ("addresses" in answer) {
       // Closed meanwhile: it is saved all the same.
@@ -129,7 +129,7 @@ export function AddressForm({ lang, owner, here, editing, first = false, button,
         {field("phone", t("رقم الهاتف", "Phone number"), props => (
           <span className={css.phone}><bdi className={css.prefix} dir="ltr">+966</bdi><input type="tel" autoComplete="tel-national" maxLength={40} placeholder={t("أدخل رقمك", "Enter your number")} {...props} /></span>
         ))}
-        {rule && field("shortAddress", rule === "required" ? t("العنوان الوطني المختصر", "Short National Address") : t("العنوان الوطني المختصر (اختياري)", "Short National Address (optional)"),
+        {field("shortAddress", rule === "required" ? t("العنوان الوطني المختصر", "Short National Address") : t("العنوان الوطني المختصر (اختياري)", "Short National Address (optional)"),
           line({ autoComplete: "off", autoCapitalize: "characters", spellCheck: false, maxLength: 40, placeholder: "ABCD1234" }), true)}
         {field("fullAddress", t("العنوان الكامل", "Full address"), props => <textarea autoComplete="street-address" maxLength={500} {...props} />, true)}
       </div>

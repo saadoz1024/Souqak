@@ -6,8 +6,9 @@ export type ShortRule = "optional" | "required";
 
 /** What was typed, written as the server keeps it: "abcd 1234" is ABCD1234. Null: it is not a short address. */
 export function readShortAddress(typed: string): string | null {
+  // Cleaned as the server does (saudiShortAddress in lib/server/own-records.ts): copied text can carry marks that nobody sees.
   // The last four bits of an Arabic digit are its value.
-  const plain = typed.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/[\s-]/g, "");
+  const plain = typed.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/[\p{Cf}\s()-]/gu, "");
   // Looked at before it is written in capitals: other alphabets have letters that turn into these.
   return /^[A-Za-z]{4}[0-9]{4}$/.test(plain) ? plain.toUpperCase() : null;
 }

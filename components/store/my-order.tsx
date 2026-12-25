@@ -13,9 +13,11 @@ import css from "./my-order.module.css";
 const words = (value: unknown) => typeof value === "string" ? value : "";
 
 /** W047 and W048: one order of the shopper, with one part for each store in it. */
-export function MyOrder({ lang, categories, visitor, owner, count, here, order: first, why, pictures, reasons }: OrderPage & {
+export function MyOrder({ lang, categories, visitor, owner, count, here, order: first, why, pictures, reasons, noCancel }: OrderPage & {
   /** Why a store could not take its part, by the store. Only for parts that a store refused. */
   reasons: Record<string, string>;
+  /** Stores whose part cannot be cancelled any more, whatever its state: a digital code of it went out. The server decides. */
+  noCancel: string[];
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const router = useRouter();
@@ -31,7 +33,8 @@ export function MyOrder({ lang, categories, visitor, owner, count, here, order: 
   // A store may be called "about", so its id never stands alone.
   const uid = useId();
   const one = order?.stores.length === 1;
-  const states = order?.stores.map(({ status }) => status).join() ?? "";
+  const cancels = ({ status, merchantId }: Part) => status === "new" && !noCancel.includes(merchantId);
+  const states = order?.stores.map(part => part.status + cancels(part)).join() ?? "";
   const seen = useRef(states);
 
   useLayoutEffect(() => {
@@ -65,6 +68,8 @@ export function MyOrder({ lang, categories, visitor, owner, count, here, order: 
     else {
       setTold(tell(now));
       if (!now) unsure.current = tell;
+      // What cannot be cancelled any more comes with the page too.
+      if ("problem" in answer && answer.problem === "too_late") router.refresh();
     }
     working.current = false;
     setBusy(false);
@@ -80,7 +85,7 @@ export function MyOrder({ lang, categories, visitor, owner, count, here, order: 
     </>
   );
   const shipped = order.stores.filter(({ status }) => status === "shipped");
-  const open = order.stores.filter(({ status }) => status === "new");
+  const open = order.stores.filter(cancels);
   const pieces = order.stores.reduce((all, { lines }) => all + lines.reduce((sum, { quantity }) => sum + quantity, 0), 0);
   // A name nobody translated comes as "": the other language stands in for it.
   const store = (part: Part) => <bdi>{t(part.nameAr || part.nameEn, part.nameEn || part.nameAr)}</bdi>;

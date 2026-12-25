@@ -4,6 +4,7 @@ import { MyOrder } from "../../../../../components/store/my-order";
 import { openOrder, pageLanguage } from "../../../../../lib/order-page";
 import { stateOf } from "../../../../../lib/payment";
 import { readTracking } from "../../../../../lib/server/fulfilment";
+import { readOrderReturns } from "../../../../../lib/server/returns";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,13 @@ export default async function MyOrderPage({ params }: { params: Promise<{ order:
   const { page, person } = await openOrder(id, "/account/orders/" + encodeURIComponent(id));
   const { order } = page;
   if (order && stateOf(order) !== "paid") redirect("/checkout/payment/" + order.id);
-  // The order itself does not say why a store refused its part. Without that answer the page still shows the order.
-  const track = person && order?.stores.some(({ status }) => status === "cancelled") ? await readTracking(person, order.id).catch(() => null) : null;
+  const some = (state: string) => order?.stores.some(({ status }) => status === state);
+  // The order itself does not say why a store refused its part, or that a new part cannot be cancelled any more. Without these answers the page still shows the order.
+  const [track, back] = person && order ? await Promise.all([
+    some("cancelled") ? readTracking(person, order.id).catch(() => null) : null,
+    some("new") ? readOrderReturns(person, order.id).catch(() => null) : null,
+  ]) : [];
   const parts = track?.ok ? (track.value as { stores: { merchantId: string; declineReason: string | null }[] }).stores : [];
-  return <MyOrder {...page} reasons={Object.fromEntries(parts.flatMap(({ merchantId, declineReason }) => declineReason ? [[merchantId, declineReason]] : []))} />;
+  const open = back?.ok ? (back.value as { stores: { merchantId: string; canCancel: boolean }[] }).stores : [];
+  return <MyOrder {...page} noCancel={open.filter(({ canCancel }) => !canCancel).map(({ merchantId }) => merchantId)} reasons={Object.fromEntries(parts.flatMap(({ merchantId, declineReason }) => declineReason ? [[merchantId, declineReason]] : []))} />;
 }

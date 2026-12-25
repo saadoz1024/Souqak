@@ -384,13 +384,54 @@ export default async function check(app) {
     await context.close();
   });
 
+  /** The server's part is lib/server/addresses.ts, and shortAddressRequired in lib/server/checkout-submission.ts. */
+  const code = { ar: "العنوان المختصر أربعة أحرف إنجليزية", en: "A short address has four letters" };
+  const form = page => { const box = page.locator("dialog[open]"); return { box, short: box.locator('[name="shortAddress"]'), label: () => box.locator('label[for$="shortAddress"]').innerText(), save: box.locator('[type="submit"]') }; };
+  const short = (who, lang, width) => step(`short ${lang} ${width}: a short National Address is checked, kept with its address and copied into the order`, async () => {
+    const book = async () => (await on.ask(who, bookApi)).addresses, street = "The short street", mine = async () => (await book()).find(({ fullAddress }) => fullAddress === street);
+    assert.ok("shortAddress" in (await book())[0], "this server does not keep a short address: DRAFT-short-address.sql and its lib/server/addresses.ts come first");
+    await fill(who, { chair: 1 });
+    const context = await device(who, lang, width), { page, errors } = await open(context, "/checkout?step=payment"), h = hands(page, lang), f = form(page), sent = [];
+    page.on("request", request => { if (request.method() === "POST" && new URL(request.url()).pathname.startsWith(bookApi)) sent.push(request.postDataJSON().address.shortAddress); });
+    await until("the sum", h.total, sar(chairs));
+    await press(h.add);
+    for (const [name, value] of Object.entries({ firstName: "Short", lastName: "Address", city: "Jeddah", postalCode: "23456", phone: "501234567", fullAddress: street, shortAddress: "ABC1234" })) await f.box.locator(`[name="${name}"]`).fill(value);
+    for (const [name, value] of [["region", "makkah"], ["buildingType", "villa"]]) await f.box.locator(`[name="${name}"]`).selectOption(value);
+    assert.equal(await f.label(), h.w("العنوان الوطني المختصر (اختياري)", "Short National Address (optional)"));
+    // Three letters: said at the field, and nothing is sent.
+    await press(f.save);
+    await f.box.getByText(code[lang]).waitFor();
+    assert.deepEqual([await f.short.getAttribute("aria-invalid"), await f.short.evaluate(field => field === document.activeElement), sent], ["true", true, []]);
+    await shot(page, `W040-short-${lang}-${width}-built`);
+    await healthy(page, errors);
+    // Pasted, with the marks of a text's direction around it: nobody sees them.
+    await f.short.fill("\u2067abcd ١٢٣٤\u2069");
+    await press(f.save);
+    await f.box.waitFor({ state: "detached" });
+    assert.deepEqual([sent, (await mine()).shortAddress], [["ABCD1234"], "ABCD1234"]);
+    // The new address is the billing one now. The order copies it, and the parcel goes to an address without one.
+    await press(h.pay);
+    const id = await atPayment(page), copied = await one("SELECT bill_to->>'fullAddress' AS bill, bill_to->>'shortAddress' AS short, ship_to->>'shortAddress' AS ship FROM souqak.shopper_orders WHERE id = $1", [id]);
+    assert.deepEqual({ ...copied }, { bill: street, short: "ABCD1234", ship: null });
+    await on.ask(who, `${ordersApi}/${id}/payment`, { result: "failed" });
+    // Opened again it is there, and it can be taken away.
+    await page.goto(origin + "/checkout", { waitUntil: "networkidle" });
+    await press(page.getByRole("button", { name: h.w("تعديل عنوان Short Address", "Edit the address of Short Address") }));
+    assert.equal(await f.short.inputValue(), "ABCD1234");
+    await f.short.fill("");
+    await press(f.save);
+    await f.box.waitFor({ state: "detached" });
+    assert.deepEqual([sent, (await mine()).shortAddress], [["ABCD1234", ""], null]);
+    await context.close();
+  });
+
   await as(null, "ALTER TABLE souqak.shopper_order_payments DROP CONSTRAINT shopper_order_payments_provider_check");
   // One unpaid order for each person, so the cases of one person follow each other.
   const [ar, en, arPhone, enPhone] = runs;
   await Promise.all([
     [() => look(ar), () => company(...ar)],
     [() => look(en), () => work("vendor"), () => person("vendor")],
-    [() => look(arPhone), () => lost(...arPhone)],
+    [() => look(arPhone), () => lost(...arPhone), () => short(...arPhone)],
     [() => look(enPhone), () => changed(...enPhone), () => company(...enPhone)],
   ].map(async cases => { for (const run of cases) await run(); }));
 
@@ -428,6 +469,38 @@ export default async function check(app) {
       }
     });
     await context.close();
+  });
+  // The setting is the whole server's, so nothing else may run beside it either.
+  await step("needed: where every address needs its short address, an old one is said and opened, and then the payment goes on", async () => {
+    await fill("vendor", { chair: 1 });
+    process.env.SOUQAK_NATIONAL_ADDRESS_REQUIRED = "1";
+    try {
+      const context = await device("vendor"), { page, errors } = await open(context, "/checkout"), h = hands(page, "en"), f = form(page), before = await made("vendor");
+      await h.alert.getByText("The shipping address has no short National Address").waitFor();
+      assert.equal(await h.next.getAttribute("aria-disabled"), "true");
+      await shot(page, "W039-short-needed-en-1440-built");
+      await healthy(page);
+      await press(h.button("تعديل هذا العنوان", "Edit this address"));
+      assert.equal(await f.label(), "Short National Address");
+      await press(f.save);
+      await f.box.getByText("Enter the short National Address.").waitFor();
+      await healthy(page);
+      await f.short.fill("WXYZ5678");
+      await press(f.save);
+      await f.box.waitFor({ state: "detached" });
+      await until("the payment is open again", () => h.next.getAttribute("aria-disabled"), null);
+      assert.deepEqual([await h.alert.innerText(), await made("vendor")], ["", before]);
+      await press(h.next);
+      await page.waitForURL(origin + "/checkout?step=payment");
+      await until("the sum", h.total, sar(chairs));
+      await until("the button is on", () => h.pay.getAttribute("aria-disabled"), null);
+      await press(h.pay);
+      const copied = await one("SELECT ship_to->>'shortAddress' AS ship FROM souqak.shopper_orders WHERE id = $1", [await atPayment(page)]);
+      assert.equal(copied.ship, "WXYZ5678");
+      // The browser itself names every answer that is a refusal.
+      assert.deepEqual(errors.filter(error => !/status of 4\d\d/.test(error)), []);
+      await context.close();
+    } finally { delete process.env.SOUQAK_NATIONAL_ADDRESS_REQUIRED; }
   });
   await on.end();
 }

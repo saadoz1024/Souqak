@@ -56,7 +56,7 @@ test("while nobody knows, the page says so and never that nothing was saved", ()
     // "This is how it stands now" is only true for an order that was read.
     for (const code of ["stale", "state"] as const) assert.deepEqual([pressWords(problem(code), null, act, "about", lang), pressWords(problem(code), read("accepted"), act, "about", lang)], [words, partProblemWords(code, act, lang)]);
     // The server's own no needs no second read.
-    for (const code of ["too_late", "denied", "unavailable"] as const) assert.equal(pressWords(problem(code), null, act, "about", lang), partProblemWords(code, act, lang));
+    for (const code of ["denied", "unavailable"] as const) assert.equal(pressWords(problem(code), null, act, "about", lang), partProblemWords(code, act, lang));
   }
 });
 
@@ -69,6 +69,16 @@ test("a moment is a day in Riyadh, and a day stays that day", () => {
 test("a cancelled part has no steps, and a finished press is known by its state", () => {
   assert.deepEqual(partSteps, ["new", "accepted", "shipped", "completed"]);
   assert.deepEqual(doneBy, { cancel: "cancelled", received: "completed" });
+});
+
+test("too late is the store's doing only where the store has confirmed", () => {
+  for (const lang of ["ar", "en"] as const) {
+    const confirmed = partProblemWords("too_late", "cancel", lang), words = pressWords(problem("too_late"), read("new"), "cancel", "about", lang);
+    assert.equal(pressWords(problem("too_late"), read("accepted"), "cancel", "about", lang), confirmed);
+    // Still new: a digital code of it went out. Not read again: nobody knows which of the two it was.
+    assert.match(words, lang === "ar" ? /^لم يعد إلغاء هذا الطلب ممكنًا\.$/ : /^This order cannot be cancelled any more\.$/);
+    assert.equal(pressWords(problem("too_late"), null, "cancel", "about", lang), words);
+  }
 });
 
 test("every state has its own words in both languages", () => {

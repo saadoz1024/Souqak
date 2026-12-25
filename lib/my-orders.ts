@@ -50,13 +50,16 @@ export const doneBy: Record<PartAct, PartStatus> = { cancel: "cancelled", receiv
 export function pressWords(answer: PartAnswer, now: Pick<Order, "stores"> | null, act: PartAct, merchantId: string, lang: Locale): string {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const problem = "problem" in answer ? answer.problem : null;
-  if (!problem || now?.stores.find(part => part.merchantId === merchantId)?.status === doneBy[act]) return act === "cancel"
+  const state = now?.stores.find(part => part.merchantId === merchantId)?.status;
+  if (!problem || state === doneBy[act]) return act === "cancel"
     ? t("أُلغي الطلب.", "The order is cancelled.")
     : t("سجّلنا أن الطلب وصلك. شكرًا لك.", "It is saved that you received the order. Thank you.");
   // A changed order that cannot be read is just as unknown.
   if (!now && ["unconfirmed", "stale", "state"].includes(problem)) return act === "cancel"
     ? t("لا نعرف بعد هل أُلغي الطلب. انظر إلى حالته أولًا، قبل أن تحاول مرة أخرى.", "We do not know yet whether the order was cancelled. Look at the order first, before you try again.")
     : t("لا نعرف بعد هل سُجّل الاستلام. انظر إلى حالة الطلب أولًا، قبل أن تحاول مرة أخرى.", "We do not know yet whether it was saved that you received the order. Look at the order first, before you try again.");
+  // The store has not confirmed it, as far as we know: a digital code of it can have gone out.
+  if (problem === "too_late" && (!state || state === "new")) return t("لم يعد إلغاء هذا الطلب ممكنًا.", "This order cannot be cancelled any more.");
   return partProblemWords(problem, act, lang);
 }
 
