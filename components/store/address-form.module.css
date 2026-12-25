@@ -31,7 +31,8 @@
 .switch input { grid-area: 1 / 1; appearance: none; inline-size: 44px; block-size: 24px; margin: 0; border: 1px solid #8b919f; border-radius: 12px; background: #e9ebf0; cursor: pointer; }
 .switch input:checked { border-color: #7444a4; background: #7444a4; }
 .switch input:disabled { opacity: .6; cursor: not-allowed; }
-.thumb { grid-area: 1 / 1; align-self: center; justify-self: start; inline-size: 20px; block-size: 20px; margin-inline: 2px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0000001a; pointer-events: none; }
+/* On top by its number: a locked switch is half transparent, and that alone lifts it over what comes after it. */
+.thumb { z-index: 1; grid-area: 1 / 1; align-self: center; justify-self: start; inline-size: 20px; block-size: 20px; margin-inline: 2px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0000001a; pointer-events: none; }
 .switch input:checked + .thumb { justify-self: end; }
 /* The approved page draws the Arabic switch, off, with its knob on the left. */
 [dir="rtl"] .thumb { justify-self: end; }

@@ -105,8 +105,10 @@ export default async function check(app) {
     await context.close();
   });
 
+  let turn = Promise.resolve();
   /** Its digital code went out: the part is still new, and the server lets it go no more. Here for one order, whatever else the two functions ask. */
-  async function goesOut(id) {
+  // The two functions are read, changed and written again: two cases at once would take each other's change away.
+  const goesOut = id => turn = turn.catch(() => {}).then(async () => {
     for (const [name, place, rule] of [
       ["order_returns_view(text)", "'canCancel', ", `target <> '${id}' AND `],
       ["cancel_order(text,text,bigint)", "IF NOT souqak.shopper_allowed('shopper.order.cancel') THEN", `IF target = '${id}' THEN RETURN jsonb_build_object('outcome', 'too_late'); END IF; `],
@@ -115,7 +117,7 @@ export default async function check(app) {
       assert.equal(parts.length, 2, name);
       await one(parts.join(rule.startsWith("IF") ? rule + place : place + rule));
     }
-  }
+  });
   const gone = (who, lang, width) => step(`gone ${lang} ${width}: a new part that cannot be cancelled any more says so and has no button for it`, async () => {
     const context = await device(who, lang, width), { id } = await order(who, { chair: 1 }), { page, errors } = await open(context, "/account/orders/" + id), h = hands(page, lang);
     const note = page.getByText(h.w("يمكن إلغاء الطلب قبل أن يؤكده المتجر.", "Orders can be cancelled before the store confirms."));
@@ -207,7 +209,7 @@ export default async function check(app) {
   const [ar, en, arPhone, enPhone] = runs;
   await Promise.all([
     [() => look(ar), () => lost(...ar)],
-    [() => look(en), () => unpaid("vendor"), () => cancel(...en)],
+    [() => look(en), () => unpaid("vendor"), () => cancel(...en), () => gone(...en)],
     [() => look(arPhone), () => cancel(...arPhone), () => gone(...arPhone)],
     [() => look(enPhone), () => lost(...enPhone)],
   ].map(async cases => { for (const run of cases) await run(); }));

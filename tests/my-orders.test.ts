@@ -78,6 +78,9 @@ test("too late is the store's doing only where the store has confirmed", () => {
     // Still new: a digital code of it went out. Not read again: nobody knows which of the two it was.
     assert.match(words, lang === "ar" ? /^لم يعد إلغاء هذا الطلب ممكنًا\.$/ : /^This order cannot be cancelled any more\.$/);
     assert.equal(pressWords(problem("too_late"), null, "cancel", "about", lang), words);
+    // After "Order received" nothing was to be cancelled, whatever the order looks like now.
+    for (const now of [null, read("new"), read("accepted"), read("shipped")])
+      assert.equal(pressWords(problem("too_late"), now, "received", "about", lang), partProblemWords("unconfirmed", "received", lang));
   }
 });
 
@@ -86,7 +89,9 @@ test("every state has its own words in both languages", () => {
   for (const [n, lang] of (["ar", "en"] as const).entries()) {
     const states = Object.values(partWords).map(words => words[n]);
     const refusals = (["cancel", "received"] as const).map(act => problems.map(problem => partProblemWords(problem, act, lang)));
-    for (const all of [states, ...refusals]) assert.equal(new Set(all).size, all.length);
+    for (const all of [states, refusals[0]]) assert.equal(new Set(all).size, all.length);
+    // Only a cancel can come too late: for "Order received" it is one more refusal that saved nothing, and the other three differ.
+    assert.deepEqual([refusals[1][1], new Set(refusals[1]).size], [refusals[1][3], 3]);
     for (const words of [...states, ...refusals.flat()]) assert.equal(arabic.test(words), lang === "ar", words);
     // What stays true for both, and what must not be mixed up.
     assert.equal(refusals[0][0], refusals[1][0]);

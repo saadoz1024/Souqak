@@ -59,7 +59,7 @@ export function pressWords(answer: PartAnswer, now: Pick<Order, "stores"> | null
     ? t("لا نعرف بعد هل أُلغي الطلب. انظر إلى حالته أولًا، قبل أن تحاول مرة أخرى.", "We do not know yet whether the order was cancelled. Look at the order first, before you try again.")
     : t("لا نعرف بعد هل سُجّل الاستلام. انظر إلى حالة الطلب أولًا، قبل أن تحاول مرة أخرى.", "We do not know yet whether it was saved that you received the order. Look at the order first, before you try again.");
   // The store has not confirmed it, as far as we know: a digital code of it can have gone out.
-  if (problem === "too_late" && (!state || state === "new")) return t("لم يعد إلغاء هذا الطلب ممكنًا.", "This order cannot be cancelled any more.");
+  if (act === "cancel" && problem === "too_late" && (!state || state === "new")) return t("لم يعد إلغاء هذا الطلب ممكنًا.", "This order cannot be cancelled any more.");
   return partProblemWords(problem, act, lang);
 }
 
@@ -68,10 +68,11 @@ export function partProblemWords(problem: PartProblem, act: PartAct, lang: Local
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   switch (problem) {
     case "stale": case "state": return t("تغيّر الطلب منذ أن رأيته. هذه حالته الآن.", "The order has changed since you saw it. This is how it stands now.");
-    case "too_late": return t("أكّد المتجر هذا الطلب قبل قليل، فلم يعد إلغاؤه ممكنًا هنا.", "The store has just confirmed this order, so it cannot be cancelled here any more.");
     case "denied": return act === "cancel" ? t("لا يمكن لهذا الحساب إلغاء الطلبات.", "This account cannot cancel orders.") : t("لا يمكن لهذا الحساب تأكيد الاستلام.", "This account cannot confirm that an order was received.");
-    default: return act === "cancel"
-      ? t("لم يُلغَ الطلب. حاول مرة أخرى.", "The order was not cancelled. Try again.")
-      : t("لم يُسجَّل الاستلام. حاول مرة أخرى.", "It was not saved that you received the order. Try again.");
   }
+  if (act === "received") return t("لم يُسجَّل الاستلام. حاول مرة أخرى.", "It was not saved that you received the order. Try again.");
+  // Only a cancel can come too late.
+  return problem === "too_late"
+    ? t("أكّد المتجر هذا الطلب قبل قليل، فلم يعد إلغاؤه ممكنًا هنا.", "The store has just confirmed this order, so it cannot be cancelled here any more.")
+    : t("لم يُلغَ الطلب. حاول مرة أخرى.", "The order was not cancelled. Try again.");
 }

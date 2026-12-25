@@ -3,6 +3,7 @@
 // With SOUQAK_SHOTS=<folder> it also keeps pictures there, beside the approved pages. SOUQAK_STEPS=<pattern> runs only the cases with such a name.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
 import { launch, openFrame, serve, settle } from "../frames/gallery.mjs";
 import { calm } from "./quick-presses.mjs";
@@ -45,7 +46,8 @@ export async function stage({ origin, people, as }, file) {
   async function open(context, address) {
     const page = await context.newPage(), errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    page.on("console", entry => entry.type() === "error" && errors.push(entry.text()));
+    // With the address it is about, so that a case can expect one refusal and still see every other.
+    page.on("console", entry => entry.type() === "error" && errors.push(`${entry.text()} ${entry.location().url}`));
     await page.goto(origin + address, { waitUntil: "networkidle" });
     await settle(page);
     return { page, errors };
@@ -425,14 +427,47 @@ export default async function check(app) {
     await context.close();
   });
 
+  /** The colour a person sees in the middle of something: a picture of one point, read from its PNG. */
+  async function middle(page, what) {
+    await what.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await what.boundingBox();
+    const png = await page.screenshot({ clip: { x: Math.floor(x + width / 2), y: Math.floor(y + height / 2), width: 1, height: 1 } }), data = [];
+    for (let at = 8, size; at < png.length; at += size + 12) {
+      size = png.readUInt32BE(at);
+      if (png.toString("latin1", at + 4, at + 8) === "IDAT") data.push(png.subarray(at + 8, at + 8 + size));
+    }
+    return [...inflateSync(Buffer.concat(data)).subarray(1, 4)];
+  }
+  const knob = ([who, lang, width]) => step(`knob ${lang} ${width}: the switch "default" shows its white knob off, on and where it is locked`, async () => {
+    await fill(who, { chair: 1 });
+    const context = await device(who, lang, width), { page, errors } = await open(context, "/checkout"), h = hands(page, lang), { box } = form(page), control = box.getByRole("switch"), thumb = box.locator('[role="switch"] + span');
+    const seen = async () => {
+      const [around, inside] = [await control.boundingBox(), await thumb.boundingBox()];
+      return [await control.isChecked(), await control.isDisabled(), inside.x - around.x > (around.width - inside.width) / 2 ? "right" : "left", await middle(page, thumb)];
+    };
+    const white = [255, 255, 255];
+    await press(h.add);
+    assert.deepEqual(await seen(), [false, false, "left", white]);
+    await press(control);
+    assert.deepEqual(await seen(), [true, false, "right", white]);
+    await page.keyboard.press("Escape");
+    await box.waitFor({ state: "detached" });
+    // The default address stays the default until another one is chosen.
+    await press(page.getByRole("button", { name: h.w("تعديل عنوان Test Person", "Edit the address of Test Person") }));
+    assert.deepEqual(await seen(), [true, true, "right", white]);
+    await shot(page, `W040-locked-${lang}-${width}-built`, false);
+    await healthy(page, errors);
+    await context.close();
+  });
+
   await as(null, "ALTER TABLE souqak.shopper_order_payments DROP CONSTRAINT shopper_order_payments_provider_check");
   // One unpaid order for each person, so the cases of one person follow each other.
   const [ar, en, arPhone, enPhone] = runs;
   await Promise.all([
-    [() => look(ar), () => company(...ar)],
-    [() => look(en), () => work("vendor"), () => person("vendor")],
-    [() => look(arPhone), () => lost(...arPhone), () => short(...arPhone)],
-    [() => look(enPhone), () => changed(...enPhone), () => company(...enPhone)],
+    [() => knob(ar), () => look(ar), () => company(...ar)],
+    [() => knob(en), () => look(en), () => work("vendor"), () => person("vendor"), () => short(...en)],
+    [() => knob(arPhone), () => look(arPhone), () => lost(...arPhone), () => short(...arPhone)],
+    [() => knob(enPhone), () => look(enPhone), () => changed(...enPhone), () => company(...enPhone)],
   ].map(async cases => { for (const run of cases) await run(); }));
 
   // The whole server without a payment, so nothing else may run beside it.
@@ -497,8 +532,8 @@ export default async function check(app) {
       await press(h.pay);
       const copied = await one("SELECT ship_to->>'shortAddress' AS ship FROM souqak.shopper_orders WHERE id = $1", [await atPayment(page)]);
       assert.equal(copied.ship, "WXYZ5678");
-      // The browser itself names every answer that is a refusal.
-      assert.deepEqual(errors.filter(error => !/status of 4\d\d/.test(error)), []);
+      // The browser itself names every answer that is a refusal. Only the look at an address without its short one is meant here.
+      assert.deepEqual([...new Set(errors)], [`Failed to load resource: the server responded with a status of 400 (Bad Request) ${origin}/api/shopper/checkout`]);
       await context.close();
     } finally { delete process.env.SOUQAK_NATIONAL_ADDRESS_REQUIRED; }
   });
