@@ -186,7 +186,8 @@ export function PaymentPage({ lang, categories, visitor, owner, count, here, ord
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const router = useRouter();
   const { order, none, look, take, lose } = useOrder(owner, first, why);
-  const [away, setAway] = useState(false);
+  // Only the browser knows whether the person was at the payment company. null: it has not told yet, and somebody who has just paid must not read "not paid yet".
+  const [away, setAway] = useState<boolean | null>(null);
   const [looks, setLooks] = useState(0);
   const [busy, setBusy] = useState<TestResult | "company" | null>(null);
   const [told, setTold] = useState("");
@@ -194,18 +195,18 @@ export function PaymentPage({ lang, categories, visitor, owner, count, here, ord
   const state = order && stateOf(order);
   const test = order?.payment.provider === "simulated";
   // About twenty seconds of looking. Then the person hears what else can be done.
-  const wait = state !== "waiting" ? null : test ? "test" as const : !away ? "start" as const : looks < 8 ? "away" as const : "late" as const;
+  const wait = state !== "waiting" ? null : test ? "test" as const : away === false ? "start" as const : looks < 8 ? "away" as const : "late" as const;
   const view = wait ?? state;
   const seen = useRef(view);
 
   useEffect(() => {
     // The order of the last try is known now.
     endTry();
-    if (first) setAway(wasAway(first.id));
     const back = (event: PageTransitionEvent) => { if (event.persisted) rest(); };
     addEventListener("pageshow", back);
     return () => removeEventListener("pageshow", back);
   }, []);
+  useLayoutEffect(() => setAway(!!first && wasAway(first.id)), []);
   useLayoutEffect(() => {
     // Other buttons stand here now, and the finger may already be on its way.
     if (seen.current !== view) changed();

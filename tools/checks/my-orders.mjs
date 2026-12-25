@@ -3,6 +3,7 @@
 // SOUQAK_SHOTS and SOUQAK_STEPS as in payment.mjs.
 import assert from "node:assert/strict";
 import { runs, sar, stage } from "./payment.mjs";
+import { patient, place, timed, wasDouble } from "./quick-presses.mjs";
 
 const sellers = { "test-one": "vendor", "test-two": "twoStores" };
 
@@ -24,7 +25,8 @@ export default async function check(app) {
       cancel: button("إلغاء الطلب", "Cancel order"), received: button("استلمت الطلب", "Order received"),
       yesCancel: button("نعم، ألغِ الطلب", "Yes, cancel the order", box), noCancel: button("لا، احتفظ بالطلب", "No, keep the order", box),
       yesReceived: button("نعم، استلمته", "Yes, I received it", box),
-      fact: async name => (await page.locator("main dl > div").filter({ hasText: name }).locator("dd").first().innerText()).trim(),
+      // The exact word: "Subtotal" also has "total" in it.
+      fact: async name => (await page.locator("main dl > div").filter({ has: page.getByText(name, { exact: true }) }).locator("dd").first().innerText()).trim(),
     };
   }
 
@@ -64,26 +66,34 @@ export default async function check(app) {
   });
 
   const cancel = (who, lang, width) => step(`cancel ${width}: asked first, once, and only until the store has confirmed`, async () => {
-    const { id } = await order(who, { chair: 1 }), context = await device(who, lang, width), { page, errors } = await open(context, "/account/orders/" + id), h = hands(page, lang), sent = [];
-    page.on("request", request => { if (request.method() === "POST" && request.url().endsWith("/cancel")) sent.push(request.postDataJSON()); });
-    assert.equal(await h.step(), h.w("بانتظار التأكيد", "Awaiting confirmation"));
-    await press(h.cancel);
-    await healthy(page, errors);
-    await press(h.noCancel);
-    await h.box.waitFor({ state: "hidden" });
-    assert.deepEqual([await partOf(id, "test-two"), sent.length], ["new", 0]);
-    await press(h.cancel);
-    await h.yesCancel.waitFor();
-    // Both presses begin before anybody can have read the question.
-    await h.yesCancel.dblclick();
-    await page.waitForTimeout(300);
-    assert.deepEqual([await partOf(id, "test-two"), sent.length], ["new", 0], "a quick double press answers nothing");
-    await page.waitForTimeout(900);
-    await press(h.yesCancel);
-    await h.told.getByText(h.w("أُلغي الطلب.", "The order is cancelled.")).waitFor();
-    assert.deepEqual([await partOf(id, "test-two"), sent.length], ["cancelled", 1]);
-    assert.equal(await h.cancel.count(), 0);
-    await healthy(page, errors);
+    const context = await device(who, lang, width);
+    const { page, h } = await patient(async () => {
+      const { id } = await order(who, { chair: 1 }), { page, errors } = await open(context, "/account/orders/" + id), h = hands(page, lang), sent = [];
+      page.on("request", request => { if (request.method() === "POST" && request.url().endsWith("/cancel")) sent.push(request.postDataJSON()); });
+      assert.equal(await h.step(), h.w("بانتظار التأكيد", "Awaiting confirmation"));
+      await press(h.cancel);
+      await healthy(page, errors);
+      await press(h.noCancel);
+      await h.box.waitFor({ state: "hidden" });
+      assert.deepEqual([await partOf(id, "test-two"), sent.length], ["new", 0]);
+      await timed(page);
+      await press(h.cancel);
+      await h.yesCancel.waitFor();
+      // Both presses begin before anybody can have read the question. By the bare pointer, because Playwright's own click waits, like a person who reads.
+      const at = await place(h.yesCancel);
+      for (let n = 0; n < 2; n++) await (width < 500 ? page.touchscreen.tap(...at) : page.mouse.click(...at));
+      await page.waitForTimeout(300);
+      const now = [await partOf(id, "test-two"), sent.length];
+      await wasDouble(page, sent.length > 0, 3);
+      assert.deepEqual(now, ["new", 0], "a quick double press answers nothing");
+      await page.waitForTimeout(900);
+      await press(h.yesCancel);
+      await h.told.getByText(h.w("أُلغي الطلب.", "The order is cancelled.")).waitFor();
+      assert.deepEqual([await partOf(id, "test-two"), sent.length], ["cancelled", 1]);
+      assert.equal(await h.cancel.count(), 0);
+      await healthy(page, errors);
+      return { page, h };
+    });
     // The store was faster.
     const { id: late } = await order(who, { chair: 1 });
     await page.goto(origin + "/account/orders/" + late, { waitUntil: "networkidle" });

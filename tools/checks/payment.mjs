@@ -63,6 +63,8 @@ export async function stage({ origin, people, as }, file) {
   }
   async function healthy(page, errors = []) {
     await settle(page);
+    // While a page reads itself again its title is gone for a moment. It must come back.
+    await page.waitForFunction(() => document.title !== "");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
     if (page.viewportSize().width < 500) assert.deepEqual(await page.evaluate(() => [...(document.querySelector("dialog[open]") ?? document.querySelector("main")).querySelectorAll("button,label:has(input),a,select,input:not(.spoken)")].filter(e => e.checkVisibility())
       .map(e => [e.textContent.trim().slice(0, 20) || e.getAttribute("aria-label") || e.name, (e.closest("label") ?? e).getBoundingClientRect()]).filter(([, b]) => b.width < 43.5 || b.height < 43.5).map(([n, b]) => `${n} ${Math.round(b.width)}x${Math.round(b.height)}`)), [], "44 px to touch");
@@ -100,7 +102,7 @@ export async function stage({ origin, people, as }, file) {
   await as(null, "UPDATE inventory.stock SET on_hand = 500, revision = revision + 1 WHERE product_id = 'test-one-product-1'");
   for (const [code, more] of [["SAVE", {}], ["OVER", { starts_on: "2026-01-01", ends_on: "2026-01-02" }]])
     await as(null, "INSERT INTO souqak.coupons SELECT * FROM jsonb_populate_record(NULL::souqak.coupons, $1::jsonb)", [JSON.stringify({ id: "c-" + code.toLowerCase(), merchant_id: "test-two", name: "Offer", code,
-      kind: "amount", value: 10, currency: "SAR", every_product: true, starts_on: "2026-01-01", ends_on: "2099-12-31", state: "active", revision: 1, created_at: "2026-01-01", ...more })]);
+      kind: "amount", value: 1000, currency: "SAR", every_product: true, starts_on: "2026-01-01", ends_on: "2099-12-31", state: "active", revision: 1, created_at: "2026-01-01", ...more })]);
 
   const one = async (sql, values) => (await as(null, sql, values))[0];
   return {
@@ -156,7 +158,7 @@ export default async function check(app) {
     await press(h.next);
     await page.waitForURL(origin + "/checkout?step=payment");
     await until("the keyboard goes on at the title", () => page.evaluate(() => document.activeElement.textContent), h.w("طريقة الدفع", "Payment method"));
-    assert.equal(await page.title(), h.w("سوقك | الدفع", "Souqak | Payment"));
+    await until("the title", () => page.title(), h.w("سوقك | الدفع", "Souqak | Payment"));
     assert.equal(await h.total(), sar(both), "the same sum, without a moment of nothing");
     await shot(page, `W041-${name}-built`);
     await healthy(page, errors);
@@ -209,8 +211,10 @@ export default async function check(app) {
     for (const [code, words] of [["NOSUCH", "We do not know this code."], ["OVER", "This code has ended."]]) {
       await h.code.fill(code);
       await press(h.apply);
-      await page.getByText(words).waitFor();
+      // At the button too, until the sum without the code is there. Then only at the code.
+      await page.getByText(words).first().waitFor();
       await until("the button is on again", () => h.pay.getAttribute("aria-disabled"), null);
+      await until("said once", () => page.getByText(words).count(), 1);
       assert.deepEqual([await h.total(), await h.code.inputValue()], [sar(chairs), code]);
     }
     await healthy(page, errors);
@@ -296,6 +300,9 @@ export default async function check(app) {
     const go = h.button("المتابعة إلى الدفع", "Go on to payment"), started = [];
     assert.equal(await heading(page), h.w("لم يُدفع ثمن هذا الطلب بعد", "This order is not paid yet"));
     await healthy(page);
+    // What the server sends, before the page runs. It cannot know who has just paid, so it must not say "not paid yet".
+    const early = await (await context.request.get(origin + here)).text();
+    assert.deepEqual([["لحظة واحدة!", "One moment!"], ["لم يُدفع ثمن هذا الطلب بعد", "This order is not paid yet"]].map(words => early.includes(h.w(...words))), [true, false], "the first moment");
     // SIMULATED company: its page is the basket, and its start is answered here.
     let answers = false;
     await page.route("**/payment/start", route => { started.push(route.request().url()); return answers ? route.fulfill({ json: { result: { url: origin + "/basket?company" } } }) : route.abort(); });
@@ -310,12 +317,15 @@ export default async function check(app) {
     await healthy(page);
     assert.equal(started.length, 2);
     // Another tab that has been waiting for a while.
-    const late = await context.newPage();
+    const late = await context.newPage(), looks = [];
+    late.on("request", request => { if (request.url() === `${origin}${ordersApi}/${id}`) looks.push(request.method()); });
     await late.clock.install();
     await late.addInitScript(id => sessionStorage.setItem("souqak.paying", id), id);
     await late.goto(origin + here, { waitUntil: "load" });
-    for (let n = 0; n < 14 && await heading(late) === h.w("لحظة واحدة!", "One moment!"); n++) { await late.clock.runFor(5000); await late.waitForTimeout(250); }
-    assert.equal(await heading(late), h.w("لم تصل نتيجة الدفع بعد", "No result has come yet"));
+    // Every look asks the real server, and a busy PC needs longer for that than one step of the clock. So the end is real time, and the looks are counted.
+    for (const end = Date.now() + 30_000; Date.now() < end && await heading(late) === h.w("لحظة واحدة!", "One moment!");) { await late.clock.runFor(5000); await late.waitForTimeout(250); }
+    assert.equal(await heading(late), h.w("لم تصل نتيجة الدفع بعد", "No result has come yet"), `after ${looks.length} looks`);
+    assert.ok(looks.length >= 7 && looks.length <= 10, `it says so after about 25 seconds, which are 8 looks, not ${looks.length}`);
     await hands(late, lang).button("المتابعة إلى الدفع", "Go on to payment").waitFor();
     await shot(late, `W043-late-${lang}-${width}-built`);
     await late.close();
