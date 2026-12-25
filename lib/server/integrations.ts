@@ -17,7 +17,7 @@
 //   map        SOUQAK_MAP_TILES_URL, SOUQAK_MAP_ATTRIBUTION
 //
 // Read elsewhere: SOUQAK_DATABASE_URL (db.ts), SOUQAK_ORIGIN and SOUQAK_ADDRESS_HEADER (request.ts),
-// SOUQAK_TWO_STEP_KEY (two-step.ts), the two logins of the worker (worker-db.ts).
+// SOUQAK_TWO_STEP_KEY (two-step.ts), SOUQAK_SMS_PER_DAY (outbox.ts), the two logins of the worker (worker-db.ts).
 import type { FileServices, FileStore, VirusScanner } from "./file-store.ts";
 import type { PaymentMethod } from "./orders.ts";
 import { simulatedShippingCompany, type ShippingCompany } from "./shipping.ts";
@@ -274,7 +274,9 @@ function readOne<T, S>(env: Env, block: Block<T, S>): T | null {
 
 function readCompany<T>(env: Env, setting: string, companies: Companies<T>): { state: State; company: T | null } {
   if (!isSet(env, setting)) {
-    const stray = Object.keys(env).find(name => name.startsWith(setting + "_") && isSet(env, name));
+    // SOUQAK_SMS_PER_DAY is a rule of the outbox for every company, so it may stand there without one.
+    const stray = Object.keys(env).find(name =>
+      name.startsWith(setting + "_") && name !== "SOUQAK_SMS_PER_DAY" && isSet(env, name));
     if (stray) throw wrongSetting(setting, `is missing, but ${stray} is set`);
     return { state: "off", company: null };
   }

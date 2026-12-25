@@ -183,6 +183,10 @@ test("each company has its own settings, and another setting with a similar name
   assert.equal(readIntegrations({ SOUQAK_PAYMENT: "another", SOUQAK_PAYMENT_KEY: "invented" }, parts).states.payment,
     "connected");
   assert.equal(readIntegrations({ SOUQAK_PAYMENTS_DATABASE_URL: "postgres://invented" }, parts).states.payment, "off");
+  // How many SMS a person gets in a day is a rule of the outbox. A setting of the company still needs the company.
+  assert.equal(readIntegrations({ SOUQAK_SMS_PER_DAY: "10" }).states.sms, "off");
+  assert.throws(() => readIntegrations({ SOUQAK_SMS_PER_DAY: "10", SOUQAK_SMS_URL: "http://invented-1:8025" }),
+    { code: "SOUQAK_SMS", message: "SOUQAK_SMS is missing, but SOUQAK_SMS_URL is set" });
 });
 
 test("a test version never calls itself connected", () => {
