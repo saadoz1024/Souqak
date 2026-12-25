@@ -27,22 +27,23 @@ test("payments through a company", async t => {
   const address = { id: randomUUID(), revision: "1" };
   assert.equal((await ask(a, "add_address($1,$2::jsonb,false,20)", [address.id, JSON.stringify(home)])).outcome, "ok");
   const basket = createShopperBasket(auth, () => true, db.forAccount());
-  const choice = JSON.stringify({ delivery: "express", method: "card", address });
-  /** An unpaid order of one cup: 101 and 599 for the parcel. */
-  async function order() {
+  /** An unpaid order. Each cup is 101 and 599 for its parcel. */
+  async function order(slugs = ["shop-a-cup"], coupon) {
     await admin("UPDATE inventory.stock SET on_hand=7+held, revision=revision+1");
-    const { revision } = await basket.read(a.session);
-    await basket.write(a.session, revision, { type: "quantity", slug: "shop-a-cup", quantity: 1,
-      selection: await basket.select(a.session, "shop-a-cup") });
+    for (const slug of slugs) {
+      const { revision } = await basket.read(a.session);
+      await basket.write(a.session, revision, { type: "quantity", slug, quantity: 1, selection: await basket.select(a.session, slug) });
+    }
+    const choice = JSON.stringify({ delivery: "express", method: "card", address, coupon });
     const seen = await ask(a, "review_checkout($1::jsonb)", [choice]);
     const placed = await ask(a, "place_order($1,$2,$3::jsonb)", [randomUUID(), seen.review.review, choice]);
     assert.equal(placed.outcome, "ok", JSON.stringify(placed));
     return placed.order.id;
   }
-  async function started() {
-    const id = await order();
+  async function started(slugs, amount = 700) {
+    const id = await order(slugs);
     const begun = await ask(a, "begin_payment($1,'test')", [id]);
-    assert.deepEqual([begun.outcome, begun.payment.amountMinor, begun.payment.key], ["ok", 700, "order:" + id]);
+    assert.deepEqual([begun.outcome, begun.payment.amountMinor, begun.payment.key], ["ok", amount, "order:" + id]);
     const { left } = await one("SELECT extract(epoch FROM held_until-$2::timestamptz)::float AS left FROM souqak.shopper_orders WHERE id=$1",
       [id, begun.payment.expiresAt]);
     assert.ok(Math.abs(left - 180) < 0.01, `the page closes 3 minutes before the order ends, not ${left} seconds`);
@@ -334,6 +335,45 @@ test("payments through a company", async t => {
     assert.equal(await settle(reference, "u-1", "abandoned", 700, "SAR"), "conflict");
     assert.equal(await settle(second.reference, "u-2", "abandoned", 700, "SAR"), "ok");
     assert.equal((await ask(a, "begin_payment($1,'test')", [id])).outcome, "conflict", "the order is over");
+  });
+
+  await t.test("two stores: each cancelled part goes back by itself", async () => {
+    const { id, reference } = await started(["shop-a-cup", "shop-b-cup"], 1400);
+    assert.equal(await settle(reference, "t-1", "succeeded", 1400, "SAR"), "ok");
+    for (const store of ["shop-a", "shop-b"]) {
+      const { revision } = (await ask(a, "read_order($1)", [id])).order.stores.find(part => part.merchantId === store);
+      assert.equal((await ask(a, "cancel_order($1,$2,$3)", [id, store, revision])).outcome, "ok");
+    }
+    const back = await refunds(id);
+    assert.deepEqual(back, ["shop-a", "shop-b"].map(store => ({ key: `refund:cancel:${id}:${store}`, amount: 700, state: "waiting" })));
+    for (const { key } of back) assert.equal(await told(key, "succeeded"), "ok");
+  });
+
+  await t.test("nothing to pay: paid at once, and no company hears of it", async () => {
+    const parcel = price => admin("UPDATE souqak.delivery_services SET price_minor=$1 WHERE name='express'", [price]);
+    await parcel(0);
+    await admin(`INSERT INTO souqak.coupons SELECT * FROM jsonb_populate_record(NULL::souqak.coupons, '{"id":"c-all",
+      "merchant_id":"shop-a","name":"All","code":"ALL","kind":"amount","value":100000,"currency":"SAR",
+      "every_product":true,"starts_on":"2026-01-01","ends_on":"2099-12-31","state":"active","revision":1,
+      "created_at":"2026-01-01"}')`);
+    const id = await order(["shop-a-cup"], "ALL");
+    assert.deepEqual(await ask(a, "begin_payment($1,'test')", [id]), { outcome: "ok", payment: { paid: true, url: null } });
+    assert.equal(await status(id), "paid");
+    assert.equal((await ask(a, "begin_payment($1,'test')", [id])).outcome, "conflict", "pressed twice");
+    assert.equal((await ask(a, "cancel_order($1,NULL,NULL)", [id])).outcome, "ok");
+    assert.deepEqual(await refunds(id), []);
+    await parcel(599);
+  });
+
+  await t.test("a payment belongs to one company", async () => {
+    const { id, reference } = await started();
+    assert.equal((await ask(a, "begin_payment($1,'second')", [id])).outcome, "conflict");
+    for (const name of ["simulated", "none", "Test", "", null])
+      assert.equal((await ask(a, "begin_payment($1,$2)", [id, name])).outcome, "invalid", name);
+    assert.equal((await pays("settle_payment('second',$1,'c-1','succeeded',700,'SAR')", reference)).outcome, "missing");
+    assert.equal((await pays("payment_started($1,'second','x','y')", id)).outcome, "missing");
+    assert.equal((await pays("payment_started($1,'test','x','y')", id)).outcome, "conflict");
+    assert.equal(await settle(reference, "c-2", "abandoned", 700, "SAR"), "ok");
   });
 
   await t.test("the whole way with the test company: paid, found, cancelled, refused, asked again, back", async t => {
