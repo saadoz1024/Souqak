@@ -51,9 +51,29 @@ async function decide(database: PaymentsDatabase, call: string, values: unknown[
   return said as Record<string, unknown>;
 }
 
+/**
+ * Every call to a company goes through here. An adapter that never ends must not hold the worker or a shopper, and 2 minutes
+ * after its turn another worker may take the same item. Given up is no answer: the same key is asked again later.
+ */
+const answerMs = 30_000;
+async function inTime<T>(call: T): Promise<Awaited<T>> {
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const over = new Promise<never>((_, reject) => {
+    limit = setTimeout(() => reject(new DOMException("No answer in time", "TimeoutError")), answerMs);
+  });
+  try {
+    return await Promise.race([call, over]);
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
 // ---------------------------------------------------------------- Starting
 
-type Begun = { paid: boolean; url: string | null } & Pick<PaymentStart, "amountMinor" | "currency" | "method" | "key">;
+/** The company's page takes no payment after `expiresAt`. It is a few minutes before the order ends. */
+type LimitedStart = PaymentStart & Readonly<{ expiresAt: string }>;
+type Begun = { paid: boolean; url: string | null }
+  & Pick<LimitedStart, "amountMinor" | "currency" | "method" | "key" | "expiresAt">;
 
 /**
  * Where the shopper pays for an own order. `url` null: there was nothing to pay and the order is paid.
@@ -68,15 +88,16 @@ export async function startPayment(person: Person, id: unknown, parts: Readonly<
   if (!isOrderId(id)) return refuse("missing");
   const begun = await ask<Begun>(person.query, "SELECT souqak.begin_payment($1,$2) AS answer", [id, payment.name], "payment");
   if (!begun.ok) return begun;
-  const { paid, url, amountMinor, currency, method, key } = begun.value;
+  const { paid, url, amountMinor, currency, method, key, expiresAt } = begun.value;
   if (paid || url) return { ok: true, value: { url } };
   try {
-    const started = await payment.start({
-      purpose: "order", subjectId: id, amountMinor, currency, method, key,
+    const wanted: LimitedStart = {
+      purpose: "order", subjectId: id, amountMinor, currency, method, key, expiresAt,
       // From the checked number, never from what a browser sent: "//other.example" is another site.
       returnUrl: new URL(`/checkout/payment/${id}`, origin).href,
       notifyUrl: new URL(`/api/payments/${payment.name}/notice`, origin).href,
-    });
+    };
+    const started = await inTime(payment.start(wanted));
     // Kept before the shopper goes there. A notice about a reference that nobody knows would be refused.
     const kept = await decide(database, "payment_started($1,$2,$3,$4)", [id, payment.name, started.reference, started.url]);
     if (kept.outcome !== "ok") throw Object.assign(new Error("The payment was not kept"), { code: kept.outcome });
@@ -111,12 +132,12 @@ function checkNotice(notice: Notice): Notice {
 
 /**
  * What the database made of it.
- * ok: the order ended this way. waiting: not decided yet, nothing changed. missing: no such payment.
+ * ok: the order ended this way. waiting: not decided yet, nothing ended. missing: no such payment.
  * conflict: the order had ended otherwise. Money that came too late is written down and goes back.
  * mismatch: another amount or currency than ours. Nothing was sold, and staff have to look.
  */
 export type Outcome = "ok" | "waiting" | "missing" | "conflict" | "mismatch";
-const outcomes: ReadonlySet<unknown> = new Set(["ok", "missing", "conflict", "mismatch"]);
+const outcomes: ReadonlySet<unknown> = new Set(["ok", "waiting", "missing", "conflict", "mismatch"]);
 
 /**
  * The only way to end a payment. The database compares amount and currency and counts each event once.
@@ -126,11 +147,10 @@ const outcomes: ReadonlySet<unknown> = new Set(["ok", "missing", "conflict", "mi
  */
 export async function settle(database: PaymentsDatabase, company: string, notice: Notice): Promise<Outcome> {
   const { reference, eventId, result, amountMinor, currency } = checkNotice(notice);
-  if (result === "waiting") return "waiting";
   const { outcome } = await decide(database, "settle_payment($1,$2,$3,$4,$5,$6)",
     [company, reference, eventId, result, amountMinor, currency]);
   if (!outcomes.has(outcome)) throw Object.assign(new Error("The payment was not settled"), { code: outcome });
-  if (outcome !== "ok") console.warn(`Payment notice of ${company}: ${outcome}`);
+  if (outcome !== "ok" && outcome !== "waiting") console.warn(`Payment notice of ${company}: ${outcome}`);
   return outcome as Outcome;
 }
 
@@ -167,7 +187,11 @@ export function createPaymentNotices(open: OpenPayments) {
       const raw = await readRaw(request);
       if (!raw) return refuseRequest(413, "too_large");
       const notice = await payment.readNotice(request.headers, raw);
-      if (!notice) return refuseRequest(401, "signature");
+      if (!notice) {
+        // Nothing from the request. Many of these lines: SOUQAK_PAYMENT_NOTICE_SECRET is not the company's.
+        console.warn(`Payment notice of ${payment.name}: wrong signature`);
+        return refuseRequest(401, "signature");
+      }
       const outcome = await settle(database, payment.name, notice);
       return outcome === "missing" ? refuseRequest(404, "missing") : reply({ outcome });
     } catch (error) {
@@ -207,24 +231,31 @@ export async function lookUpPayments(payment: Payment, database: PaymentsDatabas
   const take = async () =>
     (await decide(database, "next_payment_to_look_up($1)", [payment.name])).payment as { reference: string } | null;
   return each(batch, take, async ({ reference }) => {
-    const notice = await payment.look(reference);
+    const notice = await inTime(payment.look(reference));
     if (notice.reference !== reference) throw new Error("The company answered about another payment");
     await settle(database, payment.name, notice);
   }, "A payment could not be looked up");
 }
 
-/** The money can be another one than ours: what staff send back when the company named another amount. */
-type DueRefund = RefundRequest & Readonly<{ currency: string }>;
+/**
+ * The money can be another one than ours: what staff send back when the company named another amount.
+ * `refundReference` is the company's name for the refund, once it has answered.
+ */
+type DueRefund = RefundRequest & Readonly<{ currency: string; refundReference: string | null }>;
+/** How a refund stands, by the name that refund() gave. Never sends one. */
+type RefundLook = Readonly<{ lookRefund(reference: string): Promise<Refund> }>;
 
-/** Sends the refunds that are due. The company gets the same key each time, so it pays back once. */
-export async function sendRefunds(payment: Payment, database: PaymentsDatabase, batch = 20): Promise<Done> {
+/**
+ * Sends the refunds that are due. Without an answer the company gets the same key again, so it pays back once. After its
+ * first answer a refund is only asked about. A company that cannot be asked leaves it waiting, and staff see it.
+ */
+export async function sendRefunds(payment: Payment & Partial<RefundLook>, database: PaymentsDatabase, batch = 20): Promise<Done> {
   const take = async () => (await decide(database, "next_refund($1)", [payment.name])).refund as DueRefund | null;
-  return each(batch, take, async refund => {
-    const { reference, state } = await payment.refund(refund);
-    if (!isName(reference) || !["succeeded", "failed", "waiting"].includes(state)) {
-      throw new Error("Unclear answer of the payment company");
-    }
-    const { outcome } = await decide(database, "settle_refund($1,$2,$3)", [refund.key, reference, state]);
+  return each(batch, take, async ({ refundReference, ...refund }) => {
+    const said = await inTime(refundReference ? payment.lookRefund?.(refundReference) : payment.refund(refund));
+    if (!said || !isName(said.reference) || !["succeeded", "failed", "waiting"].includes(said.state)
+      || (refundReference && said.reference !== refundReference)) throw new Error("Unclear answer of the payment company");
+    const { outcome } = await decide(database, "settle_refund($1,$2,$3)", [refund.key, said.reference, said.state]);
     if (outcome !== "ok") throw Object.assign(new Error("The refund was not kept"), { code: outcome });
   }, "A refund was not sent");
 }
@@ -241,7 +272,7 @@ const noticeAgeMs = 5 * 60_000;
 const statuses = new Map<unknown, Notice["result"]>([
   ["paid", "succeeded"], ["declined", "failed"], ["cancelled", "abandoned"], ["open", "waiting"],
 ]);
-const refundStates = new Map<unknown, Refund["state"]>([["refunded", "succeeded"], ["refused", "failed"]]);
+const refundStates = new Map<unknown, Refund["state"]>([["refunded", "succeeded"], ["refused", "failed"], ["pending", "waiting"]]);
 
 /** The signature of the test company: over the time and the body, so that an old notice cannot be sent again later. */
 export const signTestNotice = (secret: string, time: string, raw: Uint8Array | string) =>
@@ -251,7 +282,7 @@ export const signTestNotice = (secret: string, time: string, raw: Uint8Array | s
  * tools/test-payment-company.mjs. No card and no money. Whoever pays there says how it ended, so it never works
  * for an app that others can reach: the same rule as for the simulated payment.
  */
-export function testPaymentCompany(settings: PaymentTestSettings, origin: string | undefined, now = Date.now): Payment {
+export function testPaymentCompany(settings: PaymentTestSettings, origin: string | undefined, now = Date.now): Payment & RefundLook {
   const rule = { SOUQAK_SIMULATED_PAYMENT: "1", SOUQAK_PREVIEW_MODE: process.env.SOUQAK_PREVIEW_MODE };
   if (!simulatedPaymentOpen(origin ?? "", rule)) {
     throw wrongSetting("SOUQAK_PAYMENT", "can be test only while the app itself is served from this computer");
@@ -273,12 +304,17 @@ export function testPaymentCompany(settings: PaymentTestSettings, origin: string
     reference: told.payment as string, eventId: told.event as string, result: statuses.get(told.status)!,
     amountMinor: told.amount as number, currency: told.currency as string,
   });
+  const readRefund = ({ refund, status }: Record<string, unknown>): Refund => {
+    const state = refundStates.get(status);
+    if (!isName(refund) || !state) throw new Error("Unclear answer of the payment company");
+    return { reference: refund, state };
+  };
 
   return Object.freeze({
     name: "test",
-    async start({ subjectId, amountMinor, currency, method, returnUrl, notifyUrl, key }: PaymentStart) {
+    async start({ subjectId, amountMinor, currency, method, returnUrl, notifyUrl, key, expiresAt }: PaymentStart & Partial<LimitedStart>) {
       const { payment, page } = await call("/v1/payments", { key, amount: amountMinor, currency, method,
-        description: subjectId, return_url: returnUrl, notify_url: notifyUrl });
+        description: subjectId, return_url: returnUrl, notify_url: notifyUrl, expires_at: expiresAt });
       if (!isName(payment) || typeof page !== "string" || !payPage.test(page)) {
         throw new Error("Unclear answer of the payment company");
       }
@@ -293,12 +329,8 @@ export function testPaymentCompany(settings: PaymentTestSettings, origin: string
       return read(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)));
     },
     look: async (reference: string) => read(await call(`/v1/payments/${encodeURIComponent(reference)}`)),
-    async refund({ reference, amountMinor, currency, key }: RefundRequest & Partial<DueRefund>): Promise<Refund> {
-      const { refund, status } = await call(`/v1/payments/${encodeURIComponent(reference)}/refunds`,
-        { key, amount: amountMinor, currency });
-      const state = refundStates.get(status);
-      if (!isName(refund) || !state) throw new Error("Unclear answer of the payment company");
-      return { reference: refund, state };
-    },
+    refund: async ({ reference, amountMinor, currency, key }: RefundRequest & Partial<DueRefund>) => readRefund(
+      await call(`/v1/payments/${encodeURIComponent(reference)}/refunds`, { key, amount: amountMinor, currency })),
+    lookRefund: async (reference: string) => readRefund(await call(`/v1/refunds/${encodeURIComponent(reference)}`)),
   });
 }

@@ -57,20 +57,28 @@ test("a notice is saved before the company hears yes", async t => {
   }
 });
 
-test("nothing reaches the database from another company, a wrong signature, an open payment or an unclear notice", async t => {
+test("nothing reaches the database from another company, a wrong signature or an unclear notice", async t => {
   t.mock.method(console, "error", () => {});
+  const warned = t.mock.method(console, "warn", () => {});
   const { db, calls } = database();
   const ask = async (read: Payment["readNotice"], provider = "acme", body?: BodyInit) =>
     said(await notices(company({ readNotice: read }), db)(post(body), provider));
   assert.deepEqual(await ask(nobody, "test"), [404, { error: "missing" }]);
   assert.deepEqual(await ask(async () => null), [401, { error: "signature" }]);
+  assert.deepEqual(warned.mock.calls.map(call => call.arguments), [["Payment notice of acme: wrong signature"]], "nothing from the request");
   assert.deepEqual(await ask(nobody, "acme", "x".repeat(65_537)), [413, { error: "too_large" }]);
-  assert.deepEqual(await ask(async () => ({ ...paid, result: "waiting" })), [200, { result: { outcome: "waiting" } }]);
   for (const wrong of [{ amountMinor: 15.01 }, { amountMinor: -1 }, { currency: "sar" }, { eventId: "" }, { reference: "" },
     { result: "yes" }]) {
     assert.deepEqual(await ask(async () => ({ ...paid, ...wrong }) as Notice), [503, { error: "unavailable" }], JSON.stringify(wrong));
   }
   assert.deepEqual(calls, []);
+});
+
+test("the company hears yes about a payment that is still open", async () => {
+  const { db, calls } = database({ outcome: "waiting" });
+  const payment = company({ readNotice: async () => ({ ...paid, result: "waiting" }) });
+  assert.deepEqual(await said(await notices(payment, db)(post(), "acme")), [200, { result: { outcome: "waiting" } }]);
+  assert.deepEqual(calls, [["settle_payment", "acme", "pay-1", "evt-1", "waiting", 1501, "SAR"]]);
 });
 
 test("the company gets the exact bytes, because the signature is over them", async () => {
@@ -167,9 +175,11 @@ test("the address that starts a payment gives the page to the signed-in person, 
 });
 
 test("a look-up settles what the company says, and one unclear answer does not stop the next", async t => {
+  const warned = t.mock.method(console, "warn", () => {});
   t.mock.method(console, "error", () => {});
   const due = (reference: string) => ({ outcome: "ok", payment: { reference } });
-  const { db, calls } = database(due("pay-0"), due("pay-9"), due("pay-1"), { outcome: "ok" }, due("pay-2"), { outcome: "ok", payment: null });
+  const { db, calls } = database(due("pay-0"), due("pay-9"), due("pay-1"), { outcome: "ok" }, due("pay-2"),
+    { outcome: "waiting" }, { outcome: "ok", payment: null });
   const payment = company({ look: async reference => {
     if (reference === "pay-0") throw Error("no answer");
     if (reference === "pay-9") return paid; // about another payment
@@ -177,7 +187,9 @@ test("a look-up settles what the company says, and one unclear answer does not s
   } });
   assert.deepEqual(await lookUpPayments(payment, db), { done: 2, unclear: 2 });
   const next = ["next_payment_to_look_up", "acme"];
-  assert.deepEqual(calls, [next, next, next, ["settle_payment", "acme", "pay-1", "evt-1", "succeeded", 1501, "SAR"], next, next]);
+  assert.deepEqual(calls, [next, next, next, ["settle_payment", "acme", "pay-1", "evt-1", "succeeded", 1501, "SAR"], next,
+    ["settle_payment", "acme", "pay-2", "evt-1", "waiting", 1501, "SAR"], next]);
+  assert.equal(warned.mock.callCount(), 0, "a payment that is still open is nothing to warn about");
 });
 
 test("refunds go out one by one with their own key, and one without an answer keeps its turn", async t => {
@@ -201,6 +213,44 @@ test("refunds go out one by one with their own key, and one without an answer ke
   const more = database(due(0), ok, due(1));
   assert.deepEqual(await sendRefunds(payment, more.db, 1), { done: 1, unclear: 0 });
   assert.equal(more.calls.length, 2, "no more than it was asked for");
+});
+
+test("a refund that the company has answered is only asked about, never sent again", async t => {
+  t.mock.method(console, "error", () => {});
+  const due = (refundReference: string) => ({ outcome: "ok",
+    refund: { key: `refund:${refundReference}`, reference: "pay-1", amountMinor: 1, currency: "SAR", refundReference } });
+  const none = { outcome: "ok", refund: null };
+  const { db, calls } = database(due("ref-1"), { outcome: "ok" }, due("ref-2"), none);
+  // refund() of this company fails the test. For ref-2 it answers about another refund.
+  const asks = { ...company({}), lookRefund: async (): Promise<Refund> => ({ reference: "ref-1", state: "waiting" }) };
+  assert.deepEqual(await sendRefunds(asks, db), { done: 1, unclear: 1 });
+  const next = ["next_refund", "acme"];
+  assert.deepEqual(calls, [next, ["settle_refund", "refund:ref-1", "ref-1", "waiting"], next, next]);
+  // A company that cannot be asked: the refund waits, and staff see it after a day.
+  const silent = database(due("ref-1"), none);
+  assert.deepEqual(await sendRefunds(company({}), silent.db), { done: 0, unclear: 1 });
+  assert.deepEqual(silent.calls, [next, next]);
+});
+
+test("a company that never answers holds up neither the worker nor a shopper", async t => {
+  const logged = t.mock.method(console, "error", () => {});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const silence = () => new Promise<never>(() => {});
+  const silent = { ...company({ start: silence, look: silence, refund: silence }), lookRefund: silence };
+  const due = (refundReference: string | null) => ({ outcome: "ok",
+    refund: { key: "refund:1", reference: "pay-1", amountMinor: 1, currency: "SAR", refundReference } });
+  const none = { outcome: "ok" };
+  const work = [
+    sendRefunds(silent, database(due(null), due("ref-1"), none).db),
+    lookUpPayments(silent, database({ outcome: "ok", payment: { reference: "pay-1" } }, none).db),
+    startPayment(shopper(begun).person, id, { payment: silent, database: database().db, origin }),
+  ];
+  for (let turn = 0; turn < 2; turn++) {
+    await new Promise(resolve => { setImmediate(resolve); });
+    t.mock.timers.tick(30_000);
+  }
+  assert.deepEqual(await Promise.all(work), [{ done: 0, unclear: 2 }, { done: 0, unclear: 1 }, { ok: false, code: "unavailable" }]);
+  assert.deepEqual(logged.mock.calls.map(call => call.arguments.at(-1)), Array(4).fill("TimeoutError"));
 });
 
 test("the test company works only for an app and a company on this computer", () => {

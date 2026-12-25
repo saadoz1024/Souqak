@@ -34,6 +34,8 @@ ALTER TABLE souqak.shopper_order_payments
     ADD COLUMN company_result text CHECK (company_result IN ('succeeded', 'failed', 'abandoned')),
     ADD COLUMN looks integer NOT NULL DEFAULT 0 CHECK (looks >= 0),
     ADD COLUMN next_look_at timestamptz,
+    -- When the company last said that it is still open.
+    ADD COLUMN answered_at timestamptz,
     ADD CONSTRAINT shopper_order_payments_company CHECK (
         (reference IS NULL) = (page_url IS NULL) AND (reference IS NULL) = (next_look_at IS NULL)
         AND (reference IS NOT NULL OR company_result IS NULL)
@@ -75,6 +77,8 @@ CREATE TABLE souqak.payment_refunds (
     state text NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'succeeded', 'failed')),
     -- The company's name for the refund.
     reference text CHECK (length(reference) BETWEEN 1 AND 200),
+    -- When the company last said how it stands.
+    answered_at timestamptz,
     -- Null: nobody had to.
     asked_by text,
     asked_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -187,7 +191,7 @@ $$;
 -- ok: the order ended this way. conflict: it had ended otherwise. mismatch: not our amount or currency, so
 -- nothing is sold and nothing ends. None of them tells the company anything about the order or the person.
 -- reused: the same event and result came before, with another amount or for another payment. Nothing is saved, and
--- the company gets no yes, so that somebody looks.
+-- the company gets no yes, so that somebody looks. waiting: nothing ended, also when the notice is about something else.
 CREATE FUNCTION souqak.settle_payment(
     company text, company_reference text, event text, told text, amount bigint, told_currency text
 ) RETURNS jsonb
@@ -202,6 +206,12 @@ DECLARE
     earlier souqak.payment_events%ROWTYPE;
     answer text;
 BEGIN
+    IF told = 'waiting' THEN
+        -- Written down, so that staff see only the payments that the company says nothing about.
+        UPDATE souqak.shopper_order_payments p SET answered_at = clock_timestamp()
+        WHERE p.provider = company AND p.reference = company_reference;
+        RETURN jsonb_build_object('outcome', 'waiting');
+    END IF;
     IF (wanted IS NOT NULL AND length(event) BETWEEN 1 AND 200 AND amount >= 0
         AND told_currency COLLATE "C" ~ '^[A-Z]{3}$') IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'invalid');
@@ -256,8 +266,8 @@ $$;
 
 -- A payment whose end nobody told us, for three days. An order that ran out of time is asked about too: that
 -- is how money is found that came too late. Null: none is due.
--- Always one, here and in next_refund. Taking it sets its next turn, 2 minutes later at first, and one question
--- to the company takes 10 seconds at most. Whoever took many would still ask about the last ones when a second
+-- Always one, here and in next_refund. Taking it sets its next turn, 2 minutes later at first, and our server waits
+-- 30 seconds at most for the company (lib/server/payments.ts). Whoever took many would still ask about the last ones when a second
 -- worker takes them again.
 CREATE FUNCTION souqak.next_payment_to_look_up(company text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -294,7 +304,8 @@ $$;
 CREATE TRIGGER queue_company_refund AFTER INSERT ON money.events
     FOR EACH ROW WHEN (NEW.kind = 'refund' AND NEW.source = 'shop') EXECUTE FUNCTION money.queue_company_refund();
 
--- The next refund to send, one at a time. Null: none is due.
+-- The next refund, one at a time. Null: none is due. refundReference: the company's name for it, once it has answered.
+-- From then on it is only asked about and never sent again: some companies forget a key after a day.
 CREATE FUNCTION souqak.next_refund(company text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -310,18 +321,18 @@ BEGIN
     SET tries = r.tries + 1, next_try_at = clock_timestamp() + souqak.payment_pause(r.tries + 1)
     FROM due WHERE r.key = due.key
     RETURNING jsonb_build_object('key', r.key, 'reference', due.reference,
-        'amountMinor', r.amount_minor, 'currency', r.currency) INTO taken;
+        'amountMinor', r.amount_minor, 'currency', r.currency, 'refundReference', r.reference) INTO taken;
     RETURN jsonb_build_object('outcome', 'ok', 'refund', taken);
 END
 $$;
 
--- What the company said about a refund. waiting: it is asked again later, with the same key.
+-- What the company said about a refund. waiting: we ask later how it stands, by the company's name for it.
 CREATE FUNCTION souqak.settle_refund(refund_key text, company_reference text, told text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     refund souqak.payment_refunds%ROWTYPE;
 BEGIN
-    IF (told IN ('succeeded', 'failed', 'waiting')) IS NOT TRUE THEN
+    IF (told IN ('succeeded', 'failed', 'waiting') AND company_reference IS NOT NULL) IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'invalid');
     END IF;
     SELECT * INTO refund FROM souqak.payment_refunds r WHERE r.key = refund_key FOR UPDATE;
@@ -331,7 +342,7 @@ BEGIN
     IF refund.state <> 'waiting' THEN
         RETURN jsonb_build_object('outcome', CASE WHEN refund.state = told THEN 'ok' ELSE 'conflict' END);
     END IF;
-    UPDATE souqak.payment_refunds r SET state = told, reference = company_reference,
+    UPDATE souqak.payment_refunds r SET state = told, reference = company_reference, answered_at = clock_timestamp(),
         ended_at = CASE WHEN told <> 'waiting' THEN clock_timestamp() END
     WHERE r.key = refund_key;
     IF told = 'succeeded' AND refund.source = 'late:' || refund.order_id THEN
@@ -463,7 +474,8 @@ $$;
 --   refund_refused      the company said no: money_refund_again(key). A late payment can also go back by hand
 --   refund_unanswered   a day without an answer, or nobody sent it: look at the worker and at the company
 --   other_amount        not our amount or currency, so nothing was sold: money_return_other_amount(provider, eventId)
---   payment_unanswered  after 3 days nobody knows how it ended, and we stopped asking: look at the company
+--   payment_unanswered  after 3 days nobody knows how it ended, and we stopped asking: look at the company. Not when it
+--                       said on the last day that the payment is still open: then the shopper only closed the page
 CREATE FUNCTION souqak.money_payment_troubles() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -475,7 +487,8 @@ BEGIN
             SELECT CASE r.state WHEN 'failed' THEN 'refund_refused' ELSE 'refund_unanswered' END AS problem,
                 r.order_id, r.amount_minor, r.currency, r.asked_at AS at, r.key, NULL AS event_id
             FROM souqak.payment_refunds r
-            WHERE (r.state = 'failed' OR (r.state = 'waiting' AND r.asked_at <= now() - interval '1 day'))
+            WHERE (r.state = 'failed' OR (r.state = 'waiting'
+                  AND coalesce(r.answered_at, r.asked_at) <= now() - interval '1 day'))
               AND souqak.refund_still_owed(r)
               AND NOT EXISTS (SELECT FROM souqak.payment_refunds later
                   WHERE later.source = r.source AND later.again > r.again)
@@ -493,6 +506,7 @@ BEGIN
             SELECT 'payment_unanswered', p.order_id, p.amount_minor, p.currency, p.started_at, NULL, NULL
             FROM souqak.shopper_order_payments p
             WHERE p.reference IS NOT NULL AND p.company_result IS NULL AND p.started_at <= now() - interval '3 days'
+              AND coalesce(p.answered_at, p.started_at) <= p.started_at + interval '2 days'
               AND NOT EXISTS (SELECT FROM souqak.payment_events e WHERE e.order_id = p.order_id AND e.outcome = 'mismatch')
         ), counted AS (
             SELECT t.*, row_number() OVER (PARTITION BY t.problem ORDER BY t.at DESC, t.order_id) AS place FROM troubles t

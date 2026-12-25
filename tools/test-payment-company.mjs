@@ -11,7 +11,7 @@
 //                                  http://app:3000
 //   TEST_PAYMENT_LATE_SECONDS      960. Longer than an order holds its stock (15 minutes)
 //
-// The app:      POST /v1/payments, GET /v1/payments/{id}, POST /v1/payments/{id}/refunds
+// The app:      POST /v1/payments, GET /v1/payments/{id}, POST /v1/payments/{id}/refunds, GET /v1/refunds/{id}
 // The shopper:  GET and POST /pay/{id}
 // Everything is in memory: after a restart it knows no payment.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
@@ -32,6 +32,7 @@ const buttons = [
   ["no-notice", "دفع بلا إشعار", "Paid, but nobody is told"],
   ["card-refused", "رُفضت البطاقة ويمكن تجربة غيرها", "Card refused, another one can be tried"],
   ["refund-refused", "دفع ناجح يُرفض أول استرداد له", "Paid, and the first refund is refused"],
+  ["refund-waits", "دفع ناجح يتأخر استرداده", "Paid, and its refund takes a while"],
 ];
 
 const escape = text => String(text).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt(0)};`);
@@ -58,6 +59,7 @@ export function createTestPaymentCompany({ key, secret, pages, notices, lateMs =
   if (!key || !secret) throw new Error("SOUQAK_PAYMENT_KEY and SOUQAK_PAYMENT_NOTICE_SECRET are needed");
   const payments = new Map();
   const byKey = new Map();
+  const refunds = new Map();
   const sending = new Set();
 
   const told = payment => ({ event: payment.event ?? `${payment.id}-open`, payment: payment.id, status: payment.status,
@@ -125,7 +127,8 @@ export function createTestPaymentCompany({ key, secret, pages, notices, lateMs =
         return `HTTP ${status || "-"}`;
       }
       case "refund-refused":
-        payment.refuseNext = true;
+      case "refund-waits":
+        payment.nextRefund = action === "refund-waits" ? "pending" : "refused";
         end(payment, "paid");
         inBackground(() => tell(payment));
         return null;
@@ -154,18 +157,27 @@ ${over ? `<p>انتهت هذه الصفحة. <span lang="en" dir="ltr">This page
   }
 
   function create(input) {
-    const { key: attempt, amount, currency, method, description, return_url: returnUrl, notify_url: notifyUrl } = input;
+    const { key: attempt, amount, currency, method, description, return_url: returnUrl, notify_url: notifyUrl,
+      expires_at: expiresAt } = input;
     if (typeof attempt !== "string" || !attempt || !Number.isSafeInteger(amount) || amount < 1
       || !/^[A-Z]{3}$/.test(currency) || !near.test(returnUrl) || !near.test(notifyUrl)) fail(400, "invalid");
-    const wanted = { amount, currency, method, description, returnUrl, notifyUrl };
+    const wanted = { amount, currency, method, description, returnUrl, notifyUrl, expiresAt };
     const before = byKey.get(attempt);
     if (before) {
       if (Object.entries(wanted).some(([name, value]) => before[name] !== value)) fail(409, "key_used");
       return before;
     }
+    const left = Date.parse(expiresAt) - Date.now();
+    if (!(left > 0)) fail(400, "expired");
     const payment = { id: `pay_${randomUUID()}`, status: "open", refunds: new Map(), ...wanted };
     payments.set(payment.id, payment);
     byKey.set(attempt, payment);
+    // The page runs out by itself. Only the button "late" has paid by then, and tells it later.
+    setTimeout(() => {
+      if (payment.status !== "open" || payment.late) return;
+      end(payment, "cancelled");
+      inBackground(() => tell(payment));
+    }, left).unref();
     return payment;
   }
 
@@ -175,11 +187,12 @@ ${over ? `<p>انتهت هذه الصفحة. <span lang="en" dir="ltr">This page
       || currency !== payment.currency) fail(400, "invalid");
     const before = payment.refunds.get(attempt);
     if (before) return before.amount === amount ? before : fail(409, "key_used");
-    const back = [...payment.refunds.values()].reduce((sum, one) => sum + (one.status === "refunded" ? one.amount : 0), 0);
+    const back = [...payment.refunds.values()].reduce((sum, one) => sum + (one.status === "refused" ? 0 : one.amount), 0);
     if (payment.status !== "paid" || back + amount > payment.paid) fail(409, "too_much");
-    const made = { id: `ref_${randomUUID()}`, amount, status: payment.refuseNext ? "refused" : "refunded" };
-    payment.refuseNext = false;
+    const made = { id: `ref_${randomUUID()}`, amount, status: payment.nextRefund ?? "refunded", asked: 0 };
+    payment.nextRefund = undefined;
     payment.refunds.set(attempt, made);
+    refunds.set(made.id, made);
     return made;
   }
 
@@ -199,9 +212,15 @@ ${over ? `<p>انتهت هذه الصفحة. <span lang="en" dir="ltr">This page
         "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }).end(page(payment, note));
     }
     if (area === "health" && !second) return json(200, { ok: true });
-    if (area !== "v1" || second !== "payments" || more.length) fail(404, "missing");
+    if (area !== "v1" || !["payments", "refunds"].includes(second) || more.length) fail(404, "missing");
     if (!timingSafeEqual(digest(request.headers.authorization ?? ""), digest(`Bearer ${key}`))) fail(401, "key");
     const input = request.method === "POST" ? JSON.parse(await readBody(request)) : null;
+    if (second === "refunds") {
+      const made = (!input && !last && refunds.get(id)) || fail(404, "missing");
+      // A bank takes its time. Asked for the third time, the money is back.
+      if (made.status === "pending" && ++made.asked > 2) made.status = "refunded";
+      return json(200, { refund: made.id, status: made.status });
+    }
     if (input && !id) {
       const payment = create(input);
       return json(200, { payment: payment.id, page: new URL(`/pay/${payment.id}`, company.pages).href });
