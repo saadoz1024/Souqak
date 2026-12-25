@@ -37,6 +37,7 @@ db/pilot/2026-*
 **/*.dpapi
 **/*.pem
 **/*.key
+**/*.p8
 **/*.pfx
 **/*.p12
 **/*.local.json
