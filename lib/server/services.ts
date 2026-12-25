@@ -1,5 +1,5 @@
-// Marketing companies, models and influencers, as a vendor looks at them. Reading only: who may enter a provider is
-// not decided. The rules are in db/migrations/2027-01-06-services.sql. Server only.
+// Marketing companies, models and influencers, as a vendor looks at them. Reading only: staff enter and check them
+// (providers.ts). The rules are in db/migrations/2027-01-06-services.sql and in the migration services-staff. Server only.
 import { permits } from "../membership.ts";
 import { closed } from "./access-switches.ts";
 import type { Label } from "./business-profile.ts";
@@ -7,7 +7,7 @@ import { readPaging } from "./reports.ts";
 import type { App, Member } from "./request.ts";
 import { ask, invalid, isId, refuse, serve, type Errors, type Result } from "./service.ts";
 
-const kinds = ["company", "model", "influencer"] as const;
+export const kinds = ["company", "model", "influencer"] as const;
 export type ServiceKind = (typeof kinds)[number];
 export type ServiceCard = {
   id: string; kind: ServiceKind; name: Label; summary: Label; city: Label | null; featured: boolean;
