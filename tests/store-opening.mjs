@@ -86,7 +86,7 @@ test("a vendor opens the store", async t => {
   await t.test("approval makes a store that shoppers do not see, and each missing thing is named", async () => {
     const owner = await approved("shop-one");
     assert.deepEqual(good(await readOpening(owner)),
-      { open: false, openedAt: null, missing: ["website", "product", "shipping", "plan"] });
+      { open: false, openedAt: null, verified: true, missing: ["website", "product", "shipping", "plan"] });
     assert.equal(good(await readSetup(owner)).openedAt, null);
     assert.deepEqual(good(await readSetup(owner)).steps.at(-1), { name: "shipping", state: "open" });
 
@@ -94,7 +94,7 @@ test("a vendor opens the store", async t => {
       ["shipping", ["plan"]], ["plan", []]]) {
       assert.deepEqual(await openStore(owner), { ok: false, code: "not_ready", missing: [name, ...left] });
       await make[name](owner);
-      assert.deepEqual(good(await readOpening(owner)), { open: false, openedAt: null, missing: left });
+      assert.deepEqual(good(await readOpening(owner)), { open: false, openedAt: null, verified: true, missing: left });
       assert.deepEqual(await visible("shop-one"), nothing, `published things stay hidden: ${name}`);
     }
     assert.equal(good(await readSetup(owner)).steps.at(-1).state, "done");
@@ -160,7 +160,7 @@ test("a vendor opens the store", async t => {
   await t.test("a store from before is open, and so is every other kind of business", async () => {
     await db.exec("INSERT INTO souqak.stores VALUES ('old-shop',true); INSERT INTO souqak.memberships VALUES ('shop-one','old-shop',true,'{vendor.setup.read,vendor.store.open}')");
     const old = await app.member("shop-one", "old-shop");
-    const answer = { open: true, openedAt: null, missing: [] };
+    const answer = { open: true, openedAt: null, verified: false, missing: [] };
     assert.deepEqual(good(await readOpening(old)), answer);
     assert.deepEqual(good(await openStore(old)), answer);
     for (const kind of ["supplier", "factory", "investor"]) {
@@ -208,7 +208,7 @@ test("a vendor opens the store", async t => {
       return [answer.status, await answer.json()];
     };
     const missing = ["application", "plan"];
-    assert.deepEqual(await send("GET"), [200, { result: { open: false, openedAt: null, missing } }]);
+    assert.deepEqual(await send("GET"), [200, { result: { open: false, openedAt: null, verified: false, missing } }]);
     assert.deepEqual(await send("POST", { action: "open" }), [409, { error: "not_ready", missing }]);
     assert.deepEqual(await send("POST", { action: "close" }), [400, { error: "invalid", fields: { action: "invalid" } }]);
     assert.deepEqual(await send("POST", {}), [400, { error: "invalid", fields: { action: "required" } }]);

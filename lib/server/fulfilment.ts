@@ -3,7 +3,7 @@
 // db/migrations/2026-12-25-fulfilment.sql. Parcels come from a SIMULATED shipping company.
 import { permits, shopperPermits } from "../membership.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
-import { stages, type listStoreOrders, type listWaitingParcels } from "./orders.ts";
+import { shownOrder, stages, type listStoreOrders, type listWaitingParcels } from "./orders.ts";
 import { isKey, isRevision, record, unexpected, wrong, type Errors, type FieldError } from "./own-records.ts";
 import type { Member, Person } from "./request.ts";
 import { failed, readJson, refuse as reply, send, stop, type Result } from "./route.ts";
@@ -63,8 +63,10 @@ function withSteps(parcels: Stored[], receivedAt: string | null, company: Shippi
   return parcels.map(parcel => ({ ...parcel, steps: company.steps(parcel, receivedAt), simulated: true }));
 }
 
-/** A seller's share, with the tracking steps and the label of each parcel. */
-function sellerView(order: Shared & { shipTo?: Row; deliveryAddress?: string }, company: ShippingCompany) {
+/** A seller's share, with the tracking steps and the label of each parcel. A store's part names only pictures that
+ * open, as every other read of it does. A wholesale order has none. */
+function sellerView(side: Side, stored: Row, company: ShippingCompany) {
+  const order = (side === "vendor" ? shownOrder(stored) : stored) as Shared & { shipTo?: Row; deliveryAddress?: string };
   const to = order.shipTo ?? { address: order.deliveryAddress };
   return { ...order, simulated: true, parcels: withSteps(order.parcels, order.receivedAt, company)
     .map(parcel => ({ ...parcel, label: company.label(parcel.number, order.number, to) })) };
@@ -80,7 +82,7 @@ export async function readSellerOrder(member: Member, side: Side, id: unknown,
   if (!may(member, `${side}.order.read`)) return refuse("denied");
   if (!idOf(side)(id)) return refuse("missing");
   return ask(member.query, "SELECT souqak.read_fulfilment($1,$2) AS answer", [side, id],
-    answer => sellerView(answer.order as Shared, company));
+    answer => sellerView(side, answer.order as Row, company));
 }
 
 // Which fields each step of a seller takes besides action, key and revision.
@@ -125,7 +127,7 @@ export async function changeSellerOrder(member: Member, side: Side, id: unknown,
   }
   if (errors.length) return invalid(Object.fromEntries(errors));
   return ask(member.query, "SELECT souqak.fulfil($1,$2,$3,$4,$5,$6::jsonb) AS answer",
-    [side, id, step, revision, key, JSON.stringify(given)], answer => sellerView(answer.order as Shared, company));
+    [side, id, step, revision, key, JSON.stringify(given)], answer => sellerView(side, answer.order as Row, company));
 }
 
 /** The supplier's wholesale orders: search, filter by stage, pages and a count for each stage. */

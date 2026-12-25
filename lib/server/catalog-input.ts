@@ -71,6 +71,14 @@ export function checker() {
     else return trimmed;
     return null;
   }
+  /** A name in Arabic, in English or in both, as nameAr and nameEn. The missing one stays empty: nobody copies the
+   * other one into it. */
+  function pair(at: string, line: Record<string, unknown>, name: string, limit: number, lines = false): Record<string, string> {
+    const keys = [`${name}Ar`, `${name}En`];
+    const found = keys.map(key => [key, text(at + key, line[key], limit, false, lines) ?? ""] as const);
+    if (keys.every(key => String(line[key] ?? "").trim() === "")) note(`${at}${name}Ar`, "required");
+    return Object.fromEntries(found);
+  }
   /** A whole number in the range, or null when none was given. */
   function whole(field: string, value: unknown, least: number, most: number, required = false): number | null {
     if (value === undefined || value === null) {
@@ -103,5 +111,5 @@ export function checker() {
   function only(start: string, input: Record<string, unknown>, names: readonly string[]) {
     for (const key of Object.keys(input)) if (!names.includes(key)) note(start + key, "not_supported");
   }
-  return { errors, note, text, whole, id, list, only, failed: () => Object.keys(errors).length > 0 };
+  return { errors, note, text, pair, whole, id, list, only, failed: () => Object.keys(errors).length > 0 };
 }

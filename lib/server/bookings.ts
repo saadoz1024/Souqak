@@ -1,28 +1,36 @@
-// A vendor asks for a time with a model. A request only waits: who confirms it, what cancelling means and whether it has
-// a price are not decided, so nothing here confirms, cancels, charges or tells anybody. The rules are in
-// db/migrations/2027-01-09-booking.sql. Server only.
-import { permits } from "../membership.ts";
+// A vendor asks for a time with a model, and Souqak's staff answer. A vendor never confirms or cancels: a price, who is told
+// about an answer and what a vendor's own cancelling would mean are not decided. The rules are in
+// db/migrations/2027-01-09-booking.sql and in the migration services-times. Server only.
+import { permits, staffPermits } from "../membership.ts";
 import { closed } from "./access-switches.ts";
 import type { Label } from "./business-profile.ts";
 import { isKey } from "./own-records.ts";
 import { readPaging } from "./reports.ts";
-import type { App, Member } from "./request.ts";
-import { ask, fields, invalid, isId, oneOf, optional, refuse, serve, words, type Result } from "./service.ts";
+import type { App, Member, Staff } from "./request.ts";
+import { ask, fields, invalid, isId, isRevision, oneOf, optional, refuse, serve, words, type Errors, type Result } from "./service.ts";
 
 /** Everything a page shows is in this time zone. `startsAt` is UTC. */
 const timeZone = "Asia/Riyadh";
 export type ModelTimes = {
   month: string; timeZone: typeof timeZone;
   /** Only days that have a time which is not past. */
-  days: { date: string; times: { id: string; startsAt: string; time: string; free: boolean }[] }[];
+  days: { date: string; times: { id: string; startsAt: string; time: string; minutes: number; free: boolean }[] }[];
 };
+const states = ["waiting", "confirmed", "declined", "cancelled"] as const;
+export type BookingState = (typeof states)[number];
 export type Booking = {
-  id: string; provider: { id: string; name: Label }; startsAt: string; session: "fashion" | "products" | "ads";
-  notes: string | null; state: "waiting"; requestedAt: string;
+  id: string; provider: { id: string; name: Label }; startsAt: string; minutes: number; session: "fashion" | "products" | "ads";
+  notes: string | null; state: BookingState; requestedAt: string; revision: string;
+  /** Souqak's answer. Who of Souqak gave it stays there. A declined or cancelled request always has a reason. */
+  decidedAt: string | null; reason: string | null;
 };
+/** `own`: the person asking works for that store, so somebody else decides. `stopped`: Souqak has stopped the store, so
+ * "confirm" is refused until it is open again. */
+export type StaffBooking = Booking & { storeId: string; storeAr: string; storeEn: string; decidedBy: string | null; own: boolean; stopped: boolean };
 export type Bookings = { items: Booking[]; total: number; page: number; size: number };
 
-const stopped = (member: Member, permission: string) => closed("booking")
+/** With the services closed no name and no time of a model leaves here either. */
+const stopped = (member: Member, permission: string) => closed("booking") ?? (permission === "vendor.booking.read" ? null : closed("services"))
   ?? (permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, permission, member.merchantId)
     ? null : refuse("denied"));
 
@@ -46,7 +54,7 @@ const checks = {
   notes: optional(words(1000, true)),
 };
 
-/** `taken` when somebody else was faster. The same `key` again answers with the request that was saved. */
+/** `taken` when somebody else was faster, `too_many` while as many requests of this store wait as souqak.booking_settings allows. The same `key` again answers with the request that was saved. */
 export async function requestBooking(member: Member, model: unknown, input: Record<string, unknown>): Promise<Result<Booking>> {
   const no = stopped(member, "vendor.booking.request");
   if (no) return no;
@@ -69,12 +77,30 @@ export async function listBookings(member: Member, input: Record<string, unknown
     ({ items, total, page, size }) => ({ items, total, page, size }) as Bookings);
 }
 
-/** Closed until Souqak's owner says who confirms a booking and what cancelling means. */
-export async function decideBooking(member: Member, action: unknown): Promise<Result<never>> {
-  const no = stopped(member, "vendor.booking.request");
-  if (no) return no;
-  const step = oneOf(["confirm", "cancel"])(action);
-  return "error" in step ? invalid({ action: step.error }) : refuse("undecided");
+/** All stores: the longest waiting first, the answered ones by their answer. */
+export async function staffBookings(staff: Staff, input: Record<string, unknown>): Promise<Result<{ items: StaffBooking[]; total: number; page: number; size: number }>> {
+  if (!staffPermits(staff.granted, "staff.booking.decide")) return refuse("denied");
+  const { state = "waiting" } = input, paging = readPaging(input);
+  const errors: Errors = "errors" in paging ? Object.fromEntries(Object.keys(paging.errors).map(name => [name, "invalid"])) : {};
+  if (!states.includes(state as BookingState)) errors.state = "invalid";
+  if (Object.keys(errors).length || "errors" in paging) return invalid(errors);
+  return ask(staff.query, "service_private.staff_bookings($1,$2::integer,$3::integer)", [state, paging.page, paging.size],
+    ({ items, total, page, size }) => ({ items: items as StaffBooking[], total: total as number, page: page as number, size: size as number }));
+}
+
+/** "confirm" and "decline" answer a request that waits, "cancel" takes a confirmed one back. The store reads the reason,
+ * so "decline" and "cancel" need one. Both give the time free. `store_stopped`: no confirming while Souqak has stopped the store. Nobody is told: that is not decided. */
+export async function decideBooking(staff: Staff, id: unknown, input: Record<string, unknown>): Promise<Result<Booking>> {
+  if (!staffPermits(staff.granted, "staff.booking.decide")) return refuse("denied");
+  if (!isId(id)) return refuse("missing");
+  const step = oneOf(["confirm", "decline", "cancel"])(input.action), { revision, reason } = input;
+  const errors: Errors = "error" in step ? { action: step.error } : {};
+  if (!isRevision(revision)) errors.revision = revision === undefined ? "required" : "invalid";
+  const why = input.action === "confirm" ? (reason === undefined ? { value: null } : { error: "not_supported" } as const) : words(500, true)(reason);
+  if ("error" in why && !("error" in step)) errors.reason = why.error;
+  if (Object.keys(errors).length || "error" in why) return invalid(errors);
+  return ask(staff.query, "service_private.decide_booking($1,$2::bigint,$3,$4)", [id, revision, input.action, why.value],
+    answer => answer.booking as Booking);
 }
 
 const asMember = (request: Request, store: string) => (found: App) => found.who.member(request.headers, store);
@@ -87,9 +113,14 @@ export function modelBooking(app: App | null, request: Request, store: string, k
     : { POST: { takes: Object.keys(checks), run: (member, input) => requestBooking(member, id, input) } });
 }
 
-/** Under /api/vendor/bookings/{store}, with /{id} for one of them. */
-export function bookings(app: App | null, request: Request, store: string, id?: string) {
-  return serve(app, request, asMember(request, store), id === undefined
-    ? { GET: { takes: ["page", "size"], run: listBookings } }
-    : { POST: { takes: ["action"], run: (member, { action }) => decideBooking(member, action) } });
+/** Under /api/vendor/bookings/{store}. A store only reads: Souqak's staff answer. */
+export function bookings(app: App | null, request: Request, store: string) {
+  return serve(app, request, asMember(request, store), { GET: { takes: ["page", "size"], run: listBookings } });
+}
+
+/** Under /api/staff/bookings, with /{booking} for the answer. */
+export function staffBookingRoutes(app: App | null, request: Request, id?: string) {
+  return serve(app, request, found => found.who.staff(request.headers), id === undefined
+    ? { GET: { takes: ["state", "page", "size"], run: staffBookings } }
+    : { POST: { takes: ["action", "revision", "reason"], run: (staff, input) => decideBooking(staff, id, input) } });
 }

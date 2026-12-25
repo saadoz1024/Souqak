@@ -1,7 +1,9 @@
 // The work of Souqak's own staff: reviewing applications, and giving and withdrawing staff
 // rights. No store can give one of these rights. Server only.
+import { createHash } from "node:crypto";
 import { staffActions, staffPermits } from "../membership.ts";
 import type { Application } from "./applications.ts";
+import { normalizeEmail } from "./auth.ts";
 import type { App, Staff } from "./request.ts";
 import { ask, invalid, isId, isRevision, oneOf, refuse, serve, words, type Result } from "./service.ts";
 
@@ -69,10 +71,32 @@ export async function decideApplication(staff: Staff, id: unknown, revision: unk
 }
 
 export type StaffPerson = { personId: string; active: boolean; permissions: string[]; version: string };
+/** `name` is what the person wrote in their profile, null until then. `email` is null for an account that has not signed in
+ * since the profile keeps the readable address. */
+export type KnownPerson = StaffPerson & { name: string | null; email: string | null };
 
-export async function listStaff(staff: Staff): Promise<Result<(StaffPerson & { history: Line[] })[]>> {
+/** Opening the list leaves a line in the history, because it holds names and addresses. */
+export async function listStaff(staff: Staff): Promise<Result<(KnownPerson & { history: Line[] })[]>> {
   if (!staffPermits(staff.granted, "staff.rights.manage")) return refuse("denied");
-  return ask(staff.query, "service_private.list_staff()", [], answer => answer.people as (StaffPerson & { history: Line[] })[]);
+  return ask(staff.query, "service_private.list_staff()", [], answer => answer.people as (KnownPerson & { history: Line[] })[]);
+}
+
+/** The one confirmed account with exactly this email, staff or not, to give it a first right. `value` is null when there is
+ * none. Every search leaves a line in the history that says who looked, found or not, and never the address. */
+export async function findPerson(staff: Staff, email: unknown): Promise<Result<KnownPerson | null>> {
+  if (!staffPermits(staff.granted, "staff.rights.manage")) return refuse("denied");
+  const address = typeof email === "string" ? normalizeEmail(email) : "";
+  if (!address) return invalid({ email: email === undefined || email === "" ? "required" : "invalid" });
+  return ask(staff.query, "service_private.find_person($1)", [createHash("sha256").update(address).digest("hex")],
+    answer => answer.person ? { ...answer.person as KnownPerson, email: address } : null);
+}
+
+/** What waits, for each list this person may open. A list they may not open has no number. The ledger's comparison is at
+ * most an hour old, and `at` says from when it is. */
+export type WaitingWork = Partial<Record<"applications" | "listings" | "support" | "disputes" | "withdrawals" | "latePayments", number>
+  & { differences: { total: number; at: string } }>;
+export async function waitingWork(staff: Staff): Promise<Result<WaitingWork>> {
+  return ask(staff.query, "service_private.waiting_work()", [], answer => answer.counts as WaitingWork);
 }
 
 /** "give" or "withdraw" one right, or "end" all of a person's rights. Nobody changes their own
@@ -110,6 +134,13 @@ export function staffApplications(app: App | null, request: Request, id?: string
       takes: ["action", "revision", "reason"],
       run: (staff, input) => decideApplication(staff, id, input.revision, input.action, input.reason),
     },
+  });
+}
+
+/** The address goes in the body, never in the address of the page, which servers write into their logs. */
+export function staffSearch(app: App | null, request: Request) {
+  return serve(app, request, found => found.who.staff(request.headers), {
+    POST: { takes: ["email"], run: (staff, input) => findPerson(staff, input.email) },
   });
 }
 

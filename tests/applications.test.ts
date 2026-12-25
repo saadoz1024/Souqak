@@ -179,12 +179,15 @@ test("listing staff routes check the right, and a refusal needs a reason", async
     [{ action: "refuse", revision: "2" }, { reason: "required" }], [{ action: "refuse", revision: "2", reason: " " }, { reason: "required" }],
     [{ action: "refuse", revision: "2", reason: "x".repeat(1001) }, { reason: "too_long" }],
     [{ action: "approve", revision: "2", reason: "no" }, { reason: "not_supported" }],
+    [{ action: "approve", revision: "2" }, { pictures: "required" }], [{ action: "approve", revision: "2", pictures: "f-1" }, { pictures: "invalid" }],
+    [{ action: "refuse", revision: "2", reason: "Blurred", pictures: [] }, { pictures: "not_supported" }],
     [{ action: "delete", revision: "2" }, { action: "invalid" }], [{ action: "approve" }, { revision: "required" }],
   ] as const) assert.deepEqual((await (await staffListings(app, send(input), "p-1")).json()).fields, fields);
   assert.deepEqual((await (await listingReviewSwitch(app, send({ on: "yes" }))).json()).fields, { on: "invalid" });
   assert.equal(calls.length, 0);
   assert.equal((await staffListings(app, send({ action: "refuse", revision: "2", reason: " Blurred " }), "p-1")).status, 200);
-  assert.deepEqual(calls[0].values, ["p-1", "2", false, "Blurred"]);
+  assert.equal((await staffListings(app, send({ action: "approve", revision: "2", pictures: ["f-1"] }), "p-1")).status, 200);
+  assert.deepEqual(calls.map(({ values }) => values), [["p-1", "2", false, "Blurred", []], ["p-1", "2", true, null, ["f-1"]]]);
 });
 
 test("staff routes ask the server's own check first", async () => {

@@ -41,7 +41,8 @@ test("lists", async t => {
     assert.match(savedAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.equal(image, "/design/shop-b-cup.webp");
     assert.deepEqual(first, { slug: "shop-b-cup", productId: "shop-b-cup", nameAr: "a", nameEn: "b",
-      priceMinor: 101, originalMinor: 110, currency: "SAR", rating: 4, store: "store", storeId: "shop-b", storeAr: "store", storeEn: "store" });
+      priceMinor: 101, originalMinor: 110, currency: "SAR", rating: 4, store: "store", storeId: "shop-b", storeAr: "store", storeEn: "store",
+      soldOut: false, hasOptions: false, ratings: 0, storeVerified: false, storeLogo: null });
     assert.deepEqual(await names(b), []);
     assert.deepEqual(ok(await listSaved(a, ask("page=2"))).items, []);
   });

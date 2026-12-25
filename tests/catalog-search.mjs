@@ -13,6 +13,9 @@ const products = Array.from({ length: 40 }, (_, i) => ({
   brand: brands[i % 3], priceHalalas: (i + 1) * 10000, originalHalalas: i % 4 ? (i + 1) * 10000 : (i + 1) * 12500,
   rating: (i % 10) / 2, store: "shop", image: `/design/p-${String(i).padStart(2, "0")}.webp`,
 }));
+// What the lists add to each: nobody entered a stock number, so everything is sold out.
+const marks = { storeId: "shop-a", storeAr: "shop", storeEn: "shop", soldOut: true, hasOptions: false, ratings: 0,
+  storeVerified: false, storeLogo: null };
 
 test("public search", async t => {
   const shop = await shops(t);
@@ -38,9 +41,7 @@ test("public search", async t => {
       const usable = new URLSearchParams(params);
       const found = await searchCatalog(guest, params);
       if (found.badPrice) for (const name of ["min", "max"]) usable.delete(name);
-      // Nobody entered a stock number here, so everything is sold out.
-      const expected = filterProducts(products, usable)
-        .map(p => ({ ...p, storeId: "shop-a", storeAr: "shop", storeEn: "shop", soldOut: true }));
+      const expected = filterProducts(products, usable).map(p => ({ ...p, ...marks }));
       assert.deepEqual(found.items, expected.slice(0, 18), query);
       assert.equal(found.total, expected.length, query);
     }
@@ -143,8 +144,7 @@ test("public search", async t => {
   await t.test("the basket's products: those for sale, never an empty list on failure", async () => {
     const asked = ["p-01", "draft", "p-00", "gone"];
     assert.deepEqual((await publicProducts(guest, asked)).map(p => p.slug), ["p-00", "p-01"]);
-    assert.deepEqual((await publicProducts(guest, ["p-00"]))[0], { ...products[0], storeId: "shop-a", storeAr: "shop", storeEn: "shop",
-      soldOut: true });
+    assert.deepEqual((await publicProducts(guest, ["p-00"]))[0], { ...products[0], ...marks });
     const origin = "http://127.0.0.1:3000";
     const ask = (query, run = guest) => createPublicProducts(run, origin)(new Request(origin + "/api/catalog/products" + query,
       { headers: { host: "127.0.0.1:3000" } }));

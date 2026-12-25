@@ -34,10 +34,10 @@ const displays = ["dropdown", "buttons", "swatches", "checkbox"];
 const names = ["kind", "status", "nameAr", "nameEn", "descriptionAr", "descriptionEn", "parentId", "slug",
   "display", "forOptions", "pictureId", "bannerId", "website", "values"];
 
-/** The complete form of a term, as a screen sends it. */
+/** The complete form of a term, as a screen sends it. One language is enough for a name. */
 export function validateTerm(input: unknown): { fields: Record<string, unknown> } | { errors: Errors } {
   if (!isObject(input)) return { errors: { term: input === undefined ? "required" : "invalid" } };
-  const { note, text, id, list, only, errors, failed: wrong } = checker();
+  const { note, text, pair, id, list, only, errors, failed: wrong } = checker();
   only("", input, names);
   const kind = input.kind as string;
   if (!kinds.includes(kind)) note("kind", input.kind === undefined ? "required" : "invalid");
@@ -69,15 +69,14 @@ export function validateTerm(input: unknown): { fields: Record<string, unknown> 
       const known = id(`values.${n}.id`, line.id, "a");
       return {
         ...(known && { id: known }), colour: colour?.toLowerCase() ?? null,
-        nameAr: text(`values.${n}.nameAr`, line.nameAr, 200, true),
-        nameEn: text(`values.${n}.nameEn`, line.nameEn, 200, true),
+        ...pair(`values.${n}.`, line, "name", 200),
       };
     });
   } else if (input.values !== undefined) note("values", "not_supported");
 
   const fields = {
     kind, status,
-    nameAr: text("nameAr", input.nameAr, 200, true), nameEn: text("nameEn", input.nameEn, 200, true),
+    ...pair("", input, "name", 200),
     descriptionAr: text("descriptionAr", input.descriptionAr, 5000, false, true) ?? "",
     descriptionEn: text("descriptionEn", input.descriptionEn, 5000, false, true) ?? "",
     parentId: id("parentId", input.parentId, "t"), slug, display, forOptions,
@@ -137,11 +136,11 @@ export async function readTerm(actor: Actor, id: unknown) {
 }
 
 /** `input` is the search part of an address: kind, q, status, forOptions, parentId, from, until,
- * page and size. */
+ * sort ("oldest", or left out for the newest first), page and size. */
 export async function listTerms(actor: Actor, input: Record<string, unknown>) {
   if (!may(actor, "read")) return refuse("denied");
   const { note, text, only, errors, failed: wrong } = checker();
-  only("", input, ["kind", "q", "status", "forOptions", "parentId", "from", "until", "page", "size"]);
+  only("", input, ["kind", "q", "status", "forOptions", "parentId", "from", "until", "sort", "page", "size"]);
   const given = (name: string) => text(name, input[name], 200);
   const kind = given("kind");
   if (kind === null) note("kind", "required");
@@ -152,6 +151,8 @@ export async function listTerms(actor: Actor, input: Record<string, unknown>) {
   if (forOptions !== null && forOptions !== "true" && forOptions !== "false") note("forOptions", "invalid");
   const parentId = given("parentId");
   if (parentId !== null && !isPrefixed(parentId, "t")) note("parentId", "invalid");
+  const sort = given("sort");
+  if (sort !== null && sort !== "oldest") note("sort", "invalid");
   const day = (name: string) => {
     const value = given(name);
     if (value !== null && !(/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(value) && !Number.isNaN(Date.parse(value)))) {
@@ -164,11 +165,11 @@ export async function listTerms(actor: Actor, input: Record<string, unknown>) {
     if (!/^[1-9][0-9]{0,5}$/.test(value) || Number(value) > most) note(name, "invalid");
     return Number(value);
   };
-  const filters = { kind, q: given("q"), status, forOptions, parentId, from: day("from"), until: day("until"),
+  const filters = { kind, q: given("q"), status, forOptions, parentId, from: day("from"), until: day("until"), sort,
     page: number("page", 1, 999_999), size: number("size", 20, 200) };
   if (wrong()) return invalid(errors);
   return call(actor, "SELECT souqak.list_terms($1::jsonb) AS answer", [JSON.stringify(filters)],
-    ({ items, total }) => ({ items: items as Term[], total: total as number, page: filters.page, size: filters.size }));
+    ({ items, total }) => ({ items: items as (Term & { products?: number })[], total: total as number, page: filters.page, size: filters.size }));
 }
 
 /** `resolve` is `who.member` and `origin` the app's own address, both from lib/server/request.ts. */

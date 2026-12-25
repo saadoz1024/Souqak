@@ -220,7 +220,8 @@ test("files in the database", async t => {
       const { rows: [{ published, waiting, revision }] } = await db.query("SELECT * FROM souqak.products WHERE id='mug'");
       return { is: published ? "published" : waiting ? "waiting" : "draft", revision: String(revision) };
     };
-    const decide = revision => as("judge", "decide_listing('mug',$1,true,NULL)", [revision]);
+    const decide = (revision, seen = []) =>
+      as("judge", "decide_listing('mug',$1,true,NULL,$2)", [revision, seen.map(({ id }) => id)]);
     const files = async () => (await db.query(
       "SELECT id, revision FROM souqak.files WHERE parent_id='mug' ORDER BY position")).rows;
     const order = (name, wanted) => as(name, "arrange_files('shop-a','product-picture','mug',$1,$2)",
@@ -254,7 +255,14 @@ test("files in the database", async t => {
       assert.equal(now.is, "waiting", step);
       assert.deepEqual(await decide(seen.revision), { outcome: "stale", revision: now.revision }, step);
       assert.deepEqual(await state(), now, step);
-      assert.equal((await decide(now.revision)).outcome, "ok", step);
+      // A new picture is scanned first, and then somebody has to see it.
+      const pictures = await files();
+      if (step === "add" || step === "replace") {
+        assert.equal((await decide(now.revision, pictures)).outcome, "not_ready", step);
+        for (const { id } of pictures) await scan(id);
+      }
+      assert.equal((await decide(now.revision, pictures.slice(1))).outcome, "stale", step);
+      assert.equal((await decide(now.revision, pictures)).outcome, "ok", step);
       assert.equal((await state()).is, "published", step);
     }
     const approved = await state();
