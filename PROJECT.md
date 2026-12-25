@@ -9,7 +9,7 @@ The owner is the person directing the Souqak project. The owner decides product,
 | Fact | Value |
 |---|---|
 | Purpose | Saudi multi-vendor commerce platform |
-| Repository | [saadoz1024/Souqak](https://github.com/saadoz1024/Souqak), private |
+| Repository | [saadoz1024/Souqak](https://github.com/saadoz1024/Souqak), public: everyone can read what is pushed, also branches, pull requests and comments |
 | Main branch | `main`, pull requests and independent review required |
 | Current stack | Windows, WSL 2, Docker Desktop, PostgreSQL 17, Mailpit |
 | Application | Next.js, TypeScript and Node.js with synthetic local identity and separate database modules |
@@ -39,7 +39,7 @@ The owner is the person directing the Souqak project. The owner decides product,
 - GitHub and Figma use individual sign-ins. Keep the source design files, Postman examples, screenshots and authentication material out of Git.
 - The Postman collection documents prior examples. Use the current server modules as the implementation reference. Validate requirements against approved screens before building endpoints.
 - Target Google Cloud portability. No paid cloud account or hosted database is required for local work. Supabase, Resend and Cloudflare are unconnected. Defer Tap and all real transfers.
-- GitHub declined private branch protection on the current plan. Apply the review and check rules manually until protection is available. Do not change repository visibility.
+- The repository is public. GitHub protects `main`: the check `verify` must pass. Keep applying the review rules manually. Do not change repository visibility.
 
 ## Standing approvals
 

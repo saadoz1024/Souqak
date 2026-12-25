@@ -24,6 +24,7 @@ traces/
 *.key
 *.pfx
 *.p12
+*.p8
 *.local.json
 secrets/
 *.sql.gz

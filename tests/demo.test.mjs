@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
@@ -209,8 +209,15 @@ test("a build leaves the review gallery as it was", () => {
   assert.deepEqual(digests(gallery), before);
 });
 
-test("the short address opens the start page", async () => {
+test("the short address opens the start page, and a build without the demo has no such address", async (t) => {
   const { default: config } = await import("../next.config.ts");
+  // The config looks into the folder that the build runs in.
+  const here = process.cwd();
+  t.after(() => process.chdir(here));
+  process.chdir(work);
+  assert.deepEqual(await config.redirects(), []);
+  mkdirSync("public/demo-app", { recursive: true });
+  copyFileSync(join(out, "index.html"), "public/demo-app/index.html");
   assert.deepEqual(await config.redirects(), [{ source: "/demo-app", destination: "/demo-app/index.html", permanent: false }]);
   assert.ok(files.includes("index.html"));
 });

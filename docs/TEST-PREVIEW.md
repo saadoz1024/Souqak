@@ -62,7 +62,7 @@ For the separate self-hosted environment, see [protected Hostinger staging](HOST
 
 The original initial setup below used manual deployments. On 15 December the owner approved automated updates on the dedicated staging branch. For the existing service, promote only screened, tested and approved changes from main. Keep automatic PR previews disabled.
 
-The [Hobby workspace owner](https://render.com/docs/team-members) needs a [Git provider connection](https://render.com/docs/git-provider) limited to this private repository. Use only the intended project. Select one Free Node web service, repository root and the reviewed branch. Set [Auto-Deploy to Off](https://render.com/docs/deploys) and disable automatic PR previews before creation. The first build can start on creation, so verify the exact gated branch tip and settings first. Never use a public repository or a paid fallback.
+The [Hobby workspace owner](https://render.com/docs/team-members) needs a [Git provider connection](https://render.com/docs/git-provider) limited to this public repository. Use only the intended project. Select one Free Node web service, repository root and the reviewed branch. Set [Auto-Deploy to Off](https://render.com/docs/deploys) and disable automatic PR previews before creation. The first build can start on creation, so verify the exact gated branch tip and settings first. Never use another repository or a paid fallback.
 
 | Setting | Required value |
 |---|---|
