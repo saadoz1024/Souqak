@@ -45,6 +45,7 @@ test("a notice is saved before the company hears yes", async t => {
     [{ outcome: "mismatch" }, 200, { result: { outcome: "mismatch" } }],
     [{ outcome: "missing" }, 404, { error: "missing" }],
     [{ outcome: "invalid" }, 503, { error: "unavailable" }],
+    [{ outcome: "reused" }, 503, { error: "unavailable" }],
     [undefined, 503, { error: "unavailable" }],
     [Error("down"), 503, { error: "unavailable" }],
     // Saved or not, nobody knows. The company sends it again, and the event counts once.
@@ -108,7 +109,9 @@ function shopper(answer: unknown) {
   };
   return { person, calls };
 }
-const begun = { outcome: "ok", payment: { paid: false, url: null, amountMinor: 1501, currency: "SAR", method: "card", key: `order:${id}` } };
+const expiresAt = "2026-12-25T10:12:00.000Z";
+const begun = { outcome: "ok", payment: { paid: false, url: null, amountMinor: 1501, currency: "SAR", method: "card",
+  key: `order:${id}`, expiresAt } };
 const page = "http://127.0.0.1:4010/pay/pay-1";
 
 test("a payment starts with the amount of the database, and its page is kept before the shopper gets it", async () => {
@@ -121,7 +124,7 @@ test("a payment starts with the amount of the database, and its page is kept bef
   assert.deepEqual(await startPayment(person, id, parts), { ok: true, value: { url: page } });
   assert.deepEqual(calls, [["begin_payment", id, "acme"]]);
   assert.deepEqual(started, [{ purpose: "order", subjectId: id, amountMinor: 1501, currency: "SAR", method: "card",
-    key: `order:${id}`, returnUrl: `${origin}/checkout/payment/${id}`, notifyUrl: `${origin}/api/payments/acme/notice` }]);
+    key: `order:${id}`, expiresAt, returnUrl: `${origin}/checkout/payment/${id}`, notifyUrl: `${origin}/api/payments/acme/notice` }]);
   assert.deepEqual(kept, [["payment_started", id, "acme", "pay-1", page]]);
 });
 

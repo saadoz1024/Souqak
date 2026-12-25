@@ -42,7 +42,8 @@ ALTER TABLE souqak.shopper_order_payments
 CREATE INDEX shopper_order_payments_unknown ON souqak.shopper_order_payments (next_look_at)
     WHERE reference IS NOT NULL AND company_result IS NULL;
 
--- Each event of a company counts once.
+-- Each event of a company counts once. Another result is another event, also under the same id: some companies name
+-- the event after the payment, and after a refused card the next one pays.
 CREATE TABLE souqak.payment_events (
     provider text NOT NULL,
     event_id text NOT NULL CHECK (length(event_id) BETWEEN 1 AND 200),
@@ -53,7 +54,7 @@ CREATE TABLE souqak.payment_events (
     currency text NOT NULL CHECK (currency COLLATE "C" ~ '^[A-Z]{3}$'),
     outcome text NOT NULL CHECK (outcome IN ('ok', 'conflict', 'mismatch')),
     received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    PRIMARY KEY (provider, event_id)
+    PRIMARY KEY (provider, event_id, result)
 );
 CREATE INDEX payment_events_other_amount ON souqak.payment_events (order_id) WHERE outcome = 'mismatch';
 
@@ -110,6 +111,7 @@ DECLARE
     person text := souqak.request_user();
     paying souqak.shopper_orders%ROWTYPE;
     payment souqak.shopper_order_payments%ROWTYPE;
+    closes timestamptz;
 BEGIN
     IF NOT souqak.shopper_allowed('shopper.checkout.submit') THEN
         RETURN jsonb_build_object('outcome', 'denied');
@@ -139,10 +141,18 @@ BEGIN
         PERFORM souqak.finish_order(target, 'paid');
         RETURN jsonb_build_object('outcome', 'ok', 'payment', jsonb_build_object('paid', true, 'url', NULL));
     END IF;
+    -- The company's page closes 3 minutes before the order ends, so that a payment made in time also arrives in time.
+    -- Counted from the order and not from now: the same key must always bring the company the same request.
+    closes := paying.held_until - interval '3 minutes';
+    IF payment.reference IS NULL AND closes <= clock_timestamp() THEN
+        -- Too late to open a page, and nobody ever had one.
+        PERFORM souqak.finish_order(target, 'expired');
+        RETURN jsonb_build_object('outcome', 'conflict', 'order', souqak.order_view(target));
+    END IF;
     UPDATE souqak.shopper_order_payments p SET provider = company WHERE p.order_id = target AND p.provider <> company;
     RETURN jsonb_build_object('outcome', 'ok', 'payment', jsonb_build_object('paid', false,
         'url', payment.page_url, 'amountMinor', payment.amount_minor, 'currency', payment.currency,
-        'method', payment.method, 'key', 'order:' || target));
+        'method', payment.method, 'key', 'order:' || target, 'expiresAt', souqak.order_time(closes)));
 END
 $$;
 
@@ -175,7 +185,9 @@ $$;
 -- Ending. The rules of settle_simulated_payment, with the word of the company in place of the shopper's.
 
 -- ok: the order ended this way. conflict: it had ended otherwise. mismatch: not our amount or currency, so
--- nothing is sold and nothing ends. Neither tells the company anything about the order or the person.
+-- nothing is sold and nothing ends. None of them tells the company anything about the order or the person.
+-- reused: the same event and result came before, with another amount or for another payment. Nothing is saved, and
+-- the company gets no yes, so that somebody looks.
 CREATE FUNCTION souqak.settle_payment(
     company text, company_reference text, event text, told text, amount bigint, told_currency text
 ) RETURNS jsonb
@@ -204,11 +216,11 @@ BEGIN
     SELECT * INTO paying FROM souqak.shopper_orders o WHERE o.id = target FOR UPDATE;
     SELECT * INTO payment FROM souqak.shopper_order_payments p WHERE p.order_id = target FOR UPDATE;
 
-    SELECT * INTO earlier FROM souqak.payment_events e WHERE e.provider = company AND e.event_id = event;
+    SELECT * INTO earlier FROM souqak.payment_events e
+    WHERE e.provider = company AND e.event_id = event AND e.result = told;
     IF FOUND THEN
-        IF (earlier.order_id, earlier.result, earlier.amount_minor, earlier.currency)
-           IS DISTINCT FROM (target, told, amount, told_currency) THEN
-            RETURN jsonb_build_object('outcome', 'conflict');
+        IF (earlier.order_id, earlier.amount_minor, earlier.currency) IS DISTINCT FROM (target, amount, told_currency) THEN
+            RETURN jsonb_build_object('outcome', 'reused');
         END IF;
         RETURN jsonb_build_object('outcome', earlier.outcome);
     END IF;
@@ -419,7 +431,9 @@ BEGIN
     IF NOT souqak.staff_allowed('staff.money.manage') THEN
         RETURN '{"outcome": "denied"}';
     END IF;
-    SELECT * INTO told FROM souqak.payment_events e WHERE e.provider = company AND e.event_id = event;
+    -- The same id can also stand for a card that was refused. Only money that came can go back.
+    SELECT * INTO told FROM souqak.payment_events e WHERE e.provider = company AND e.event_id = event
+    ORDER BY (e.result = 'succeeded') DESC LIMIT 1;
     IF NOT FOUND THEN
         RETURN '{"outcome": "missing"}';
     END IF;
