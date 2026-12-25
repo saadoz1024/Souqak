@@ -1,0 +1,11 @@
+/* The page of the application: one column under the shop's header, wide enough for the documents. */
+.page { inline-size: 100%; max-inline-size: 800px; margin-inline: auto; padding: 32px 24px 64px; }
+/* The documents and "Apply again" stand above the steps here, so they are as wide as the steps. */
+.page section[aria-labelledby="documents-title"] { max-inline-size: none; }
+.eyebrow { margin-block-end: 12px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.sent { display: block; margin-block-start: 4px; font-size: 12px; line-height: 18px; }
+.trouble { margin-block-start: 12px; color: #b92f55; font-size: 14px; line-height: 20px; }
+
+@media (max-width: 760px) {
+  .page { padding: 16px 16px 48px; }
+}
