@@ -1,5 +1,6 @@
 // Lists to take out, as CSV: the same rows and columns as on the screen, nothing more. Server only.
 // The database writes who took how many rows, never what was in them.
+import { inLanguage } from "../catalog.ts";
 import { closed } from "./access-switches.ts";
 import { readFilter } from "./customers.ts";
 import { call, createRoute, invalid, refuse, unexpected, type FieldError, type Result,
@@ -57,7 +58,7 @@ const word = (value: string, language: Language) => words[value]?.[language] ?? 
 
 type Product = { nameAr: string; nameEn: string; quantity: number };
 const products = (list: Product[], language: Language) =>
-  list.map(p => `${language === "ar" ? p.nameAr : p.nameEn} x${p.quantity}`).join("; ");
+  list.map(p => `${inLanguage({ ar: p.nameAr, en: p.nameEn }, language)} x${p.quantity}`).join("; ");
 
 type CustomerRow = { name: string; city: string | null; orders: number; spentMinor: number; lastOrderAt: string;
   state: string };

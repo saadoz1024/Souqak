@@ -698,6 +698,36 @@ test("quotes", async t => {
     assert.equal(order.title_en, "En sheet (S) + En sheet (M)");
   });
 
+  await t.test("products named in one language are ordered too, and a title has no empty place", async () => {
+    const titles = async (...lines) => {
+      const all = lines.map(line => ({ quantity: 10, ...line }));
+      const { id } = await offered(await asked(buyer, { lines: all }), { lines: all.map(line => ({ ...line, unitPriceMinor: 100 })), discountMinor: 0 });
+      const { orderId } = await saved(step(buyer, "vendor", await seen(buyer, "vendor", id), "accept"));
+      const [order] = await admin("SELECT title_ar, title_en FROM dashboard.activity WHERE id = $1", [orderId]);
+      return [order.title_ar, order.title_en];
+    };
+    const towel = { productId: "towel" }, robe = { productId: "robe" };
+    await admin("UPDATE souqak.products SET published = true WHERE id = 'robe'");
+    await admin("UPDATE souqak.products SET name_en = '' WHERE id = 'towel'");
+    assert.deepEqual(await titles(towel), ["ع towel", ""]);
+    assert.deepEqual(await titles(towel, robe), ["ع towel + ع robe", "ع towel + En robe"]);
+    await admin("UPDATE souqak.products SET name_en = '' WHERE id = 'robe'");
+    assert.deepEqual(await titles(towel, robe), ["ع towel + ع robe", ""], "never only a plus");
+    await admin("UPDATE souqak.products SET name_ar = '', name_en = 'En towel' WHERE id = 'towel'");
+    assert.deepEqual(await titles(towel), ["", "En towel"]);
+    await admin("UPDATE souqak.products SET name_en = $1 WHERE id = $2", ["En robe", "robe"]);
+    assert.deepEqual(await titles(towel, robe), ["En towel + ع robe", "En towel + En robe"]);
+    // A size with an Arabic name only.
+    const [{ id, ar }] = await admin(`UPDATE souqak.product_combinations c SET on_hand = 100 FROM souqak.combination_values l
+      JOIN souqak.attribute_values v ON v.id = l.value_id WHERE l.combination_id = c.id AND c.product_id = 'sheet' AND v.name_en = 'M'
+      RETURNING c.id, v.name_ar AS ar`);
+    await admin("UPDATE souqak.attribute_values SET name_en = '' WHERE name_en = 'M'");
+    assert.deepEqual(await titles({ productId: "sheet", optionId: id }), [`ع sheet (${ar})`, `En sheet (${ar})`]);
+    // Each only where the other title is written, so that one rule alone refuses it.
+    for (const words of ["title_ar = '', title_en = ''", "title_en = ' ' WHERE title_ar <> ''", "title_ar = ' ' WHERE title_en <> ''", "detail_en = ''"])
+      await assert.rejects(admin(`UPDATE dashboard.activity SET ${words}`), { code: "23514" }, words);
+  });
+
   await t.test("an option the supplier dropped since the offer cannot be accepted", async () => {
     const lines = [{ productId: "sheet", quantity: 1, unitPriceMinor: 350, optionId: medium }];
     const quote = await seen(buyer, "vendor", (await offered(await asked(buyer,

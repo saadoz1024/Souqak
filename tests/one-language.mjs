@@ -108,6 +108,18 @@ test("one language is enough for a name", async t => {
       "warnings.0.textAr": "required" });
   });
 
+  await t.test("the same Latin word is one address, whichever box it was typed in", async () => {
+    const address = async (ar, en) => (await row("SELECT souqak.address_of($1,$2,$3) AS is", [ar, en, "value"])).is;
+    for (const word of ["XL", "100", "T-shirt 2"]) assert.equal(await address(word, ""), await address("", word), word);
+    assert.equal(await address("XL", null), "xl");
+    const mixed = await Promise.all([address("قطن 100", ""), address("صوف 100", ""), address("", "100")]);
+    assert.equal(new Set(mixed).size, 3, "cotton 100, wool 100 and 100 are three choices");
+    assert.equal(await address("XL", "Large"), "large", "an English name always decides");
+    // Both in one list: two choices with an address each, never an error.
+    const sizes = await term(owner, { kind: "attribute", nameAr: "القياس", values: [{ nameAr: "XL" }, { nameEn: "XL" }] });
+    assert.deepEqual(sizes.values.map(value => value.slug), ["xl", "xl-2"]);
+  });
+
   await t.test("the filters of the shop join equal names only, and a choice reads as a whole", async () => {
     const sell = async (who, colours, sizes) => {
       const colour = await term(who, { kind: "attribute", nameAr: "اللون", ...colours[0] , values: colours.slice(1) });

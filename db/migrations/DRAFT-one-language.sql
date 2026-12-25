@@ -31,9 +31,12 @@ ALTER TABLE souqak.attribute_values
 
 -- The address of a name. One without English letters gets it from the Arabic ones: "value" for all of them would
 -- put the red of one store together with the large of another, because the filters of the shop join equal addresses.
+-- "XL" typed in the Arabic box is the same choice as "XL" in the English one. Only when nothing else stands there:
+-- cotton 100 and wool 100, written in Arabic, are not both "100".
 CREATE FUNCTION souqak.address_of(ar text, en text, otherwise text) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT souqak.slug_of(en, otherwise || '-' || left(encode(sha256(convert_to(
+    SELECT souqak.slug_of(CASE WHEN btrim(coalesce(en, '')) = '' AND ar COLLATE "C" ~ '^[ -~]+$' THEN ar ELSE en END,
+        otherwise || '-' || left(encode(sha256(convert_to(
         souqak.plain_text(coalesce(nullif(btrim(ar), ''), en)), 'UTF8')), 'hex'), 10))
 $$;
 REVOKE ALL ON FUNCTION souqak.address_of(text,text,text) FROM PUBLIC;
@@ -109,6 +112,35 @@ SELECT souqak.teach('souqak.search_catalog(jsonb)',
 SELECT souqak.teach('souqak.search_catalog(jsonb)', 'min(value_en) AS value_en', 'max(value_en) AS value_en');
 SELECT souqak.teach('souqak.search_catalog(jsonb)', '''ar'', min(name_ar), ''en'', min(name_en)',
     '''ar'', max(name_ar), ''en'', max(name_en)');
+
+-- The title of an accepted quote in the supplier's list of orders, by the rule of combination_label: a product without
+-- a name in this language goes by its other one, and the title is empty when none of them has one. The table asked for
+-- both, so nobody could accept a quote for such a product.
+SELECT souqak.teach('sourcing.create_order(sourcing.quotes)',
+    'left(string_agg(l.name_ar || coalesce('' ('' || l.label_ar || '')'', ''''), '' + '' ORDER BY l.position), 256)',
+    'CASE WHEN max(l.name_ar) = '''' THEN '''' ELSE left(string_agg(coalesce(nullif(l.name_ar, ''''), l.name_en)
+            || coalesce('' ('' || coalesce(nullif(l.label_ar, ''''), l.label_en) || '')'', ''''), '' + '' ORDER BY l.position), 256) END');
+SELECT souqak.teach('sourcing.create_order(sourcing.quotes)',
+    'left(string_agg(l.name_en || coalesce('' ('' || l.label_en || '')'', ''''), '' + '' ORDER BY l.position), 256)',
+    'CASE WHEN max(l.name_en) = '''' THEN '''' ELSE left(string_agg(coalesce(nullif(l.name_en, ''''), l.name_ar)
+            || coalesce('' ('' || coalesce(nullif(l.label_en, ''''), l.label_ar) || '')'', ''''), '' + '' ORDER BY l.position), 256) END');
+DO $$
+DECLARE
+    rule name;
+BEGIN
+    -- PostgreSQL gave it its name. Not exactly one stops this file.
+    SELECT c.conname INTO STRICT rule FROM pg_constraint c
+    WHERE c.conrelid = 'dashboard.activity'::regclass AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE '%title_ar ~ %';
+    EXECUTE format('ALTER TABLE dashboard.activity DROP CONSTRAINT %I', rule);
+END
+$$;
+-- The other words and the lengths as before. A missing title is empty, never made of spaces.
+ALTER TABLE dashboard.activity ADD CONSTRAINT activity_words CHECK (
+    title_ar || title_en ~ '[^[:space:]]'
+    AND (title_ar = '' OR title_ar ~ '[^[:space:]]') AND (title_en = '' OR title_en ~ '[^[:space:]]')
+    AND detail_ar ~ '[^[:space:]]' AND detail_en ~ '[^[:space:]]'
+    AND greatest(length(title_ar), length(title_en)) <= 256
+    AND greatest(length(detail_ar), length(detail_en)) <= 2000);
 
 DROP FUNCTION souqak.teach(regprocedure, text, text);
 
