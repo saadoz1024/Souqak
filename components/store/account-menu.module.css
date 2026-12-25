@@ -1,0 +1,26 @@
+/* The account menu and the question before signing out, taken over from the approved W002 and W004. */
+.card { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214; }
+.identity { min-height: 176px; padding: 24px 16px 12px; background: #fff; text-align: center; overflow-wrap: anywhere; }
+.ring { position: relative; display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 12px; }
+.ring svg { position: absolute; inset: 0; }
+.portrait { display: grid; place-items: center; width: 64px; height: 64px; outline: 1px solid transparent; border-radius: 50%; background: rgb(116 68 164 / 5%); color: var(--purple); font-size: 24px; font-weight: 600; line-height: 28px; }
+.identity h2 { font-size: 16px; font-weight: 500; line-height: 20px; }
+.identity p { margin-block-start: 2px; color: var(--grey); font-size: 12px; line-height: 18px; }
+.choices { margin-block-start: 4px; padding: 4px; background: #fff; }
+.choices li + li { border-block-start: 1px dotted var(--line-strong); }
+.choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding-inline: 12px; border-radius: 8px; color: #555463; font-size: 14px; line-height: 20px; }
+.choice svg { color: var(--grey); }
+.choice:hover { background: #f9fafc; }
+.choice:focus-visible { outline-offset: -2px; }
+.leave, .leave svg { color: var(--button-danger); }
+.count { display: grid; place-items: center; min-width: 20px; height: 20px; margin-inline-start: auto; padding-inline: 5px; border-radius: 10px; background: var(--purple); color: #fff; font-size: 12px; line-height: 18px; }
+.question { width: min(400px, calc(100% - 32px)); padding: 40px 24px 24px; border: 1px solid transparent; border-radius: 16px; background: #fff; color: var(--ink); text-align: center; }
+.question::backdrop { background: #0c0a2033; backdrop-filter: blur(4px); }
+.question h2 { font-size: 28px; font-weight: 600; line-height: 32px; }
+[dir="rtl"] .question h2 { font-size: 26px; } /* the original line is 260px, and this font is wider */
+.question p { max-width: 320px; margin: 12px auto 0; color: #6f7585; font-size: 16px; line-height: 24px; } /* original #9fa5b2, darkened for contrast */
+.question .failed { color: #c93527; font-size: 14px; line-height: 20px; }
+.question .failed:empty { display: none; }
+.question button { display: block; width: 100%; min-height: 48px; border-radius: 12px; font-size: 16px; font-weight: 500; line-height: 20px; }
+.question .yes { margin-block-start: 32px; background: #fdf4f3; color: #c93527; } /* original #e92215, darkened for contrast */
+.question .stay { margin-block-start: 8px; }

@@ -1,0 +1,14 @@
+/* The empty basket, taken over from the approved W008. */
+:global(.actions):has(.place) { position: relative; }
+.pressed { background: var(--line); }
+.place { inset-inline-end: 0; top: 61px; width: min(347px, calc(100vw - 32px)); }
+.place > svg { inset-inline-end: 137px; }
+.head { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding-inline: 15px 16px; border-block-end: 1px solid var(--line); }
+.head h2 { color: #0f1217; font-size: 16px; font-weight: 500; line-height: 24px; }
+.body { display: grid; align-content: center; min-height: 160px; padding: 24px 16px 20px; border-block-end: 1px solid var(--line); text-align: center; }
+.body svg { margin-inline: auto; }
+.body p { margin-block-start: 11px; color: #6f7585; font-size: 14px; line-height: 21px; } /* original #9fa5b2, darkened for contrast */
+.sum { display: flex; justify-content: space-between; gap: 12px; padding: 10px 11px 0; color: #1d242d; font-size: 16px; line-height: 24px; }
+.keep { display: grid; place-items: center; width: calc(100% - 22px); min-height: 40px; margin: 12px 11px 11px; border: 1px solid #1d242d; border-radius: 8px; background: #fff; color: #1f242e; font-size: 14px; font-weight: 500; line-height: 21px; }
+@media (max-width: 1100px) { .keep { min-height: 44px; } }
+@media (max-width: 480px) { .place > svg { inset-inline-end: 129px; } }

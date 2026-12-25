@@ -1,0 +1,11 @@
+/* What the header's windows share, taken over from the approved W003, W008, W009 and W010. */
+.window { position: absolute; z-index: 3; }
+.window:focus { outline: 0; } /* the keyboard starts here; a container needs no ring */
+.pointer { position: absolute; bottom: calc(100% - 1px); width: 14px; height: 12px; fill: var(--line); }
+.sheet { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214; }
+/* 44px to touch around a 20px drawing. */
+.close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin: -12px; color: #1d242d; }
+.close:focus-visible { outline-offset: -8px; }
+/* The page is dimmed, the header stays above it. */
+:global(.store-header):has(.shade) { position: relative; z-index: 2; }
+.shade { position: fixed; z-index: -1; inset: 0; background: #0c0a2033; backdrop-filter: blur(4px); }
