@@ -120,7 +120,8 @@ async function stopInTheMiddle() {
   let seconds;
   compose("pause", "database");
   try {
-    await pause(4_000);
+    // Longer than the pauses of the two quickest jobs, 3 and 5 seconds: after a failure one of them pauses for longer.
+    await pause(7_000);
     const asked = performance.now();
     docker("stop", "-t", "10", worker);
     seconds = (performance.now() - asked) / 1_000;
