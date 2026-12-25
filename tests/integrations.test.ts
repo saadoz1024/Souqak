@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { inspect } from "node:util";
 import {
-  readIntegrations, type Adapters, type Block, type Env, type IntegrationName, type Mail, type Payment,
+  readIntegrations, within, type Adapters, type Block, type Env, type IntegrationName, type Mail, type Payment,
   type PaymentStart, type PaymentTestSettings, type RefundRequest, type Sms, type State,
 } from "../lib/server/integrations.ts";
 import type { FileStore, VirusScanner } from "../lib/server/file-store.ts";
@@ -28,9 +28,13 @@ const parts: Adapters = {
     } satisfies Block<Payment, PaymentTestSettings>,
     another: { needs: needs("SOUQAK_PAYMENT_KEY"), make: invented<Payment>("another") },
   },
-  delivery: { test: { needs: {}, make: () => simulatedShippingCompany },
-    another: { needs: needs("SOUQAK_DELIVERY_KEY"), make: invented("delivery") } },
+  delivery: { test: { needs: needs("SOUQAK_DELIVERY_NOTICE_SECRET"), make: invented("delivery") } },
 };
+
+// The blocks are tried with the invented adapters and with the app's own (undefined). Only there does it show that a
+// setting has another name in the app, or that a block has no adapter. Its test companies want an app on this computer.
+const here = { SOUQAK_ORIGIN: "http://127.0.0.1:3200" };
+const both = [["invented adapters", parts], ["the app's own adapters", undefined]] as const;
 
 const blocks: { name: IntegrationName; state: State; env: Record<string, string> }[] = [
   { name: "storage", state: "connected", env: { SOUQAK_S3_ENDPOINT: "https://invented-1.example",
@@ -42,7 +46,8 @@ const blocks: { name: IntegrationName; state: State; env: Record<string, string>
   { name: "sms", state: "test", env: { SOUQAK_SMS: "test", SOUQAK_SMS_URL: "http://invented-1:8025" } },
   { name: "payment", state: "test", env: { SOUQAK_PAYMENT: "test", SOUQAK_PAYMENT_URL: "http://invented-1:4000",
     SOUQAK_PAYMENT_KEY: "invented-2", SOUQAK_PAYMENT_NOTICE_SECRET: "invented-3" } },
-  { name: "delivery", state: "connected", env: { SOUQAK_DELIVERY: "another", SOUQAK_DELIVERY_KEY: "invented-1" } },
+  { name: "delivery", state: "test", env: { SOUQAK_DELIVERY: "test",
+    SOUQAK_DELIVERY_NOTICE_SECRET: "invented-1".repeat(4) } },
   { name: "google", state: "connected", env: { SOUQAK_OIDC_GOOGLE_CLIENT_ID: "invented-1",
     SOUQAK_OIDC_GOOGLE_CLIENT_SECRET: "invented-2" } },
   { name: "apple", state: "connected", env: { SOUQAK_OIDC_APPLE_CLIENT_ID: "invented-1",
@@ -78,20 +83,20 @@ test("without settings everything is off", () => {
   }
 });
 
-for (const { name, state, env } of blocks) {
-  test(`${name}: a filled block opens it and nothing else`, () => {
-    assert.deepEqual(readIntegrations(env, parts).states, { ...off, [name]: state });
+for (const [whose, adapters] of both) for (const { name, state, env } of blocks) {
+  test(`${name}, ${whose}: a filled block opens it and nothing else`, () => {
+    assert.deepEqual(readIntegrations({ ...here, ...env }, adapters).states, { ...off, [name]: state });
   });
 
   const settings = Object.keys(env);
-  if (settings.length > 1) test(`${name}: a half-filled block stops the start`, () => {
+  if (settings.length > 1) test(`${name}, ${whose}: a half-filled block stops the start`, () => {
     // Every choice of some settings but not all.
     for (let choice = 1; choice < 2 ** settings.length - 1; choice += 1) {
       const chosen = settings.filter((_, index) => choice & 2 ** index);
       const missing = settings.filter(setting => !chosen.includes(setting));
       const half = Object.fromEntries(chosen.map(setting => [setting, env[setting]!]));
-      refuses(half, missing, parts);
-      refuses({ ...half, ...Object.fromEntries(missing.map(setting => [setting, ""])) }, missing, parts);
+      refuses({ ...here, ...half }, missing, adapters);
+      refuses({ ...here, ...half, ...Object.fromEntries(missing.map(setting => [setting, ""])) }, missing, adapters);
     }
   });
 }
@@ -129,6 +134,34 @@ test("nobody can upload without both storage and scanner", () => {
   for (const block of blocks.slice(0, 2)) assert.equal(readIntegrations(block.env, parts).files, null, block.name);
 });
 
+test("a test company stops the start of an app that is not on this computer", () => {
+  // There real people would wait for a code that only a test page shows, or pay with a card that does not exist.
+  for (const name of ["sms", "payment", "delivery"]) {
+    const { env } = blocks.find(block => block.name === name)!;
+    const setting = Object.keys(env)[0]!;
+    for (const origin of ["https://souqak.example", "http://127.invented.example", ""])
+      refuses({ ...env, SOUQAK_ORIGIN: origin }, [setting]);
+    refuses(env, [setting]);
+  }
+});
+
+test("a value that the adapter cannot use stops the start and is not repeated", () => {
+  for (const [name, setting, value] of [
+    ["storage", "SOUQAK_S3_ENDPOINT", "http://invented.example"], ["storage", "SOUQAK_S3_REGION", "invented 2"],
+    ["scanner", "SOUQAK_CLAMAV", "invented-1"], ["mail", "SOUQAK_MAIL_FROM", "invented"],
+    ["sms", "SOUQAK_SMS_URL", "http://invented.example"], ["payment", "SOUQAK_PAYMENT_URL", "http://invented.example"],
+    ["delivery", "SOUQAK_DELIVERY_NOTICE_SECRET", "invented"],
+  ] as const) refuses({ ...here, ...blocks.find(block => block.name === name)!.env, [setting]: value }, [setting]);
+});
+
+test("the settings that tools/start.mjs writes start the whole system", async () => {
+  const { newSystem, settingsFrom } = await import("../tools/start.mjs" as string);
+  const { states, files } = readIntegrations(settingsFrom(newSystem("invented", 3200))["app.env"]);
+  assert.deepEqual(states, { database: "connected", storage: "connected", scanner: "connected", mail: "test", sms: "test",
+    payment: "test", delivery: "test", google: "test", apple: "test", map: "off" });
+  assert.notEqual(files, null);
+});
+
 test("a company that the app does not know stops the start", () => {
   for (const setting of ["SOUQAK_SMS", "SOUQAK_PAYMENT", "SOUQAK_DELIVERY"]) {
     refuses({ [setting]: "invented" }, [setting], parts);
@@ -151,7 +184,6 @@ test("a test version never calls itself connected", () => {
   const google = readIntegrations({ ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: "http://sign-in:4100" });
   assert.equal(google.states.google, "test");
   assert.equal(google.signIn[0]!.issuer, "http://sign-in:4100");
-  assert.deepEqual(readIntegrations({ SOUQAK_DELIVERY: "test" }).states, { ...off, delivery: "test" });
 });
 
 test("a wrong address stops the start and is not repeated", () => {
@@ -168,6 +200,15 @@ test("a filled block without an adapter stops the start instead of looking conne
   const { make: _make, ...storage } = parts.storage;
   refuses(blocks[0]!.env, ["SOUQAK_S3_ENDPOINT"], { ...parts, storage });
   refuses(blocks[4]!.env, ["SOUQAK_PAYMENT"], { ...parts, payment: { test: { needs: parts.payment.test!.needs } } });
+});
+
+test("a call to a company ends in time, also when it does not hear its signal", { timeout: 5_000 }, async () => {
+  let heard: AbortSignal | undefined;
+  const deaf = (signal: AbortSignal) => { heard = signal; return new Promise<never>(() => {}); };
+  await assert.rejects(within(100, deaf), { name: "TimeoutError" });
+  assert.equal(heard?.aborted, true, "the connection can close");
+  assert.equal(await within(1_000, async () => "invented"), "invented");
+  await assert.rejects(within(1_000, async () => { throw new RangeError("invented"); }), RangeError);
 });
 
 test("a link to directions needs no key", () => {

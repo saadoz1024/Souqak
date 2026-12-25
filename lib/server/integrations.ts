@@ -21,6 +21,12 @@ import type { PaymentMethod } from "./orders.ts";
 import { simulatedShippingCompany, type ShippingCompany } from "./shipping.ts";
 
 // ---------------------------------------------------------------- Contracts
+//
+// The 10 second rule, for every company: a call ends within 10 seconds, connecting and signing in included, or
+// rejects when the company gives no clear answer. That never means "not paid" or "not sent". Only Mail.send may
+// take 45: a mail server can be slow, and no person waits for it. The worker counts on it, because the 5 messages
+// of one round must fit into its 5 minutes. within() below keeps the time. Storage and scanner have their own
+// limit, in file-store.ts.
 
 /** off: no settings. test: nothing real happens, no mail arrives and no money moves. */
 export type State = "off" | "test" | "connected";
@@ -45,12 +51,13 @@ export type Integrations = Readonly<{
 export type MailMessage = Readonly<{ to: string; subject: string; text: string; html?: string }>;
 
 export type Mail = Readonly<{
-  /** Resolves when the mail server took it. Rejects otherwise. Never logs the address or the text. */
+  /** Resolves when the mail server took it. Rejects otherwise, within 45 seconds. Never logs address or text. */
   send(message: MailMessage): Promise<void>;
-  /** Whether the server takes mails now. Never rejects. */
+  /** Whether the server takes mails now. Never rejects, and answers within 10 seconds. */
   ready(): Promise<boolean>;
 }>;
 
+/** The 10 second rule holds: without a clear answer the SMS may have been sent. */
 export type Sms = Readonly<{
   /** `phone` with country code, such as +966500000000. Never logs the phone or the text. */
   send(phone: string, text: string): Promise<void>;
@@ -110,10 +117,7 @@ export type Refund = Readonly<{
   state: "succeeded" | "failed" | "waiting";
 }>;
 
-/**
- * Every call ends within 10 seconds, or rejects when the company gives no clear answer.
- * That never means "not paid".
- */
+/** The 10 second rule holds for every call: without a clear answer the payment may have succeeded. */
 export type Payment = Readonly<{
   /** Also the {provider} in /api/payments/{provider}/notice. */
   name: string;
@@ -175,41 +179,52 @@ export type SmsTestSettings = { url: string };
 export type PaymentTestSettings = { url: string; key: string; noticeSecret: string };
 
 // ---------------------------------------------------------------- The places for adapters
-// One section for each task, with its own import, so that two tasks never change the same lines. An adapter
-// takes its types from here with `import type`.
+// One section for each task, with its own import, so that two tasks never change the same lines. The test versions
+// of SMS, payment and delivery refuse an `origin` that is not this computer. An adapter may use what it imports
+// from here only inside its functions: at the top of its file this file is not ready yet.
 
-// Storage (T1.3): import the factory here and add `make`.
+// Storage (T1.3)
+import { createS3Store } from "./s3-store.ts";
 const storage: Block<FileStore, StorageSettings> = {
   needs: { endpoint: "SOUQAK_S3_ENDPOINT", region: "SOUQAK_S3_REGION", bucket: "SOUQAK_S3_BUCKET",
     key: "SOUQAK_S3_KEY", secret: "SOUQAK_S3_SECRET" },
+  make: settings => createS3Store(settings),
 };
 
-// Virus scanner (T1.3): import the factory here and add `make`.
+// Virus scanner (T1.3)
+import { createClamav } from "./clamav.ts";
 const scanner: Block<VirusScanner, ScannerSettings> = {
   needs: { address: "SOUQAK_CLAMAV" },
+  make: settings => createClamav(settings),
 };
 
-// Mail (T1.4): import the factory here and add `make`.
+// Mail (T1.4)
+import { smtpMail } from "./mail.ts";
 const mail: Block<Mail, MailSettings> = {
   needs: { url: "SOUQAK_SMTP_URL", from: "SOUQAK_MAIL_FROM" },
+  make: settings => smtpMail(settings),
 };
 
-// SMS (T1.4): import the factory here and add `make`. A real company is one more entry.
+// SMS (T1.4). A real company is one more entry.
+import { testSms } from "./sms.ts";
 const sms: Companies<Sms> = {
-  test: { needs: { url: "SOUQAK_SMS_URL" } } satisfies Block<Sms, SmsTestSettings>,
+  test: { needs: { url: "SOUQAK_SMS_URL" }, make: testSms } satisfies Block<Sms, SmsTestSettings>,
 };
 
-// Payment (T1.5): import the factory here and add `make`. A real company is one more entry.
-// The test company must refuse an `origin` that is not this computer (see simulated-payment.ts).
+// Payment (T1.5). A real company is one more entry.
+import { testPaymentCompany } from "./payments.ts";
 const payment: Companies<Payment> = {
   test: {
     needs: { url: "SOUQAK_PAYMENT_URL", key: "SOUQAK_PAYMENT_KEY", noticeSecret: "SOUQAK_PAYMENT_NOTICE_SECRET" },
+    make: testPaymentCompany,
   } satisfies Block<Payment, PaymentTestSettings>,
 };
 
 // Delivery (T1.6). A real company is one more entry.
+import { testDeliveryCompany, type DeliveryTestSettings } from "./delivery.ts";
 const delivery: Companies<ShippingCompany> = {
-  test: { needs: {}, make: () => simulatedShippingCompany },
+  test: { needs: { noticeSecret: "SOUQAK_DELIVERY_NOTICE_SECRET" }, make: testDeliveryCompany,
+  } satisfies Block<ShippingCompany, DeliveryTestSettings>,
 };
 
 // Sign-in (T1.7) needs no adapter here: openid.ts works with the OpenId values themselves.
@@ -267,6 +282,22 @@ function readCompany<T>(env: Env, setting: string, companies: Companies<T>): { s
   const block = companies[name]!;
   const settings = readBlock(env, block.needs, [setting]);
   return { state: name === "test" ? "test" : "connected", company: settings && make(block, settings, env, setting) };
+}
+
+/**
+ * One call to a company, ended after `ms`, also when `call` does not hear its signal. Node's fetch can lose it: after
+ * a garbage collection an answer that comes in slowly held a call for good (Node 24.10). Read all of it inside `call`.
+ */
+export function within<T>(ms: number, call: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const stop = new AbortController();
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const late = new DOMException("No answer in time", "TimeoutError");
+      stop.abort(late);
+      reject(late);
+    }, ms);
+    call(stop.signal).then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
 
 /** Reads an address without ever repeating it: the error of `new URL` contains the text, password included. */
