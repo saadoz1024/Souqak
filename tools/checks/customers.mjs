@@ -86,6 +86,18 @@ export default async function check({ origin, people, as, addPerson }) {
     return at;
   };
 
+  // Where two names of tabs almost touch, they read as one.
+  for (const lang of ["ar", "en"]) for (const width of [390, 360]) cases[`look-tabs-${lang}-${width}`] = async () => {
+    const at = await open("vendor", lang, width);
+    await at.go(list);
+    const gaps = await at.page.evaluate(() => {
+      const names = [...document.querySelectorAll('main a[class*="tab"], main [class*="tabs"] a')].map(e => { const words = new Range(); words.selectNodeContents(e); return words.getBoundingClientRect(); }).sort((a, b) => a.left - b.left);
+      return names.slice(1).map((one, i) => Math.round(one.left - names[i].right));
+    });
+    assert.equal(gaps.length, 3); assert.ok(Math.min(...gaps) >= 8, "px between the names of the tabs: " + gaps);
+    return at;
+  };
+
   cases["act-figures"] = async () => {
     const at = await open("vendor"), { page } = at;
     await at.go(list);

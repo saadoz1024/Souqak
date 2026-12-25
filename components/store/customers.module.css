@@ -15,5 +15,6 @@
 @media (max-width: 640px) {
   .city { inline-size: auto; }
   .tabs { padding-inline: 4px; }
+  .tabs a { gap: 0 4px; font-size: 13px; }
 }
 @media (forced-colors: active) { .initial { outline: 1px solid; outline-offset: -1px; } }

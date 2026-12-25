@@ -3,6 +3,7 @@
 // The settings stand in supplier-browser.mjs. Sending files is not checked here: this app has no storage for messages.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { investorStore, setConsent } from "../../lib/server/investor.ts";
 import { sendMessage, startConversation } from "../../lib/server/messages.ts";
 import { addSuppliers } from "../../tests/fixtures/supplier-people.mjs";
 import { openBrowser, out, widths } from "./supplier-browser.mjs";
@@ -18,9 +19,9 @@ export async function addChats({ as, database, addPerson }) {
   await as(null, "INSERT INTO souqak.memberships VALUES ($1,'inv-one',true,$2)", [world.people.investor.accountId, ["investor.compare"]]);
   await as(null, "UPDATE souqak.memberships SET permissions = permissions || $1::text[] WHERE user_id = ANY($2::text[])",
     [rights, ["supplier", "supplierEmpty", "supplierTwo", "trader", "investor"].map(name => world.people[name].accountId)]);
-  const actor = (name, store) => {
+  const actor = (name, store, permissions = rights) => {
     const { accountId } = world.people[name], identity = { personId: accountId, businessId: store };
-    return { accountId, merchantId: store, memberships: [{ userId: accountId, merchantId: store, active: true, permissions: rights }],
+    return { accountId, merchantId: store, memberships: [{ userId: accountId, merchantId: store, active: true, permissions }],
       query: (sql, values) => database.query(identity, sql, values), transaction: work => database.transaction(identity, work) };
   };
   const good = answer => { if (!answer.ok) throw Error("Test chat: " + JSON.stringify(answer)); return answer.value; };
@@ -30,9 +31,23 @@ export async function addChats({ as, database, addPerson }) {
     const store = `trader-${n + 1}`, id = await world.quote("requested", n);
     chats[name] = good(await startConversation(actor("trader", store), { subject: { kind: "quote", id }, key: randomUUID(), text: `سؤال عن العرض ${n + 1}` })).conversation;
   }
+  // An investor may write to a store only while it agrees to be shown to investors, and gets the id of the chat by looking at the store.
+  // So both happen here with the app's own functions: a row in investor_chats alone opens nothing.
+  world.people.investorTwo = await addPerson("investorTwo");
+  await as(null, "INSERT INTO souqak.stores (id, active, kind, label) VALUES ('inv-two', true, 'investor', 'Second invented investor')");
+  await as(null, "INSERT INTO souqak.memberships VALUES ($1,'inv-two',true,$2)", [world.people.investorTwo.accountId, [...rights, "investor.store.read"]]);
+  const consent = ["vendor.investment.read", "vendor.investment.consent"], about = {};
+  /** Investors have a switch of their own. It is on only while the test data is written, so these checks start as before. */
+  const switched = async work => { const was = process.env.SOUQAK_INVESTOR_FIGURES; process.env.SOUQAK_INVESTOR_FIGURES = "1"; try { return good(await work()); } finally { if (was === undefined) delete process.env.SOUQAK_INVESTOR_FIGURES; else process.env.SOUQAK_INVESTOR_FIGURES = was; } };
+  const agree = (store, sales, revision) => switched(() => setConsent(actor("trader", store, consent), { sales, growth: false, orders: false, products: false, revision }));
+  for (const [name, store] of [["look", "trader-2"], ["act", "trader-3"]]) {
+    await as(null, "UPDATE souqak.memberships SET permissions = permissions || $1::text[] WHERE user_id = $2 AND merchant_id = $3", [consent, world.people.trader.accountId, store]);
+    await agree(store, true, "0");
+    about[name] = "?store=inv-two&about=investment&id=" + (await switched(() => investorStore(actor("investorTwo", "inv-two", ["investor.store.read"]), store, { days: "30" }))).chat;
+  }
   // Longer than the fifty messages of one page.
   for (let n = 2; n <= 60; n++) await say(...(n % 3 ? ["trader", "trader-1"] : ["supplier", "sup-one"]), chats.long, `رسالة رقم ${n}`);
-  return { ...world, actor, say, chats };
+  return { ...world, actor, say, chats, about, agree };
 }
 
 export default async function check({ origin, as, addPerson }) {
@@ -109,6 +124,28 @@ export default async function check({ origin, as, addPerson }) {
     const way = here.page.locator('a[href^="/investor/stores"]').filter({ visible: true });
     if (width < 1100) { assert.equal(await way.count(), 0); await here.page.locator('button[aria-controls="side-menu"]').click(); }
     await way.first().waitFor();
+    return here;
+  };
+  for (const [lang, width] of [["ar", 1440], ["en", 1440], ["ar", 390], ["en", 390]]) cases[`look-investor-chat-${lang}-${width}`] = async () => {
+    const here = await open("investorTwo", lang, width), { page } = here;
+    await here.go(investor + world.about.look); await box(page).waitFor(); await rest(page);
+    if (out) await page.screenshot({ path: `${out}/I006-chat-${lang}-${width}.png` });
+    assert.deepEqual([...await faults(page), ...await astray(page)], []);
+    await sound(page, width, "main");
+    return here;
+  };
+  // The investor writes first, the store answers, and once the store has taken its consent back the investor only reads.
+  cases["act-investor"] = async () => {
+    const here = await open("investorTwo"), { page } = here, only = page.getByText("يمكنك قراءة هذه المحادثة فقط.");
+    await here.go(investor + world.about.act); await box(page).fill("هل يمكنني رؤية خطتكم؟"); await rest(page); await box(page).press("Enter");
+    await page.waitForURL(url => url.searchParams.has("chat"));
+    await bubble(page, "هل يمكنني رؤية خطتكم؟").waitFor();
+    await world.say("trader", "trader-3", chosen(page), "أهلًا، نعم");
+    await page.reload(); await bubble(page, "أهلًا، نعم").waitFor(); await box(page).waitFor();
+    assert.deepEqual([await bubble(page, "هل يمكنني رؤية خطتكم؟").count(), await only.count()], [1, 0]);
+    await world.agree("trader-3", false, "1");
+    await page.reload(); await bubble(page, "أهلًا، نعم").waitFor(); await only.waitFor();
+    assert.equal(await box(page).count(), 0);
     return here;
   };
   // As high as a small laptop or a phone really shows a page, between its own bars. From 1100 on the side menu takes its part.
