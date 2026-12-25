@@ -1,4 +1,6 @@
 // Mail through an SMTP server. Server only. Settings: SOUQAK_SMTP_URL and SOUQAK_MAIL_FROM (integrations.ts).
+// A server on this computer or beside the app is Mailpit, which sends nothing on. It is taken only while the app itself
+// is served from this computer (SOUQAK_ORIGIN).
 //
 // Nothing here logs. An error carries a code such as SMTP_550 and nothing the server or nodemailer said,
 // because that text can quote the address, the message or the login.
@@ -8,8 +10,8 @@
 import { Readable } from "node:stream";
 import MailComposer from "nodemailer/lib/mail-composer";
 import SMTPConnection from "nodemailer/lib/smtp-connection";
-import { readAddress, wrongSetting, type Mail, type MailMessage, type MailSettings } from "./integrations.ts";
-import { notSent } from "./outbox.ts";
+import { isLocal, readAddress, wrongSetting, type Mail, type MailMessage, type MailSettings } from "./integrations.ts";
+import { notSent, servedHere } from "./outbox.ts";
 
 export type MailLimits = Readonly<{
   /** Each for the connection and for the server's greeting. */
@@ -29,12 +31,13 @@ const usual: MailLimits = { connectMs: 10_000, silentMs: 20_000, sendMs: 45_000,
 // One plain address, so that no text can name a second receiver.
 const plain = /^[^\s<>()[\]\\,;:"@]+@[^\s<>()[\]\\,;:"@]+$/;
 
-// This computer or a neighbour in Compose, where no password crosses a network that others share.
-const near = /^(?:localhost|\[::1\]|127(?:\.\d{1,3}){3}|[^.:[\]]+)$/;
-
-function readServer(value: string) {
+function readServer(value: string, origin: string | undefined) {
   const setting = "SOUQAK_SMTP_URL";
   const url = readAddress(setting, value, ["smtp:", "smtps:"]);
+  const near = isLocal(url);
+  if (near && !servedHere(origin)) {
+    throw wrongSetting(setting, "can be on this computer or beside the app only while SOUQAK_ORIGIN is this computer");
+  }
   // nodemailer would read options from there, one of which switches off the check of the certificate.
   if (url.search || url.hash || !["", "/"].includes(url.pathname)) {
     throw wrongSetting(setting, "must end after the host and port. Write special letters of the password as %XX");
@@ -44,8 +47,9 @@ function readServer(value: string) {
   try {
     return {
       host: url.hostname.replace(/^\[|\]$/g, ""), port: Number(url.port) || (secure ? 465 : 587), secure,
-      // Without this a server, or someone in between, could ask for the password unencrypted.
-      requireTLS: !secure && !near.test(url.hostname),
+      // Without this a server, or someone in between, could ask for the password unencrypted. Nearby it crosses no
+      // network that others share.
+      requireTLS: !secure && !near,
       login: url.username ? { user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password) } : null,
     };
   } catch {
@@ -71,9 +75,9 @@ function translate(error: unknown, textLeft: boolean) {
   return notSent("SMTP_" + name, refused ? "refused" : textLeft && answer === null ? "unanswered" : "later");
 }
 
-/** Built without calling the server. `limits` is for tests. */
-export function smtpMail({ url, from }: MailSettings, limits: MailLimits = usual): Mail {
-  const { login, ...server } = readServer(url);
+/** Built without calling the server. `origin` is where the app is served. `limits` is for tests. */
+export function smtpMail({ url, from }: MailSettings, origin: string | undefined, limits: MailLimits = usual): Mail {
+  const { login, ...server } = readServer(url, origin);
   const sender = readSender(from);
 
   /** Connects, signs in and hands over to `work`. The connection is closed in every case. */

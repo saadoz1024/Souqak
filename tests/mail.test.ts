@@ -9,6 +9,7 @@ import type { MailMessage } from "../lib/server/integrations.ts";
 
 const message: MailMessage = { to: "buyer@example.com", subject: "رمزك · Your code", text: "The code: 12345678\n" };
 const from = "Souqak <no-reply@example.com>";
+const home = "http://127.0.0.1:3000"; // Where the app is served.
 const quick: MailLimits = { connectMs: 300, silentMs: 300, sendMs: 600, readyMs: 400, yesMs: 60_000, noMs: 60_000 };
 
 /** What the server says to a command. "" says nothing, "hang up" closes. Left out: the ordinary answer. */
@@ -65,7 +66,7 @@ async function fakeServer(t: TestContext, answers: Answers = {}) {
 
 /** Sending must fail with this code and outcome, and the error must hold nothing private. */
 async function fails(url: string, code: string, outcome: string, sent = message) {
-  await assert.rejects(smtpMail({ url, from }, quick).send(sent), (error: Error & { code: string; outcome: string }) => {
+  await assert.rejects(smtpMail({ url, from }, home, quick).send(sent), (error: Error & { code: string; outcome: string }) => {
     assert.deepEqual([error.code, error.outcome], [code, outcome]);
     for (const secret of ["buyer", "12345678", "Your code", "robot", "s3cret", "no-reply", "127.0.0.1"])
       assert.ok(!inspect(error, { depth: 9, showHidden: true }).includes(secret), `${secret} is in the error`);
@@ -88,7 +89,7 @@ async function logged(t: TestContext, work: () => Promise<unknown>) {
 
 test("a mail reaches the server whole, after signing in with the login from the address", async t => {
   const server = await fakeServer(t);
-  const mail = smtpMail({ url: `smtp://robot%40example.com:s3cret%2F%25@127.0.0.1:${server.port}`, from }, quick);
+  const mail = smtpMail({ url: `smtp://robot%40example.com:s3cret%2F%25@127.0.0.1:${server.port}`, from }, home, quick);
   assert.deepEqual(await logged(t, () => mail.send({ ...message, html: "<b>Hello</b>" })), []);
   const login = server.heard.find(line => line.startsWith("AUTH PLAIN"))!;
   assert.equal(Buffer.from(login.split(" ")[2]!, "base64").toString(), "\0robot@example.com\0s3cret/%");
@@ -123,7 +124,7 @@ test("what the server says decides whether another try is safe", async t => {
 
 test("a server that keeps talking without an end is left after the time for one mail", async t => {
   const server = await fakeServer(t, { text: "" });
-  const mail = smtpMail({ url: `smtp://127.0.0.1:${server.port}`, from }, { ...quick, silentMs: 60_000 });
+  const mail = smtpMail({ url: `smtp://127.0.0.1:${server.port}`, from }, home, { ...quick, silentMs: 60_000 });
   const start = Date.now();
   await assert.rejects(mail.send(message), { code: "SMTP_ETIMEDOUT", outcome: "unanswered" });
   assert.ok(Date.now() - start < 3_000);
@@ -135,14 +136,14 @@ test("one mail has one receiver, whatever stands in the address", async t => {
   for (const to of ["", "nobody", "a@example.com, b@example.com", "A <a@example.com>", "a@example.com\r\nBcc: b@example.com"])
     await fails(url, "MAIL_ADDRESS", "refused", { ...message, to });
   assert.equal(server.heard.length, 0);
-  await smtpMail({ url, from }, quick).send({ ...message, subject: "Hello\r\nBcc: other@example.com" });
+  await smtpMail({ url, from }, home, quick).send({ ...message, subject: "Hello\r\nBcc: other@example.com" });
   assert.equal(server.heard.filter(line => line.startsWith("RCPT")).length, 1);
   assert.doesNotMatch(server.texts[0]!, /^Bcc:/m);
 });
 
 test("ready says whether the server takes mails, and never rejects", async t => {
   const ready = async (answers: Answers) =>
-    smtpMail({ url: `smtp://robot:s3cret@127.0.0.1:${(await fakeServer(t, answers)).port}`, from }, quick).ready();
+    smtpMail({ url: `smtp://robot:s3cret@127.0.0.1:${(await fakeServer(t, answers)).port}`, from }, home, quick).ready();
   assert.equal(await ready({}), true);
   assert.equal(await ready({ AUTH: "535 no" }), false);
   assert.equal(await ready({ greeting: "" }), false);
@@ -150,14 +151,14 @@ test("ready says whether the server takes mails, and never rejects", async t => 
   await once(closed, "listening");
   const { port } = closed.address() as AddressInfo;
   await new Promise(resolve => closed.close(resolve));
-  assert.equal(await smtpMail({ url: `smtp://127.0.0.1:${port}`, from }, quick).ready(), false);
+  assert.equal(await smtpMail({ url: `smtp://127.0.0.1:${port}`, from }, home, quick).ready(), false);
   await fails(`smtp://127.0.0.1:${port}`, "SMTP_ESOCKET", "later");
 });
 
 test("all who ask share one sign-in for a while, and only a mail that did not get through asks again", async t => {
   const start = async (answers: Answers, limits = quick) => {
     const { heard, port } = await fakeServer(t, answers);
-    return { mail: smtpMail({ url: `smtp://robot:s3cret@127.0.0.1:${port}`, from }, limits),
+    return { mail: smtpMail({ url: `smtp://robot:s3cret@127.0.0.1:${port}`, from }, home, limits),
       logins: () => heard.filter(line => line.startsWith("AUTH")).length };
   };
   const good = await start({});
@@ -181,7 +182,7 @@ test("all who ask share one sign-in for a while, and only a mail that did not ge
 
 test("a wrong setting stops the start, names the setting and repeats nothing", () => {
   const refuses = (url: string, sender: string, code: string) =>
-    assert.throws(() => smtpMail({ url, from: sender }), (error: Error & { code: string }) => {
+    assert.throws(() => smtpMail({ url, from: sender }, home), (error: Error & { code: string }) => {
       assert.equal(error.code, code);
       for (const part of ["robot", "s3cret", "mail.example.com", "other"])
         assert.ok(!inspect(error).split("\n    at ")[0]!.includes(part), `${part} is in: ${error.message}`);
@@ -193,5 +194,16 @@ test("a wrong setting stops the start, names the setting and repeats nothing", (
   for (const sender of ["other", "other@example.com, robot@example.com", "Other <other>", "a\nb <other@example.com>"])
     refuses("smtps://robot:s3cret@mail.example.com", sender, "SOUQAK_MAIL_FROM");
   for (const sender of ["no-reply@example.com", '"Souqak" <no-reply@example.com>'])
-    smtpMail({ url: "smtps://robot:s3cret@mail.example.com", from: sender });
+    smtpMail({ url: "smtps://robot:s3cret@mail.example.com", from: sender }, home);
+});
+
+test("a public app cannot start with a mailbox nearby, whose page shows the codes of real people", () => {
+  const elsewhere = [undefined, "", "https://souqak.example.com", "http://192.168.1.4:3000", "https://127.example.com",
+    "http://[2001:db8::1]:3000"];
+  for (const url of ["smtp://mailpit:1025", "smtp://localhost:1025", "smtp://127.0.0.1:1025", "smtp://[::1]:1025", "smtps://mailpit"]) {
+    for (const origin of ["http://localhost:3000", home, "http://[::1]:3000", "http://app:3000"]) smtpMail({ url, from }, origin);
+    for (const origin of elsewhere)
+      assert.throws(() => smtpMail({ url, from }, origin), { code: "SOUQAK_SMTP_URL" }, `${url} for ${origin}`);
+  }
+  for (const origin of elsewhere) smtpMail({ url: "smtps://robot:s3cret@mail.example.com", from }, origin); // A real one.
 });
