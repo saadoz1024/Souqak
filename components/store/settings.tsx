@@ -229,9 +229,12 @@ function Offer({ lang, account, store, first }: { lang: Locale; account: string;
   );
 }
 
-const seen: Record<keyof Shown, Words> = {
-  sales: { ar: "المبيعات", en: "Sales" }, growth: { ar: "نمو المبيعات والطلبات", en: "Growth of sales and orders" },
-  orders: { ar: "الطلبات والعملاء", en: "Orders and customers" }, products: { ar: "المنتجات", en: "Products" },
+/** What each switch opens, from the measures in db/migrations/2026-12-26-investors.sql. Some figures need two switches. */
+const seen: Record<keyof Shown, Words & { about: Words }> = {
+  sales: { ar: "المبيعات", en: "Sales", about: { ar: "مجموع المبيعات كل أسبوع وشهر، ومتوسط قيمة الطلب إذا فعّلت الطلبات أيضاً.", en: "Total sales by week and month, and the average order value if orders are on too." } },
+  growth: { ar: "نمو المبيعات", en: "Sales growth", about: { ar: "نسبة نمو المبيعات، ونمو الطلبات وكل منتج إذا فعّلتهما أيضاً.", en: "How fast sales grow, and also orders and each product if those are on too." } },
+  orders: { ar: "الطلبات والعملاء", en: "Orders and customers", about: { ar: "عدد الطلبات والعملاء الجدد، ونسبتا الشراء المتكرر والإرجاع.", en: "The number of orders and new customers, and the shares of repeat purchases and returns." } },
+  products: { ar: "المنتجات", en: "Products", about: { ar: "أسماء المنتجات وصورها والكمية المباعة، ومبيعات كل منتج إذا فعّلت المبيعات أيضاً.", en: "Product names, pictures and quantity sold, and each product's sales if sales are on too." } },
 };
 const notOpen: Record<string, Words> = { denied: {
   ar: "لم يُقبل التغيير. لا يظهر للمستثمرين إلا متجر مفتوح: افتح متجرك من الصفحة الرئيسية أولاً.",
@@ -250,7 +253,7 @@ function SeenByInvestors({ lang, account, store, first, may }: { lang: Locale; a
   return (
     <form onSubmit={save} style={{ marginBlockStart: 16 }}>
       <Card id="seen" icon={HandCoins} title={t("ما يراه المستثمرون", "What investors see")} sub={t("اختر الأرقام التي يراها المستثمرون عن متجرك. يظهر متجرك في قائمتهم عندما تختار واحداً منها على الأقل.", "Choose the figures investors may see about your store. Your store is in their list once you choose at least one.")}>
-        {groups.map(name => <SwitchRow key={name} id={"seen-" + name} label={seen[name][lang]} on={wanted[name]} off={!may} change={on => setWanted({ ...wanted, [name]: on })} />)}
+        {groups.map(name => <SwitchRow key={name} id={"seen-" + name} label={seen[name][lang]} hint={seen[name].about[lang]} on={wanted[name]} off={!may} change={on => setWanted({ ...wanted, [name]: on })} />)}
         <p className={css.info}><Info size={18} strokeWidth={1.5} aria-hidden="true" />{listed(stored)
           ? <span>{t("متجرك يشارك هذه الأرقام مع المستثمرين", "Your store shares these figures with investors")}{stored.agreedAt && <> {t("منذ", "since")} <bdi>{day(lang, stored.agreedAt)}</bdi></>}. {t("إذا أوقفتها كلها يخرج متجرك من قائمتهم، وتبقى طلباتهم السابقة للقراءة فقط.", "If you turn all of them off, your store leaves their list and their earlier requests can only be read.")}</span>
           : <span>{t("متجرك لا يظهر للمستثمرين الآن.", "Your store is not shown to investors now.")}</span>}</p>
