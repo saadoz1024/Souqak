@@ -35,6 +35,7 @@ import { after, before, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { cleanEnv, writeSettings } from "../tools/start.mjs";
+import { png } from "./file-samples.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const name = "movetest";
@@ -99,7 +100,7 @@ async function newPerson(mailbox) {
 }
 
 /** One pixel. */
-const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQqYgCAAGKAOcEpPhFAAAAAElFTkSuQmCC", "base64");
+const picture = png(1, 1);
 
 /** Stores it through the app, as somebody who applies for a store does. */
 async function upload({ cookie }) {
