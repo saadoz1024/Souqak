@@ -11,7 +11,7 @@ import { launch, settle } from "../frames/gallery.mjs";
 const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? ""), slug = "watch";
 const words = {
   tab: ["المراجعات", "Reviews"], all: ["جميع المراجعات", "All reviews"], rate: ["قيّم هذا المنتج", "Rate this product"], begin: ["كتابة مراجعة", "Write a review"], mine: ["مراجعتك", "Your review"],
-  write: [/مراجعتك \(اختياري\)/, /Your review \(optional\)/], enlarge: [/تكبير/, /Enlarge/], close: ["إغلاق", "Close"], signIn: [/تسجيل الدخول|سجّل الدخول/, /Sign in/],
+  write: [/مراجعتك \(اختياري\)/, /Your review \(optional\)/], enlarge: [/تكبير/, /Enlarge/], close: ["إغلاق", "Close"], pictures: ["صور المنتج", "Product pictures"], next: ["الصورة التالية", "Next picture"], back: ["الصورة السابقة", "Previous picture"], signIn: [/تسجيل الدخول|سجّل الدخول/, /Sign in/],
   sort: ["ترتيب حسب", "Sort by"], helpful: [/^مفيد/, /^Helpful/], notHelpful: [/^غير مفيد/, /^Not helpful/], edit: ["تعديل المراجعة", "Edit the review"], cancel: ["إلغاء", "Cancel"], edited: [/، معدّلة$/, /, edited$/],
 };
 const scoreWords = (stars, n) => stars + [" من 5", " of 5"][n];
@@ -54,6 +54,10 @@ export default async function check({ origin, as, people, addPerson }) {
   if (out) mkdirSync(out, { recursive: true });
   const [product] = await as(null, "SELECT id, merchant_id AS store FROM souqak.products WHERE slug = $1 AND published", [slug]);
   assert.ok(product, "no test product " + slug);
+  // Three pictures of the product, past the virus scan. Their files are plain colours, drawn by `open`.
+  const shots = ["#b45309", "#0f766e", "#4338ca"].map(colour => ({ colour, id: "f-" + randomUUID() }));
+  for (const [n, { id }] of shots.entries()) await as(null, `INSERT INTO souqak.files (id, merchant_id, purpose, parent_id, position, name, media_type, bytes, width, height, sha256, storage_key, uploaded_by, upload_key, scan)
+    VALUES ($1,$2,'product-picture',$3,$4,'test.png','image/png',68,600,600,$5,$6,$7,$8,'clean')`, [id, product.store, product.id, n + 1, "0".repeat(64), randomUUID(), people.vendor.accountId, randomUUID()]);
   const buyer = people.shopper.accountId, order = "ord-261225-0000000a";
   const write = async (person, stars, text, days = 0) => (await as(null, `INSERT INTO souqak.reviews (product_id, merchant_id, person_id, order_id, stars, body, written_at)
     VALUES ($1,$2,$3,$4,$5,$6,now() - make_interval(days => $7)) RETURNING id`, [product.id, product.store, person, "ord-" + stars, stars, text, days]))[0].id;
@@ -76,6 +80,7 @@ export default async function check({ origin, as, people, addPerson }) {
     const context = await browser.newContext({ viewport: { width, height: heights[width] }, reducedMotion: "reduce", ...(width < 500 && { isMobile: true, hasTouch: true }) });
     await context.addCookies([...cookies, { name: "souqak-lang", value: lang, url: origin }]);
     const page = await context.newPage(), errors = [], n = lang === "ar" ? 0 : 1, main = page.locator("main");
+    await page.route("**/api/files/*", route => route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${shots.find(({ id }) => route.request().url().includes(id))?.colour ?? "red"}"/></svg>` }));
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", entry => entry.type() === "error" && errors.push(entry.text()));
     await page.goto(`${origin}/product/${slug}`);
@@ -194,10 +199,26 @@ export default async function check({ origin, as, people, addPerson }) {
     });
     add(`gallery-${lang}-${width}`, async id => {
       const at = await open(lang, width), large = at.main.getByRole("button", { name: words.enlarge[at.n] }), dialog = at.page.getByRole("dialog");
+      /** Which picture is the large one, and which small one is marked. */
+      const shown = async part => [await part.locator("img[alt]:not([alt=''])").first().getAttribute("src"), await part.getByRole("listitem").locator("[aria-current=true] img").getAttribute("src")]
+        .map(src => shots.findIndex(({ id }) => src.includes(id)));
+      const row = at.main.getByRole("list", { name: words.pictures[at.n], exact: true }), press = name => dialog.getByRole("button", { name: name[at.n], exact: true }).click();
+      const pictures = large.locator("xpath=ancestor::*[.//ul][1]");
+      assert.deepEqual(await row.locator("img").evaluateAll(all => all.map(e => e.getAttribute("src"))), shots.map(({ id }) => "/api/files/" + id), "every picture of the product, the main one first");
+      assert.deepEqual(await shown(pictures), [0, 0]);
       await healthy(at, width, id);
+      await row.getByRole("button").nth(2).click();
+      assert.deepEqual(await shown(pictures), [2, 2], "a small picture becomes the large one");
       await large.click();
       await dialog.waitFor();
+      assert.deepEqual(await shown(dialog), [2, 2], "the window opens on the same picture");
+      await press(words.next);
+      assert.deepEqual(await shown(dialog), [0, 0], "after the last one comes the first");
       await healthy(at, width, id + "-window", "dialog[open]");
+      await press(words.back);
+      assert.deepEqual(await shown(dialog), [2, 2]);
+      await at.page.keyboard.press(lang === "ar" ? "ArrowRight" : "ArrowLeft");
+      assert.deepEqual(await shown(dialog), [1, 1], "the arrow key against the reading direction goes back");
       await dialog.getByRole("button", { name: words.close[at.n], exact: true }).click();
       await dialog.waitFor({ state: "hidden" });
       assert.ok(await large.evaluate(e => e === document.activeElement), "the focus is back on the picture");
