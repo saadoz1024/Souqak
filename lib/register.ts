@@ -140,13 +140,16 @@ export async function saveDetails(account: string, details: Details, send: Send 
 }
 
 export type Kind = Application["kind"];
+/** The page that says how an application stands. */
+export const statusPage = (kind: Kind) => `/${kind}/start`;
 export type Applicant = { fullName: string; phone: string; language: Locale };
 const isApplication = (value: unknown): value is Application =>
   !!value && typeof value === "object" && typeof (value as Application).revision === "string" && !!(value as Application).steps;
 
 /** Starts the application of a person, or goes on with the one they have: there is one open application for each person.
- * An application that is already with Souqak's staff comes back as it is. */
-export async function applyAs(account: string, kind: Kind, person: Applicant, send: Send = fetch): Promise<Answer<{ application: Application }>> {
+ * An application that is already with Souqak's staff comes back as it is. `chosen` is false when nobody named the kind:
+ * then `kind` counts only for a new application, and an open one keeps its own. */
+export async function applyAs(account: string, kind: Kind, person: Applicant, send: Send = fetch, chosen = true): Promise<Answer<{ application: Application }>> {
   const path = "/api/applications";
   let last: Problem = { code: "failed" };
   for (let tries = 0; tries < 3; tries++) {
@@ -161,7 +164,7 @@ export async function applyAs(account: string, kind: Kind, person: Applicant, se
     if (application.status !== "draft" && application.status !== "more") return { application };
     // The person said now what they want, and that counts more than an older start. Once staff asked for more, the kind stays.
     for (const [step, value, there] of [
-      ["kind", kind, application.kind === kind || application.status === "more"],
+      ["kind", kind, !chosen || application.kind === kind || application.status === "more"],
       ["person", person, holds((application.steps.person ?? {}) as object, person)],
     ] as const) {
       if (there) continue;

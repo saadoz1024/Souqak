@@ -173,6 +173,14 @@ test("when staff asked for more, the person can change and the kind stays", asyn
   assert.deepEqual(one.asked.slice(1).map(({ body }) => body.step), ["person"]);
 });
 
+test("when nobody named a kind, an open application keeps its own", async () => {
+  for (const kind of ["supplier", "factory", "investor"]) {
+    const theirs = { ...draft, kind }, one = server(ok(theirs), ok({ ...theirs, revision: "2", steps: { person } }));
+    await applyAs("a1", "vendor", person, one.send, false);
+    assert.deepEqual(one.asked.slice(1).map(({ body }) => body.step), ["person"], kind);
+  }
+});
+
 test("an application that was sent already is left alone", async () => {
   const sent = { ...draft, status: "submitted", steps: { person } };
   const one = server(ok(sent));
@@ -337,6 +345,83 @@ test("somebody who is signed in is asked for no email and no password, also whil
   const closed = business("en", { rules: { ...rules, open: false } });
   assert.ok(closed.includes("Registering a business is not available here yet."));
   assert.match(closed, /<button type="submit" disabled=""/);
+});
+
+// The page of V003 and V004 itself, with stand-ins for Next and for what the server knows about the person.
+const knows: { person: object | null; application: unknown } = { person: { accountId: "a1" }, application: null };
+Object.assign(globalThis, { knows });
+const standIns: Record<string, string> = {
+  "next/headers": `export const cookies = async () => ({ get: () => ({ value: "en" }) }); export const headers = async () => new Headers();`,
+  "next/navigation": `export const redirect = to => { throw new Error("redirect " + to); };`,
+  "server/request": `export const accounts = async () => ({ who: { person: async () => knows.person } });`,
+  "server/registration": `export const registrationRules = async () => Response.json({ result: ${JSON.stringify(rules)} });`,
+  "server/profile": `export const readProfile = async () => ({ ok: true, value: { profile: ${JSON.stringify(person)} } });`,
+  "server/applications": `export { kinds } from ${JSON.stringify(import.meta.resolve("../lib/server/applications.ts"))};
+    export const readApplication = async () => { if (knows.application === "unreadable") throw new Error("unavailable"); return { ok: true, value: knows.application }; };`,
+};
+registerHooks({ resolve(name, context, next) {
+  if (!context.parentURL?.endsWith("/vendor/register/account/page.tsx")) return next(name, context);
+  const stand = Object.keys(standIns).find(one => name.endsWith(one));
+  if (stand) return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(standIns[stand]!) };
+  return next(name.startsWith(".") ? name + (name.includes("/components/") ? ".tsx" : ".ts") : name, context);
+} });
+const { default: AccountPage } = await import(new URL("../app/(store)/vendor/register/account/page.tsx", import.meta.url).href);
+
+/** Opens the page. `press` presses its button and gives back the application as the server has it then, and the page that comes next. `read` is what the page got to see of it. */
+async function accountPage(query: Record<string, string>, application: any, read: unknown = application) {
+  knows.application = read;
+  const opened = await AccountPage({ searchParams: Promise.resolve(query) });
+  let card: any;
+  const html = renderToStaticMarkup(createElement(() => { const drawn = opened.type(opened.props); card = drawn.props.children; return drawn; }));
+  const press = async () => {
+    const { fetch } = globalThis;
+    // As the database does it: starting again answers with the open application, unchanged, and a step is saved as it was sent.
+    const send = async (_path: string, init: RequestInit) => {
+      const { kind, step, value } = JSON.parse(String(init.body));
+      application ??= { ...draft, kind, steps: {} };
+      if (step === "kind") application.kind = value; else if (step) application.steps[step] = value;
+      return Response.json({ result: application });
+    };
+    let next: unknown;
+    try { next = await new Promise(done => { Object.assign(globalThis, { fetch: send, location: { assign: done } }); card.props.onSubmit(); }); }
+    finally { globalThis.fetch = fetch; delete (globalThis as { location?: unknown }).location; }
+    return { ...application, next };
+  };
+  return { html, press };
+}
+
+test("opened without a kind in its address, the page goes on with an open application as what it is", async () => {
+  for (const [kind, words] of [["supplier", "a supplier"], ["factory", "a factory"], ["investor", "an investor"]]) for (const status of ["draft", "more"]) {
+    const { html, press } = await accountPage({}, { ...draft, kind, status, steps: { person: { ...person, fullName: "Sample Name" } } });
+    assert.ok(html.includes("Start your journey as " + words) && html.includes('value="Sample Name"'), kind);
+    assert.equal((await press()).kind, kind, status);
+  }
+  // Also when the application could not be read while the page was drawn.
+  const kept = await (await accountPage({}, { ...draft, kind: "supplier", steps: {} }, "unreadable")).press();
+  assert.deepEqual([kept.kind, kept.steps.person], ["supplier", person]);
+});
+
+test("a kind in the address counts more than an older start, and a first application without one is a merchant's", async () => {
+  assert.equal((await (await accountPage({ kind: "factory" }, { ...draft, kind: "supplier", steps: { person } })).press()).kind, "factory");
+  const first = await accountPage({}, null);
+  assert.ok(first.html.includes("Start your journey as a merchant"));
+  assert.equal((await first.press()).kind, "vendor");
+});
+
+test("an application that the staff have leads to the page of its own kind, whatever the address names", async () => {
+  for (const kind of kinds) {
+    const sent = { ...draft, kind, status: "submitted", steps: { person } };
+    await assert.rejects(accountPage({ kind: "vendor" }, sent), { message: `redirect /${kind}/start` });
+    // Sent from somewhere else while this page was open.
+    assert.equal((await (await accountPage({ kind: "vendor" }, sent, { ...sent, status: "draft" })).press()).next, `/${kind}/start`);
+  }
+  assert.equal((await (await accountPage({}, { ...draft, kind: "supplier", steps: {} })).press()).next, "/vendor/register/activity");
+});
+
+test("the way to sign in and back names a kind only when the address did", async () => {
+  knows.person = null;
+  for (const [query, back] of [[{}, ""], [{ kind: "supplier" }, "%3Fkind%3Dsupplier"], [{ kind: "boat" }, ""]] as const)
+    assert.ok((await accountPage(query, null)).html.includes(`href="/sign-in?next=%2Fvendor%2Fregister%2Faccount${back}"`), JSON.stringify(query));
 });
 
 const { Recovery } = await component("store/recovery");

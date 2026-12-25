@@ -5,7 +5,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import {
-  applyAs, askRegistration, birthDate, counted, emailFits, fieldWords, interestWords, isProblem, openAccount, passEmail, problemWords, recoveryCode, saudiPhone, saveDetails,
+  applyAs, askRegistration, birthDate, counted, emailFits, fieldWords, interestWords, isProblem, openAccount, passEmail, problemWords, recoveryCode, saudiPhone, saveDetails, statusPage,
   takeEmail, whoIsIn, type Answer, type Applicant, type Doing, type Kind, type Problem, type Rules,
 } from "../../lib/register";
 import { AddressForm } from "./address-form";
@@ -229,8 +229,10 @@ const businesses: Record<Kind, readonly [ar: string, en: string]> = {
 
 /** V003 and V004: an account for a business and the start of its application. Somebody who is signed in has the account already,
  * so only the three fields of the application are left. */
-export function BusinessAccount({ lang, rules, kind, owner = null, known = {}, begin = { step: "account", email: "", password: "" } }: {
+export function BusinessAccount({ lang, rules, kind, chosen = true, owner = null, known = {}, begin = { step: "account", email: "", password: "" } }: {
   lang: Locale; rules: Rules; kind: Kind;
+  /** The address named the kind. When it did not, an open application keeps its own, also after signing in. */
+  chosen?: boolean;
   /** The account that is signed in. */
   owner?: string | null;
   /** What it said about itself before. */
@@ -240,14 +242,14 @@ export function BusinessAccount({ lang, rules, kind, owner = null, known = {}, b
   const [person, setPerson] = useState<{ fullName: string; phone: string; language: Locale | "" }>({
     fullName: known.fullName ?? "", phone: known.phone?.replace(/^\+966/, "") ?? "", language: known.language ?? "",
   });
-  const signIn = "/sign-in?next=" + encodeURIComponent("/vendor/register/account?kind=" + kind);
+  const signIn = "/sign-in?next=" + encodeURIComponent("/vendor/register/account" + (chosen ? "?kind=" + kind : ""));
   const { step, moved, said, busy, words, inside, setEmail, ...way } = useRegistering({
     lang, rules, begin, start: "account", form: "account", fields: ["email", "fullName", "phone", "password", "code"], signIn, owner, doing: "application",
     keep: async account => {
-      const answer = await applyAs(account, kind, { fullName: person.fullName.trim(), phone: saudiPhone(person.phone), language: person.language || lang });
+      const answer = await applyAs(account, kind, { fullName: person.fullName.trim(), phone: saudiPhone(person.phone), language: person.language || lang }, fetch, chosen);
       if (isProblem(answer)) return answer;
       // The staff have it already, so there is nothing left to fill in.
-      return { next: ["draft", "more"].includes(answer.application.status) ? "/vendor/register/activity" : "/vendor/start" };
+      return { next: ["draft", "more"].includes(answer.application.status) ? "/vendor/register/activity" : statusPage(answer.application.kind) };
     },
   });
   // Typed on W016 before somebody chose to be a seller or an investor.
