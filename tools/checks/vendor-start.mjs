@@ -116,8 +116,8 @@ export default async function check({ origin, people, as, applicants: { reach } 
         await page.locator("header a").first().focus();
       }
       const all = await page.evaluate(() => [...document.querySelectorAll("nav[aria-labelledby] a, nav[aria-labelledby] button, main a, main button")].filter(e => e.checkVisibility() && !e.disabled).map((e, i) => (e.dataset.stop = i, e.textContent.trim())));
-      // Three places in the menu, logging out, the large button and three steps. On a phone the menu's own button too.
-      assert.equal(all.length, width === 390 ? 9 : 8, all.join(" | "));
+      // Four places in the menu, logging out, the large button and three steps. On a phone the menu's own button too.
+      assert.equal(all.length, width === 390 ? 10 : 9, all.join(" | "));
       assert.ok(all.every(Boolean), "every stop has a name");
       const seen = [];
       for (let press = 0; press < 80 && seen.length < all.length; press++) {
