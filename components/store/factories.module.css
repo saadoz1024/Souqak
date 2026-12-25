@@ -1,0 +1,33 @@
+/* S014, and what S015 and the pages of a request share with it. Page, head, search, message, empty line and pager come from products.module.css. */
+.ways { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.main, .quiet { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding: 8px 24px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 500; line-height: 20px; text-align: center; cursor: pointer; }
+.main { background: var(--purple); color: #fff; }
+.quiet { background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--purple); }
+.main[aria-disabled="true"], .quiet[aria-disabled="true"] { opacity: .6; cursor: default; }
+.count { margin-block: 24px 16px; font-size: 14px; font-weight: 500; line-height: 20px; }
+
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-block-end: 24px; }
+.card { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+/* The server keeps no picture of a factory: a quiet band instead of an invented one. */
+.cover { block-size: 64px; background: linear-gradient(90deg, #f4f0f8, #e8e8fa); }
+.heart { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--grey); cursor: pointer; }
+.heart[aria-pressed="true"] { color: #d62a4a; }
+.heart[aria-pressed="true"] svg { fill: currentColor; }
+.inside { flex: 1; display: flex; flex-direction: column; padding: 0 20px 20px; }
+.logo { display: grid; place-items: center; inline-size: 44px; block-size: 44px; margin-block: -22px 10px; border: 3px solid #fff; border-radius: 50%; background: #1f1b2e; color: #fff; font-size: 16px; font-weight: 600; }
+.card h2 { overflow-wrap: anywhere; font-size: 16px; font-weight: 500; line-height: 24px; }
+.place { display: flex; align-items: center; gap: 6px; margin-block-start: 6px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block: 14px 16px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.facts li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.facts li + li { padding-inline-start: 12px; border-inline-start: 1px solid #d1d5de; }
+.facts b { color: #1f1b2e; font-weight: 500; }
+.facts svg { fill: #f5b63f; color: #f5b63f; }
+.view { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 44px; margin-block-start: auto; padding: 8px 12px; border-radius: 12px; background: #f7f4fa; box-shadow: inset 0 0 0 1px var(--line); color: var(--purple); font-size: 14px; font-weight: 500; line-height: 20px; }
+
+@media (max-width: 1199px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 699px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .head { flex-direction: column; align-items: stretch; }
+  .ways > * { flex: 1 1 100%; }
+}
+@media (forced-colors: active) { .card, .view, .main, .quiet { border: 1px solid; } }
