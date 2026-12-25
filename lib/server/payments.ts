@@ -52,8 +52,9 @@ async function decide(database: PaymentsDatabase, call: string, values: unknown[
 }
 
 /**
- * Every call to a company goes through here. An adapter that never ends must not hold the worker or a shopper, and 2 minutes
- * after its turn another worker may take the same item. Given up is no answer: the same key is asked again later.
+ * Every call to a company goes through here. The contract gives an adapter 10 seconds. One that never ends must not hold
+ * the worker or a shopper, and 2 minutes after its turn another worker may take the same item. Given up is no answer: the
+ * same key is asked again later.
  */
 const answerMs = 30_000;
 async function inTime<T>(call: T): Promise<Awaited<T>> {
@@ -70,10 +71,8 @@ async function inTime<T>(call: T): Promise<Awaited<T>> {
 
 // ---------------------------------------------------------------- Starting
 
-/** The company's page takes no payment after `expiresAt`. It is a few minutes before the order ends. */
-type LimitedStart = PaymentStart & Readonly<{ expiresAt: string }>;
 type Begun = { paid: boolean; url: string | null }
-  & Pick<LimitedStart, "amountMinor" | "currency" | "method" | "key" | "expiresAt">;
+  & Pick<PaymentStart, "amountMinor" | "currency" | "method" | "key" | "expiresAt">;
 
 /**
  * Where the shopper pays for an own order. `url` null: there was nothing to pay and the order is paid.
@@ -91,7 +90,7 @@ export async function startPayment(person: Person, id: unknown, parts: Readonly<
   const { paid, url, amountMinor, currency, method, key, expiresAt } = begun.value;
   if (paid || url) return { ok: true, value: { url } };
   try {
-    const wanted: LimitedStart = {
+    const wanted: PaymentStart = {
       purpose: "order", subjectId: id, amountMinor, currency, method, key, expiresAt,
       // From the checked number, never from what a browser sent: "//other.example" is another site.
       returnUrl: new URL(`/checkout/payment/${id}`, origin).href,
@@ -241,19 +240,17 @@ export async function lookUpPayments(payment: Payment, database: PaymentsDatabas
  * The money can be another one than ours: what staff send back when the company named another amount.
  * `refundReference` is the company's name for the refund, once it has answered.
  */
-type DueRefund = RefundRequest & Readonly<{ currency: string; refundReference: string | null }>;
-/** How a refund stands, by the name that refund() gave. Never sends one. */
-type RefundLook = Readonly<{ lookRefund(reference: string): Promise<Refund> }>;
+type DueRefund = RefundRequest & Readonly<{ refundReference: string | null }>;
 
 /**
  * Sends the refunds that are due. Without an answer the company gets the same key again, so it pays back once. After its
- * first answer a refund is only asked about. A company that cannot be asked leaves it waiting, and staff see it.
+ * first answer a refund is only asked about.
  */
-export async function sendRefunds(payment: Payment & Partial<RefundLook>, database: PaymentsDatabase, batch = 20): Promise<Done> {
+export async function sendRefunds(payment: Payment, database: PaymentsDatabase, batch = 20): Promise<Done> {
   const take = async () => (await decide(database, "next_refund($1)", [payment.name])).refund as DueRefund | null;
   return each(batch, take, async ({ refundReference, ...refund }) => {
-    const said = await inTime(refundReference ? payment.lookRefund?.(refundReference) : payment.refund(refund));
-    if (!said || !isName(said.reference) || !["succeeded", "failed", "waiting"].includes(said.state)
+    const said = await inTime(refundReference ? payment.lookRefund(refundReference) : payment.refund(refund));
+    if (!isName(said.reference) || !["succeeded", "failed", "waiting"].includes(said.state)
       || (refundReference && said.reference !== refundReference)) throw new Error("Unclear answer of the payment company");
     const { outcome } = await decide(database, "settle_refund($1,$2,$3)", [refund.key, said.reference, said.state]);
     if (outcome !== "ok") throw Object.assign(new Error("The refund was not kept"), { code: outcome });
@@ -282,7 +279,7 @@ export const signTestNotice = (secret: string, time: string, raw: Uint8Array | s
  * tools/test-payment-company.mjs. No card and no money. Whoever pays there says how it ended, so it never works
  * for an app that others can reach: the same rule as for the simulated payment.
  */
-export function testPaymentCompany(settings: PaymentTestSettings, origin: string | undefined, now = Date.now): Payment & RefundLook {
+export function testPaymentCompany(settings: PaymentTestSettings, origin: string | undefined, now = Date.now): Payment {
   const rule = { SOUQAK_SIMULATED_PAYMENT: "1", SOUQAK_PREVIEW_MODE: process.env.SOUQAK_PREVIEW_MODE };
   if (!simulatedPaymentOpen(origin ?? "", rule)) {
     throw wrongSetting("SOUQAK_PAYMENT", "can be test only while the app itself is served from this computer");
@@ -312,7 +309,7 @@ export function testPaymentCompany(settings: PaymentTestSettings, origin: string
 
   return Object.freeze({
     name: "test",
-    async start({ subjectId, amountMinor, currency, method, returnUrl, notifyUrl, key, expiresAt }: PaymentStart & Partial<LimitedStart>) {
+    async start({ subjectId, amountMinor, currency, method, returnUrl, notifyUrl, key, expiresAt }: PaymentStart) {
       const { payment, page } = await call("/v1/payments", { key, amount: amountMinor, currency, method,
         description: subjectId, return_url: returnUrl, notify_url: notifyUrl, expires_at: expiresAt });
       if (!isName(payment) || typeof page !== "string" || !payPage.test(page)) {
@@ -329,7 +326,7 @@ export function testPaymentCompany(settings: PaymentTestSettings, origin: string
       return read(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)));
     },
     look: async (reference: string) => read(await call(`/v1/payments/${encodeURIComponent(reference)}`)),
-    refund: async ({ reference, amountMinor, currency, key }: RefundRequest & Partial<DueRefund>) => readRefund(
+    refund: async ({ reference, amountMinor, currency, key }: RefundRequest) => readRefund(
       await call(`/v1/payments/${encodeURIComponent(reference)}/refunds`, { key, amount: amountMinor, currency })),
     lookRefund: async (reference: string) => readRefund(await call(`/v1/refunds/${encodeURIComponent(reference)}`)),
   });

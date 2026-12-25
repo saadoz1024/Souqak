@@ -29,7 +29,7 @@ function database(...answers: unknown[]) {
   return { db, calls };
 }
 const company = (parts: Partial<Payment>): Payment =>
-  ({ name: "acme", start: nobody, readNotice: nobody, look: nobody, refund: nobody, ...parts });
+  ({ name: "acme", start: nobody, readNotice: nobody, look: nobody, refund: nobody, lookRefund: nobody, ...parts });
 const post = (body: BodyInit = "{}") => new Request("http://app:3000/api/payments/acme/notice", { method: "POST", body });
 const said = async (response: Response) => [response.status, await response.json()];
 const notices = (payment: Payment, db: PaymentsDatabase) => createPaymentNotices(async () => ({ payment, database: db }));
@@ -220,23 +220,24 @@ test("a refund that the company has answered is only asked about, never sent aga
   const due = (refundReference: string) => ({ outcome: "ok",
     refund: { key: `refund:${refundReference}`, reference: "pay-1", amountMinor: 1, currency: "SAR", refundReference } });
   const none = { outcome: "ok", refund: null };
-  const { db, calls } = database(due("ref-1"), { outcome: "ok" }, due("ref-2"), none);
-  // refund() of this company fails the test. For ref-2 it answers about another refund.
-  const asks = { ...company({}), lookRefund: async (): Promise<Refund> => ({ reference: "ref-1", state: "waiting" }) };
-  assert.deepEqual(await sendRefunds(asks, db), { done: 1, unclear: 1 });
+  const { db, calls } = database(due("ref-1"), { outcome: "ok" }, due("ref-2"), due("ref-3"), none);
+  const payment = company({
+    refund: async wanted => { calls.push(["sent again", wanted]); throw Error("Not used"); },
+    lookRefund: async reference => {
+      if (reference === "ref-2") throw Error("no answer");
+      return { reference: "ref-1", state: "waiting" }; // for ref-3 about another refund
+    },
+  });
+  assert.deepEqual(await sendRefunds(payment, db), { done: 1, unclear: 2 });
   const next = ["next_refund", "acme"];
-  assert.deepEqual(calls, [next, ["settle_refund", "refund:ref-1", "ref-1", "waiting"], next, next]);
-  // A company that cannot be asked: the refund waits, and staff see it after a day.
-  const silent = database(due("ref-1"), none);
-  assert.deepEqual(await sendRefunds(company({}), silent.db), { done: 0, unclear: 1 });
-  assert.deepEqual(silent.calls, [next, next]);
+  assert.deepEqual(calls, [next, ["settle_refund", "refund:ref-1", "ref-1", "waiting"], next, next, next]);
 });
 
 test("a company that never answers holds up neither the worker nor a shopper", { timeout: 5_000 }, async t => {
   const logged = t.mock.method(console, "error", () => {});
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const silence = () => new Promise<never>(() => {});
-  const silent = { ...company({ start: silence, look: silence, refund: silence }), lookRefund: silence };
+  const silent = company({ start: silence, look: silence, refund: silence, lookRefund: silence });
   const due = (refundReference: string | null) => ({ outcome: "ok",
     refund: { key: "refund:1", reference: "pay-1", amountMinor: 1, currency: "SAR", refundReference } });
   const none = { outcome: "ok" };
