@@ -5,9 +5,15 @@
 // simulated-file-store.ts has the invented ones for tests. Nothing in the app may import it.
 import type { Query } from "./db.ts";
 
-/** One key is one content, which never changes. Each call gives up by itself within a minute. */
+/**
+ * One key is one content, which never changes. Each call gives up by itself within a minute. For the stream of
+ * get() only the time counts that the storage takes, not the time of a slow reader.
+ */
 export type FileStore = Readonly<{
-  /** Whole or not at all: after a failure, get() finds nothing under this key. */
+  /**
+   * Whole or not at all. After a failure get() may still find the content, whole, when only the answer was lost:
+   * whoever calls must delete() the key later.
+   */
   put(key: string, content: Uint8Array): Promise<void>;
   /** Null when there is no such content. */
   get(key: string): Promise<{ bytes: number; stream: ReadableStream<Uint8Array> } | null>;

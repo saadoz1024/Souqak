@@ -222,6 +222,9 @@ function readBlock<S>(env: Env, needs: Readonly<Record<keyof S, string>>, others
   if (![...names, ...others].some(setting => isSet(env, setting))) return null;
   const missing = names.filter(setting => !isSet(env, setting));
   if (missing.length) throw wrongSetting(missing[0]!, `is missing. Set all of ${names.join(", ")}, or none`);
+  // Nobody sees it, and the company would only say that the key is wrong. A PowerShell pipe adds a line end.
+  const padded = [...names, ...others].find(setting => isSet(env, setting) && env[setting] !== env[setting]!.trim());
+  if (padded) throw wrongSetting(padded, "begins or ends with a space or a line end");
   return Object.fromEntries(entries.map(([key, setting]) => [key, env[setting]])) as S;
 }
 
@@ -259,8 +262,11 @@ export function readAddress(setting: string, value: string, protocols: readonly 
   return url;
 }
 
-// This computer, or a neighbour in Compose such as "mailpit". A real mail server has a dot in its name.
-const isLocal = ({ hostname }: URL) => !hostname.includes(".") || hostname.startsWith("127.");
+/**
+ * This computer, or a neighbour in Compose such as "mailpit": a name without a dot, which only a private network
+ * can answer. The same rule as in tools/migrate.mjs.
+ */
+export const isLocal = ({ hostname }: URL) => /^(?:127(?:\.\d+){3}|\[::1\]|[a-z][a-z0-9_-]*)$/i.test(hostname);
 
 function readMail(env: Env, block: Block<Mail, MailSettings>): { state: State; mail: Mail | null } {
   const settings = readBlock<MailSettings>(env, block.needs);
