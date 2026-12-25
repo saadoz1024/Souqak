@@ -63,8 +63,8 @@ test("Souqak approves a product before it is published", async t => {
     assert.equal(await inShop(product), undefined);
     assert.equal((await changeProduct(seller, product.id, "publish", "2")).code, "waiting");
     const { products: [row], isOn } = await waiting();
-    const { sentAt, own, storeId, ...shown } = row;
-    assert.deepEqual([shown, own, storeId, isOn], [product, false, "stall", true]);
+    const { sentAt, own, storeId, storeAr, storeEn, pictures, ...shown } = row;
+    assert.deepEqual([shown, own, storeId, storeAr, storeEn, pictures, isOn], [product, false, "stall", "stall", "stall", [], true]);
     assert.match(sentAt, /^\d{4}-\d\d-\d\dT.*Z$/);
     const { items, counts } = good(await listProducts(seller, { status: "waiting" }));
     assert.deepEqual([items.map(item => item.id), counts.waiting, counts.draft], [[product.id], 1, 0]);

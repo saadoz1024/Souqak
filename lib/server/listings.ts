@@ -6,7 +6,9 @@ import { ask, invalid, isId, isRevision, oneOf, refuse, serve, words, type Resul
 
 /** A product as its vendor wrote it, with its store. `own`: the person asking works for that store. */
 export type WaitingListing = Record<string, unknown> &
-  { id: string; revision: string; storeId: string; sentAt: string; own: boolean };
+  { id: string; revision: string; storeId: string; storeAr: string; storeEn: string; sentAt: string; own: boolean;
+    /** In the store's order. Each opens at /api/files/<id> for as long as the product waits. */
+    pictures: { id: string; width: number; height: number }[] };
 
 /** The longest waiting first, 50 at a time. `after` is the last product of the page before. */
 export async function listWaiting(staff: Staff, after?: unknown):
@@ -36,6 +38,12 @@ export async function decideListing(staff: Staff, id: unknown, revision: unknown
     answer => answer.product as Record<string, unknown>);
 }
 
+/** Whether products wait for approval now. For who turns it, and for who decides. */
+export async function readListingReview(staff: Staff): Promise<Result<{ isOn: boolean }>> {
+  if (!["staff.listing.manage", "staff.listing.review"].some(right => staffPermits(staff.granted, right))) return refuse("denied");
+  return ask(staff.query, "souqak.read_listing_review()", [], answer => ({ isOn: answer.isOn as boolean }));
+}
+
 /** Turns the approval on or off for everybody. */
 export async function setListingReview(staff: Staff, on: unknown): Promise<Result<{ isOn: boolean }>> {
   if (!staffPermits(staff.granted, "staff.listing.manage")) return refuse("denied");
@@ -57,6 +65,7 @@ export function staffListings(app: App | null, request: Request, id?: string) {
 
 export function listingReviewSwitch(app: App | null, request: Request) {
   return serve(app, request, found => found.who.staff(request.headers), {
+    GET: { run: readListingReview },
     POST: { takes: ["on"], run: (staff, input) => setListingReview(staff, input.on) },
   });
 }

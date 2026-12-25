@@ -3,6 +3,7 @@ import { app } from "../../../../lib/server/request.ts";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function listingReview(request: Request) {
   return listingReviewSwitch(await app(), request);
 }
+export { listingReview as GET, listingReview as POST };

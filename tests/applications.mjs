@@ -823,7 +823,7 @@ test("store applications and their review", async t => {
       FROM pg_proc p, unnest($1::text[]) AS role WHERE p.pronamespace='service_private'::regnamespace GROUP BY p.oid`, [roles]);
     const open = Object.fromEntries(rows.filter(row => row.roles).map(row => [row.name, row.roles.join(" ")]));
     assert.deepEqual(open, Object.fromEntries(["own_application", "start_application", "save_application",
-      "send_application", "list_applications", "open_application", "decide_application", "list_staff", "change_staff",
+      "send_application", "list_applications", "open_application", "decide_application", "list_staff", "change_staff", "find_person", "waiting_work",
       "setup_progress", "read_opening", "open_store", "list_cases", "open_assigned_case", "answer_case", "change_case",
       "open_case", "own_cases", "read_case", "write_case", "read_business_profile", "save_business_profile",
       "list_business_profile", "list_partners", "read_partner",

@@ -170,3 +170,18 @@ test("filters count what choosing would show, and one combination must meet all 
   assert.deepEqual(specCounts(facts, new URLSearchParams(), new Set(["two"])).flatMap(g => g.values.map(v => v.count)),
     [1, 1]);
 });
+
+test("a list of terms can start with the oldest, and knows no other order", async () => {
+  const sent: Record<string, unknown>[] = [];
+  const reader = { accountId: "u", merchantId: "stall", memberships: [{ userId: "u", merchantId: "stall", active: true, permissions: ["vendor.taxonomy.read"] }],
+    query: async (_: string, values?: unknown[]) => {
+      sent.push(JSON.parse(String(values![0])));
+      return { rows: [{ answer: { outcome: "ok", items: [], total: 0 } }], rowCount: 1 };
+    } };
+  for (const input of [{ kind: "brand" }, { kind: "brand", sort: "oldest" }]) assert.equal((await listTerms(reader, input)).ok, true);
+  assert.deepEqual(sent.map(({ sort }) => sort), [null, "oldest"]);
+  for (const sort of ["newest", "OLDEST", 1]) {
+    assert.deepEqual(await listTerms(reader, { kind: "brand", sort }), { ok: false, code: "invalid", errors: { sort: "invalid" } });
+  }
+  assert.equal(sent.length, 2, "a wrong order never reaches the database");
+});
