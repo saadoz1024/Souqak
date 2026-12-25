@@ -71,7 +71,8 @@ export function MyOrder({ lang, categories, visitor, owner, count, here, order: 
   const shipped = order.stores.filter(({ status }) => status === "shipped");
   const open = order.stores.filter(({ status }) => status === "new");
   const pieces = order.stores.reduce((all, { lines }) => all + lines.reduce((sum, { quantity }) => sum + quantity, 0), 0);
-  const store = (part: Part) => <bdi>{lang === "ar" ? part.nameAr : part.nameEn}</bdi>;
+  // A name nobody translated comes as "": the other language stands in for it.
+  const store = (part: Part) => <bdi>{t(part.nameAr || part.nameEn, part.nameEn || part.nameAr)}</bdi>;
   return (
     <>
       <StoreHeader lang={lang} categories={categories} basket={count} visitor={visitor} here={here} />
@@ -105,7 +106,7 @@ export function MyOrder({ lang, categories, visitor, owner, count, here, order: 
                     <li key={line.line} className={css.item}>
                       <Picture className={css.shot} src={pictures[line.slug]} />
                       <div>
-                        <p className={css.name}><bdi>{lang === "ar" ? line.nameAr : line.nameEn}</bdi></p>
+                        <p className={css.name}><bdi>{t(line.nameAr || line.nameEn, line.nameEn || line.nameAr)}</bdi></p>
                         {line.optionId && <p className={css.muted}><bdi>{lang === "ar" ? line.optionAr : line.optionEn}</bdi></p>}
                         <p>{t("الكمية", "Quantity")} {line.quantity} · <Money minor={line.amountMinor} lang={lang} /></p>
                       </div>
@@ -189,7 +190,7 @@ function Question({ lang, act, part, test, busy, yes, no }: { lang: OrderPage["l
   return (
     <dialog ref={box} className={css.ask} aria-labelledby="ask-title" aria-describedby="ask-text" onCancel={event => { if (busy) event.preventDefault(); }} onClose={no}>
       <h2 id="ask-title">{cancel ? t("إلغاء الطلب؟", "Cancel the order?") : t("هل استلمت الطلب؟", "Did you receive the order?")}</h2>
-      <p id="ask-text"><bdi>{lang === "ar" ? part.nameAr : part.nameEn}</bdi>{t("، ", ", ")}<Money minor={part.totalMinor} lang={lang} />.{" "}
+      <p id="ask-text"><bdi>{t(part.nameAr || part.nameEn, part.nameEn || part.nameAr)}</bdi>{t("، ", ", ")}<Money minor={part.totalMinor} lang={lang} />.{" "}
         {cancel
           ? test ? t("لا يمكن التراجع عن الإلغاء. كانت دفعة تجريبية، فلا يوجد مبلغ يُعاد.", "This cannot be undone. It was a test payment, so there is no money to give back.")
             : t("لا يمكن التراجع عن الإلغاء. يُعاد المبلغ بالطريقة التي دفعت بها.", "This cannot be undone. The money goes back the way you paid.")

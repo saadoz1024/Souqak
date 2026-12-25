@@ -1,9 +1,8 @@
 // The payment without a browser: one try makes at most one order, and the page never says more than the server.
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
-import { methods } from "../lib/checkout.ts";
 import {
-  clock, couponWords, endTestPayment, endTry, findOrder, isTest, methodWords, nameOrder, noOrderWords, noteAway, paidWith, payWords, pauseBefore, placeOrder,
+  clock, couponWords, endTestPayment, endTry, findOrder, isTest, methodWords, methods, nameOrder, noOrderWords, noteAway, paidWith, payWords, pauseBefore, placeOrder,
   readOrder, startPayment, stateOf, stateWords, sumRows, sumWords, townWords, tryKey, waitWords, wasAway, whyNotPay, type Placed, type Placing, type PayProblem,
 } from "../lib/payment.ts";
 import type { Review } from "../lib/server/checkout-submission.ts";
@@ -155,6 +154,8 @@ test("an order is named by its first product", () => {
   assert.deepEqual([1, 2, 3, 12].map(count => named(count, "en")), ["Chair", "Chair and 1 other", "Chair and 2 others", "Chair and 11 others"]);
   assert.deepEqual([0, 1, 2, 3, 4, 12, 101].map(count => named(count, "ar")),
     ["", "كرسي", "كرسي ومنتج آخر", "كرسي ومنتجان آخران", "كرسي و3 منتجات أخرى", "كرسي و11 منتجًا آخر", "كرسي و100 منتج آخر"]);
+  const half = (nameAr: string, nameEn: string, lang: "ar" | "en") => nameOrder({ stores: [{ lines: [{ nameAr, nameEn }, { nameAr, nameEn }] }] }, lang);
+  assert.deepEqual([half("كرسي", "", "en"), half("", "Chair", "ar")], ["كرسي and 1 other", "Chair ومنتج آخر"], "a name nobody translated stands in the language it has");
   assert.equal(clock("2026-12-25T21:30:00Z"), "00:30", "the same time in every browser");
 });
 

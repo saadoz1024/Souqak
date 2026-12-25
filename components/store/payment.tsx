@@ -3,10 +3,10 @@ import { CreditCard, Smartphone, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { methods, readAddresses, type Choice } from "../../lib/checkout";
+import { readAddresses, type Choice } from "../../lib/checkout";
 import {
-  couponWords, endTestPayment, endTry, findOrder, isTest, methodWords, noteAway, pauseBefore, payWords, placeOrder, startPayment, stateOf, stateWords,
-  waitWords, wasAway, whyNotPay, type PayProblem, type TestResult,
+  couponWords, endTestPayment, endTry, findOrder, isTest, methodWords, methods, noteAway, pauseBefore, payWords, placeOrder, startPayment, stateOf, stateWords,
+  waitWords, wasAway, whyNotPay, type PaymentChoice, type PayProblem, type TestResult,
 } from "../../lib/payment";
 import type { Address } from "../../lib/server/addresses";
 import type { Review } from "../../lib/server/checkout-submission";
@@ -40,8 +40,8 @@ export function PaymentStep({ lang, title, owner, addresses, address, choice, ch
   addresses: Address[];
   /** Where the order goes. */
   address: Address;
-  choice: Choice;
-  change: (part: Partial<Choice>) => void;
+  choice: Choice & PaymentChoice;
+  change: (part: Partial<PaymentChoice>) => void;
   review: Review | null;
   /** The sum is being asked for again. */
   asking: boolean;
