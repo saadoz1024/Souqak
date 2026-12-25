@@ -36,7 +36,7 @@ export default async function check({ origin, as, addPerson, database }) {
     const answer = await readProfile({ accountId, merchantId: id, memberships: [{ userId: accountId, merchantId: id, active: true, permissions: all }],
       query: (sql, values) => database.query(identity, sql, values), transaction: work => database.transaction(identity, work) }, "factory");
     assert.ok(answer.ok, JSON.stringify(answer));
-    return answer.value;
+    return { ...answer.value.fields, listed: answer.value.listed };
   };
 
   const { open, rest, sound, shot, run } = await openBrowser({ origin, world });
@@ -74,6 +74,8 @@ export default async function check({ origin, as, addPerson, database }) {
         const cards = await main(at).locator('section:has(h2[id^="about-"])').evaluateAll(cards => cards.map(card => card.querySelectorAll('[role="switch"]').length));
         assert.ok(cards.length > 0 && cards.every(count => count > 0), "no empty card of notices: " + cards);
       }
+      // Each side sets its alerts in its own settings, never in the vendor's.
+      if (screen.endsWith("security")) assert.equal(await main(at).getByRole("link", { name: ["إعدادات التنبيهات", "Alert settings"][l], exact: true }).getAttribute("href"), base + "&tab=notifications");
       assert.equal(await main(at).getByText(/NaN|undefined|null|\[object/).count(), 0);
       await shot(page, `settings-${screen}-${lang}-${width}`, true);
       await sound(page, width, "main");
@@ -161,7 +163,8 @@ export default async function check({ origin, as, addPerson, database }) {
     await says(at, "You can only read this. Ask the factory's owner for the right to change it.");
     await says(at, "Only the factory's owner, or someone they give the right to, can agree to be listed.");
     assert.ok(await box(at, "nameEn").isDisabled());
-    assert.equal(await main(at).locator("form button, button[type=submit]").count(), 0);
+    // A button that never works is still read out by a screen reader.
+    assert.deepEqual(await main(at).getByRole("button").allInnerTexts(), [], "nothing to press");
     return at;
   };
 

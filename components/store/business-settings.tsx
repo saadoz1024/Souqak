@@ -216,7 +216,7 @@ function WordList({ id, lang, label, hint, error, list, typed, off, change }: {
       <Field id={id} label={label} error={error} hint={hint}>
         <input {...about(id, error, true)} dir="auto" autoComplete="off" maxLength={mostLetters} value={typed} onChange={event => separates(event.target.value) ? add(event.target.value) : change(list, event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && typed.trim() && !event.nativeEvent.isComposing) { event.preventDefault(); add(); } }} />
-        <button type="button" className={`${shared.button} ${shared.small} ${css.add}`} disabled={!typed.trim()} onClick={() => { add(); document.getElementById(id)?.focus(); }}><Plus size={18} strokeWidth={1.5} aria-hidden="true" />{t("إضافة", "Add")}</button>
+        {!off && <button type="button" className={`${shared.button} ${shared.small} ${css.add}`} disabled={!typed.trim()} onClick={() => { add(); document.getElementById(id)?.focus(); }}><Plus size={18} strokeWidth={1.5} aria-hidden="true" />{t("إضافة", "Add")}</button>}
       </Field>
       {list.length > 0 && (
         <ul className={css.chips} ref={chips} aria-label={t("أُضيف إلى: ", "Added to: ") + label}>
