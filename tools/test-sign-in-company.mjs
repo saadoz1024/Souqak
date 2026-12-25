@@ -167,7 +167,8 @@ ${[...sent].map(([key, value]) => `<input type="hidden" name="${key}" value="${t
     return { status: 404, json: { error: "missing" } };
   }
 
-  const server = createServer(async (request, response) => {
+  // An idle connection stays open. Node closes it after some seconds, and on a full computer that met the next request.
+  const server = createServer({ keepAliveTimeout: 0 }, async (request, response) => {
     let result;
     try { result = await answerTo(request); } catch { result = { status: 400, json: { error: "invalid_request" } }; }
     const { status, json, body = "", location } = result;
