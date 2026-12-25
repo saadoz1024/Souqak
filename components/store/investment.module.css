@@ -1,0 +1,58 @@
+/* V033 and V034. The filter, the page numbers and the shape of a state come from coupons.module.css, fields and buttons from settings.module.css. */
+.tip { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; min-block-size: 136px; margin-block-end: 16px; padding: 20px 32px; border-radius: 16px; color: #fff; background: var(--purple); }
+.tip i { display: grid; place-items: center; inline-size: 76px; block-size: 76px; border-radius: 50%; color: var(--purple); background: #fff; }
+.tip h2 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.tip a:focus-visible { outline-color: #fff; }
+.figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.figures + form { margin-block-start: 16px; }
+.figures li { display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.figures i { display: grid; flex: none; place-items: center; inline-size: 48px; block-size: 48px; border-radius: 50%; color: var(--purple); background: var(--tint); }
+.figures p { color: var(--grey); }
+.figures strong { display: block; color: var(--ink); font-size: 20px; font-weight: 600; line-height: 30px; }
+
+.results { border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.resultsHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-block-size: 64px; padding: 12px 16px; }
+.resultsHead h2, .request h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.none { padding: 32px 16px 48px; color: var(--grey); text-align: center; }
+.table { inline-size: 100%; border-collapse: collapse; }
+.table th, .table td { padding: 12px 16px; border-block-start: 1px solid #f1f3f7; text-align: start; overflow-wrap: anywhere; }
+.table thead th { color: var(--grey); background: #f9fafc; font-size: 12px; font-weight: 400; line-height: 18px; overflow-wrap: normal; }
+.table tbody th { font-weight: 500; }
+.name { display: none; }
+.who { display: flex; align-items: center; gap: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
+.letter { display: grid; flex: none; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 12px; color: var(--purple); background: var(--tint); font-weight: 500; }
+.state[data-state="new"] { color: var(--purple); background: var(--tint); }
+.state[data-state="read"] { color: #b54708; background: #fef6ee; }
+.state[data-state="answered"] { color: #067647; background: #ecfdf3; }
+
+.request { display: grid; gap: 16px; max-inline-size: 760px; margin-block-start: 16px; }
+.requestHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.requestHead h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.request .who { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; font-size: 16px; line-height: 24px; }
+.request .who b { min-inline-size: 0; font-weight: 500; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0 0; }
+.facts dt { color: var(--grey); }
+.facts dd { margin: 4px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.request .message { margin-block-start: 12px; overflow-wrap: anywhere; white-space: pre-line; }
+/* It stays on the page while it is empty, or a screen reader would not say what comes into it. */
+.over:empty { margin-block-end: -16px; }
+
+@media (max-width: 999px) {
+  /* Every request becomes a card, with the name of each value. The roles in the page keep it a table for a screen reader. */
+  .table, .table tbody, .table tr, .table th, .table td { display: block; }
+  .table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tr { padding: 12px 16px; border-block-start: 1px solid var(--line); }
+  .table tbody th, .table td { padding: 6px 0; border: 0; }
+  .table td { display: flex; justify-content: space-between; gap: 16px; }
+  .table td > span:last-child { min-inline-size: 0; text-align: end; }
+  .table td > a { flex: 1; }
+  .name { display: block; flex: none; color: var(--grey); }
+}
+@media (max-width: 759px) {
+  .tip { grid-template-columns: auto 1fr; gap: 12px; padding: 16px; }
+  .tip i { inline-size: 48px; block-size: 48px; }
+  .tip a { grid-column: 1 / -1; }
+  .facts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) { .figures { grid-template-columns: minmax(0, 1fr); } }
+@media (forced-colors: active) { .tip, .tip i, .figures i, .letter { outline: 1px solid transparent; } }
