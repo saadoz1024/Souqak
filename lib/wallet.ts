@@ -1,0 +1,138 @@
+// The wallet of a store (V018, V020, S012), taking money out of it (V019, S013) and the investor's plan (I004): what
+// stands in the address, what the server answers and what the pages ask of it. Amounts are whole halalas.
+// The money is SIMULATED: lib/server/ledger.ts and lib/server/plans.ts.
+import type { Locale } from "./catalog.ts";
+import { minorOf } from "./supplier-quotes.ts";
+import { call, type Send } from "./vendor-documents.ts";
+
+export type WalletKind = "vendor" | "supplier";
+export const periods = ["all", "today", "week", "month", "year"] as const;
+export type Period = (typeof periods)[number];
+export const lineKinds = ["sale", "fee", "refund", "withdrawal", "withdrawal_cancelled"] as const;
+export type LineKind = (typeof lineKinds)[number];
+/** An earning is on the way or available. In transfer, paid and cancelled belong to withdrawals only. */
+export const lineStates = ["on_the_way", "available", "in_transfer", "paid", "cancelled"] as const;
+export type LineState = (typeof lineStates)[number];
+
+export type Line = { id: string; kind: LineKind; state: LineState; source: string | null; orderId: string | null; number: string | null;
+  withdrawalId: string | null; amountMinor: number; at: string };
+export type History = { page: number; size: number; total: number; states: Partial<Record<LineState, number>>; lines: Line[] };
+export type Day = { day: string; amountMinor: number };
+export type Overview = { asOf: string; availableMinor: number; onTheWayMinor: number; inTransferMinor: number; earnedMinor: number;
+  earnedTodayMinor: number; changePercent: number | null; last30: Day[]; previous30: Day[] };
+/** Only the last four characters of an account number are ever taken or shown. `revision` is "0" before the first account. */
+export type Destination = { label: string; bankName: string; lastFour: string; revision: string };
+export type Withdrawal = { id: string; amountMinor: number; feeMinor: number; receiveMinor: number; state: "in_transfer" | "paid" | "cancelled";
+  label: string; bankName: string; lastFour: string; requestedAt: string };
+/** Why this person may not take money out: only the one owner of the store may. */
+export type WithdrawClosed = "no_right" | "owner_only" | "several_owners" | "no_owner" | "no_record" | "owner_not_active";
+export type Wallet = { availableMinor: number; feeMinor: number; releaseDays: number; destination: Destination | null; withdrawals: Withdrawal[];
+  withdrawClosed: WithdrawClosed | null };
+export type Preview = { amountMinor: number; feeMinor: number; receiveMinor: number; availableMinor: number };
+
+// ------------------------------------------------------------------------------------------------ The address
+
+export type WalletAddress = { period: Period; state: LineState | ""; kind: LineKind | ""; month: string; page: string; size: string };
+export const sizes = ["10", "20", "50"];
+const start: WalletAddress = { period: "all", state: "", kind: "", month: "", page: "1", size: "10" };
+
+/** Anything the server would refuse counts as not written. */
+export function readWalletAddress(params: URLSearchParams): WalletAddress {
+  const among = <T extends string>(name: string, allowed: readonly T[]) => allowed.find(value => value === params.get(name));
+  const month = params.get("month") ?? "", page = params.get("page") ?? "";
+  return { period: among("period", periods) ?? "all", state: among("state", lineStates) ?? "", kind: among("kind", lineKinds) ?? "",
+    month: /^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(month) ? month : "", page: /^[1-9][0-9]{0,4}$/.test(page) ? page : "1", size: among("size", sizes) ?? "10" };
+}
+
+/** Another choice begins at the first page. */
+export function walletAddress(kind: WalletKind, store: string, address: WalletAddress = start, change: Partial<WalletAddress> = {}): string {
+  const next = { ...address, page: "1", ...change }, params = new URLSearchParams();
+  if (store) params.set("store", store);
+  for (const name of Object.keys(start) as (keyof WalletAddress)[]) if (next[name] !== start[name]) params.set(name, next[name]);
+  return `/${kind}/wallet` + (params.size ? "?" + params : "");
+}
+
+export const historyQuestion = ({ state, kind, month, page, size }: WalletAddress) =>
+  ({ page, size, ...(state && { state }), ...(kind && { kind }), ...(month && { month }) });
+
+// ------------------------------------------------------------------------------------------------ Days and figures
+
+const riyadh = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" });
+export const riyadhDay = (at: number | string) => riyadh.format(new Date(at));
+
+/** This month and the eleven before it, newest first. */
+export function lastMonths(now: number): string[] {
+  const [year, month] = riyadhDay(now).split("-").map(Number) as [number, number];
+  return Array.from({ length: 12 }, (_, back) => new Date(Date.UTC(year, month - 1 - back, 1)).toISOString().slice(0, 7));
+}
+
+export const monthName = (month: string, lang: Locale) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
+  { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(month + "-01"));
+
+const total = (days: readonly { amountMinor: number }[]) => days.reduce((sum, { amountMinor }) => sum + amountMinor, 0);
+
+/** The last 30 days beside the 30 before. Against nothing there is no percentage. */
+export function compareDays(last: readonly Day[], before: readonly Day[]) {
+  const [now, then] = [total(last), total(before)];
+  return { sum: now, percent: then ? Math.round((now - then) * 100 / Math.abs(then)) : null };
+}
+
+/** Asked for today and still in transfer. The server gives the last 100 requests: null when they may not hold the whole day. */
+export function movedToday(withdrawals: readonly Withdrawal[], now: number): number | null {
+  const today = withdrawals.filter(({ requestedAt }) => riyadhDay(requestedAt) === riyadhDay(now));
+  if (today.length >= 100) return null;
+  return total(today.filter(({ state }) => state === "in_transfer"));
+}
+
+/** Round lines for a chart, lowest first. A day of refunds lies below nothing, so the scale can begin under 0. */
+export function chartLines(amounts: readonly number[]): number[] {
+  const high = Math.max(0, ...amounts), low = Math.min(0, ...amounts), rough = Math.max(high - low, 100) / 5;
+  const power = 10 ** Math.floor(Math.log10(rough)), step = [1, 2, 5, 10].map(n => n * power).find(size => size >= rough)!;
+  const first = Math.floor(low / step), last = Math.ceil(high / step);
+  return Array.from({ length: last - first + 1 }, (_, n) => (first + n) * step);
+}
+
+// ------------------------------------------------------------------------------------------------ Taking money out
+
+export type AmountError = "empty" | "invalid" | "too_small" | "too_much";
+/** The server checks again. Here it is for an answer while a person types. */
+export function amountError(typed: string, { availableMinor, feeMinor }: Pick<Wallet, "availableMinor" | "feeMinor">): AmountError | null {
+  const minor = minorOf(typed);
+  return !typed.trim() ? "empty" : minor === null ? "invalid" : minor <= feeMinor ? "too_small" : minor > availableMinor ? "too_much" : null;
+}
+
+const round = [100, 200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000].map(riyals => riyals * 100);
+/** At most four round amounts below what is there, and all of it. */
+export function suggestions({ availableMinor, feeMinor }: Pick<Wallet, "availableMinor" | "feeMinor">): number[] {
+  if (availableMinor <= feeMinor) return [];
+  return [...round.filter(minor => minor > feeMinor && minor < availableMinor).slice(-4), availableMinor];
+}
+
+const money = (kind: WalletKind, store: string, part: string) => `/api/${kind}/money/${store}/${part}`;
+export const statementHref = (kind: WalletKind, store: string, from: string, to: string) => money(kind, store, `statement?from=${from}&to=${to}`);
+
+export const readWalletNow = (account: string, kind: WalletKind, store: string, send: Send = fetch) =>
+  call<Wallet>(send, account, money(kind, store, "withdrawals"), "GET");
+/** Amount, fee and what arrives, as the server works them out. Nothing moves. */
+export const previewWithdrawal = (account: string, kind: WalletKind, store: string, amountMinor: number, send: Send = fetch) =>
+  call<Preview>(send, account, money(kind, store, "withdrawals?amount=" + amountMinor), "GET");
+/** The same `key` with the same amount answers the request that was already made: asking again never takes the money twice. */
+export const askWithdrawal = (account: string, kind: WalletKind, store: string, key: string, amountMinor: number, password: string, send: Send = fetch) =>
+  call<Withdrawal>(send, account, money(kind, store, "withdrawals"), "POST", { key, amountMinor, password });
+export const saveDestination = (account: string, kind: WalletKind, store: string, revision: string,
+  { label, bankName, lastFour }: Omit<Destination, "revision">, password: string, send: Send = fetch) =>
+  call<Destination>(send, account, money(kind, store, "destination"), "POST", { revision, label, bankName, lastFour, password });
+
+// ------------------------------------------------------------------------------------------------ The investor's plan
+
+/** A price of 0 means that nobody has decided it, never that the plan is free. */
+export type InvestorPlan = { id: string; nameAr: string; nameEn: string; featuresAr: string[]; featuresEn: string[]; monthlyMinor: number;
+  yearlyMinor: number; recommended: boolean };
+export type PlanPeriod = "month" | "year";
+export type PlanPage = { revision: string; plans: InvestorPlan[]; current: { planId: string; period: PlanPeriod; renewsOn: string | null; endsOn: string | null;
+  nextPlanId: string | null; nextPeriod: PlanPeriod | null } | null };
+
+/** The same `key` again never chooses twice. `stop` lets the plan run to its last day. */
+export const changePlan = (account: string, store: string, revision: string, key: string,
+  change: { action: "choose"; planId: string; period: PlanPeriod } | { action: "stop" }, send: Send = fetch) =>
+  call<PlanPage>(send, account, "/api/business/plan/" + store, "POST", { revision, key, ...change });
