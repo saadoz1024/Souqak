@@ -232,7 +232,7 @@ test("a refund that the company has answered is only asked about, never sent aga
   assert.deepEqual(silent.calls, [next, next]);
 });
 
-test("a company that never answers holds up neither the worker nor a shopper", async t => {
+test("a company that never answers holds up neither the worker nor a shopper", { timeout: 5_000 }, async t => {
   const logged = t.mock.method(console, "error", () => {});
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const silence = () => new Promise<never>(() => {});
