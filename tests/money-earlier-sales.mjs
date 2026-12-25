@@ -12,7 +12,7 @@ test("a database with paid orders takes the migration, and the ledger agrees wit
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper;
-    CREATE ROLE sq_accounts; CREATE ROLE sq_app;`);
+    CREATE ROLE sq_worker; CREATE ROLE sq_payments; CREATE ROLE sq_accounts; CREATE ROLE sq_app;`);
   const files = (await readdir(folder)).filter(name => name.endsWith(".sql")).sort();
   for (const name of files.filter(name => name < own)) await db.exec(await readFile(new URL(name, folder), "utf8"));
 

@@ -20,7 +20,7 @@ The Head maintains the private roster and handoff links. A vice head checks an o
 | Docker Desktop | Local Linux containers on WSL 2 | Shared by the worktrees on this PC |
 | PostgreSQL 17 | Development database, named Docker volume | 127.0.0.1 port 55432 |
 | Mailpit | Local SMTP capture and inbox | 127.0.0.1 ports 11025 and 18025 |
-| GitHub | Private source repository | Review changes on branches and use pull requests |
+| GitHub | Public source repository | Review changes on branches and use pull requests |
 | Figma | Design reference | Use the approved screen and state for each change |
 
 Use the [Windows setup guide](../README.md) for local startup. The storefront and four dashboards run locally and in the protected [synthetic preview](https://souqak-test.onrender.com/). The staging branch controls that preview. See the [preview guide](TEST-PREVIEW.md) for its boundaries. There is no production environment. The local Postman collection contains examples only.
@@ -35,7 +35,7 @@ After approval, Google Cloud Run can host the application, Cloud SQL can host Po
 
 ## Proposed first delivery
 
-1. Independently review the infrastructure commit, then follow the main branch checks. A private repository on the current plan relies on manual enforcement.
+1. Independently review the infrastructure commit, then follow the main branch checks. The repository is public: GitHub requires the check `verify` on `main`, and the review rules rely on manual enforcement.
 2. Confirm the first storefront frames, shared Arabic and English UI, empty results, loading and error behavior. Use synthetic products.
 3. Demonstrate homepage to search to filters to product details. Check keyboard access, phone and desktop views. Keep payments off.
 4. Define onboarding and catalog permissions before connecting merchant product creation to customer browsing. The supplier, investor and factory contracts require separate discovery.
