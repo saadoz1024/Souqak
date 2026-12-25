@@ -7,7 +7,7 @@
 // Push has no company and no sender. Its rows stay "off" in the table.
 import { setTimeout as pause } from "node:timers/promises";
 import type { Query } from "./db.ts";
-import { wrongSetting, type Mail, type Sms } from "./integrations.ts";
+import { isLocal, wrongSetting, type Mail, type Sms } from "./integrations.ts";
 
 /**
  * Why a message did not leave.
@@ -20,6 +20,12 @@ export type Outcome = "later" | "refused" | "unanswered";
 /** The error of an adapter. `code` goes to the log, so it must never hold an address, a text or a setting. */
 export const notSent = (code: string, outcome: Outcome) =>
   Object.assign(new Error("The message was not sent"), { code, outcome });
+
+/**
+ * Whether the app is served from this computer. `origin` is SOUQAK_ORIGIN as typed. Mail and SMS ask this before they
+ * use Mailpit: its page shows every message, so in an app that others reach the codes of real people would stand there.
+ */
+export const servedHere = (origin = "") => URL.canParse(origin) && isLocal(new URL(origin));
 
 /** An error without an outcome counts as unanswered, because repeating it could send twice. */
 const outcomeOf = (error: unknown): Outcome => {
