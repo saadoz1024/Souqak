@@ -48,6 +48,8 @@ main:has(.page) { --soft: #f6f8fa; --selection: rgb(116 68 164 / 6%); --muted: #
 .none { color: var(--grey); }
 .pill { display: inline-block; padding: 2px 11px; border-width: 1px; border-style: solid; border-radius: 12px; white-space: nowrap; }
 .acts { display: flex; gap: 8px; }
+/* Not `disabled` while something is saved: that takes the keyboard's place away. */
+.acts button[aria-disabled] { opacity: .5; }
 .more { position: relative; }
 .menu { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-end: 0; display: grid; inline-size: 220px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214; font-size: 14px; line-height: 20px; }
 .menu button { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 8px; border-radius: 8px; text-align: start; }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { teamRoute } from "../lib/server/vendor-team.ts";
-import { areas, differences, givable, keyFor, levelOf, levelsFor, mergeRights, readPerson, readPhone, readTeamAddress, saveTeam, showPhone, teamAddress, withLevel, type TeamPerson } from "../lib/vendor-team.ts";
+import { areas, differences, givable, keyFor, levelOf, levelsFor, mergeRights, readPerson, readPhone, readTeamAddress, saveTeam, showPhone, teamAddress, teamRefusalWords, withdraw, withLevel, type TeamPerson } from "../lib/vendor-team.ts";
 
 test("a mobile number is read as people write it", () => {
   for (const typed of ["0512345678", "+966 51 234 5678", "00966512345678", "٠٥١٢٣٤٥٦٧٨"]) assert.equal(readPhone(typed), "+966512345678");
@@ -18,10 +18,10 @@ test("the address keeps what the list knows and starts again at page 1", () => {
 
 test("changing one group leaves every other name alone", () => {
   const [products, orders] = areas, before = ["vendor.order.read", "vendor.unknown.name"];
-  const after = withLevel(products!, before, "change");
+  const after = withLevel(products!, before, "change", []);
   assert.equal(levelOf(products!, after), "change");
   assert.equal(levelOf(orders!, after), "see");
-  assert.deepEqual(withLevel(products!, after, "none"), before);
+  assert.deepEqual(withLevel(products!, after, "none", []), before);
 });
 
 test("only our own answer counts as saved", async () => {
@@ -31,6 +31,7 @@ test("only our own answer counts as saved", async () => {
   assert.deepEqual(await saveTeam("a", "s", change, "p", send(200, "hotel")), { refusal: "unconfirmed" });
   assert.deepEqual(await saveTeam("a", "s", change, "p", send(409, { error: "stale" })), { refusal: "stale" });
   assert.deepEqual(await saveTeam("a", "s", change, "p", send(409, { error: "reused" })), { refusal: "reused" });
+  assert.deepEqual(await saveTeam("a", "s", change, "p", send(400, { error: "invalid", fields: { name: "required" } })), { refusal: "invalid", fields: { name: "required" } });
   assert.deepEqual(await saveTeam("a", "s", change, "p", send(502, null)), { refusal: "unconfirmed" });
   assert.deepEqual(await saveTeam("a", "s", change, "p", async () => { throw Error(); }), { refusal: "unconfirmed" });
 });
@@ -60,15 +61,31 @@ test("after somebody else's change: what is different, and what was chosen here 
   assert.deepEqual(differences(person, now, "en"), ["Phone: None", "Status: Not active", "Customers: Can see", "Reports: Hidden"]);
   assert.deepEqual(differences(person, person, "ar"), []);
   // Chosen here: the wallet. Meanwhile somebody opened the customers and took the reports away.
-  assert.deepEqual(mergeRights(person.permissions, [...person.permissions, "vendor.money.read"], now.permissions).sort(),
+  assert.deepEqual(mergeRights(person.permissions, [...person.permissions, "vendor.money.read"], now.permissions, []).sort(),
     ["vendor.customer.read", "vendor.money.read", "vendor.order.read"]);
 });
 
-test("taking money out is offered to nobody, and saving does not keep it", () => {
-  const money = areas.find(({ key }) => key === "money")!, orders = areas.find(({ key }) => key === "orders")!;
-  assert.deepEqual(levelsFor(money), ["none", "see"]);
-  assert.deepEqual(givable(["vendor.money.read", "vendor.money.withdraw"]), ["vendor.money.read"]);
-  assert.deepEqual(levelsFor(orders), ["none", "see", "change"]);
+test("a right of the owner alone is offered to nobody, and saving does not keep it", () => {
+  const money = areas.find(({ key }) => key === "money")!, orders = areas.find(({ key }) => key === "orders")!, closed = [withdraw];
+  assert.deepEqual(levelsFor(money, closed), ["none", "see"]);
+  assert.deepEqual(levelsFor(orders, closed), ["none", "see", "change"]);
+  assert.deepEqual(givable(["vendor.money.read", withdraw], closed), ["vendor.money.read"]);
+  // Only a part of a group is closed: the rest can still be given, without that part.
+  assert.deepEqual(levelsFor(orders, ["vendor.order.ship"]), ["none", "see", "change"]);
+  assert.ok(!withLevel(orders, [], "change", ["vendor.order.ship"]).includes("vendor.order.ship"));
+  assert.ok(!mergeRights([], ["vendor.order.read", "vendor.order.accept"], [], ["vendor.order.ship"]).includes("vendor.order.ship"));
+});
+
+test("the list of the database decides, so taking money out can be opened again without a new page", () => {
+  const money = areas.find(({ key }) => key === "money")!;
+  assert.deepEqual(levelsFor(money, []), ["none", "see", "change"]);
+  assert.deepEqual(withLevel(money, [], "change", []), ["vendor.money.read", withdraw]);
+});
+
+test("a refusal for a right of the owner alone says so, instead of pointing at a field that nobody sees", async () => {
+  for (const field of ["permissions", "role"])
+    assert.deepEqual(await saveTeam("a", "s", { action: "start", revision: "1" }, "p", async () => Response.json({ error: "invalid", fields: { [field]: "owner_only" } }, { status: 400 })), { refusal: "owner_only" });
+  assert.match(teamRefusalWords("owner_only", "en"), /Open their permissions/);
 });
 
 test("nothing invented is in the app", async () => {

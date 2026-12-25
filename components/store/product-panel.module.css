@@ -28,6 +28,7 @@
 .words { color: #4e5663; white-space: pre-line; overflow-wrap: anywhere; }
 .words[data-short] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .link, .trouble button, .trouble a { justify-self: start; min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.link:disabled { color: #686e7d; text-decoration: none; cursor: default; }
 .trouble a { display: inline-flex; align-items: center; }
 .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .figures li { display: grid; gap: 4px; padding: 12px; border: 1px solid #f1f3f7; border-radius: 12px; }
@@ -55,6 +56,8 @@
 .parcels label > span { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
 .parcels b { font-weight: 500; }
 .parcels small { color: #686e7d; font-size: 12px; line-height: 18px; }
+/* On a phone a shipment number moves to the next line as a whole. */
+.parcels small bdi { white-space: nowrap; }
 .none { display: grid; justify-items: center; gap: 8px; padding: 40px 16px; border: 1px solid #f1f3f7; border-radius: 16px; text-align: center; }
 .none svg { color: #686e7d; }
 

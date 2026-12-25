@@ -38,6 +38,8 @@ export type TeamList = {
   size: number;
   counts: { all: number; active: number; inactive: number; invited: number; custom: number };
   roles: { key: Role; permissions: string[] }[];
+  /** Rights that only the owner holds. Nobody can give them, and a person who has one from before cannot use it. */
+  ownerOnly: string[];
   /** What the person who is looking may do. The server checks again. */
   may: { invite: boolean; manage: boolean };
 };
@@ -107,20 +109,22 @@ export type Level = "none" | "see" | "change";
 export const levelWords: Record<Level, readonly [ar: string, en: string]> = {
   none: ["لا يرى", "Hidden"], see: ["يرى فقط", "Can see"], change: ["يرى ويعدّل", "Can change"],
 };
-/** What the permissions window offers. Only the store's owner takes money out (Souqak Head, 23 December 2026, until Saad
- *  decides otherwise), so the wallet can be seen at most. */
-export const levelsFor = (area: typeof areas[number]): Level[] =>
-  ["none", "see", ...(area.change.length && area.key !== "money" ? ["change" as const] : [])];
-/** The rights as the window starts with them: a right to take money out is not kept by saving. */
-export const givable = (permissions: readonly string[]) => permissions.filter(name => name !== "vendor.money.withdraw");
+/** The right behind "Only the store's owner can withdraw money" (Souqak Head, 23 December 2026, until Saad decides
+ *  otherwise). Which rights are the owner's alone is said by `team_private.owner_only` in the database. */
+export const withdraw = "vendor.money.withdraw";
+/** Without the rights of the owner alone. The window starts like this too, so saving does not keep one from before. */
+export const givable = (permissions: readonly string[], ownerOnly: readonly string[]) => permissions.filter(name => !ownerOnly.includes(name));
+/** What the permissions window offers. */
+export const levelsFor = (area: typeof areas[number], ownerOnly: readonly string[]): Level[] =>
+  ["none", "see", ...(givable(area.change, ownerOnly).length ? ["change" as const] : [])];
 
 export function levelOf(area: typeof areas[number], permissions: readonly string[]): Level {
   return area.change.some(name => permissions.includes(name)) ? "change" : area.see.some(name => permissions.includes(name)) ? "see" : "none";
 }
 /** The names after one group changed. Names of the other groups, and names that no group knows, stay as they are. */
-export function withLevel(area: typeof areas[number], permissions: readonly string[], level: Level): string[] {
+export function withLevel(area: typeof areas[number], permissions: readonly string[], level: Level, ownerOnly: readonly string[]): string[] {
   const own = [...area.see, ...area.change];
-  return [...permissions.filter(name => !own.includes(name)), ...(level === "none" ? [] : area.see), ...(level === "change" ? area.change : [])];
+  return [...permissions.filter(name => !own.includes(name)), ...(level === "none" ? [] : area.see), ...(level === "change" ? givable(area.change, ownerOnly) : [])];
 }
 
 /** 05 and eight digits, as people here write it. Also accepts +966 and Arabic digits. Null when it is no mobile number. */
@@ -131,7 +135,7 @@ export function readPhone(typed: string): string | null {
 }
 export const showPhone = (phone: string) => phone.replace(/^\+966/, "0");
 
-export type TeamRefusal = "denied" | "own" | "beyond" | "last_owner" | "missing" | "stale" | "taken" | "expired" | "reused" | "invalid" | "unconfirmed" | "signed_out" | "other_account" | "failed";
+export type TeamRefusal = "denied" | "own" | "beyond" | "owner_only" | "last_owner" | "missing" | "stale" | "taken" | "expired" | "reused" | "invalid" | "unconfirmed" | "signed_out" | "other_account" | "failed";
 const refusals: ReadonlySet<string> = new Set(["denied", "own", "beyond", "last_owner", "missing", "stale", "taken", "expired", "reused", "invalid", "unconfirmed", "signed_out", "other_account"]);
 type Send = (address: string, init: RequestInit) => Promise<Response>;
 export type Saved = { person: TeamPerson | null; refusal?: undefined } | { refusal: TeamRefusal; fields?: Record<string, string> };
@@ -172,10 +176,10 @@ export function differences(before: TeamPerson, after: TeamPerson, lang: Locale)
   ];
 }
 /** The groups that were changed here stay as chosen, all others are as they are now. */
-export function mergeRights(before: readonly string[], chosen: readonly string[], now: readonly string[]): string[] {
+export function mergeRights(before: readonly string[], chosen: readonly string[], now: readonly string[], ownerOnly: readonly string[]): string[] {
   return areas.reduce<string[]>((all, area) => {
     const level = levelOf(area, chosen);
-    return level === levelOf(area, before) ? all : withLevel(area, all, level);
+    return level === levelOf(area, before) ? all : withLevel(area, all, level, ownerOnly);
   }, [...now]);
 }
 
@@ -194,6 +198,8 @@ export async function saveTeam(account: string, store: string, change: NewPerson
   const body = await response.json().catch(() => null) as { result?: { person?: TeamPerson | null }; error?: string; fields?: Record<string, string> } | null;
   // Anything else than our own answer, as from the sign-in page of a hotel, does not say that it is saved.
   if (response.ok) return body?.result && "person" in body.result ? { person: body.result.person ?? null } : { refusal: "unconfirmed" };
+  // It marks no field of a form: the person holds such a right from before.
+  if (body?.error === "invalid" && Object.values(body.fields ?? {}).includes("owner_only")) return { refusal: "owner_only" };
   if (body?.error && refusals.has(body.error)) return { refusal: body.error as TeamRefusal, ...(body.fields && { fields: body.fields }) };
   return { refusal: response.status >= 500 && !body?.error ? "unconfirmed" : "failed" };
 }
@@ -204,6 +210,7 @@ export function teamRefusalWords(refusal: TeamRefusal, lang: Locale): string {
     case "denied": return t("ليست لديك صلاحية لهذا التغيير.", "You do not have the right to do this.");
     case "own": return t("لا يمكنك تغيير صلاحياتك أو إيقاف حسابك بنفسك.", "You cannot change your own permissions or stop your own account.");
     case "beyond": return t("لا يمكنك منح صلاحية لا تملكها، ولا تغيير شخص صلاحياته أكثر من صلاحياتك.", "You cannot give a permission that you do not have, or change a person who has more permissions than you.");
+    case "owner_only": return t("لدى هذا الشخص صلاحية لمالك المتجر وحده، مثل سحب الأموال. افتح صلاحياته واحفظها، ثم حاول مرة أخرى.", "This person has a right that only the store's owner may hold, such as withdrawing money. Open their permissions and save them, then try again.");
     case "last_owner": return t("يجب أن يبقى للمتجر مالك واحد على الأقل.", "The store needs at least one owner.");
     case "missing": return t("لم يعد هذا الشخص في المتجر.", "This person is no longer in the store.");
     case "stale": return t("غيّره شخص آخر قبلك. راجع البيانات ثم حاول مرة أخرى.", "Somebody else changed this first. Look at it again, then try once more.");
