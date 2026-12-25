@@ -136,7 +136,8 @@ export function stepsOf({ stage, parcels }: Pick<OrderDetails, "stage" | "parcel
   ];
 }
 
-export type Refusal = "denied" | "missing" | "stale" | "state" | "conflict" | "invalid" | "unconfirmed" | "signed_out" | "other_account" | "failed";
+/** All but "failed" and "changed" are the server's own words. "changed": it refused because of a change, and nobody could read which. */
+export type Refusal = "denied" | "missing" | "stale" | "state" | "conflict" | "changed" | "invalid" | "unconfirmed" | "signed_out" | "other_account" | "failed";
 const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "state", "conflict", "invalid", "unconfirmed", "signed_out", "other_account"]);
 export type Attempt = { action: Step; key: string; revision: string; reason?: string; lines?: { line: number; quantity: number }[] };
 type Send = (address: string, init: RequestInit) => Promise<Response>;
@@ -179,6 +180,19 @@ export async function readOrder(account: string, store: string, id: string, send
   }
 }
 
+/**
+ * Takes one step. `order`: how it stands now, where the server has just said so. `late`: the words for the list, when the order
+ * was closed before the answer came. `open` is asked last, because it can be closed for as long as an answer is on its way.
+ */
+export async function takeStep(account: string, store: string, { id, number }: Pick<StoreOrder, "id" | "number">, attempt: Attempt, lang: Locale, open: () => boolean, send: Send = fetch)
+  : Promise<{ order: OrderDetails; refusal: null; late: "" } | { order: OrderDetails | null; refusal: Refusal; late: string }> {
+  const answer = await moveOrder(account, store, id, attempt, send);
+  if (typeof answer !== "string") return { order: answer, refusal: null, late: "" };
+  const changed = answer === "stale" || answer === "state" || answer === "conflict", order = changed ? await readOrder(account, store, id, send) : null;
+  const refusal = changed && !order ? "changed" : answer;
+  return { order, refusal, late: open() ? "" : lateWords(number, refusal, lang) };
+}
+
 export type OrderFile = { filename: string; csv: string; rows: number; limited: boolean };
 /** The file's own word for a stage. It knows no difference between being prepared and ready to ship. */
 export const fileStatus = (stage: string) => stage === "in_progress" ? "processing" : stage === "being_prepared" || stage === "ready_to_ship" ? "accepted" : stage;
@@ -208,6 +222,7 @@ export function refusalWords(refusal: Refusal, lang: Locale): string {
     case "denied": return t("ليست لديك صلاحية لهذا الإجراء. اطلبها من مالك المتجر.", "You do not have the right to do this. Ask the store's owner for it.");
     case "missing": return t("لم نجد هذا الطلب في متجرك.", "We could not find this order in your store.");
     case "stale": case "state": case "conflict": return t("تغيّر الطلب قبل أن تحفظ. هذه حالته الآن.", "The order changed before you saved. This is how it stands now.");
+    case "changed": return t("تغيّر الطلب قبل أن تحفظ، وتعذّر تحميل حالته الآن. أغلقه ثم افتحه مرة أخرى.", "The order changed before you saved, and it could not be loaded just now. Close it, then open it again.");
     case "invalid": return t("لم يقبل النظام هذا التغيير. راجع ما كتبته ثم حاول مرة أخرى.", "This change was not accepted. Check what you wrote, then try again.");
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون التغيير حُفظ. أعد المحاولة: لن يُنفّذ مرتين.",
       "The connection broke, so the change may have been saved. Try again: it will not be done twice.");
@@ -215,4 +230,12 @@ export function refusalWords(refusal: Refusal, lang: Locale): string {
     case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح.", "Another account is signed in on this browser now.");
     case "failed": return t("تعذّر تنفيذ ذلك الآن، ولم يتغير شيء. حاول مرة أخرى.", "This did not work just now. Nothing changed. Try again.");
   }
+}
+/** The same in the list, about an order that is closed: by its number, and without what only the open order shows. */
+export function lateWords(number: string, refusal: Refusal, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en, look = t(" افتحه لترى حالته الآن.", " Open it to see how it stands now.");
+  const words = refusal === "stale" || refusal === "state" || refusal === "conflict" || refusal === "changed" ? t("تغيّر الطلب قبل أن تحفظ.", "The order changed before you saved.") + look
+    : refusal === "unconfirmed" ? t("انقطع الاتصال، وقد يكون التغيير حُفظ.", "The connection broke, so the change may have been saved.") + look
+      : refusalWords(refusal, lang);
+  return t("الطلب ", "Order ") + number + ": " + words;
 }

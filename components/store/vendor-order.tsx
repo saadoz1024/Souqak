@@ -2,7 +2,7 @@
 import { ChevronDown, CreditCard, ImageOff, MapPin, UserRound, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { addressLines, countPieces, day, deliveryWords, destination, money, moveOrder, parcelWords, paymentWords, pieces, place, readOrder, readPieces, refusalWords, stepsOf, unpacked,
+import { addressLines, countPieces, day, deliveryWords, destination, money, parcelWords, paymentWords, pieces, place, readPieces, refusalWords, stepsOf, takeStep, unpacked,
   type Attempt, type ListedOrder, type OrderDetails, type Refusal, type Rights, type Step } from "../../lib/vendor-orders";
 import { changed, openForm, openQuestion } from "./question";
 import { StagePill } from "./vendor-order-parts";
@@ -15,9 +15,11 @@ export type ShownOrder = ListedOrder & Partial<Pick<OrderDetails, "parcels" | "d
 type Given = Pick<Attempt, "reason" | "lines">;
 
 /** V012, in the look of the supplier's S011. A new one for each order, so that nothing of the last one stays. */
-export function VendorOrder({ lang, owner, store, order, rights, here, close, took, other }: {
+export function VendorOrder({ lang, owner, store, order, rights, here, close, took, missed, other }: {
   lang: Locale; owner: string; store: string; order: ShownOrder | null; rights: Rights;
   here: string; close: () => void; took: (order: OrderDetails) => void; other: () => void;
+  /** A step was refused, or its answer was lost, after this order was closed. */
+  missed: (id: string, words: string) => void;
 }) {
   const [menu, setMenu] = useState(false);
   const [sending, setSending] = useState<Step | null>(null);
@@ -37,10 +39,13 @@ export function VendorOrder({ lang, owner, store, order, rights, here, close, to
 
   useLayoutEffect(() => {
     if (!order) return;
+    closing.current = false;
     box.current!.showModal();
     title.current!.focus({ preventScroll: true });
     // The second press of a double click must not reach what has just come under the pointer.
     changed();
+    // The browser's Back takes the order away without `leave`.
+    return () => { closing.current = true; };
   }, []);
   // The buttons arrive with the parcels.
   useEffect(() => { if (known) changed(); }, [known]);
@@ -85,18 +90,16 @@ export function VendorOrder({ lang, owner, store, order, rights, here, close, to
     const last = again.current;
     const attempt: Attempt = last && last.action === action && last.reason === given.reason && JSON.stringify(last.lines) === JSON.stringify(given.lines) ? last
       : { action, key: crypto.randomUUID(), revision: order.revision, ...given };
-    const answer = await moveOrder(owner, store, order.id, attempt);
-    again.current = answer === "unconfirmed" ? attempt : null;
-    if (answer === "other_account") return other();
-    if (typeof answer === "string") {
-      if (answer === "stale" || answer === "state" || answer === "conflict") {
-        const now = await readOrder(owner, store, order.id);
-        if (now) took(now);
-      }
-      setSaid({ text: refusalWords(answer, lang), refusal: answer });
-    } else {
-      took(answer);
-      setSaid({ text: done(action, answer.stage) });
+    const { order: now, refusal, late } = await takeStep(owner, store, order, attempt, lang, () => !closing.current);
+    again.current = refusal === "unconfirmed" ? attempt : null;
+    if (refusal === "other_account") return other();
+    if (now) took(now);
+    // Closed meanwhile: nobody would read it here. What was done, the list shows by itself.
+    if (late) missed(order.id, late);
+    if (closing.current) return;
+    if (refusal) setSaid({ text: refusalWords(refusal, lang), refusal });
+    else {
+      setSaid({ text: done(action, now.stage) });
       ask.current?.close();
       part.current?.close();
       setReason("");

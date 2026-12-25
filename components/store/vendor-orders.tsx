@@ -32,6 +32,9 @@ export function VendorOrders({ lang, owner, store, storeName, address, list, ord
   rights: Rights;
 }) {
   const [message, setMessage] = useState<string[]>([]);
+  // What went wrong with an order after it was closed, by its id. Apart from the message, which every choice takes away: this
+  // may have come while another order lay over the list, so it stays until it is closed or its order is opened.
+  const [late, setLate] = useState<Readonly<Record<string, string>>>({});
   const [exporting, setExporting] = useState(false);
   const [other, setOther] = useState(false);
   // Orders as the server answered after a step. The newest revision is shown until the list has caught up.
@@ -76,7 +79,7 @@ export function VendorOrders({ lang, owner, store, storeName, address, list, ord
     if (wanted) return;
     opener.current = id;
     setShut("");
-    go({ order: id, page: String(page) }, false, () => { pushed.current = true; });
+    go({ order: id, page: String(page) }, false, () => { pushed.current = true; setLate(now => ({ ...now, [id]: "" })); });
   }
   function close() {
     setShut(wanted);
@@ -113,7 +116,7 @@ export function VendorOrders({ lang, owner, store, storeName, address, list, ord
 
   if (other) return <Notice lang={lang} kind="other" title={{ ar: "الطلبات", en: "Orders" }} />;
   const filtered = !!(address.search || address.stage || address.days);
-  const lines = message.length ? message : lost ? [unread === "failed" ? t("تعذّر تحميل هذا الطلب الآن. أغلق الرسالة ثم افتحه مرة أخرى.", "This order could not be loaded just now. Close this message, then open it again.") : refusalWords("missing", lang)] : [];
+  const lines = [...Object.values(late).filter(Boolean), ...message.length ? message : lost ? [unread === "failed" ? t("تعذّر تحميل هذا الطلب الآن. أغلق الرسالة ثم افتحه مرة أخرى.", "This order could not be loaded just now. Close this message, then open it again.") : refusalWords("missing", lang)] : []];
   return (
     <div className={shared.page}>
       <div className={shared.head}>
@@ -187,13 +190,14 @@ export function VendorOrders({ lang, owner, store, storeName, address, list, ord
         {lines.length > 0 && (
           <div className={shared.message}>
             <ul>{lines.map(line => <li key={line}>{line}</li>)}</ul>
-            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { if (message.length) setMessage([]); else close(); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
+            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setLate({}); if (message.length) setMessage([]); else if (lost) close(); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
           </div>
         )}
       </div>
 
       <VendorOrder key={shown?.id ?? "none"} lang={lang} owner={owner} store={store} order={shown} rights={rights}
-        here={listAddress(store, address, { page: address.page })} close={close} took={took} other={() => { setOther(true); dispatchEvent(new Event("focus")); }} />
+        here={listAddress(store, address, { page: address.page })} close={close} took={took}
+        missed={(id, words) => setLate(now => ({ ...now, [id]: words }))} other={() => { setOther(true); dispatchEvent(new Event("focus")); }} />
     </div>
   );
 }

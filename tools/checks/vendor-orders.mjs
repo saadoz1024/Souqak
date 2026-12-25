@@ -296,6 +296,61 @@ export default async function check({ origin, as, addPerson, database }) {
     at.errors.length = 0;
     return at;
   };
+  // The answer comes after the order was closed, by every way there is. Nobody may believe then that the step was done.
+  cases["trouble-closed"] = async () => {
+    const at = await open("seller"), { page, drawer } = at, gone = url => !url.search.includes("order=");
+    const ways = {
+      cross: () => drawer.getByRole("button", { name: "إغلاق" }).click(),
+      escape: () => page.keyboard.press("Escape"),
+      beside: async () => { const { x, width } = await drawer.locator("> div").first().boundingBox(); await page.mouse.click(x > 40 ? 20 : x + width + 20, 500); },
+      back: () => page.goBack(),
+    };
+    for (const [way, leave] of Object.entries(ways)) for (const lost of [false, true]) {
+      const id = await world.order(), line = page.locator("main li", { hasText: id.toUpperCase() });
+      let answer;
+      const held = new Promise(resolve => { answer = resolve; });
+      await at.go(list);
+      await at.row(id).click(); await drawer.waitFor(); await step(at, "accept").waitFor(); await rest(page);
+      // Refused, because somebody else was faster. Or saved, and the answer never arrives.
+      if (!lost) await world.move(id, "accept");
+      await page.route("**/api/vendor/orders/ven-one/" + id, async route => {
+        if (route.request().method() !== "POST") return route.continue();
+        await held;
+        if (!lost) return route.continue();
+        await route.fetch();
+        await route.abort();
+      });
+      await step(at, "accept").click();
+      await drawer.getByText("جارٍ الحفظ").waitFor();
+      await leave();
+      await page.waitForURL(gone); await rest(page);
+      assert.equal(await page.locator("dialog[open]").count(), 0, way);
+      answer();
+      await line.getByText(lost ? "قد يكون التغيير حُفظ" : "تغيّر الطلب قبل أن تحفظ").waitFor(); await rest(page);
+      if (way === "cross") await shot(page, `V011-closed-${lost ? "lost" : "refused"}-ar-1440`);
+      await at.row(id).click(); await shows(at, "قيد التجهيز");
+      await page.keyboard.press("Escape"); await page.waitForURL(gone); await rest(page);
+      assert.equal(await line.count(), 0, "opened again, so the words have done their work");
+    }
+    at.errors.length = 0;
+    return at;
+  };
+  // The order changed, and nobody could read how. The old state on the screen must not be called the present one.
+  cases["trouble-unread"] = async () => {
+    const id = await world.order(), at = await open("seller"), { page, drawer } = at, alert = drawer.getByRole("alert"), address = "**/api/vendor/orders/ven-one/" + id;
+    await at.go(list);
+    await at.row(id).click(); await drawer.waitFor(); await step(at, "accept").waitFor(); await rest(page);
+    await world.move(id, "accept");
+    await page.route(address, route => route.request().method() === "GET" ? route.abort() : route.continue());
+    await step(at, "accept").click();
+    await alert.getByText("أغلقه ثم افتحه مرة أخرى").waitFor(); await rest(page);
+    assert.ok(!(await alert.innerText()).includes("هذه حالته الآن"));
+    await page.unroute(address);
+    await page.keyboard.press("Escape"); await page.waitForURL(url => !url.search.includes("order=")); await rest(page);
+    await at.row(id).click(); await shows(at, "قيد التجهيز");
+    at.errors.length = 0;
+    return at;
+  };
   cases["trouble-session"] = async () => {
     const id = await world.order(), at = await open("seller"), { page, drawer, context } = at, alert = drawer.getByRole("alert");
     await openAt(at, id);
