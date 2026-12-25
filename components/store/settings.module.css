@@ -1,0 +1,100 @@
+/* The store's settings, from the approved V017, V048 and V052. Every page below /vendor/settings uses these parts. */
+.page { --ink: #1f242e; --edge: #8d93a2; --tint: #f6f2fa; color: var(--ink); font-size: 14px; line-height: 20px; }
+.page h1, .page h2, .page p, .page ul { margin: 0; }
+.page ul { padding: 0; list-style: none; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; min-block-size: 52px; margin-block-end: 20px; }
+.head h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.head p, .sub { color: var(--grey); }
+
+/* V017 */
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.choice { display: flex; flex-direction: column; align-items: center; min-block-size: 262px; padding: 23px 15px 20px; border: 1px solid var(--line); border-radius: 16px; background: #fff; text-align: center; transition: border-color 150ms; }
+.choice:hover { border-color: var(--purple); }
+.choice i { display: grid; place-items: center; inline-size: 96px; block-size: 96px; margin-block: 12px; border-radius: 50%; color: var(--purple); background: var(--tint); }
+.choice b { margin-block-start: 24px; font-size: 20px; font-weight: 600; line-height: 30px; }
+.choice span { margin-block-start: 8px; color: var(--grey); }
+.more { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 16px; }
+.more a { display: inline-flex; align-items: center; gap: 8px; min-block-size: 48px; padding-inline: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-weight: 500; }
+.more a:hover { border-color: var(--purple); }
+.more svg { color: var(--purple); }
+
+/* Cards with fields */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.card { min-inline-size: 0; padding: 21px 19px 19px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.all { grid-column: 1 / -1; }
+.cardHead { display: flex; align-items: flex-start; gap: 12px; min-block-size: 44px; margin-block-end: 24px; }
+.cardHead i { display: grid; flex: none; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; color: var(--purple); background: var(--tint); }
+.cardHead h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.cardHead p { color: var(--grey); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px 13px; }
+.group { display: grid; gap: 6px; min-inline-size: 0; }
+.group > label, .label { font-weight: 500; }
+.box { display: flex; align-items: center; gap: 8px; min-inline-size: 0; min-block-size: 48px; border: 1px solid var(--edge); border-radius: 12px; background: #fff; }
+.box:focus-within { outline: 2px solid var(--purple); outline-offset: 3px; }
+.box > input, .box > textarea, .box > select { flex: 1; min-inline-size: 0; inline-size: 100%; min-block-size: 46px; padding: 0 12px; border: 0; border-radius: 12px; outline: 0; color: var(--ink); background: none; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+.box > textarea { min-block-size: 112px; padding-block: 10px; resize: vertical; }
+.box > [dir="ltr"] { text-align: start; }
+[dir="rtl"] .box > input[dir="ltr"] { text-align: right; }
+.box[data-wrong] { border-color: #c93527; }
+.box[data-off] { background: #f6f8fa; }
+.unit { flex: none; padding-inline-start: 12px; color: var(--grey); }
+.hint { color: var(--grey); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.error { color: #c93527; font-size: 12px; line-height: 18px; }
+.info { display: flex; align-items: center; gap: 8px; margin-block-start: 24px; padding: 12px; border: 1px solid #efeaf4; border-radius: 12px; background: var(--tint); font-size: 12px; line-height: 18px; }
+.info svg { flex: none; color: var(--purple); }
+
+.range { display: block; inline-size: 100%; block-size: 44px; margin-block: 12px 0; accent-color: var(--purple); }
+.ends { display: flex; justify-content: space-between; color: var(--grey); font-size: 16px; font-weight: 500; line-height: 24px; }
+
+/* A row with a switch. Nothing but the switch and its name is pressed. */
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 56px; padding-block: 8px; }
+.row + .row { border-block-start: 1px solid #f1f3f7; }
+.row b { display: block; font-weight: 500; }
+.row label { flex: 1; min-inline-size: 0; cursor: pointer; }
+.switch { position: relative; display: block; flex: none; inline-size: 38px; block-size: 20px; margin: 0; appearance: none; border: 1px solid var(--edge); border-radius: 10px; background: #f1f3f7; cursor: pointer; }
+.switch::after { content: ""; position: absolute; inset-block-start: 1px; left: 1px; inline-size: 16px; block-size: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--edge); }
+.switch::before { content: ""; position: absolute; inset: -12px -3px; }
+/* As drawn: the knob of an "on" switch is at the right edge, in Arabic too. */
+.switch:checked { border-color: var(--purple); background: var(--purple); }
+.switch:checked::after { left: auto; right: 1px; box-shadow: none; }
+.switch:disabled { opacity: .5; cursor: default; }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-block-start: 16px; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding: 8px 24px; border: 1px solid transparent; border-radius: 12px; color: var(--ink); background: var(--surface); font: inherit; font-size: 16px; font-weight: 500; line-height: 24px; text-align: center; cursor: pointer; transition: background-color 150ms; }
+.button:hover { background: var(--line); }
+.main { color: #fff; background: var(--purple); }
+.main:hover { background: #623890; }
+.edge { border-color: var(--purple); color: var(--purple); }
+.small { min-block-size: 40px; padding: 8px 16px; font-size: 14px; line-height: 20px; }
+.danger { color: #fff; background: #a9574f; }
+.danger:hover { background: #96483f; }
+.button[aria-disabled], .button:disabled { opacity: .5; cursor: default; }
+.link { color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+
+.said { display: flex; align-items: center; gap: 8px; color: #067647; }
+.wrong { padding: 12px 16px; border: 1px solid #eab1bf; border-radius: 12px; color: #b92f55; background: #fdf8f9; overflow-wrap: anywhere; }
+.wrong a, .wrong button { padding: 0; border: 0; color: inherit; background: none; font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.note { margin-block-end: 16px; padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+
+.ask { inline-size: 400px; max-inline-size: calc(100% - 34px); padding: 32px 24px 24px; border: 0; border-radius: 16px; color: #1f242e; background: #fff; text-align: center; }
+.ask::backdrop { background: rgb(12 10 32 / 20%); backdrop-filter: blur(4px); }
+.ask h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 30px; }
+.ask p { margin-block: 8px 24px; color: #4e5663; }
+.ask .button { inline-size: 100%; }
+.ask .button + .button { margin-block-start: 12px; }
+
+@media (max-width: 1099px) {
+  .choices, .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .button, .small { min-block-size: 44px; }
+}
+@media (max-width: 759px) {
+  .choices, .grid, .fields { grid-template-columns: minmax(0, 1fr); }
+  .choice { min-block-size: 0; }
+  .card { padding: 15px 12px; }
+  .foot .button { inline-size: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .choice, .button { transition: none; } }
+@media (forced-colors: active) {
+  .switch { appearance: auto; } .switch::after, .switch::before { content: none; }
+  .choice i, .cardHead i { outline: 1px solid transparent; }
+}
