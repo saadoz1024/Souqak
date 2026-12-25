@@ -1,5 +1,6 @@
 // The shopper's own account without a browser: what it sends, how it reads an answer and its words.
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -113,4 +114,29 @@ test("an order names its stores and its product in the page's language, or in th
   assert.match(draw("en"), />البلوط, Fir, Elm</);
   assert.match(draw("en"), />كرسي and 2 others</);
   assert.match(draw("ar"), />البلوط، Fir، الدردار</);
+});
+
+/** The page of the addresses with its window open: what stands in for the session, the book and the form. The form says which rule it was given. */
+const stand = (code: string) => ({ shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(code) });
+registerHooks({ resolve(specifier, context, next) {
+  const from = context.parentURL ?? "";
+  if (from.endsWith("/my-addresses.tsx")) {
+    if (specifier === "react") return stand('export const useState = () => ["new", () => {}]');
+    if (specifier === "./account-frame") return stand("export const AccountFrame = ({ children }) => children");
+    if (specifier === "./address-form") return stand('export const AddressDialog = ({ shortAddress }) => "short address: " + shortAddress');
+  }
+  if (!from.includes("/app/") || !specifier.startsWith(".")) return next(specifier, context);
+  if (specifier.endsWith("/account-page")) return stand('export const pageLanguage = async () => "en"; export const openAccount = async () => ({ page: { lang: "en", owner: "a1" }, person: {} })');
+  if (specifier.endsWith("/server/addresses")) return stand('export const listAddresses = async () => ({ ok: true, value: { addresses: [] } }); export const shortAddressRequired = () => process.env.SOUQAK_NATIONAL_ADDRESS_REQUIRED === "1"');
+  return next(specifier + ".tsx", context);
+} });
+
+test("the form of an address asks for the short National Address, and only the server's setting makes it a must", async () => {
+  const { default: Page } = await import(new URL("../app/(store)/account/addresses/page.tsx", import.meta.url).href), name = "SOUQAK_NATIONAL_ADDRESS_REQUIRED", before = process.env[name];
+  try {
+    for (const [set, rule] of [["", "optional"], ["1", "required"]]) {
+      process.env[name] = set;
+      assert.match(renderToStaticMarkup(await Page()), new RegExp("short address: " + rule), `with "${set}"`);
+    }
+  } finally { if (before === undefined) delete process.env[name]; else process.env[name] = before; }
 });

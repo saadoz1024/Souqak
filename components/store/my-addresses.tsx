@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { readAddresses, shownPhone } from "../../lib/checkout";
 import { addressLine, addressName, changeAddress, mostAddresses, type NamedAddress } from "../../lib/my-account";
+import type { ShortRule } from "../../lib/short-address";
 import { AccountFrame, type AccountPage } from "./account-frame";
 import { AccountQuestion } from "./account-question";
 import { AddressDialog } from "./address-form";
@@ -11,9 +12,11 @@ import css from "./my-addresses.module.css";
 const here = "/account/addresses";
 
 /** W050: the person's own address book. */
-export function MyAddresses({ book, ...page }: AccountPage & {
+export function MyAddresses({ book, shortAddress, ...page }: AccountPage & {
   /** The default first, then the newest. Null when it could not be read. */
   book: NamedAddress[] | null;
+  /** Whether an address needs its short National Address here. */
+  shortAddress: ShortRule;
 }) {
   const { lang, owner } = page;
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -75,7 +78,7 @@ export function MyAddresses({ book, ...page }: AccountPage & {
         </>}
       </div>
       {editing && owner !== null && (
-        <AddressDialog key={editing === "new" ? "new" : editing.id} lang={lang} owner={owner} here={here} editing={editing === "new" ? undefined : editing} first={!count}
+        <AddressDialog key={editing === "new" ? "new" : editing.id} lang={lang} owner={owner} here={here} shortAddress={shortAddress} editing={editing === "new" ? undefined : editing} first={!count}
           saved={(now, id) => { setEditing(null); put(now); say("address-" + id, true, t("حُفظ العنوان.", "The address is saved.")); }}
           refreshed={put} lost={() => { setEditing(null); lose("other_account"); }} close={() => setEditing(null)} />
       )}
