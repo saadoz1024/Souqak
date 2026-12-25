@@ -105,7 +105,7 @@ export const askPhoneCode = async (account: string, key: string, phone: string, 
 export const confirmPhone = async (account: string, key: string, code: string, send: Send = fetch) =>
   tell(await call(send, account, profileAt + "/phone", { key, code }), profileOf, "unconfirmed");
 
-// The picture of the person is a file of their own, with one place: their account. The purpose comes with DRAFT-account.sql.
+// The picture of the person is a file of their own, with one place: their account. The purpose comes with 2027-01-10-11-account.sql.
 export type Photo = { id: string; revision: string; scan: "waiting" | "clean" | "refused" };
 /** `open` is false while this Souqak keeps no files. */
 export type PhotoBox = { open: boolean; photo: Photo | null; maxBytes: number; mediaTypes: string[] };

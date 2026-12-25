@@ -42,7 +42,7 @@ test("staff and the providers of services", async t => {
     assert.deepEqual(came.filter(name => !now.members[0][1].permissions.includes(name)), [], "the team record too");
     assert.deepEqual(now.events, events, "the owner is not told about a change that nobody made");
     // The same lines again change nothing.
-    const file = await readFile(new URL("../db/migrations/DRAFT-services-staff.sql", import.meta.url), "utf8");
+    const file = await readFile(new URL("../db/migrations/2027-01-10-23-services-staff.sql", import.meta.url), "utf8");
     const part = file.slice(file.indexOf("LOCK TABLE"), file.indexOf("REVOKE ALL ON FUNCTION souqak.sort_name"));
     const held = async () => (await db.query("SELECT * FROM team_private.people ORDER BY 1, 2")).rows, before = await held();
     await db.exec(`BEGIN; ${part} COMMIT;`);

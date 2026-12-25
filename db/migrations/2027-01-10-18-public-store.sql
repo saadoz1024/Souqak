@@ -1,4 +1,3 @@
--- DRAFT of T3.7: the lead gives it a number and puts it into db/pilot/migrations.json. Apply after the store pictures
 -- (2026-12-28), under the same migration owner.
 --
 -- What the public page of a store still needed: the id of the store, to follow it and to list its products, whether

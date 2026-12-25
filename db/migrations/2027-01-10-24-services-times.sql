@@ -1,5 +1,4 @@
--- DRAFT, never applied yet. The lead gives it its number, and only then it goes into db/pilot/migrations.json.
--- Apply after DRAFT-services-staff.sql, which makes the history, under the same migration owner.
+-- Apply after 2027-01-10-23-services-staff.sql, which makes the history, under the same migration owner.
 --
 -- Souqak's owner has decided (plan of the ready app, decision 8): staff enter the free times of a model and answer the
 -- requests of the stores. No store confirms or cancels a request by itself. Price, messages about an answer and what a

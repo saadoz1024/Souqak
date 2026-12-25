@@ -17,7 +17,7 @@ const all = ["staff.rights.manage", "staff.listing.review", "staff.listing.manag
 
 test("what the pages of Souqak's team read", async t => {
   // The last migration comes later, over a role that is already wrong.
-  const app = await openDatabase({ until: "DRAFT-team-owner-role.sql" }), { db, count, one } = app;
+  const app = await openDatabase({ until: "2027-01-10-10-team-owner-role.sql" }), { db, count, one } = app;
   t.after(() => app.close());
   /** A confirmed account. `readable`: what the profile keeps of the address, which older accounts do not have. */
   async function account(email, name, readable = email) {

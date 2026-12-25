@@ -1,4 +1,3 @@
--- DRAFT, never applied yet. The lead gives it its number, and only then it goes into db/pilot/migrations.json.
 -- Apply after 2027-01-09-booking.sql, under the same migration owner.
 --
 -- Souqak's owner has decided (plan of the ready app, decision 8): staff enter the marketing companies, the models and
