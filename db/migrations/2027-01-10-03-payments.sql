@@ -473,6 +473,8 @@ $$;
 --   refund_refused      the company said no: money_refund_again(key). A late payment can also go back by hand
 --   refund_unanswered   a day without an answer, or nobody sent it: look at the worker and at the company
 --   other_amount        not our amount or currency, so nothing was sold: money_return_other_amount(provider, eventId)
+--   only_at_company     the same, but nothing here can send it back: look at the company. Another amount of this payment
+--                       already went back or is on its way, or the company named an amount of 0
 --   payment_unanswered  after 3 days nobody knows how it ended, and we stopped asking: look at the company. Not when it
 --                       said on the last day that the payment is still open: then the shopper only closed the page
 CREATE FUNCTION souqak.money_payment_troubles() RETURNS jsonb
@@ -492,15 +494,18 @@ BEGIN
               AND NOT EXISTS (SELECT FROM souqak.payment_refunds later
                   WHERE later.source = r.source AND later.again > r.again)
             UNION ALL
-            -- The company's last word about this order.
-            SELECT 'other_amount', e.order_id, e.amount_minor, e.currency, e.received_at, NULL, e.event_id
+            -- The company's last word about this order, unless the last try is about that money. other_amount only when
+            -- money_return_other_amount would do it.
+            SELECT CASE WHEN e.amount_minor = 0 OR latest.state <> 'failed' THEN 'only_at_company' ELSE 'other_amount' END,
+                e.order_id, e.amount_minor, e.currency, e.received_at, NULL, e.event_id
             FROM souqak.payment_events e JOIN souqak.shopper_order_payments p ON p.order_id = e.order_id
+            LEFT JOIN LATERAL (SELECT r.state, r.amount_minor, r.currency FROM souqak.payment_refunds r
+                WHERE r.source = 'other:' || e.order_id ORDER BY r.again DESC LIMIT 1) latest ON true
             WHERE e.outcome = 'mismatch' AND e.result = 'succeeded' AND p.company_result IS DISTINCT FROM 'succeeded'
               AND NOT EXISTS (SELECT FROM souqak.payment_events later WHERE later.order_id = e.order_id
                   AND later.outcome = 'mismatch' AND later.result = 'succeeded'
                   AND (later.received_at, later.event_id) > (e.received_at, e.event_id))
-              AND NOT EXISTS (SELECT FROM souqak.payment_refunds r WHERE r.source = 'other:' || e.order_id
-                  AND (r.amount_minor, r.currency) = (e.amount_minor, e.currency))
+              AND (latest.amount_minor, latest.currency) IS DISTINCT FROM (e.amount_minor, e.currency)
             UNION ALL
             SELECT 'payment_unanswered', p.order_id, p.amount_minor, p.currency, p.started_at, NULL, NULL
             FROM souqak.shopper_order_payments p
