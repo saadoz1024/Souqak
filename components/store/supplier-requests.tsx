@@ -63,9 +63,9 @@ export function SupplierRequests({ lang, store, address, list, mayWrite }: { lan
   );
 }
 
-/** One search and one choice of the state, for the lists of both sides. */
-export function Filters({ lang, label, words, type, search, stage, choose, options }: {
-  lang: Locale; label: string; words: string; type: (text: string) => void; search: () => void; stage: string; choose: (stage: string) => void; options: [key: string, name: string][];
+/** One search and one choice of the state, for the lists of both sides. `children`: what only one of them can choose. */
+export function Filters({ lang, label, words, type, search, stage, choose, options, children }: {
+  lang: Locale; label: string; words: string; type: (text: string) => void; search: () => void; stage: string; choose: (stage: string) => void; options: [key: string, name: string][]; children?: ReactNode;
 }) {
   const t = inLang(lang);
   return (
@@ -75,6 +75,7 @@ export function Filters({ lang, label, words, type, search, stage, choose, optio
         <label className={shared.pick + " " + css.stage}><span>{t("الحالة:", "Status:")}</span>
           <select value={stage} onChange={event => choose(event.target.value)}><option value="">{t("الكل", "All")}</option>{options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>
           <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /></label>
+        {children}
       </div>
     </form>
   );

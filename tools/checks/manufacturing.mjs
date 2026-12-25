@@ -44,6 +44,8 @@ export default async function check({ origin, as, uploads }) {
     await page.fill("#notes", t("ملاحظة مخترعة", "An invented note"));
     await look("S017");
     await rest(page); await next.click(); await step(page, t("الشحن والتفاصيل", "Shipping and details"));
+    // The form ignores a click right after a step, so that a double click hits nothing new.
+    await rest(page);
     await page.locator('input[name="packaging"][value="custom"]').check({ force: true });
     await look("S018");
     return at;

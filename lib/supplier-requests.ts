@@ -92,6 +92,7 @@ export function stepRefusal(code: string, lang: Locale): string {
     stale: ["تغيّر الطلب قبل ضغطتك، فلم يحدث شيء.", "The request changed before you pressed, so nothing was done."],
     status: ["لم تعد هذه الخطوة ممكنة، لأن حالة الطلب تغيّرت.", "This step is not possible any more, because the request has moved on."],
     order: ["المرحلة التي قبلها لم تنتهِ بعد.", "The step before it is not finished yet."],
+    busy: ["خط الإنتاج مشغول في هذه الأيام. اختر خطًا آخر أو أيامًا أخرى.", "This production line is busy on those days. Choose another line or other days."],
     expired: ["انتهت صلاحية هذا العرض. اطلب من المصنع عرضًا جديدًا.", "This quote has expired. Ask the factory for a new one."],
     under_way: ["ما زالت دفعة قيد التصنيع أو في الطريق إليك.", "A batch is still being made or on its way to you."],
     nothing_received: ["لم تستلم شيئًا من هذا الطلب بعد.", "Nothing of this request has been received yet."],
