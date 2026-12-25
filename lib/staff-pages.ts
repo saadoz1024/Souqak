@@ -42,13 +42,13 @@ const pagePart = (page: number) => page > 1 ? page : undefined;
 // ---------------------------------------------------------------- Calls
 
 /** Why something was not done. "changed": somebody was faster. "unconfirmed": nobody knows whether it was saved. */
-export type Trouble = "changed" | "own" | "beyond" | "last" | "published" | "in_use" | "invalid" | "denied" | "signed_out"
+export type Trouble = "changed" | "not_ready" | "own" | "beyond" | "last" | "published" | "in_use" | "invalid" | "denied" | "signed_out"
   | "other_account" | "missing" | "unconfirmed" | "unavailable";
 export type Refused = { ok: false; trouble: Trouble; fields: Record<string, string> };
 export type Answer<T> = { ok: true; value: T } | Refused;
 export type Send = (address: string, init?: RequestInit) => Promise<Response>;
 
-const known: Record<string, Trouble> = { stale: "changed", closed: "changed", conflict: "changed", own: "own", beyond: "beyond", last: "last", published: "published",
+const known: Record<string, Trouble> = { stale: "changed", closed: "changed", conflict: "changed", not_ready: "not_ready", own: "own", beyond: "beyond", last: "last", published: "published",
   in_use: "in_use", invalid: "invalid", denied: "denied", signed_out: "signed_out", other_account: "other_account", missing: "missing", unconfirmed: "unconfirmed" };
 
 /** What one of our own routes answered. `wrote`: it was asked to save something. */
@@ -69,6 +69,7 @@ export const ask = <T>(address: string, account: string, body?: object, send: Se
 /** A route may answer the same press twice without doing it twice, so sending again after "unconfirmed" is safe on all of these pages. */
 const troubles: Record<Trouble, Pair> = {
   changed: ["لم يُحفظ شيء، لأن هذا تغيّر بعد أن فتحت الصفحة. حدّث القائمة لترى آخر حالة.", "Nothing was saved, because this changed after you opened the page. Refresh the list to see how it stands."],
+  not_ready: ["لم يُحفظ شيء، لأن صورة واحدة على الأقل ما زالت قيد الفحص من الفيروسات. حدّث القائمة بعد قليل.", "Nothing was saved, because at least one picture is still being scanned for viruses. Refresh the list in a moment."],
   own: ["لا يمكنك أن تقرر في هذا، لأنه يخصك. يقرّر عضو آخر من الفريق.", "You cannot decide this one, because it is your own. Another member of the team has to."],
   beyond: ["لا يمكنك منح صلاحية ليست لديك.", "You cannot give a right that you do not have."],
   last: ["لم يُحفظ شيء. يجب أن يبقى عضو واحد على الأقل يملك هذه الصلاحية ويستطيع منحها.", "Nothing was saved. At least one member who can give this right has to keep it."],
@@ -84,7 +85,7 @@ const troubles: Record<Trouble, Pair> = {
 };
 export const troubleText = (trouble: Trouble, lang: Locale) => inWords(troubles[trouble], lang);
 /** After these the list on the page is old, so the way to read it again belongs beside the words. */
-export const needsRefresh = (trouble: Trouble) => trouble === "changed" || trouble === "missing" || trouble === "unconfirmed";
+export const needsRefresh = (trouble: Trouble) => trouble === "changed" || trouble === "not_ready" || trouble === "missing" || trouble === "unconfirmed";
 
 // ---------------------------------------------------------------- Names
 
@@ -99,18 +100,20 @@ export function otherName(named: Named, lang: Locale): string | null {
 
 // ---------------------------------------------------------------- Products to check
 
-/** As lib/server/listings.ts answers it: what the vendor wrote, without a picture and without the name of the store. */
+/** As lib/server/listings.ts answers it: what the vendor wrote, without the name of the store. `pictures` stand in the store's order, and `scanning` is how many
+ * more the virus scan has not finished. Both are missing while the server does not send them. */
 export type Listing = Named & {
   id: string; slug: string; number: number | string | null; revision: string; category: string;
   descriptionAr: string | null; descriptionEn: string | null; priceMinor: number | null; originalPriceMinor: number | null;
-  storeId: string; sentAt: string; own: boolean;
+  storeId: string; sentAt: string; own: boolean; pictures?: { id: string; width: number; height: number }[]; scanning?: number;
 };
 export type ListingPage = { isOn: boolean; products: Listing[] };
 export const listingsAtOnce = 50;
 export const mostRefusal = 1000;
 
-export const decideListing = (account: string, { id, revision }: Listing, action: "approve" | "refuse", reason: string, send?: Send) =>
-  ask(`/api/staff/listings/${encodeURIComponent(id)}`, account, { action, revision, ...(action === "refuse" && { reason }) }, send);
+/** A yes names the pictures that the page showed. The server refuses it when there is another one by now. */
+export const decideListing = (account: string, { id, revision, pictures }: Listing, action: "approve" | "refuse", reason: string, send?: Send) =>
+  ask(`/api/staff/listings/${encodeURIComponent(id)}`, account, { action, revision, ...(action === "refuse" ? { reason } : pictures && { pictures: pictures.map(picture => picture.id) }) }, send);
 export const switchListingCheck = (account: string, on: boolean, send?: Send) => ask<{ isOn: boolean }>("/api/staff/listing-review", account, { on }, send);
 
 /** The page after `last`, and whether another one follows. */
@@ -184,10 +187,26 @@ export function readFirst(right: string): string | null {
   return step !== "read" && rightWords[read] ? read : null;
 }
 export type PersonLine = { actor: string; action: string; note: string | null; at: string };
-export type TeamPerson = { personId: string; active: boolean; permissions: string[]; version: string; history?: PersonLine[] };
+/** `name` is what the person wrote in their profile. It and `email` are null while nobody knows them, and missing while the server does not send them. */
+export type TeamPerson = { personId: string; active: boolean; permissions: string[]; version: string; name?: string | null; email?: string | null; history?: PersonLine[] };
+/** Whether the server sends names and emails. Then it can also find an account by its email. Whoever reads the list is in it, so it is never empty. */
+export const knowsNames = (people: readonly TeamPerson[]) => people.some(({ name }) => name !== undefined);
+/** What a member is known by, and what tells two of the same name apart. The account number stands in for a name or an email that is not known. */
+export const whoIs = ({ personId, name, email }: Pick<TeamPerson, "personId" | "name" | "email">): [first: string, second: string | null] =>
+  [name || personId, email || (name ? personId : null)];
 export type RightStep = "give" | "withdraw" | "end";
 export const changePerson = (account: string, person: Pick<TeamPerson, "personId" | "version">, action: RightStep, permission?: string, send?: Send) =>
   ask<TeamPerson | null>("/api/staff/people", account, { personId: person.personId, version: person.version, action, ...(permission && { permission }) }, send);
+/** The one confirmed account with exactly this email, to make it a member. The email travels in the body, so that no server writes it into its log.
+ * "missing": there is none. "changed": it joined the team after the page was opened with `listed`. */
+export async function findPerson(account: string, email: string, listed: readonly TeamPerson[], send?: Send): Promise<Answer<TeamPerson>> {
+  const answer = await ask<TeamPerson | null>("/api/staff/people/find", account, { email }, send), no = (trouble: Trouble): Refused => ({ ok: false, trouble, fields: {} });
+  // A search saves nothing, so nobody has to wonder whether it was saved.
+  if (!answer.ok) return answer.trouble === "unconfirmed" ? no("unavailable") : answer;
+  const found = answer.value;
+  if (!found) return no("missing");
+  return found.active && !listed.some(({ personId }) => personId === found.personId) ? no("changed") : { ok: true, value: found };
+}
 /** How an account number looks. The server checks whether somebody has it. */
 export const isAccountNumber = (value: string) => value.length <= 128 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 
@@ -258,7 +277,7 @@ export function paymentTroubleText({ problem, amountMinor }: Pick<PaymentTrouble
     : ["أُعيد مبلغ آخر من هذه الدفعة أو هو في طريقه، فلا يُعاد هذا أيضًا من هنا.", "Another amount of this payment went back or is on its way, so this one cannot be sent back from here as well."], lang) + " " + inWords(stays, lang);
   const texts: Record<string, Pair> = {
     refund_refused: ["يمكنك أن تطلب الإعادة مرة أخرى.", "You can ask for it again."],
-    refund_unanswered: ["مرّ يوم على الأقل. تحقق لدى شركة الدفع هل عاد المبلغ.", "At least a day has passed. Check at the payment company whether the money went back."],
+    refund_unanswered: ["مرّ يوم على الأقل. تحقق لدى شركة الدفع هل عاد المبلغ. يواصل سوقك الطلب. لا تُعد المبلغ يدويًا لدى شركة الدفع.", "At least a day has passed. Check at the payment company whether the money went back. Souqak keeps asking. Do not send it back at the company by hand."],
     other_amount: ["لم يُبَع شيء بهذه الدفعة. أعد المبلغ إلى المشتري.", "Nothing was sold with this payment. Send the amount back to the buyer."],
     payment_unanswered: ["سألها سوقك ثلاثة أيام ثم توقف. تحقق لديها هل دُفع المبلغ.", "Souqak asked for 3 days and then stopped. Check there whether it was paid."],
   };

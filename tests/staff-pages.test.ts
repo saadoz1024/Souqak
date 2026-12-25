@@ -8,9 +8,9 @@ import { createPaymentTroubles } from "../lib/server/payment-troubles.ts";
 import { send as answered, type Result } from "../lib/server/route.ts";
 import { addContent, contactWrong, contentAddress, contentParts, editContent, fieldTrouble, formOf, kindOf, pictureMisfit, readContentPart, sameForm, serverName, slotsOf,
   slotWords, stepContent, toClock, toSend, uploadPicture, visible, type ContentRow, type FormKey } from "../lib/staff-content.ts";
-import { amountIn, ask, changePerson, closeWithdrawal, decideListing, isAccountNumber, lateStates, listingsAtOnce, mayOpen, moderateReview, moneyAddress, nameIn, needsRefresh, nextListings,
+import { amountIn, ask, changePerson, closeWithdrawal, decideListing, findPerson, isAccountNumber, lateStates, listingsAtOnce, mayOpen, moderateReview, moneyAddress, nameIn, needsRefresh, nextListings,
   otherName, placeKeys, readFirst, readLateState, readMoneyPart, readPage, readRequestState, readReviewState, requestStates, returnLate, reviewsAddress, reviewStates, rightGroups,
-  rightWords, solvePayment, staffPlaces, troublesCut, type LatePayment, type Listing, type PaymentTrouble, type Send, type StaffReview, type Withdrawal } from "../lib/staff-pages.ts";
+  rightWords, solvePayment, staffPlaces, troublesCut, type LatePayment, type Listing, type PaymentTrouble, type Send, type StaffReview, type TeamPerson, type Trouble, type Withdrawal } from "../lib/staff-pages.ts";
 import { component } from "./fixtures/draw.ts";
 
 const account = "account-one", rights = [...staffActions];
@@ -76,13 +76,13 @@ test("without an answer a change may have been saved, and a read only failed", a
 test("what the server refuses is told apart, and the fields to repair come through", async () => {
   const refused = (reply: Reply) => ask("/api/staff/people", account, {}, server(reply).send), fields = { "title.ar": "required" };
   assert.deepEqual(await refused({ ok: false, code: "invalid", errors: fields }), { ok: false, trouble: "invalid", fields });
-  for (const [code, trouble] of [["stale", "changed"], ["closed", "changed"], ["conflict", "changed"], ["denied", "denied"], ["signed_out", "signed_out"], ["other_account", "other_account"],
+  for (const [code, trouble] of [["stale", "changed"], ["closed", "changed"], ["conflict", "changed"], ["not_ready", "not_ready"], ["denied", "denied"], ["signed_out", "signed_out"], ["other_account", "other_account"],
     ["own", "own"], ["beyond", "beyond"], ["last", "last"], ["published", "published"], ["in_use", "in_use"], ["missing", "missing"], ["unconfirmed", "unconfirmed"], ["a_new_code", "unavailable"]])
     assert.deepEqual(await refused({ ok: false, code: code! }), { ok: false, trouble, fields: {} }, code);
 });
 
 test("the way to read the list again stands beside the words when the list is old", () => {
-  assert.deepEqual((["changed", "missing", "unconfirmed", "invalid", "denied", "signed_out", "unavailable"] as const).filter(needsRefresh), ["changed", "missing", "unconfirmed"]);
+  assert.deepEqual((["changed", "not_ready", "missing", "unconfirmed", "invalid", "denied", "signed_out", "unavailable"] as const).filter(needsRefresh), ["changed", "not_ready", "missing", "unconfirmed"]);
 });
 
 // ---------------------------------------------------------------- Addresses
@@ -125,6 +125,15 @@ test("a product is approved without a reason and refused with one", async () => 
   assert.deepEqual(bodies(calls), [{ action: "approve", revision: "3" }, { action: "refuse", revision: "3", reason: "The picture shows another product." }]);
 });
 
+const picture = (id: string) => ({ id, width: 8, height: 8 });
+test("a yes names the pictures that the page showed, also when there are none, and a refusal names none", async () => {
+  const { calls, send } = server(done(null)), shown = { id: "cup-1", revision: "3", pictures: [picture("f-1"), picture("f-2")] } as Listing;
+  await decideListing(account, shown, "approve", "", send);
+  await decideListing(account, { ...shown, pictures: [] }, "approve", "", send);
+  await decideListing(account, shown, "refuse", "Another product.", send);
+  assert.deepEqual(bodies(calls), [{ action: "approve", revision: "3", pictures: ["f-1", "f-2"] }, { action: "approve", revision: "3", pictures: [] }, { action: "refuse", revision: "3", reason: "Another product." }]);
+});
+
 test("a review is hidden with a reason on one line and shown again without one", async () => {
   const { calls, send } = server(done(null)), review = { id: "r 1", revision: "4" } as StaffReview;
   await moderateReview(account, review, "  كلام مسيء\r\nللبائع \n\n وللمشترين ", send);
@@ -162,6 +171,74 @@ test("a name that was written in one language stands on every page, whichever la
   }
 });
 
+// ---------------------------------------------------------------- The people of the team, with the reads of T2.8 and without them
+
+const { People, AddMember } = await component("store/staff-people"), { ListingsUnseen, ListingWindow } = await component("store/staff-listings");
+const member = (personId: string, more: Partial<TeamPerson> = {}): TeamPerson => ({ personId, active: true, permissions: ["staff.money.read"], version: "3", history: [], ...more });
+const team = (lang: "ar" | "en", people: TeamPerson[]): string => renderToStaticMarkup(createElement(People, { lang, people, account, granted: rights }));
+const cards = (html: string) => [...html.matchAll(/aria-label="(?:الصلاحيات والسجل|Rights and history): ([^"]*)"/g)].map(([, name]) => name);
+
+test("a member is known by name and email, and by the account number where one of them is not known", () => {
+  const people = [member("account-two", { name: "سارة", email: "sara@example.com" }), member("account-three", { name: "Omar", email: null }),
+    member("account-four", { name: null, email: "four@example.com" }), member("account-five", { name: null, email: null })];
+  for (const lang of ["ar", "en"] as const) {
+    const html = team(lang, people);
+    assert.deepEqual(cards(html), [["سارة", "sara@example.com"], ["Omar", "account-three"], ["account-four", "four@example.com"], ["account-five"]].map(one => one.join(lang === "ar" ? "، " : ", ")));
+    assert.doesNotMatch(html, /do not reach this page yet|لا تصل الأسماء/);
+  }
+});
+
+test("while the server sends no names, each member is known by number and the page says why", () => {
+  for (const [lang, says] of [["ar", "لا تصل الأسماء"], ["en", "do not reach this page yet"]] as const) {
+    const html = team(lang, [member("account-two")]);
+    assert.deepEqual(cards(html), ["account-two"]);
+    assert.ok(html.includes(says), lang);
+  }
+});
+
+test("a search stands in a member's history in the reader's language, with the name of whoever searched", () => {
+  const history = [{ actor: "account-two", action: "look", note: null, at: "2026-12-25T10:00:00.000Z" }];
+  const people = [member("account-two", { name: "سارة", email: null }), member("account-three", { name: "Omar", email: null, history })];
+  for (const [lang, says] of [["ar", "عُثر على هذا الحساب ببريده الإلكتروني"], ["en", "This account was found by its email"]] as const) {
+    const line = /<ul class="history">(.*?)<\/ul>/s.exec(team(lang, people))![1]!;
+    assert.ok(line.includes(says) && line.includes(">سارة<") && !line.includes("look"), line);
+  }
+});
+
+test("a new member is found by email where the server can, and no right can be chosen before somebody is found", () => {
+  const work = { blocked: false, busy: null, refused: null };
+  const seen = (byEmail: boolean) => {
+    const html: string = renderToStaticMarkup(createElement(AddMember, { lang: "en", people: [], account, granted: rights, work, byEmail, closed() {} }));
+    return [html.includes('type="email"'), html.includes("<select"), /<button type="submit"[^>]*>([^<]*)</.exec(html)?.[1]];
+  };
+  assert.deepEqual([seen(true), seen(false)], [[true, false, "Find the account"], [false, true, "Add the member"]]);
+});
+
+test("a search sends the email in the body only, tells who joined meanwhile, and never says that something may have been saved", async () => {
+  const left = member("account-two", { name: "سارة", email: "sara@example.com", active: false, version: "7" }), back = { ...left, active: true };
+  const { calls, send } = server(done(left), done(null), done(back), done(back), "broken", { ok: false, code: "invalid", errors: { email: "invalid" } });
+  const find = (listed: TeamPerson[] = []) => findPerson(account, "sara@example.com", listed, send), no = (trouble: Trouble, fields = {}) => ({ ok: false, trouble, fields });
+  assert.deepEqual([await find(), await find(), await find(), await find([left]), await find(), await find()],
+    [{ ok: true, value: left }, no("missing"), no("changed"), { ok: true, value: back }, no("unavailable"), no("invalid", { email: "invalid" })]);
+  assert.deepEqual([calls[0]!.address, calls[0]!.method, calls[0]!.body], ["/api/staff/people/find", "POST", { email: "sara@example.com" }]);
+});
+
+test("the window of a product shows the pictures that a yes covers, and offers only a refusal while one is being scanned", () => {
+  const work = { blocked: false, busy: null, refused: null, refreshing: false }, product = { id: "x-1", revision: "1", nameAr: "كوب", nameEn: "Cup", category: "home", priceMinor: 100, originalPriceMinor: null, storeId: "shop-a", own: false } as Listing;
+  const seen = (more: Partial<Listing>) => {
+    const html: string = renderToStaticMarkup(createElement(ListingWindow, { lang: "en", product: { ...product, ...more }, account, work, words: "", type() {}, closed() {}, decided() {} }));
+    return [[...html.matchAll(/<img [^>]*src="([^"]*)"/g)].map(([, src]) => src), html.includes("Approve and publish"), html.includes(">Refuse<"), html.includes("do not reach this page yet")];
+  };
+  assert.deepEqual(seen({ pictures: [picture("f-1"), picture("f-2")], scanning: 0 }), [["/api/files/f-1", "/api/files/f-2"], true, true, false]);
+  assert.deepEqual(seen({ pictures: [picture("f-1")], scanning: 1 }), [["/api/files/f-1"], false, true, false]);
+  assert.deepEqual(seen({}), [[], true, true, true]);
+});
+
+test("who may only turn the product check has the switch once the server tells how it stands", () => {
+  const html = (isOn?: boolean): string => renderToStaticMarkup(createElement(ListingsUnseen, { lang: "en", account, isOn }));
+  assert.deepEqual([undefined, true, false].map(isOn => /<input[^>]*role="switch"[^>]*>/.exec(html(isOn))?.[0].includes("checked") ?? null), [null, true, false]);
+});
+
 // ---------------------------------------------------------------- Payments with a problem
 
 const { PaymentTroubles } = await component("store/staff-money");
@@ -195,6 +272,11 @@ test("an amount that only the company can send back stays in the list and says w
     const lines = linesOf(list(lang, only));
     assert.deepEqual(lines.map(line => [line.includes(sent), line.includes(nothing), line.includes(stays), line.includes("<button")]), [[true, false, true, false], [false, true, true, false]], lang);
   }
+});
+
+test("a refund without an answer says that Souqak keeps asking, so that nobody sends the money a second time by hand", () => {
+  for (const [lang, says] of [["ar", "يواصل سوقك الطلب. لا تُعد المبلغ يدويًا لدى شركة الدفع."], ["en", "Souqak keeps asking. Do not send it back at the company by hand."]] as const)
+    assert.deepEqual(linesOf(list(lang)).filter(line => line.includes(says)).map(line => line.includes("order-refund_unanswered")), [true], lang);
 });
 
 test("who may only read the payments has no button, and hears of the missing right only where a button would stand", () => {

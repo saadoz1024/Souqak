@@ -299,7 +299,7 @@ export default async function check({ origin, people, as, addPerson, database })
   on(cases, "act-people-add", async () => {
     const window = await at("chief", "/staff/people"), { page, sent } = window, number = box(page).getByLabel("Account number");
     await press(page, button(main(page), "Add a member"));
-    for (const [typed, says] of [["", "Write the account number."], ["Team@example.com", "An account number has only small English letters, digits and hyphens."], [id("chief"), "This is your own number."], [id("second"), "This number is in the list already."]]) {
+    for (const [typed, says] of [["", "Write the account number."], ["Team@example.com", "An account number has only small English letters, digits and hyphens."], [id("chief"), "This is your own account."], [id("second"), "This account is in the list already."]]) {
       await number.fill(typed); await press(page, button(box(page), "Add the member")); await box(page).getByText(says).waitFor();
     }
     assert.deepEqual(sent, [], "none of these is sent");
