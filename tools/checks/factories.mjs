@@ -17,6 +17,8 @@ export default async function check({ origin, as }) {
     const at = await open("buyer", lang, width);
     await at.go(address);
     assert.equal(await at.page.locator("html").getAttribute("dir"), lang === "ar" ? "rtl" : "ltr");
+    const names = screen === "S014" ? { ar: "المصانع", en: "Factories" } : { ar: "تفاصيل المصنع", en: "Factory details" };
+    assert.equal(await at.page.title(), (lang === "ar" ? "سوقك | " : "Souqak | ") + names[lang]);
     if (screen === "S014") assert.equal(await cards(at).count(), 2);
     await main(at).getByText(lang === "ar" ? "20 يومًا" : "20 days").first().waitFor();
     assert.equal(await main(at).getByText(/NaN|undefined|null/).count(), 0);

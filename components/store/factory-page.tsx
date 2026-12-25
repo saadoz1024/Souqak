@@ -2,14 +2,13 @@
 import { ArrowLeft, ArrowRight, MapPin, SquarePlus } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { newRequestAddress, shown, type Partner } from "../../lib/factories";
+import { factoryTitle as title, newRequestAddress, shown, type Partner } from "../../lib/factories";
 import { Facts, HeartButton, Said, useHearts } from "./factories";
 import { SupplierNotice } from "./supplier-frame";
 import shared from "./products.module.css";
 import list from "./factories.module.css";
 import css from "./factory-page.module.css";
 
-export const title = { ar: "تفاصيل المصنع", en: "Factory details" };
 
 function Head({ lang, store, top }: { lang: Locale; store: string; top?: React.Ref<HTMLHeadingElement> }) {
   const Back = lang === "ar" ? ArrowRight : ArrowLeft;

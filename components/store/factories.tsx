@@ -3,15 +3,13 @@ import { ClipboardList, Eye, Heart, MapPin, Search, SquarePlus, Star, X } from "
 import { useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import {
-  countDays, countFactories, factoriesAddress, factoryAddress, heartWords, newRequestAddress, readFactories, setHeart, shown,
+  countDays, countFactories, factoriesAddress, factoriesTitle as title, factoryAddress, heartWords, newRequestAddress, readFactories, setHeart, shown,
   type FactoriesAddress, type Partner, type Partners,
 } from "../../lib/factories";
 import { Pager, useList } from "./supplier-list";
 import { SupplierNotice } from "./supplier-frame";
 import shared from "./products.module.css";
 import css from "./factories.module.css";
-
-export const title = { ar: "المصانع", en: "Factories" };
 
 /** S014. The server searches by words only, so the drawn category, minimum, order and advanced filter are not here. */
 export function Factories({ lang, owner, store, address, list, hearts, mayAsk, mayRead }: {

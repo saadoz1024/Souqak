@@ -7,6 +7,10 @@ import { call, type Answer, type Send } from "./vendor-documents.ts";
 
 export type { Partner, Partners } from "./server/business-profile.ts";
 
+/** The names of the pages. Here and not beside the components: a page on the server gets only a reference out of a browser file, not the words. */
+export const factoriesTitle = { ar: "المصانع", en: "Factories" };
+export const factoryTitle = { ar: "تفاصيل المصنع", en: "Factory details" };
+
 export type FactoriesAddress = { search: string; page: string; size: string };
 
 /** What stands in an address may come from anywhere: control signs and half an emoji are taken out, and the server refuses more

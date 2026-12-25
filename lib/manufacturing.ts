@@ -14,6 +14,8 @@ export type Form = Record<Texts, string> & { factories: Factory[]; speed: Speed 
 export type Errors = Record<string, string>;
 type Words = readonly [ar: string, en: string];
 
+/** The names of the pages. Here and not beside the components: a page on the server gets only a reference out of a browser file, not the words. */
+export const formTitle = { ar: "طلب تصنيع جديد", en: "New manufacturing request" };
 export const mostFactories = 10;
 
 // ---------- addresses ----------

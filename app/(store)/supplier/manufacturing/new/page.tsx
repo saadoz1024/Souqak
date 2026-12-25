@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { RequestForm, RequestMissing, title } from "../../../../../components/store/manufacturing-form";
-import { formAddress, requestAddress, type Factory } from "../../../../../lib/manufacturing";
+import { RequestForm, RequestMissing } from "../../../../../components/store/manufacturing-form";
+import { formAddress, formTitle as title, requestAddress, type Factory } from "../../../../../lib/manufacturing";
 import { readPartner } from "../../../../../lib/server/business-profile";
 import { readManufacturing } from "../../../../../lib/server/manufacturing";
 import { openSupplierPage, readQuery, supplierMetadata, type Query } from "../../open-page";

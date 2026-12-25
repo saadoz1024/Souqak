@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Factories, title } from "../../../../components/store/factories";
-import { factoriesAddress, readFactories } from "../../../../lib/factories";
+import { Factories } from "../../../../components/store/factories";
+import { factoriesAddress, factoriesTitle as title, readFactories } from "../../../../lib/factories";
 import { listPartners } from "../../../../lib/server/business-profile";
 import { listFavoriteFactories } from "../../../../lib/server/lists";
 import type { Member } from "../../../../lib/server/request";

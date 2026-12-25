@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { FactoryMissing, FactoryPage, title } from "../../../../../components/store/factory-page";
-import { factoryAddress } from "../../../../../lib/factories";
+import { FactoryMissing, FactoryPage } from "../../../../../components/store/factory-page";
+import { factoryAddress, factoryTitle as title } from "../../../../../lib/factories";
 import { readPartner } from "../../../../../lib/server/business-profile";
 import { listFavoriteFactories } from "../../../../../lib/server/lists";
 import type { Member } from "../../../../../lib/server/request";

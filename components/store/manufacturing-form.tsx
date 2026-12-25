@@ -3,17 +3,16 @@ import { ArrowLeft, ArrowRight, Bookmark, Box, CalendarDays, CircleCheck, FileTe
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { shown, type Partners } from "../../lib/factories";
-import { checkForm, deleteFile, errorsOf, errorWords, fieldsOf, fileAddress, fileProblem, filesAddress, fileWords, findFactories, formAddress, formOf, isPicture, mayRepeat, mostFactories, packagingWords, readFiles, refusalWords, requestAddress, requestsAddress, saveRequest, sizeWords, speedWords, stepOf, typeWords, upload,
+import { checkForm, deleteFile, errorsOf, errorWords, fieldsOf, fileAddress, fileProblem, filesAddress, fileWords, findFactories, formAddress, formOf, formTitle as title, isPicture, mayRepeat, mostFactories, packagingWords, readFiles, refusalWords, requestAddress, requestsAddress, saveRequest, sizeWords, speedWords, stepOf, typeWords, upload,
   type Attempt, type Errors, type Factory, type Files, type Form, type Packaging, type Saved, type Speed } from "../../lib/manufacturing";
 import type { SupplierRequest } from "../../lib/server/manufacturing";
 import type { Document } from "../../lib/vendor-documents";
-import { changed } from "./question";
+import { changed, moved } from "./question";
 import { SupplierNotice } from "./supplier-frame";
 import shared from "./products.module.css";
 import quotes from "./supplier-quotes.module.css";
 import css from "./manufacturing-form.module.css";
 
-export const title = { ar: "طلب تصنيع جديد", en: "New manufacturing request" };
 const stepWords: (readonly [string, string])[] = [["نوع المنتج", "Product type"], ["الملفات والتصاميم", "Files and designs"], ["الشحن والتفاصيل", "Shipping and details"]];
 /** A file on its way. With a problem it stands still until the person repeats it or takes it away. */
 type Sending = { key: string; file: File; picture: boolean; percent: number; problem?: string };
@@ -178,6 +177,7 @@ export function RequestForm({ lang, owner, store, draft, factories, lost, maySen
     if (!answer.ok && answer.code === "other_account") return toOther();
     if (!answer.ok && answer.code !== "missing") return setSaid({ text: t("لم يُحذف الملف. أعد المحاولة.", "The file was not removed. Try again."), bad: "failed" });
     setDocs(all => all.filter(({ id }) => id !== doc.id));
+    moved();
     edit(form.picture === doc.id ? { picture: null } : {}, "files");
     heading.current?.focus({ preventScroll: true });
   }
@@ -336,6 +336,8 @@ function Chosen({ lang, owner, store, chosen, wrong, error, change, other }: {
     if (!answer.ok && answer.code === "other_account") return other();
     setFound(answer.ok ? answer.value : answer.code === "denied" ? "denied" : "failed");
   }
+  // The rows below move up or down, and the second press of a double click must not reach another factory.
+  const swap = (factories: Factory[]) => { change(factories); moved(); };
   const rest = found && typeof found !== "string" ? found.items.filter(({ id }) => !chosen.some(one => one.id === id)) : [];
   const said = found === "loading" ? t("جارٍ البحث…", "Searching…") : found === "denied" ? t("ليست لديك صلاحية لرؤية المصانع.", "You do not have the right to see the factories.")
     : found === "failed" ? t("تعذّر البحث. أعد المحاولة.", "The search did not work. Try again.") : found && !rest.length ? t("لا نتائج أخرى لهذا البحث.", "Nothing else was found.") : "";
@@ -346,7 +348,7 @@ function Chosen({ lang, owner, store, chosen, wrong, error, change, other }: {
         const name = shown(one.name, lang) || t("مصنع غير معروف", "Unknown factory");
         return <li key={one.id}><div><p><bdi>{name}</bdi></p>{shown(one.city, lang) && <p className={quotes.hint}><bdi>{shown(one.city, lang)}</bdi></p>}
           {!one.available && <p className={quotes.error}>{t("لم يعد في القائمة.", "Not in the list any more.")}</p>}</div>
-          <button type="button" className={shared.act} aria-label={t("إزالة: ", "Remove: ") + name} onClick={() => { change(chosen.filter(({ id }) => id !== one.id)); head.current?.focus({ preventScroll: true }); }}><Trash2 size={18} strokeWidth={1.5} aria-hidden="true" /></button></li>;
+          <button type="button" className={shared.act} aria-label={t("إزالة: ", "Remove: ") + name} onClick={() => { swap(chosen.filter(({ id }) => id !== one.id)); head.current?.focus({ preventScroll: true }); }}><Trash2 size={18} strokeWidth={1.5} aria-hidden="true" /></button></li>;
       })}</ul>}
       {chosen.length < mostFactories && <div className={css.finder} role="search">
         <label className="spoken" htmlFor="find-factory">{t("ابحث عن مصنع", "Search for a factory")}</label>
@@ -358,7 +360,7 @@ function Chosen({ lang, owner, store, chosen, wrong, error, change, other }: {
       <p className={quotes.hint} role="status">{said}</p>
       {rest.length > 0 && chosen.length < mostFactories && <ul className={css.files} aria-label={t("نتائج البحث", "Search results")}>{rest.map(({ id, name, city }) => (
         <li key={id}><div><p><bdi>{shown(name, lang)}</bdi></p><p className={quotes.hint}><bdi>{shown(city, lang)}</bdi></p></div>
-          <button type="button" className={css.again} aria-label={t("اختيار: ", "Choose: ") + shown(name, lang)} onClick={() => { change([...chosen, { id, name, city, available: true }]); field.current?.focus({ preventScroll: true }); }}>{t("اختيار", "Choose")}</button></li>))}</ul>}
+          <button type="button" className={css.again} aria-label={t("اختيار: ", "Choose: ") + shown(name, lang)} onClick={() => { swap([...chosen, { id, name, city, available: true }]); field.current?.focus({ preventScroll: true }); }}>{t("اختيار", "Choose")}</button></li>))}</ul>}
     </section>
   );
 }
