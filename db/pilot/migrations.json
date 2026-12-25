@@ -267,5 +267,9 @@
   [
     "2027-01-10-02-outbox.sql",
     "ef40bb066dd66ed5d37e9d7bdee9d930f6ad82f32e3644404ae9ef8f85aaf97e"
+  ],
+  [
+    "2027-01-10-03-payments.sql",
+    "5eaaf4f97ea2f767c46529e7d168dd9d5956466736d4e63df40570fa26f1c8c4"
   ]
 ]

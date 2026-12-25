@@ -1,5 +1,4 @@
--- DRAFT, never applied yet. The lead gives it its number after C0, and only then it goes into
--- db/pilot/migrations.json. Apply after 2027-01-10-01, which makes the role sq_payments, under the same owner.
+-- Number of the trial join. Apply after 2027-01-10-01, which gives the role sq_payments the schema, under the same owner.
 --
 -- Payments through a payment company. The simulated payment stays for tests, as something of its own.
 --
