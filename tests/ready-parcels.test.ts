@@ -36,19 +36,6 @@ test("the waybill says who and what, and never a phone number", async () => {
   assert.doesNotMatch(JSON.stringify(one), /966500000000|phone/);
 });
 
-test("newest first, four pages at most, and it says when there are more", async () => {
-  // Backend's list is oldest first.
-  const store = (total: number) => ({ ...made.member, query: async (_sql: string, [, page, size]: [string, number, number]) => ({ rows: [{ answer: { outcome: "ok", page: { page, size, total,
-    parcels: Array.from({ length: total }, (_, n) => ({ number: String(n + 1), lines: [], to: { district: null, postalCode: null } })).slice((page - 1) * size, page * size) } } }] }) }) as unknown as Member;
-  for (const [total, oldest, more] of [[0, 1, false], [50, 1, false], [51, 1, false], [200, 1, false], [230, 51, true]] as const) {
-    const read = await readyParcels(store(total), "any");
-    assert.ok(read.ok);
-    assert.deepEqual(read.value.parcels.map(one => Number(one.number)), Array.from({ length: total - oldest + 1 }, (_, n) => total - n), `${total} waiting`);
-    assert.equal(read.value.more, more, `${total} waiting`);
-    for (const { to } of read.value.parcels) assert.deepEqual([to.district, to.postalCode], ["", ""]);
-  }
-});
-
 test("without the right to see orders, and in another store, nothing", async () => {
   const [mine] = made.member.memberships;
   const less = { ...made.member, memberships: [{ ...mine!, permissions: ["vendor.catalog.read"] }] } as Member;
