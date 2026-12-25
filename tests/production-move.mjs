@@ -36,8 +36,9 @@ const mailboxes = { first: "http://127.0.0.1:3505", second: "http://127.0.0.1:35
 const second = service => `${project}-second-${service}`;
 const secret = () => randomBytes(32).toString("hex");
 
-const docker = (...args) => execFileSync("docker", args,
-  { cwd: root, env: cleanEnv(process.env), encoding: "utf8", timeout: 1_800_000 }).trim();
+// Progress goes to the screen: held back, more than 1 MB of it (a slow download) would stop the command.
+const docker = (...args) => execFileSync("docker", args, { cwd: root, env: cleanEnv(process.env), encoding: "utf8",
+  timeout: 1_800_000, stdio: ["ignore", "pipe", "inherit"] }).trim();
 const compose = (...args) => docker("compose", "--project-name", project, "--env-file", `${folder}/system.env`,
   "--file", "deploy/production/compose.yaml", ...args);
 const look = (container, what) => docker("inspect", "--format", `{{${what}}}`, container);
