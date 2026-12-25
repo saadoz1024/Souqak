@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { VendorOrders } from "../../../../components/store/vendor-orders";
 import { isOpen } from "../../../../lib/server/access-switches";
 import { readSellerOrder, type Answer } from "../../../../lib/server/fulfilment";
+import { integrations } from "../../../../lib/server/integrations";
 import { searchStoreOrders } from "../../../../lib/server/store-orders";
 import { listAddress, readAddress, type OrderDetails } from "../../../../lib/vendor-orders";
 import { locale, openVendorPage, VendorNotice, waitingPage } from "../open-store-page";
@@ -43,7 +44,7 @@ async function Content({ searchParams }: { searchParams: Search }) {
   }
   if (!found.ok) return frame(<VendorNotice lang={lang} kind={found.code === "denied" ? "denied" : "failed"} title={title} />);
 
-  const read = address.order ? await readSellerOrder(member, "vendor", address.order) as Answer<OrderDetails> : null;
+  const read = address.order ? await readSellerOrder(member, "vendor", address.order, integrations().delivery) as Answer<OrderDetails> : null;
   const may = (right: string) => business.permissions.includes(right);
   // The file names customers, so the server refuses it until its owner opens such lists. Until then there is no button for it.
   return frame(<VendorOrders lang={lang} owner={member.accountId} store={business.id} storeName={business.name} address={address} list={found.value}

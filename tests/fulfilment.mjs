@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { changeSellerOrder, confirmReceived, createFulfilmentDoor, listSupplyOrders, readPurchase, readSellerOrder,
-  readTracking, receivePurchase } from "../lib/server/fulfilment.ts";
+import { confirmReceived, createFulfilmentDoor, listSupplyOrders, readPurchase, readTracking, receivePurchase } from "../lib/server/fulfilment.ts";
+import { changeSellerOrder, readSellerOrder } from "./fixtures/sellers.mjs";
 import { listStoreOrders, listWaitingParcels, readStoreOrder, shownOrder } from "../lib/server/orders.ts";
 import { changeQuote, readQuote } from "../lib/server/quotes.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
@@ -169,7 +169,7 @@ test("fulfilment", async t => {
     assert.equal(await count(), 1, "a double click makes one parcel");
     assert.deepEqual([packed.status, packed.stage, packed.parcels[0].steps.map(s => s.step)],
       ["accepted", "being_prepared", ["label_created"]]);
-    assert.equal(packed.simulated, true);
+    assert.deepEqual([packed.shipping, packed.parcels[0].simulated], ["trial", true]);
     assert.match(packed.parcels[0].number, /^SIM-[0-9A-Z]{12}$/);
     assert.ok(!JSON.stringify(packed.parcels[0].label).includes("phone"));
 
@@ -451,7 +451,7 @@ test("fulfilment", async t => {
 
   await t.test("no app role reaches the tables or the inner functions", async () => {
     await assert.rejects(ask(a, "SELECT count(*) AS answer FROM souqak.parcels", []));
-    await assert.rejects(ask(a, "SELECT souqak.make_parcel('x','shop-a','SIM-000000000000',NULL) AS answer", [], "shop-a"));
+    await assert.rejects(ask(a, "SELECT souqak.make_parcel('x','shop-a',NULL,NULL) AS answer", [], "shop-a"));
     await assert.rejects(ask(a, "SELECT souqak.cancelled_amount('x','shop-a') AS answer", []));
   });
 });

@@ -11,7 +11,7 @@ import drawer from "./supplier-orders.module.css";
 import css from "./vendor-order.module.css";
 
 /** A row of the list knows neither the parcels nor why an order was rejected. Both come with the server's answer. */
-export type ShownOrder = ListedOrder & Partial<Pick<OrderDetails, "parcels" | "declineReason">>;
+export type ShownOrder = ListedOrder & Partial<Pick<OrderDetails, "parcels" | "declineReason" | "shipping">>;
 type Given = Pick<Attempt, "reason" | "lines">;
 
 /** V012, in the look of the supplier's S011. A new one for each order, so that nothing of the last one stays. */
@@ -52,11 +52,12 @@ export function VendorOrder({ lang, owner, store, order, rights, here, close, to
   if (!order) return null;
 
   const { stage } = order, to = destination(order);
-  const steps = parcels ? stepsOf({ stage, parcels }, rights) : [], moves = steps.filter(step => step !== "decline"), declines = steps.includes("decline");
+  const steps = parcels ? stepsOf({ stage, parcels, shipping: order.shipping }, rights) : [], moves = steps.filter(step => step !== "decline"), declines = steps.includes("decline");
   const [first, ...others] = moves;
   const rest = parcels ? unpacked({ lines: order.lines, parcels }) : [], waits = !!parcels?.some(({ shippedAt }) => !shippedAt);
   const divides = steps.includes("pack") && pieces(rest) > 1;
   const open = stage === "new" || stage === "being_prepared" || stage === "ready_to_ship";
+  const noCompany = open && rights.ship && order.shipping === "off";
   const wordsOf = (line: number) => { const one = order.lines.find(item => item.line === line); return one ? lineWords(one, lang) : { name: "", option: "" }; };
   const nameOf = (line: number) => wordsOf(line).name, optionOf = (line: number) => wordsOf(line).option;
   const stepWords: Record<Step, readonly [string, string]> = {
@@ -205,8 +206,9 @@ export function VendorOrder({ lang, owner, store, order, rights, here, close, to
           {alert}
           {!parcels && <p className={drawer.small} role="status">{t("جارٍ تحميل التفاصيل…", "Loading the details…")}</p>}
           {stage === "shipped" && !said && <p className={drawer.small}>{t("يكتمل الطلب عندما يؤكد العميل وصوله.", "The order is complete when the customer confirms that it arrived.")}</p>}
-          {(steps.includes("ship") || !!parcels?.length) && <p className={drawer.small}>{t("الشحن تجريبي: لا تستلم أي شركة شحن الطرود بعد.", "Shipping is a trial: no shipping company collects the parcels yet.")}</p>}
-          {parcels && open && !steps.length && <p className={drawer.small}>{t("ليست لديك صلاحية لتغيير حالة الطلب.", "You do not have the right to change this order.")}</p>}
+          {noCompany && <p className={drawer.small}>{t("لا توجد شركة شحن مرتبطة بعد.", "No delivery company is connected yet.")}</p>}
+          {parcels?.some(({ simulated }) => simulated) && <p className={drawer.small}>{t("الشحن تجريبي: لا تستلم أي شركة شحن الطرود بعد.", "Shipping is a trial: no shipping company collects the parcels yet.")}</p>}
+          {parcels && open && !steps.length && !noCompany && <p className={drawer.small}>{t("ليست لديك صلاحية لتغيير حالة الطلب.", "You do not have the right to change this order.")}</p>}
           {first && <button ref={main} type="button" className={drawer.main} data-step={first} aria-disabled={off} onClick={() => void move(first)}>{sending === first ? t("جارٍ الحفظ…", "Saving…") : t(...stepWords[first])}</button>}
           {(declines || others.length > 0 || divides) && (
             <div className={drawer.buttons}>

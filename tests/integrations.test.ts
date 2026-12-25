@@ -7,7 +7,6 @@ import {
   type PaymentStart, type PaymentTestSettings, type RefundRequest, type Sms, type State,
 } from "../lib/server/integrations.ts";
 import type { FileStore, VirusScanner } from "../lib/server/file-store.ts";
-import { simulatedShippingCompany } from "../lib/server/shipping.ts";
 
 // Invented adapters that only remember what they were given.
 const got: Record<string, unknown> = {};
@@ -76,9 +75,8 @@ test("without settings everything is off", () => {
   for (const env of [{}, empty, { ...empty, SOUQAK_CLAMAV: " " }]) {
     for (const adapters of [undefined, parts]) {
       const { files, mail, sms, payment, delivery, signIn, map, states } = readIntegrations(env, adapters);
-      assert.deepEqual({ files, mail, sms, payment, signIn, tiles: map.tiles },
-        { files: null, mail: null, sms: null, payment: null, signIn: [], tiles: null });
-      assert.equal(delivery, simulatedShippingCompany);
+      assert.deepEqual({ files, mail, sms, payment, delivery, signIn, tiles: map.tiles },
+        { files: null, mail: null, sms: null, payment: null, delivery: null, signIn: [], tiles: null });
       assert.deepEqual(states, off);
     }
   }

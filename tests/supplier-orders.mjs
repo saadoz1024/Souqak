@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { changeSellerOrder, listSupplyOrders } from "../lib/server/fulfilment.ts";
+import { listSupplyOrders } from "../lib/server/fulfilment.ts";
+import { changeSellerOrder } from "./fixtures/sellers.mjs";
 import { exportSupplierOrders } from "../lib/server/exports.ts";
 import { exportOrders, fileStage, listAddress, moveOrder, readAddress, readOrder, stages, stepsOf } from "../lib/supplier-orders.ts";
 import { addSuppliers, plan } from "./fixtures/supplier-people.mjs";

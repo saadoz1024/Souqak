@@ -4,7 +4,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createPostgresAccountStore } from "../../lib/server/account-store.ts";
 import { createStoredAuth } from "../../lib/server/auth.ts";
-import { changeSellerOrder, readSellerOrder, receivePurchase, readPurchase } from "../../lib/server/fulfilment.ts";
+import { receivePurchase, readPurchase } from "../../lib/server/fulfilment.ts";
+import { changeSellerOrder, readSellerOrder } from "./sellers.mjs";
 import { changeQuote, readQuote } from "../../lib/server/quotes.ts";
 import { form, value } from "./product-options.mjs";
 

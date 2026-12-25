@@ -7,6 +7,7 @@ import { isCommitUnknown, type Query } from "./db.ts";
 import { unexpected, type Errors, type FieldError } from "./own-records.ts";
 import type { Member, Person } from "./request.ts";
 import { answer, failed, readJson, refuse as reply, stop } from "./route.ts";
+import { isTrial } from "./shipping.ts";
 
 /** Whole halalas. savings is what the lines already cost less than before. It is not taken off again. */
 export type Amounts = {
@@ -231,7 +232,8 @@ export type WaitingParcel = {
   placedAt: string;
   number: string;
   madeAt: string;
-  simulated: true;
+  /** Invented, so it is not valid for shipping. */
+  simulated: boolean;
   lines: (Pick<Line, "productId" | "nameAr" | "nameEn" | "optionAr" | "optionEn" | "quantity">)[];
   /** The store as the buyer saw it in the order. */
   from: { nameAr: string; nameEn: string };
@@ -251,8 +253,7 @@ export async function listWaitingParcels(member: Member, input: Record<string, u
   const result = await ask<{ parcels: Omit<WaitingParcel, "simulated">[]; total: number; page: number; size: number }>(
     member.query, "SELECT souqak.list_waiting_parcels($1,$2,$3) AS answer", [product, page, size], "page");
   if (!result.ok) return result;
-  // Every parcel comes from the simulated shipping company: lib/server/shipping.ts.
-  return { ok: true, value: { ...result.value, parcels: result.value.parcels.map(parcel => ({ ...parcel, simulated: true })) } };
+  return { ok: true, value: { ...result.value, parcels: result.value.parcels.map(parcel => ({ ...parcel, simulated: isTrial(parcel.number) })) } };
 }
 
 export async function readStoreOrder(member: Member, id: unknown): Promise<Answer<StoreOrder>> {

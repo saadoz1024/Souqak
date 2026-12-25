@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { addAddress, changeAddress, listAddresses, shortAddressRequired, validateAddress } from "../lib/server/addresses.ts";
-import { readSellerOrder } from "../lib/server/fulfilment.ts";
+import { readSellerOrder } from "./fixtures/sellers.mjs";
 import { listWaitingParcels } from "../lib/server/orders.ts";
 import { start } from "./fixtures/people-lists.mjs";
 import { addReadyOrders } from "./fixtures/ready-orders.mjs";

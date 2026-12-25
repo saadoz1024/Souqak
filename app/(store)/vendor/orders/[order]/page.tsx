@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { readSellerOrder } from "../../../../../lib/server/fulfilment";
+import { integrations } from "../../../../../lib/server/integrations";
 import { app } from "../../../../../lib/server/request";
 import { isOrder, listAddress, readAddress } from "../../../../../lib/vendor-orders";
 import { locale, openVendorPage } from "../../open-store-page";
@@ -22,7 +23,7 @@ async function storeWith(order: string): Promise<string | null> {
     if (!running || mine.length < 2) return mine[0]?.id ?? null;
     const found = await Promise.all(mine.map(async ({ id }) => {
       const member = await running.who.member(sent, id);
-      return member && (await readSellerOrder(member, "vendor", order)).ok ? [id] : [];
+      return member && (await readSellerOrder(member, "vendor", order, integrations().delivery)).ok ? [id] : [];
     }));
     const [first, second] = found.flat();
     return first && !second ? first : null;

@@ -55,10 +55,12 @@ test("every state of a company stands for a step that parcels already have", () 
   for (const [state, step] of Object.entries(expected)) assert.equal(stepOf(state as TrackingState), step, state);
 });
 
-test("the test company is the simulated one with notices, and wants a long secret", () => {
+test("the test company is the simulated one with notices, and wants a long secret", async () => {
   assert.equal(company.name, "test");
-  assert.match(company.number(), /^SIM-/);
-  assert.equal(company.steps, simulatedShippingCompany.steps);
+  const parcel = await company.create({ key: "an-invented-key", order: "#ORD-1", store: "shop-a", pieces: 1,
+    to: { name: "Invented Shopper", address: "Invented Street 1", city: null, shortAddress: null, phone: null } });
+  assert.match(parcel.number, /^SIM-/);
+  for (const call of ["create", "label", "cancel", "look"] as const) assert.equal(company[call], simulatedShippingCompany[call]);
   assert.doesNotMatch(inspect(company), /invented-secret/);
   assert.throws(() => testDeliveryCompany({ noticeSecret: "short-secret" }, "http://127.0.0.1:3000"), (error: Error & { code: string }) => {
     assert.equal(error.code, "SOUQAK_DELIVERY_NOTICE_SECRET");
@@ -74,15 +76,16 @@ test("it fits the contract of integrations.ts, as a block with one setting", () 
     } satisfies Block<ShippingCompany, DeliveryTestSettings> } } as unknown as Adapters;
   const { delivery, states } = readIntegrations({ SOUQAK_ORIGIN: "http://127.0.0.1:3000", SOUQAK_DELIVERY: "test",
     SOUQAK_DELIVERY_NOTICE_SECRET: secret }, parts);
+  assert.ok(delivery);
   assert.deepEqual([delivery.name, "readNotice" in delivery, states.delivery], ["test", true, "test"]);
   assert.throws(() => readIntegrations({ SOUQAK_DELIVERY: "test" }, parts), { code: "SOUQAK_DELIVERY_NOTICE_SECRET" });
-  assert.equal(readIntegrations({}, parts).delivery, simulatedShippingCompany);
+  assert.equal(readIntegrations({}, parts).delivery, null);
 });
 
 /** One request, with a database that answers `outcome`, and what the database was asked. */
 async function take({ body = text, headers = { "x-souqak-signature": sign(body) } as Record<string, string>, provider = "test",
-  by = company as ShippingCompany, outcome = "ok", limit }: { body?: string; headers?: Record<string, string>;
-    provider?: string; by?: ShippingCompany; outcome?: string; limit?: number } = {}) {
+  by = company as ShippingCompany | null, outcome = "ok", limit }: { body?: string; headers?: Record<string, string>;
+    provider?: string; by?: ShippingCompany | null; outcome?: string; limit?: number } = {}) {
   const asked: unknown[][] = [];
   const query: Query = async (_, values = []) => {
     asked.push(values);
@@ -102,6 +105,7 @@ test("the way in: only the configured company, signed, small and readable", asyn
   const refused = [
     [404, "missing", await take({ provider: "another" })],
     [404, "missing", await take({ provider: "simulated", by: simulatedShippingCompany })],
+    [404, "missing", await take({ provider: "test", by: null })],
     [413, "too_large", await take({ body: long, limit: 99 })],
     [401, "denied", await take({ headers: {} })],
     [401, "denied", await take({ headers: { "x-souqak-signature": sign("other") } })],

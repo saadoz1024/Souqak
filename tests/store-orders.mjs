@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { changeSellerOrder, confirmReceived, readSellerOrder } from "../lib/server/fulfilment.ts";
+import { confirmReceived } from "../lib/server/fulfilment.ts";
+import { changeSellerOrder, readSellerOrder } from "./fixtures/sellers.mjs";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { searchStoreOrders } from "../lib/server/store-orders.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";

@@ -351,5 +351,9 @@
   [
     "2027-01-10-25-openid-address.sql",
     "1a4c4bda361d6fdbea64ebe7bc77644930fa97c72b2d64e7d26bcfcf8c3942da"
+  ],
+  [
+    "2027-01-10-29-delivery-company.sql",
+    "4774810b31c4510b204886e146802e7da079fad47df213b0bbb938ed1808bc5c"
   ]
 ]

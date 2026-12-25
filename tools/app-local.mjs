@@ -7,6 +7,7 @@
 // of the test people exist only here. It ends the app when it is done.
 // SOUQAK_TEST_UPLOADS=1 puts the simulated storage and virus scanner in front of the app, so that documents
 // can be sent. Without it uploads are closed, as in the real app.
+import { randomBytes } from "node:crypto";
 import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
@@ -43,6 +44,9 @@ await new Promise((done, failed) => server.once("error", failed).listen(port, ho
 process.env.NODE_ENV = dev ? "development" : "production";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
+// The invented delivery company, or no parcel can be made. Its secret is new at every start. SOUQAK_DELIVERY= (empty) shows the pages without one.
+process.env.SOUQAK_DELIVERY ??= "test";
+if (process.env.SOUQAK_DELIVERY) process.env.SOUQAK_DELIVERY_NOTICE_SECRET ??= randomBytes(32).toString("hex");
 const { people, as, addPerson, database, close } = await openTestPeople({ origin });
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");

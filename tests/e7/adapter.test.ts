@@ -34,13 +34,20 @@ test("base records, duplicate slugs, unsafe images and non-data fields cannot be
   const invalid = [
     null, Object.create(row), { ...row, published: false }, { ...row, active_store: false },
     { ...row, merchant_id: "private" }, { ...row, cost_halalas: "42" },
-    { ...row, name_ar: { notes: "private" } }, { ...row, description_en: "" },
+    { ...row, name_ar: { notes: "private" } }, { ...row, name_ar: "", name_en: "" },
+    { ...row, description_ar: "", description_en: "" }, { ...row, description_en: " " },
     { ...row, image: "/private/cup.webp" }, { ...row, image: "/design/other.webp" },
     { ...row, get slug() { throw new Error("unexpected accessor"); } },
   ];
   for (const bad of invalid) assert.deepEqual(catalogEntries([bad]), []);
   assert.deepEqual(catalogEntries([row, row]), []);
   assert.equal(catalogEntries([...invalid, row]).length, 1);
+});
+
+test("one language is enough for a name and a description, and the other one stays empty, never a copy", () => {
+  const [ar, en] = catalogEntries([{ ...row, name_en: "", description_en: "" }, { ...row, slug: "lamp", image: "/design/lamp.webp", name_ar: "", description_ar: "" }]);
+  assert.deepEqual([ar?.name, ar?.description], [{ ar: "كوب", en: "" }, { ar: "أزرق", en: "" }]);
+  assert.deepEqual([en?.name, en?.description], [{ ar: "", en: "Cup" }, { ar: "", en: "Blue" }]);
 });
 
 test("trusted merchandising order preserves ties without creating absent or hidden items", () => {

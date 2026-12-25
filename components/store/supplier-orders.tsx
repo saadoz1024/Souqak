@@ -221,6 +221,7 @@ function Details({ lang, owner, store, order, notes, rights, here, close, took, 
 
   const steps = stepsOf(order, rights), moves = steps.filter(step => step !== "decline"), declines = steps.includes("decline");
   const open = order.stage === "new" || order.stage === "being_prepared" || order.stage === "ready_to_ship";
+  const noCompany = open && rights.ship && order.shipping === "off";
   const stepWords: Record<Step, readonly [string, string]> = {
     accept: ["قبول الطلب", "Accept the order"], pack: ["جاهز للشحن", "Ready to ship"], ship: ["تم الشحن", "Shipped"], decline: ["رفض الطلب", "Reject the order"],
   };
@@ -327,8 +328,9 @@ function Details({ lang, owner, store, order, notes, rights, here, close, took, 
         <footer className={css.foot}>
           {alert}
           {order.stage === "shipped" && !said && <p className={css.small}>{t("يكتمل الطلب عندما يؤكد التاجر وصوله.", "The order is complete when the trader confirms that it arrived.")}</p>}
-          {(steps.includes("ship") || order.parcels.length > 0) && <p className={css.small}>{t("الشحن تجريبي: لا تستلم أي شركة شحن الطرود بعد.", "Shipping is a trial: no shipping company collects the parcels yet.")}</p>}
-          {open && !steps.length && <p className={css.small}>{t("ليست لديك صلاحية لتغيير حالة الطلب.", "You do not have the right to change this order.")}</p>}
+          {noCompany && <p className={css.small}>{t("لا توجد شركة شحن مرتبطة بعد.", "No delivery company is connected yet.")}</p>}
+          {order.parcels.some(({ simulated }) => simulated) && <p className={css.small}>{t("الشحن تجريبي: لا تستلم أي شركة شحن الطرود بعد.", "Shipping is a trial: no shipping company collects the parcels yet.")}</p>}
+          {open && !steps.length && !noCompany && <p className={css.small}>{t("ليست لديك صلاحية لتغيير حالة الطلب.", "You do not have the right to change this order.")}</p>}
           {steps.length > 0 && (
             <div className={css.buttons}>
               {moves.length > 0 && <div className={css.menuBox}>

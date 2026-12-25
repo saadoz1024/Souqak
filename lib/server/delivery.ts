@@ -27,7 +27,7 @@ export type TrackingState = keyof typeof steps;
 export const stepOf = (state: TrackingState): Step["step"] | null => steps[state];
 
 export type TrackingNotice = Readonly<{
-  /** The company's name for the parcel: the tracking number that number() gave. */
+  /** The company's name for the parcel: the tracking number that create() gave. */
   reference: string;
   state: TrackingState;
   /** When it happened, by the company's clock. ISO, in UTC. */
@@ -110,9 +110,9 @@ async function readRaw(request: Request, limit: number): Promise<Uint8Array | nu
 /** The whole way of one notice. The caller is a company and no person: it has no session and sends no
  * Origin, so stop() of route.ts does not fit. Its signature stands for both, and is checked before anything
  * in the body is read. The answer never says more than its status. `query` must carry no person. */
-export async function takeNotice(request: Request, provider: string, company: ShippingCompany, query: Query,
+export async function takeNotice(request: Request, provider: string, company: ShippingCompany | null, query: Query,
   limit = 65_536): Promise<Response> {
-  if (!("readNotice" in company) || company.name !== provider) return refuse(404, "missing");
+  if (!company || !("readNotice" in company) || company.name !== provider) return refuse(404, "missing");
   try {
     let notice: TrackingNotice | null;
     try {

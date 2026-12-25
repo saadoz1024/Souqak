@@ -28,7 +28,8 @@ export const countOf = (counts: Partial<Record<Stage, number>>, tab: Tab) =>
   (tab === "in_progress" ? inProgress : [tab]).reduce((sum, stage) => sum + (counts[stage] ?? 0), 0);
 
 /** One order as GET and POST /api/vendor/orders/[store]/[order] answer it. */
-export type OrderDetails = StoreOrder & { stage: Stage; declineReason: string | null; parcels: Parcel[] };
+/** shipping: the delivery company. "off": none is connected. */
+export type OrderDetails = StoreOrder & { stage: Stage; declineReason: string | null; parcels: Parcel[]; shipping?: "off" | "trial" | "on" | undefined };
 
 /** `stage` is a stage or "in_progress". `order` is the one whose details are open. */
 export type OrderAddress = { search: string; stage: string; days: string; page: string; size: string; order: string };
@@ -125,21 +126,23 @@ export type Step = "accept" | "pack" | "ship" | "decline";
 export type Rights = { accept: boolean; ship: boolean; export: boolean };
 
 /** What the server would take now from this person, the next step first. It decides again. */
-export function stepsOf({ stage, parcels }: Pick<OrderDetails, "stage" | "parcels">, rights: Rights): Step[] {
+export function stepsOf({ stage, parcels, shipping }: Pick<OrderDetails, "stage" | "parcels" | "shipping">, rights: Rights): Step[] {
   const open = stage === "new" || stage === "being_prepared" || stage === "ready_to_ship";
   const left = parcels.some(({ shippedAt }) => shippedAt);
+  // Without a delivery company no parcel can be made. One that is packed already can still go.
+  const packs = shipping !== "off", sends = packs || parcels.some(({ shippedAt }) => !shippedAt);
   return [
     ...(stage === "new" && rights.accept ? ["accept" as const] : []),
-    ...(stage === "being_prepared" && rights.ship ? ["pack" as const] : []),
+    ...(stage === "being_prepared" && packs && rights.ship ? ["pack" as const] : []),
     // Without a parcel that waits the server packs the rest itself. With one it sends only that, and the rest stays.
-    ...((stage === "ready_to_ship" || stage === "being_prepared") && rights.ship ? ["ship" as const] : []),
+    ...((stage === "ready_to_ship" || stage === "being_prepared") && sends && rights.ship ? ["ship" as const] : []),
     ...(open && !left && rights.accept ? ["decline" as const] : []),
   ];
 }
 
 /** All but "failed" and "changed" are the server's own words. "changed": it refused because of a change, and nobody could read which. */
-export type Refusal = "denied" | "missing" | "stale" | "state" | "conflict" | "changed" | "invalid" | "unconfirmed" | "signed_out" | "other_account" | "failed";
-const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "state", "conflict", "invalid", "unconfirmed", "signed_out", "other_account"]);
+export type Refusal = "denied" | "missing" | "stale" | "state" | "delivery_off" | "conflict" | "changed" | "invalid" | "unconfirmed" | "signed_out" | "other_account" | "failed";
+const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "state", "delivery_off", "conflict", "invalid", "unconfirmed", "signed_out", "other_account"]);
 export type Attempt = { action: Step; key: string; revision: string; reason?: string; lines?: { line: number; quantity: number }[] };
 type Send = (address: string, init: RequestInit) => Promise<Response>;
 
@@ -228,6 +231,7 @@ export function refusalWords(refusal: Refusal, lang: Locale): string {
     case "missing": return t("لم نجد هذا الطلب في متجرك.", "We could not find this order in your store.");
     case "stale": case "state": case "conflict": return t("تغيّر الطلب قبل أن تحفظ. هذه حالته الآن.", "The order changed before you saved. This is how it stands now.");
     case "changed": return t("تغيّر الطلب قبل أن تحفظ، وتعذّر تحميل حالته الآن. أغلقه ثم افتحه مرة أخرى.", "The order changed before you saved, and it could not be loaded just now. Close it, then open it again.");
+    case "delivery_off": return t("لا توجد شركة شحن مرتبطة بعد. لم يتغير شيء.", "No delivery company is connected yet. Nothing changed.");
     case "invalid": return t("لم يقبل النظام هذا التغيير. راجع ما كتبته ثم حاول مرة أخرى.", "This change was not accepted. Check what you wrote, then try again.");
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون التغيير حُفظ. أعد المحاولة: لن يُنفّذ مرتين.",
       "The connection broke, so the change may have been saved. Try again: it will not be done twice.");

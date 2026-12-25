@@ -1,7 +1,8 @@
 // A vendor's store with shop orders in every stage, for the browser checks of its home (V010, V053) and its orders
 // (V011, V012). They join the people of test-people.mjs. The app's own functions buy, pay and move every order.
 import { randomUUID } from "node:crypto";
-import { changeSellerOrder, confirmReceived, readSellerOrder } from "../../lib/server/fulfilment.ts";
+import { confirmReceived } from "../../lib/server/fulfilment.ts";
+import { changeSellerOrder, readSellerOrder } from "./sellers.mjs";
 import { createShopperBasket } from "../../lib/server/shopper-basket.ts";
 
 const all = ["vendor.order.read", "vendor.order.accept", "vendor.order.ship", "vendor.order.export", "vendor.report.read", "vendor.money.read",

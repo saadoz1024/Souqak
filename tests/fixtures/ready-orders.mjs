@@ -1,7 +1,7 @@
 // Invented orders of the test shopper in the store test-one, on every stage that "Print waybill" must tell apart.
 // They go through the database's own functions, like a real order: placed, paid, accepted and packed.
 import { randomUUID } from "node:crypto";
-import { changeSellerOrder, readSellerOrder } from "../../lib/server/fulfilment.ts";
+import { changeSellerOrder, readSellerOrder } from "./sellers.mjs";
 
 const homes = [
   { firstName: "ليان", lastName: "السالم", region: "riyadh", city: "الرياض", district: "النرجس", building: "12", postalCode: "13327", fullAddress: "شارع المثال 1" },

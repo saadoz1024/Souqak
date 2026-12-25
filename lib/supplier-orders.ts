@@ -17,7 +17,9 @@ export type WholesaleOrder = {
   stage: Stage; revision: string; placedAt: string; receivedAt: string | null;
   partner: { id: string; name: { ar: string; en: string } };
   deliveryAddress: string | null; itemsMinor: number; discountMinor: number; shippingMinor: number; totalMinor: number;
-  declineReason: string | null; lines: OrderLine[]; parcels: { number: string; shippedAt: string | null }[];
+  declineReason: string | null; lines: OrderLine[]; parcels: { number: string; shippedAt: string | null; simulated?: boolean | undefined }[];
+  /** The delivery company. "off": none is connected. A row of the list does not say it. */
+  shipping?: "off" | "trial" | "on" | undefined;
 };
 export type OrderPage = { page: number; size: number; total: number; counts: Partial<Record<Stage, number>>; orders: WholesaleOrder[] };
 
@@ -81,21 +83,22 @@ export type Step = "accept" | "pack" | "ship" | "decline";
 export type Rights = { accept: boolean; ship: boolean; export: boolean };
 
 /** What the server would take now from this person. It decides again. */
-export function stepsOf({ stage, parcels }: Pick<WholesaleOrder, "stage" | "parcels">, rights: Rights): Step[] {
+export function stepsOf({ stage, parcels, shipping }: Pick<WholesaleOrder, "stage" | "parcels" | "shipping">, rights: Rights): Step[] {
   const left = parcels.some(({ shippedAt }) => shippedAt), waits = parcels.some(({ shippedAt }) => !shippedAt);
   const open = stage === "new" || stage === "being_prepared" || stage === "ready_to_ship";
   return [
     ...(stage === "new" && rights.accept ? ["accept" as const] : []),
-    ...(stage === "being_prepared" && rights.ship ? ["pack" as const] : []),
+    ...(stage === "being_prepared" && shipping !== "off" && rights.ship ? ["pack" as const] : []),
     // With a parcel waiting, the server sends only that one and the rest stays: then everything is packed first.
-    ...((stage === "ready_to_ship" || stage === "being_prepared" && !waits) && rights.ship ? ["ship" as const] : []),
+    // Without a delivery company nothing can be packed: then only a parcel that waits can still go.
+    ...((stage === "ready_to_ship" || stage === "being_prepared" && waits === (shipping === "off")) && rights.ship ? ["ship" as const] : []),
     ...(open && !left && rights.accept ? ["decline" as const] : []),
   ];
 }
 
 /** All but "failed" and "changed" are the server's own words. "changed": it refused because of a change, and nobody could read which. */
-export type Refusal = "denied" | "missing" | "stale" | "state" | "changed" | "invalid" | "unconfirmed" | "signed_out" | "other_account" | "failed";
-const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "state", "invalid", "unconfirmed", "signed_out", "other_account"]);
+export type Refusal = "denied" | "missing" | "stale" | "state" | "delivery_off" | "changed" | "invalid" | "unconfirmed" | "signed_out" | "other_account" | "failed";
+const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "state", "delivery_off", "invalid", "unconfirmed", "signed_out", "other_account"]);
 export type Attempt = { action: Step; key: string; revision: string; reason?: string };
 type Send = (address: string, init: RequestInit) => Promise<Response>;
 
@@ -177,6 +180,7 @@ export function refusalWords(refusal: Refusal, lang: Locale): string {
     case "missing": return t("لم نجد هذا الطلب في متجرك.", "We could not find this order in your store.");
     case "stale": case "state": return t("تغيّر الطلب قبل أن تحفظ. هذه حالته الآن.", "The order changed before you saved. This is how it stands now.");
     case "changed": return t("تغيّر الطلب قبل أن تحفظ، وتعذّر تحميل حالته الآن. أغلقه ثم افتحه مرة أخرى.", "The order changed before you saved, and it could not be loaded just now. Close it, then open it again.");
+    case "delivery_off": return t("لا توجد شركة شحن مرتبطة بعد. لم يتغير شيء.", "No delivery company is connected yet. Nothing changed.");
     case "invalid": return t("لم يقبل النظام هذا التغيير. راجع ما كتبته ثم حاول مرة أخرى.", "This change was not accepted. Check what you wrote, then try again.");
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون التغيير حُفظ. أعد المحاولة: لن يُنفّذ مرتين.",
       "The connection broke, so the change may have been saved. Try again: it will not be done twice.");

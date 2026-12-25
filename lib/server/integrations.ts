@@ -18,7 +18,7 @@
 // SOUQAK_TWO_STEP_KEY (two-step.ts), the two logins of the worker (worker-db.ts).
 import type { FileServices, FileStore, VirusScanner } from "./file-store.ts";
 import type { PaymentMethod } from "./orders.ts";
-import { simulatedShippingCompany, type ShippingCompany } from "./shipping.ts";
+import type { ShippingCompany } from "./shipping.ts";
 
 // ---------------------------------------------------------------- Contracts
 //
@@ -40,8 +40,8 @@ export type Integrations = Readonly<{
   mail: Mail | null;
   sms: Sms | null;
   payment: Payment | null;
-  /** Never null. While the state is "off" or "test" it is the simulated company. */
-  delivery: ShippingCompany;
+  /** Null while it is off: orders can be read, accepted and declined, but no new parcel can be made. */
+  delivery: ShippingCompany | null;
   /** The companies to offer on the sign-in page. Empty when none is set. */
   signIn: readonly OpenId[];
   map: MapLink;
@@ -374,7 +374,7 @@ export function readIntegrations(env: Env, parts: Adapters = adapters): Integrat
     mail: mailbox.mail,
     sms: texts.company,
     payment: payments.company,
-    delivery: shipping.company ?? simulatedShippingCompany,
+    delivery: shipping.company,
     signIn,
     map: { directions, tiles },
     states: {

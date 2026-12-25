@@ -7,6 +7,7 @@ import { SupplierChoice, SupplierFrame, SupplierNotice } from "../../../../compo
 import { SupplierOrders } from "../../../../components/store/supplier-orders";
 import type { Locale } from "../../../../lib/catalog";
 import { listSupplyOrders, readSellerOrder, type Answer } from "../../../../lib/server/fulfilment";
+import { integrations } from "../../../../lib/server/integrations";
 import { readQuote } from "../../../../lib/server/quotes";
 import type { Member } from "../../../../lib/server/request";
 import { openSupplier, supplierHeader } from "../../../../lib/server/supplier-page";
@@ -40,7 +41,7 @@ const list = (member: Member, { search, stage, page, size }: OrderAddress) =>
 
 /** The open order, with what the trader wrote when asking for the quote. */
 async function details(member: Member, id: string) {
-  const read = await readSellerOrder(member, "supplier", id) as Answer<WholesaleOrder>;
+  const read = await readSellerOrder(member, "supplier", id, integrations().delivery) as Answer<WholesaleOrder>;
   if (!read.ok) return { order: null, notes: null };
   // The notes belong to the quote, which needs a right of its own.
   const quote = await readQuote(member, "supplier", read.value.quoteId);
