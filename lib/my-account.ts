@@ -1,6 +1,7 @@
 // The shopper's own account (W045, W046, W049, W050) as the browser sees it: the calls, what may be sent and the words.
 import type { Locale } from "./catalog.ts";
 import { call, type FieldErrors, type Reply } from "./checkout.ts";
+import { forAccount } from "./for-account.ts";
 import type { Address } from "./server/addresses.ts";
 import type { Order } from "./server/orders.ts";
 import type { KeptMethod } from "./server/payment-methods.ts";
@@ -113,6 +114,35 @@ function photoBox({ files, limits, open }: Record<string, unknown>): PhotoBox | 
   return { open: open === true, photo: files[0] as Photo | undefined ?? null, maxBytes: rule.maxBytes, mediaTypes: rule.mediaTypes as string[] };
 }
 export const readPhoto = async (account: string, send: Send = fetch) => tell(await call(send, account, photoAt(account)), photoBox, "failed");
+
+async function askFiles(send: Send, account: string, path: string, method: string, body?: BodyInit, more: Record<string, string> = {}): Promise<Reply> {
+  try {
+    const response = await send(path, {
+      method, body, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(60_000), headers: { ...forAccount(account), ...more },
+    });
+    const answer = await response.json();
+    // A new file is answered with 201, which means the same here.
+    return answer && typeof answer === "object" ? { status: response.status === 201 ? 200 : response.status, body: answer } : null;
+  } catch {
+    return null;
+  }
+}
+const json = { "Content-Type": "application/json" };
+const placed = (answer: Reply): Told<true> => answer?.status === 200 ? { value: true } : tell<true>(answer, () => null, "unconfirmed");
+
+/** Sends the picture and puts it in its place. `key` stands for this one file, so the same try again makes no second one. */
+export async function putPhoto(account: string, key: string, file: File, old: Pick<Photo, "id" | "revision"> | null, send: Send = fetch): Promise<Told<true>> {
+  // Until it is in its place it is only a draft: whatever goes wrong before that, the photo has not changed.
+  const draft = tell(await askFiles(send, account, "/api/files/mine/profile-picture", "POST", file,
+    { "Content-Type": file.type, "x-file-name": encodeURIComponent(file.name), "x-upload-key": key }),
+  result => typeof result.id === "string" && typeof result.revision === "string" ? { id: result.id, revision: result.revision } : null, "failed");
+  if (refused(draft)) return draft;
+  return placed(old
+    ? await askFiles(send, account, "/api/files/" + encodeURIComponent(old.id), "PUT", JSON.stringify({ draft: draft.value.id, revision: old.revision }), json)
+    : await askFiles(send, account, photoAt(account), "PUT", JSON.stringify({ files: [draft.value] }), json));
+}
+export const dropPhoto = async (account: string, { id, revision }: Pick<Photo, "id" | "revision">, send: Send = fetch) =>
+  placed(await askFiles(send, account, `/api/files/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision)}`, "DELETE"));
 
 /** Why this file cannot be the picture, before it is sent. */
 export const photoError = ({ size, type }: Pick<File, "size" | "type">, { maxBytes, mediaTypes }: Pick<PhotoBox, "maxBytes" | "mediaTypes">) =>
