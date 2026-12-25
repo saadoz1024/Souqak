@@ -238,6 +238,8 @@ export const moneyAtOnce = 20;
 /** A payment that only a person can sort out. `provider` is the payment company and `reference` its name for the payment. */
 export type PaymentTrouble = {
   problem: string; key: string | null; eventId: string | null; orderId: string; provider: string; reference: string | null; amountMinor: number; currency: string; at: string;
+  /** Staff can record that this refused refund went back another way. Missing while the server cannot do that. */
+  byHand?: boolean;
 };
 export type TroublePage = { troubles: PaymentTrouble[] };
 /** The server gives the newest 100 of each problem. */
@@ -276,7 +278,7 @@ export function paymentTroubleText({ problem, amountMinor }: Pick<PaymentTrouble
   if (problem === "only_at_company") return inWords(amountMinor === 0 ? ["ذكرت الشركة مبلغ 0، فلا يوجد ما يُعاد.", "The company named an amount of 0, so there is nothing to send back."]
     : ["أُعيد مبلغ آخر من هذه الدفعة أو هو في طريقه، فلا يُعاد هذا أيضًا من هنا.", "Another amount of this payment went back or is on its way, so this one cannot be sent back from here as well."], lang) + " " + inWords(stays, lang);
   const texts: Record<string, Pair> = {
-    refund_refused: ["يمكنك أن تطلب الإعادة مرة أخرى.", "You can ask for it again."],
+    refund_refused: ["يمكنك أن تطلب الإعادة مرة أخرى. لا تُعد المبلغ يدويًا من صفحة الشركة أيضًا.", "You can ask for it again. Do not send it on the company's own page as well."],
     refund_unanswered: ["مرّ يوم على الأقل. تحقق لدى شركة الدفع هل عاد المبلغ. يواصل سوقك الطلب. لا تُعد المبلغ يدويًا لدى شركة الدفع.", "At least a day has passed. Check at the payment company whether the money went back. Souqak keeps asking. Do not send it back at the company by hand."],
     other_amount: ["لم يُبَع شيء بهذه الدفعة. أعد المبلغ إلى المشتري.", "Nothing was sold with this payment. Send the amount back to the buyer."],
     payment_unanswered: ["سألها سوقك ثلاثة أيام ثم توقف. تحقق لديها هل دُفع المبلغ.", "Souqak asked for 3 days and then stopped. Check there whether it was paid."],
@@ -307,4 +309,8 @@ export type AskedBack = { key: string; state: string; amountMinor: number; curre
 /** The step of this line. Only for a line that has one. */
 export const solvePayment = (account: string, one: PaymentTrouble, send?: Send) => ask<AskedBack>("/api/staff/money/payments", account,
   paymentStep(one) === "again" ? { action: "again", key: one.key } : { action: "return", provider: one.provider, eventId: one.eventId }, send);
+export const mostHow = 300;
+/** The money of a refused refund went back another way. The line goes away for everybody, and nobody can ask for it again. */
+export const paidElsewhere = (account: string, { key }: PaymentTrouble, how: string, send?: Send) =>
+  ask<AskedBack>("/api/staff/money/payments", account, { action: "elsewhere", key, how: how.replace(/\s+/g, " ").trim() }, send);
 export const returnLate = (account: string, { orderId, revision }: LatePayment, send?: Send) => ask<LatePayment>("/api/staff/money/late", account, { orderId, revision }, send);

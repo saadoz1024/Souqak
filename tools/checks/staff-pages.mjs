@@ -1,6 +1,8 @@
 // The pages of Souqak's team in a real browser, signed in, on invented rows. The store applications have staff-applications.mjs.
 //   node tools/app-local.mjs 3150 tools/checks/staff-pages.mjs      (after a build, without SOUQAK_TEST_UPLOADS)
 // SOUQAK_STEPS, SOUQAK_SHOTS: see supplier-browser.mjs. Parts can run side by side: look, act, enter, state, keyboard.
+// The payment problems need the payments migration and a GRANT of its three staff functions to the app: without the GRANT the list
+// says that it did not load, and its cases turn red.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { entries } from "../../lib/data.ts";
@@ -12,9 +14,12 @@ import { answerReview, writeReview } from "../../lib/server/reviews.ts";
 import { placeKeys, staffPlaces } from "../../lib/staff-pages.ts";
 import { openBrowser } from "./supplier-browser.mjs";
 
-const all = [...staffActions], home = "/staff";
-const paths = [home, "/staff/listings", "/staff/reviews", "/staff/people", "/staff/money", "/staff/money?part=late", "/staff/money?part=check",
-  "/staff/content", "/staff/content?part=topics", "/staff/content?part=articles", "/staff/content?part=contacts"];
+const all = [...staffActions], home = "/staff", payments = "/staff/money?part=payments";
+// Every page, with what it says when nothing is there. The start page shows zeros instead, and the list of people is never empty.
+const nothing = { [home]: null, "/staff/listings": "No product is waiting for approval", "/staff/reviews": "There are no reviews yet", "/staff/people": null,
+  "/staff/money": "No withdrawal request is open", "/staff/money?part=late": "No payment has to be given back", [payments]: "No payment has a problem", "/staff/money?part=check": "The ledger matches",
+  "/staff/content": "There is no content for the home page yet", "/staff/content?part=topics": "There are no help topics yet", "/staff/content?part=articles": "There are no articles yet", "/staff/content?part=contacts": "There is no way to reach Souqak yet" };
+const paths = Object.keys(nothing), halves = [["lists", paths.slice(0, 6)], ["more", paths.slice(6)]];
 const good = result => { assert.ok(result.ok, JSON.stringify(result)); return result.value; };
 
 export default async function check({ origin, people, as, addPerson, database }) {
@@ -60,7 +65,7 @@ export default async function check({ origin, people, as, addPerson, database })
 
   let orders = 0;
   async function order(name, status) {
-    const key = "ord-261223-0000000" + "abcdefghjkmnpqrstvwxyz"[orders++];
+    const letters = "abcdefghjkmnpqrstvwxyz", key = "ord-261223-000000" + letters[Math.floor(orders / letters.length)] + letters[orders++ % letters.length];
     await as(null, `INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision, status, held_until, delivery, ship_to, bill_to, items_minor, savings_minor,
       discount_minor, shipping_minor, tax_minor, total_minor, paid_at) VALUES ($1,$2,$3,'d',1,$4,now(),'standard','{}','{}',700,0,0,0,0,700,CASE WHEN $4='paid' THEN now() END)`, [key, id(name), randomUUID(), status]);
     return key;
@@ -86,6 +91,24 @@ export default async function check({ origin, people, as, addPerson, database })
   const withdrawal = async store => (await as(null, "SELECT state, closed_by FROM money.withdrawals WHERE merchant_id=$1", [store]))[0];
   const late = [await order("shopper", "expired"), await order("shopper", "expired")];
   for (const key of late) await as(null, "INSERT INTO souqak.late_payments VALUES ($1,'expired','card',700,'SAR')", [key]);
+
+  // Payments at the test company that only a person can sort out, one order for each. The orders are over, so no other list shows them.
+  async function payment(result, days = 0) {
+    const key = await order("shopper", "expired");
+    await as(null, `INSERT INTO souqak.shopper_order_payments (order_id, provider, method, amount_minor, status, started_at, ended_at, reference, page_url, next_look_at, company_result)
+      VALUES ($1,'test','card',700,'expired',now()-make_interval(days => $2),now(),'pay-'||$1,'http://127.0.0.1:4010/pay',now(),$3)`, [key, days, result]);
+    return key;
+  }
+  const goesBack = (key, source, state, amount = 700, days = 0) => as(null, `INSERT INTO souqak.payment_refunds (source, order_id, amount_minor, state, asked_at, ended_at)
+    VALUES ($1,$2,$3,$4::text,now()-make_interval(days => $5),CASE WHEN $4::text<>'waiting' THEN now() END)`, [source + key, key, amount, state, days]);
+  const came = (key, amount, currency) => as(null, "INSERT INTO souqak.payment_events VALUES ('test',$1,$2,'succeeded',$3,$4,'mismatch')", ["event-" + key, key, amount, currency]);
+  const tries = key => as(null, "SELECT source, again, amount_minor::int AS amount, currency, state, asked_by FROM souqak.payment_refunds WHERE order_id=$1 ORDER BY again", [key]);
+  const refused = [await payment("succeeded"), await payment("succeeded")], other = [await payment(null), await payment(null)];
+  for (const key of refused) await goesBack(key, "refund:cancel:", "failed");
+  await came(other[0], 1250, "USD"); await came(other[1], 900, "SAR");
+  // No step for these: 0 came, another amount went back before, no answer about a refund, no answer about the payment.
+  const zero = await payment(null), again = await payment(null), silent = await payment("succeeded", 2), unknown = await payment(null, 4);
+  await came(zero, 0, "SAR"); await goesBack(again, "other:", "succeeded", 801); await came(again, 802, "SAR"); await goesBack(silent, "refund:cancel:", "waiting", 700, 2);
 
   const words = title => ({ position: 0, title: { ar: "عنوان " + title, en: title } });
   const add = async (kind, title, more) => good(await addContent(staff("chief"), kind, randomUUID(), { ...words(title), ...more }));
@@ -113,17 +136,19 @@ export default async function check({ origin, people, as, addPerson, database })
   const at = async (name, path, lang = "en", width = 1440) => { const window = await open(name, lang, width); await window.go(path); return { ...window, sent: posts(window.page) }; };
 
   // ---------------------------------------------------------------- Pictures
-  for (const lang of ["ar", "en"]) for (const width of [1440, 390]) for (const [part, chosen] of [["lists", paths.slice(0, 5)], ["more", paths.slice(5)]])
+  for (const lang of ["ar", "en"]) for (const width of [1440, 390]) for (const [part, chosen] of halves)
     on(cases, `look-${part}-${lang}-${width}`, async () => {
       const window = await open("chief", lang, width), { page, go } = window, t = (ar, en) => lang === "ar" ? ar : en;
       const opens = { "/staff/listings": /^(مراجعة|Review): /, "/staff/money": /^(إغلاق طلب السحب|Close the withdrawal): /, "/staff/reviews": /^(إخفاء|Hide): /, "/staff/content": t("إضافة إلى الصفحة الرئيسية", "Add to the home page"),
-        "/staff/content?part=articles": t("إضافة مقال", "Add an article"), "/staff/people": t("إضافة عضو", "Add a member"), "/staff/money?part=late": /^(أُعيد المبلغ للطلب|Given back, order) / };
+        "/staff/content?part=articles": t("إضافة مقال", "Add an article"), "/staff/people": t("إضافة عضو", "Add a member"), "/staff/money?part=late": /^(أُعيد المبلغ للطلب|Given back, order) /,
+        [payments]: /^(اطلب الإعادة مجددًا، الطلب|أعد المبلغ، الطلب|Ask again, order|Send it back, order) / };
       for (const path of chosen) {
         await go(path);
         const name = `${path.replace(/\W+/g, "-").slice(1)}-${lang}-${width}`;
         assert.equal(await page.locator("html").getAttribute("dir"), t("rtl", "ltr"));
         await sound(page, width, "main"); await shot(page, name, true);
-        if (path.startsWith("/staff/money")) await main(page).getByText(t("لا يوجد بنك ولا شركة دفع متصلة بعد.", "No bank and no payment company is connected yet.")).waitFor();
+        if (path.startsWith("/staff/money")) await main(page).getByText(path === payments ? t("الدفعات لدى الشركة test تجريبية، ولا يتحرك فيها مال حقيقي.", "Payments at the company “test” are simulated: no real money moves.")
+          : t("لا يوجد بنك ولا شركة دفع متصلة بعد.", "No bank and no payment company is connected yet.")).waitFor();
         if (!opens[path]) continue;
         await press(page, button(main(page), opens[path]).first());
         await box(page).waitFor(); await sound(page, width, "dialog[open]"); await shot(page, name + "-open");
@@ -160,7 +185,7 @@ export default async function check({ origin, people, as, addPerson, database })
   on(cases, "act-listing-approve", async () => {
     const one = await waiting("Blue cup"), window = await at("chief", listings), { page, sent } = window;
     await press(page, button(page, "Review: Blue cup"));
-    await box(page).getByText("The product's pictures do not reach this page yet").waitFor();
+    await box(page).getByText("This product has no pictures.").waitFor();
     await press(page, button(box(page), publish), twice);
     await told(page, "“Blue cup” is published, and shoppers can see it now.");
     await button(page, "Review: Blue cup").waitFor({ state: "detached" });
@@ -269,7 +294,8 @@ export default async function check({ origin, people, as, addPerson, database })
   });
 
   // ---------------------------------------------------------------- People
-  const card = async (page, name) => { await press(page, button(page, "Rights and history: " + id(name))); return main(page).locator("li").filter({ has: button(page, "Rights and history: " + id(name)) }).first(); };
+  /** The label begins with the name, or with the account number of somebody without one, and ends in the email. */
+  const card = async (page, name) => { const opener = button(page, RegExp("^Rights and history: .+, " + people[name].email.replaceAll(".", "\\.") + "$")); await press(page, opener); return main(page).locator("li").filter({ has: opener }).first(); };
   const turn = (where, name) => where.getByRole("switch", { name, exact: true });
   on(cases, "act-people-rights", async () => {
     const window = await at("chief", "/staff/people"), { page, sent } = window, theirs = await card(page, "target");
@@ -297,16 +323,23 @@ export default async function check({ origin, people, as, addPerson, database })
     return window;
   });
   on(cases, "act-people-add", async () => {
-    const window = await at("chief", "/staff/people"), { page, sent } = window, number = box(page).getByLabel("Account number");
+    const window = await at("chief", "/staff/people"), { page, sent } = window, email = box(page).getByLabel("Email"), find = button(box(page), "Find the account"), add = button(box(page), "Add the member");
     await press(page, button(main(page), "Add a member"));
-    for (const [typed, says] of [["", "Write the account number."], ["Team@example.com", "An account number has only small English letters, digits and hyphens."], [id("chief"), "This is your own account."], [id("second"), "This account is in the list already."]]) {
-      await number.fill(typed); await press(page, button(box(page), "Add the member")); await box(page).getByText(says).waitFor();
+    for (const [typed, says] of [["", "Write the email."], ["team", "Write the whole email, like name@example.com."], ["nobody@example.test", "No confirmed account has this email."],
+      [people.chief.email, "This is your own account."], [people.second.email, "This account is in the list already."]]) {
+      await email.fill(typed); await press(page, find); await box(page).getByText(says).waitFor(); assert.equal(await add.count(), 0, says);
     }
-    assert.deepEqual(sent, [], "none of these is sent");
-    await box(page).getByLabel("First right").selectOption("staff.support.read");
-    await number.fill("nobody-has-this"); await press(page, button(box(page), "Add the member")); await box(page).getByText("No account has this number.").waitFor();
-    await number.fill(id("applicant")); await press(page, button(box(page), "Add the member"), twice); await told(page, "The member was added and is in the list now.");
-    assert.deepEqual([sent.length, await rightsOf("applicant")], [2, { active: true, permissions: ["staff.support.read"] }]);
+    await email.fill(people.applicant.email); await press(page, find); await box(page).getByText(id("applicant"), { exact: true }).waitFor();
+    assert.ok(await box(page).getByLabel("First right").evaluate(e => e === document.activeElement), "the keyboard is at the next thing to do");
+    assert.equal(await rightsOf("applicant"), undefined, "a search gives nobody a right");
+    await press(page, add); await box(page).getByText("Choose the first right.").waitFor();
+    // Another email starts again, so that nobody gives a right to the account found before.
+    await email.fill(people.target.email); await add.waitFor({ state: "detached" });
+    await email.fill(people.applicant.email); await press(page, find); await box(page).getByLabel("First right").selectOption("staff.support.read");
+    const before = sent.length; await press(page, add, twice); await told(page, "The member was added and is in the list now.");
+    assert.deepEqual([sent.slice(before).map(({ personId, action, permission }) => [personId, action, permission]), await rightsOf("applicant")],
+      [[[id("applicant"), "give", "staff.support.read"]], { active: true, permissions: ["staff.support.read"] }]);
+    await (await card(page, "applicant")).getByText("This account was found by its email").first().waitFor();
     return quiet(window);
   });
 
@@ -329,9 +362,38 @@ export default async function check({ origin, people, as, addPerson, database })
     assert.deepEqual([sent.length, await as(null, "SELECT returned_by FROM souqak.late_payments WHERE order_id=$1", [late[0]])], [1, [{ returned_by: id("chief") }]]);
     return window;
   });
+  const asked = /^The payment company was asked to send the money back\./;
+  on(cases, "act-payments-again", async () => {
+    // Two people have the list open. The second one presses on a line that is gone already: the company is still asked once.
+    const [window, late] = [await at("chief", payments), await at("second", payments, "en", 390)], { page, sent } = window, line = page => button(main(page), "Ask again, order " + refused[0]);
+    await press(page, line(page)); await box(page).getByText("Ask for this refund again?").waitFor(); await press(page, button(box(page), "Back"));
+    assert.deepEqual(sent, [], "a question first");
+    await press(page, line(page)); await press(page, button(box(page), "Yes, ask again"), twice); await told(page, asked); await line(page).waitFor({ state: "detached" });
+    await press(late.page, line(late.page)); await press(late.page, button(box(late.page), "Yes, ask again")); await told(late.page, asked); await line(late.page).waitFor({ state: "detached" });
+    const source = "refund:cancel:" + refused[0], one = { source, amount: 700, currency: "SAR" };
+    assert.deepEqual([sent.map(({ action, key }) => [action, key]), await tries(refused[0])], [[["again", source]], [{ ...one, again: 0, state: "failed", asked_by: null }, { ...one, again: 1, state: "waiting", asked_by: id("chief") }]]);
+    await late.context.close();
+    return window;
+  });
+  on(cases, "act-payments-return", async () => {
+    const window = await at("chief", payments, "en", 390), { page, sent } = window, line = button(main(page), "Send it back, order " + other[0]);
+    await press(page, line); await box(page).getByText("12.50 USD").waitFor(); await press(page, button(box(page), "Yes, send it back"), twice);
+    await told(page, asked); await line.waitFor({ state: "detached" });
+    assert.deepEqual([sent.map(({ action, provider, eventId }) => [action, provider, eventId]), await tries(other[0])],
+      [[["return", "test", "event-" + other[0]]], [{ source: "other:" + other[0], again: 0, amount: 1250, currency: "USD", state: "waiting", asked_by: id("chief") }]]);
+    return window;
+  });
+  on(cases, "act-payments-none", async () => {
+    const window = await at("chief", payments), { page } = window;
+    for (const [key, says] of [[zero, "The company named an amount of 0"], [again, "Another amount of this payment went back or is on its way"], [silent, "Souqak keeps asking."], [unknown, "Souqak asked for 3 days and then stopped."]]) {
+      const line = main(page).locator("li").filter({ hasText: key });
+      await line.getByText(says).waitFor(); await line.getByText("At the payment company", { exact: true }).waitFor(); assert.equal(await line.getByRole("button").count(), 0, says);
+    }
+    return window;
+  });
   on(cases, "act-money-reader", async () => {
     const window = await at("reader", "/staff/money"), { page, go } = window;
-    for (const path of ["/staff/money", "/staff/money?part=late"]) { await go(path); await main(page).getByText("You may only read.").waitFor(); assert.equal(await button(main(page), /^(Close the withdrawal|Given back)/).count(), 0, path); }
+    for (const path of ["/staff/money", "/staff/money?part=late", payments]) { await go(path); await main(page).getByText("You may only read.").waitFor(); assert.equal(await button(main(page), /^(Close the withdrawal|Given back|Ask again|Send it back)/).count(), 0, path); }
     await go("/staff/money?part=check"); await main(page).getByText("A withdrawal that does not match the ledger").first().waitFor();
     return window;
   });
@@ -394,7 +456,7 @@ export default async function check({ origin, people, as, addPerson, database })
   });
 
   // ---------------------------------------------------------------- Keyboard
-  for (const width of [1440, 390]) for (const [part, chosen] of [["lists", paths.slice(0, 5)], ["more", paths.slice(5)]]) on(cases, `keyboard-${part}-${width}`, async () => {
+  for (const width of [1440, 390]) for (const [part, chosen] of halves) on(cases, `keyboard-${part}-${width}`, async () => {
     const window = await open("second", "ar", width), { page, go } = window;
     for (const path of chosen) {
       await go(path);
@@ -421,16 +483,14 @@ export default async function check({ origin, people, as, addPerson, database })
   });
 
   // ---------------------------------------------------------------- Empty, failed, slow: only for one person each
-  const nothing = [null, "No product is waiting for approval", "There are no reviews yet", null, "No withdrawal request is open", "No payment has to be given back", "The ledger matches",
-    "There is no content for the home page yet", "There are no help topics yet", "There are no articles yet", "There is no way to reach Souqak yet"];
-  const lists = /list_applications|waiting_listings|list_all_reviews|list_staff|money_requests|money_late_payments|money_differences|read_content/;
+  const lists = /list_applications|waiting_listings|list_all_reviews|list_staff|money_requests|money_late_payments|money_payment_troubles|money_differences|read_content/;
   for (const [lang, width] of [["en", 1440], ["ar", 390]]) {
     on(last, `state-empty-${lang}`, async () => {
       tricks.set(id("fresh"), { on: lists, change: emptied });
       const window = await open("fresh", lang, width), { page, go } = window;
-      for (const [n, path] of paths.entries()) if (path !== "/staff/people") {
+      for (const path of paths) if (path !== "/staff/people") {
         await go(path);
-        if (lang === "en" && nothing[n]) await main(page).getByText(nothing[n]).waitFor();
+        if (lang === "en" && nothing[path]) await main(page).getByText(nothing[path]).waitFor();
         if (path === home) assert.deepEqual([...new Set(await main(page).locator("li li b").allInnerTexts())], ["0"]);
         await sound(page, width, "main"); await shot(page, `empty${path.replace(/\W+/g, "-")}-${lang}-${width}`, true);
       }

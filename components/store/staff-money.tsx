@@ -4,12 +4,12 @@ import { useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { price } from "../../lib/price";
 import { say, waited } from "../../lib/staff-applications";
-import { amountIn, closeWithdrawal, differenceWords, endedOrderWords, inWords, lateStates, lateStateWords, methodWords, moneyAddress, moneyParts, moneyPartWords, mostOfOneProblem, paymentStep, paymentTroubleName, paymentTroubleText, requestStates, requestStateWords, returnLate, solvePayment, troublesCut,
+import { amountIn, closeWithdrawal, differenceWords, endedOrderWords, inWords, lateStates, lateStateWords, methodWords, moneyAddress, moneyParts, moneyPartWords, mostHow, mostOfOneProblem, paidElsewhere, paymentStep, paymentTroubleName, paymentTroubleText, requestStates, requestStateWords, returnLate, solvePayment, troublesCut,
   type LatePage, type LatePayment, type LateState, type LedgerCheck, type MoneyPart, type PaymentStep, type PaymentTrouble, type RequestPage, type RequestState, type TroublePage, type Withdrawal } from "../../lib/staff-pages";
 import { changed } from "./question";
 import { When } from "./staff-applications";
 import css from "./staff-applications.module.css";
-import { Facts, Nothing, Pages, Problem, Said, Tabs, useWork, Window } from "./staff-parts";
+import { Facts, Nothing, Pages, Problem, ReasonField, Said, Tabs, useWork, Window, type Work } from "./staff-parts";
 import own from "./staff-parts.module.css";
 import look from "./staff-money.module.css";
 
@@ -139,14 +139,45 @@ export function LatePayments({ lang, state, found, account, mayRecord, now }: { 
   );
 }
 
+const askedWords = (lang: Locale) => say(lang)("طُلب من شركة الدفع أن تعيد المبلغ. إذا رفضت أو لم تجب خلال يوم، يظهر هنا من جديد.", "The payment company was asked to send the money back. If it refuses or gives no answer within a day, it appears here again.");
+
+/** A refund that the company refused: ask again, or record that the money went back another way, so that nobody sends it twice. */
+export function RefusedRefund({ lang, refund, account, work, here, closed }: { lang: Locale; refund: PaymentTrouble; account: string; work: Work; here: string; closed: () => void }) {
+  const t = say(lang), [telling, setTelling] = useState(false), [how, setHow] = useState(""), [empty, setEmpty] = useState(false);
+  const wrong = work.refused?.at === "elsewhere" && !!work.refused.answer.fields.how;
+  const step = (to: boolean) => { changed(); setTelling(to); work.forget(); };
+  async function record(close: () => void) {
+    if (!how.trim()) return setEmpty(true);
+    if (await work.work("elsewhere", () => paidElsewhere(account, refund, how), () => t("سُجّل أن المبلغ عاد بطريقة أخرى، ولا يستطيع أحد طلبه من جديد.", "It is recorded that the money went back another way. Nobody can ask for it again."))) close();
+  }
+  return (
+    <Window lang={lang} form closed={closed} title={telling ? t("كيف عاد المبلغ؟", "How did the money go back?") : t("هل تطلب إعادة المبلغ مرة أخرى؟", "Ask for this refund again?")}
+      text={<>{telling ? t("سجّل هذا فقط إذا كان المبلغ كاملًا لدى المشتري. لا يمكن التراجع: ", "Record this only if the buyer has the whole amount. It cannot be undone: ")
+        : t("تُسأل شركة الدفع مرة أخرى أن تعيد المبلغ كاملًا إلى المشتري. لا يمكن التراجع: ", "The payment company is asked once more to send the whole amount back to the buyer. This cannot be undone: ")}<bdi>{amountIn(refund.amountMinor, refund.currency)}</bdi></>}>
+      {close => telling ? <>
+        <ReasonField lang={lang} label={t("كيف عاد المبلغ", "How it went back")} most={mostHow} value={how} change={words => { setHow(words); setEmpty(false); }} empty={empty} wrong={wrong} busy={!!work.busy}
+          help={t(`مثل: من صفحة الشركة، مع رقم العملية. حتى ${mostHow} حرف في سطر واحد.`, `For example: on the company's own page, with its number. Up to ${mostHow} characters in one line.`)} />
+        {!wrong && <Problem lang={lang} work={work} at="elsewhere" here={here} />}
+        <div className={own.buttons}>
+          <button type="button" className={css.main} aria-disabled={work.blocked || undefined} onClick={() => record(close)}>{work.busy ? t("جارٍ الحفظ…", "Saving…") : t("سجّل ذلك", "Record it")}</button>
+          <button type="button" className={css.second + " " + css.quiet} disabled={!!work.busy} onClick={() => step(false)}>{t("رجوع", "Back")}</button>
+        </div>
+      </> : <div className={own.buttons}>
+        <button type="button" className={css.main} onClick={() => { close(); void work.work("payments", () => solvePayment(account, refund), () => askedWords(lang)); }}>{t("نعم، اطلب الإعادة", "Yes, ask again")}</button>
+        {refund.byHand && <button type="button" className={css.second} onClick={() => step(true)}>{t("عاد المبلغ بطريقة أخرى", "It went back another way")}</button>}
+        <button type="button" data-safe className={css.second + " " + css.quiet} onClick={close}>{t("رجوع", "Back")}</button>
+      </div>}
+    </Window>
+  );
+}
+
 /** Payments that only a person can sort out. A line has a button when its problem ends from here. The others say why they have none, and where to look. */
 export function PaymentTroubles({ lang, found: { troubles }, account, maySolve }: { lang: Locale; found: TroublePage; account: string; maySolve: boolean }) {
   const t = say(lang), work = useWork(), here = moneyAddress("payments");
   const [asking, setAsking] = useState<{ trouble: PaymentTrouble; step: PaymentStep } | null>(null);
   const names = { problem: t("المشكلة", "Problem"), amount: t("المبلغ", "Amount"), order: t("الطلب", "Order"), end: t("الإجراء", "Action") };
-  const steps: Record<PaymentStep, { press: string; title: string; text: string; yes: string }> = {
-    again: { press: t("اطلب الإعادة مجددًا", "Ask again"), title: t("هل تطلب إعادة المبلغ مرة أخرى؟", "Ask for this refund again?"), yes: t("نعم، اطلب الإعادة", "Yes, ask again"),
-      text: t("تُسأل شركة الدفع مرة أخرى أن تعيد المبلغ كاملًا إلى المشتري. لا يمكن التراجع: ", "The payment company is asked once more to send the whole amount back to the buyer. This cannot be undone: ") },
+  const steps = {
+    again: { press: t("اطلب الإعادة مجددًا", "Ask again") },
     return: { press: t("أعد المبلغ", "Send it back"), title: t("هل تعيد هذا المبلغ إلى المشتري؟", "Send this amount back to the buyer?"), yes: t("نعم، أعد المبلغ", "Yes, send it back"),
       text: t("تُسأل شركة الدفع أن تعيد المبلغ كاملًا. لا يمكن التراجع: ", "The payment company is asked to send the whole amount back. This cannot be undone: ") },
   };
@@ -175,9 +206,10 @@ export function PaymentTroubles({ lang, found: { troubles }, account, maySolve }
           </ul>
         </div>
       )}
-      {asking && <Window lang={lang} closed={() => setAsking(null)} title={steps[asking.step].title} text={<>{steps[asking.step].text}<bdi>{amountIn(asking.trouble.amountMinor, asking.trouble.currency)}</bdi></>}>
+      {asking?.step === "again" && <RefusedRefund key={asking.trouble.key} lang={lang} refund={asking.trouble} account={account} work={work} here={here} closed={() => setAsking(null)} />}
+      {asking?.step === "return" && <Window lang={lang} closed={() => setAsking(null)} title={steps.return.title} text={<>{steps.return.text}<bdi>{amountIn(asking.trouble.amountMinor, asking.trouble.currency)}</bdi></>}>
         {close => <>
-          <button type="button" className={css.main} onClick={() => { close(); void work.work("payments", () => solvePayment(account, asking.trouble), () => t("طُلب من شركة الدفع أن تعيد المبلغ. إذا رفضت أو لم تجب خلال يوم، يظهر هنا من جديد.", "The payment company was asked to send the money back. If it refuses or gives no answer within a day, it appears here again.")); }}>{steps[asking.step].yes}</button>
+          <button type="button" className={css.main} onClick={() => { close(); void work.work("payments", () => solvePayment(account, asking.trouble), () => askedWords(lang)); }}>{steps.return.yes}</button>
           <button type="button" data-safe className={css.second + " " + css.quiet} onClick={close}>{t("رجوع", "Back")}</button>
         </>}
       </Window>}

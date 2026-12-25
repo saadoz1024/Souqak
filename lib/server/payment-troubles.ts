@@ -14,20 +14,21 @@ export async function listPaymentTroubles(staff: Worker) {
 }
 
 // What each step names. The longest of the three is the key of a refund, which holds the source of its money.
-const needed = { again: ["key"], return: ["provider", "eventId"] } as const;
-const isText = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 300;
+const needed = { again: ["key"], return: ["provider", "eventId"], elsewhere: ["key", "how"] } as const;
+const isText = (value: unknown) => typeof value === "string" && value.trim().length > 0 && value.length <= 300;
 
 /** `again`: ask once more for a refund that the company refused. `return`: send back an amount that is not the order's.
- *  The same step twice asks the company once. */
+ *  `elsewhere`: the money of a refused refund went back another way, and `how`. The same step twice counts once. */
 export async function solvePaymentTrouble(staff: Worker, input: Record<string, unknown>) {
   const { action, ...about } = input;
-  if (action !== "again" && action !== "return") return invalid({ action: action === undefined ? "required" : "invalid" });
+  if (action !== "again" && action !== "return" && action !== "elsewhere") return invalid({ action: action === undefined ? "required" : "invalid" });
   const names: readonly string[] = needed[action];
   if (!Object.keys(about).every(name => names.includes(name))) return invalid({ body: "not_supported" });
   const errors: Record<string, FieldError> = {};
   for (const name of names) if (!isText(about[name])) errors[name] = about[name] === undefined ? "required" : "invalid";
   if (Object.keys(errors).length) return invalid(errors);
   if (!staffPermits(staff.granted, "staff.money.manage")) return refuse("denied");
+  if (action === "elsewhere") return call(staff.query, "SELECT souqak.money_refund_paid_elsewhere($1,$2) AS answer", [about.key, about.how], answer => answer.refund);
   return action === "again"
     ? call(staff.query, "SELECT souqak.money_refund_again($1) AS answer", [about.key], answer => answer.refund)
     : call(staff.query, "SELECT souqak.money_return_other_amount($1,$2) AS answer", [about.provider, about.eventId], answer => answer.refund);

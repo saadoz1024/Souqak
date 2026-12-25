@@ -10,7 +10,7 @@ import { addContent, contactWrong, contentAddress, contentParts, editContent, fi
   slotWords, stepContent, toClock, toSend, uploadPicture, visible, type ContentRow, type FormKey } from "../lib/staff-content.ts";
 import { amountIn, ask, changePerson, closeWithdrawal, decideListing, findPerson, isAccountNumber, lateStates, listingsAtOnce, mayOpen, moderateReview, moneyAddress, nameIn, needsRefresh, nextListings,
   otherName, placeKeys, readFirst, readLateState, readMoneyPart, readPage, readRequestState, readReviewState, requestStates, returnLate, reviewsAddress, reviewStates, rightGroups,
-  rightWords, solvePayment, staffPlaces, troublesCut, type LatePayment, type Listing, type PaymentTrouble, type Send, type StaffReview, type TeamPerson, type Trouble, type Withdrawal } from "../lib/staff-pages.ts";
+  rightWords, paidElsewhere, paymentTroubleText, solvePayment, staffPlaces, troublesCut, type LatePayment, type Listing, type PaymentTrouble, type Send, type StaffReview, type TeamPerson, type Trouble, type Withdrawal } from "../lib/staff-pages.ts";
 import { component } from "./fixtures/draw.ts";
 
 const account = "account-one", rights = [...staffActions];
@@ -241,7 +241,7 @@ test("who may only turn the product check has the switch once the server tells h
 
 // ---------------------------------------------------------------- Payments with a problem
 
-const { PaymentTroubles } = await component("store/staff-money");
+const { PaymentTroubles, RefusedRefund } = await component("store/staff-money");
 const trouble = (problem: string, more: Partial<PaymentTrouble> = {}): PaymentTrouble =>
   ({ problem, key: null, eventId: null, orderId: "order-" + problem, provider: "test", reference: "pay-1", amountMinor: 1250, currency: "SAR", at: "2026-12-25T10:00:00.000Z", ...more });
 /** Each problem as the database names it, three amounts that can go back, and a problem that this page does not know yet. */
@@ -302,6 +302,31 @@ test("each button asks for its own line, through the route to the function that 
   assert.deepEqual(asked, [["money_refund_again", "return:r-1:0"], ...["e-1", "e-2", "e-3"].map(event => ["money_return_other_amount", "test", event])]);
   // Somebody was faster, or our own amount came in between.
   assert.deepEqual(await solvePayment(account, troubles[3]!, paymentRoute(rights, { outcome: "conflict" }).send), { ok: false, trouble: "changed", fields: {} });
+});
+
+/** What the window of a refused refund offers, as it opens. */
+const refusedWindow = (lang: "ar" | "en", more: Partial<PaymentTrouble>): string => renderToStaticMarkup(createElement(RefusedRefund, { lang, refund: trouble("refund_refused", { key: "return:r-1:0", ...more }), account,
+  work: { busy: "", blocked: false, refused: null, done: "", refreshing: false, work: async () => true, reload() {}, forget() {} }, here: "/", closed() {} }));
+
+test("a refused refund that went back another way is recorded in place of asking again, once the server can do it", async () => {
+  for (const [lang, words] of [["ar", "عاد المبلغ بطريقة أخرى"], ["en", "It went back another way"]] as const) {
+    assert.ok(refusedWindow(lang, { byHand: true }).includes(words), lang);
+    for (const more of [{}, { byHand: false }]) assert.ok(!refusedWindow(lang, more).includes(words), lang + ": no button that cannot work");
+  }
+  // Until it is recorded, nobody may think that asking here and sending there are both needed.
+  assert.match(paymentTroubleText(troubles[0]!, "en"), /Do not send it on the company's own page as well\./);
+  const { asked, send } = paymentRoute(rights), line = { ...troubles[0]!, byHand: true };
+  assert.equal((await paidElsewhere(account, line, "  Sent on the company's page,\n number 12 ", send)).ok, true);
+  assert.deepEqual(asked, [["money_refund_paid_elsewhere", "return:r-1:0", "Sent on the company's page, number 12"]]);
+  // Somebody asked again meanwhile: nothing is recorded.
+  assert.deepEqual(await paidElsewhere(account, line, "By bank", paymentRoute(rights, { outcome: "conflict" }).send), { ok: false, trouble: "changed", fields: {} });
+  assert.deepEqual(await paidElsewhere(account, line, "By bank", paymentRoute(["staff.money.read"]).send), { ok: false, trouble: "denied", fields: {} });
+  const chief = paymentRoute(rights);
+  for (const how of [undefined, "", "   ", 7, "x".repeat(301)]) {
+    const refused = await ask("/api/staff/money/payments", account, { action: "elsewhere", key: "return:r-1:0", how }, chief.send);
+    assert.ok(!refused.ok && refused.trouble === "invalid" && "how" in refused.fields, String(how));
+  }
+  assert.deepEqual(chief.asked, [], "nothing without how it went back");
 });
 
 test("the payments are read and solved only with the right for it, and nothing half named reaches the database", async () => {
