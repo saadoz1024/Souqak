@@ -11,7 +11,7 @@
 .head h1 + p { margin-block-start: 4px; color: var(--grey); }
 .add { display: flex; flex: none; align-items: center; gap: 12px; }
 .add p { color: var(--grey); font-size: 12px; line-height: 18px; }
-.add button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding-inline: 23px; border: 1px solid transparent; border-radius: 12px; color: #fff; background: var(--purple); font-size: 16px; font-weight: 500; }
+.add :is(a, button) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding-inline: 23px; border: 1px solid transparent; border-radius: 12px; color: #fff; background: var(--purple); font-size: 16px; font-weight: 500; }
 .add button:disabled { opacity: .5; }
 .closed { margin-block-end: 12px; padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
 

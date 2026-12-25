@@ -9,40 +9,42 @@ const names = ["search", "category", "status", "stock", "page", "size"] as const
 export const pageSizes = ["10", "20", "50"];
 
 /** Reads the address. A value that the list does not know counts as not chosen, so an old link still opens. */
-export function readAddress(params: URLSearchParams): ListAddress {
+export function readAddress(params: URLSearchParams, stocks = /^(in|out)$/): ListAddress {
   const [search, category, status, stock, page, size] = names.map(name => params.get(name)?.trim() ?? "");
   const known = (value: string, pattern: RegExp) => pattern.test(value) ? value : "";
   return {
     search: search!.replace(/[\p{Cc}\p{Cs}\uFFFD]/gu, "").slice(0, 200).replace(/\p{Cs}$/u, ""), // half an emoji at the end
     category: category!.length <= 80 ? known(category!, /^[a-z0-9]+(?:-[a-z0-9]+)*$/) : "",
     status: known(status!, /^(published|waiting|draft|archived)$/),
-    stock: known(stock!, /^(in|out)$/),
+    stock: known(stock!, stocks),
     page: known(page!, /^[1-9][0-9]{0,5}$/) || "1",
     size: pageSizes.includes(size!) ? size! : pageSizes[0]!,
   };
 }
 
 /** The address of the list after a change. Every change but a page number starts again at page 1. */
-export function listAddress(store: string, now: ListAddress, change: Partial<ListAddress>): string {
+export function listAddress(store: string, now: ListAddress, change: Partial<ListAddress>, base = "/vendor/products"): string {
   const next = { ...now, page: "1", ...change };
   const params = new URLSearchParams({ store });
   for (const name of names)
     if (next[name] && !(name === "page" && next.page === "1") && !(name === "size" && next.size === pageSizes[0]))
       params.set(name, next[name]);
-  return "/vendor/products?" + params;
+  return base + "?" + params;
 }
 
-export type Shown = "published" | "waiting" | "draft" | "archived" | "out";
+export type Shown = "published" | "waiting" | "draft" | "archived" | "out" | "low";
 
 /** The word in the status column. As approved, an empty stock is said there first. */
-export function shownStatus({ status, stock }: Pick<ListedProduct, "status" | "stock">): Shown {
-  return stock === 0 && (status === "published" || status === "draft") ? "out" : status;
+export function shownStatus({ status, stock, low }: Pick<ListedProduct, "status" | "stock" | "low">): Shown {
+  if (status !== "published" && status !== "draft") return status;
+  return stock === 0 ? "out" : low ? "low" : status;
 }
 
 export const statusWords: Record<Shown, readonly [ar: string, en: string]> = {
   published: ["منشور", "Published"],
   draft: ["غير منشور", "Not published"],
   out: ["نفد المخزون", "Out of stock"],
+  low: ["منخفض", "Low"],
   waiting: ["بانتظار الموافقة", "Waiting for approval"],
   archived: ["مؤرشف", "Archived"],
 };

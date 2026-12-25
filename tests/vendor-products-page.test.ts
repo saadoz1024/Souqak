@@ -19,7 +19,7 @@ const items = [product("a"), product("b", { status: "draft", priceMinor: 1050 })
 const list = (more = {}) => ({ items, total: 24, page: 2, size: 10, categories: ["home", "uncategorized"],
   counts: { all: 24, published: 20, waiting: 0, draft: 4, archived: 0, outOfStock: 1 }, ...more });
 const page = (lang: "ar" | "en", more = {}) => draw(Products, { lang, store: "test-one", storeName: { ar: "متجر الورد", en: "Rose store" }, open: true, address: { ...none, page: "2" }, list: list(),
-  pictures: { a: "/design/a.webp" }, rights: { publish: true, delete: true }, ...more });
+  pictures: { a: "/design/a.webp" }, rights: { write: true, publish: true, delete: true }, ...more });
 
 test("both languages show the approved words and only stored values", () => {
   for (const [lang, words] of [
@@ -121,4 +121,22 @@ test("the new status is told only when the server names one that the list knows"
   // Not our server's answer, as from a sign-in page of a hotel: nobody has said that it is saved.
   for (const answer of [Response.json({}), Response.json(null), new Response("<html>")])
     assert.equal(await changeOne("me", "s", { id: "a", revision: "7" }, "unpublish", async () => answer, () => assert.fail("no status")), "unconfirmed");
+});
+
+test("a supplier's list has its own figures, minimum order, SKU and addresses", () => {
+  const mine = [product("a", { sku: "AB-1", minimum: 20, low: true }), product("b", { minimum: 1, low: false }), product("c", { stock: 0, minimum: 2, low: false })];
+  const counts = { ...list().counts, low: 1, totalStock: 1250 };
+  const html = page("en", { base: "/supplier/products", list: list({ items: mine, counts }) });
+  for (const word of ["Total stock", "1,250", "Low stock", "Wholesale price", "Minimum order", "20 pieces", "No minimum", "SKU: AB-1", "#100001",
+    "Search by name or SKU", 'href="/supplier/products/new?store=test-one"', 'href="/supplier/products/a?store=test-one"', "/supplier/products?store=test-one&amp;page=3"])
+    assert.ok(html.includes(word), word);
+  assert.match(html, /<span[^>]*>Low<\/span>/);
+  assert.doesNotMatch(html, /\/vendor\/products/);
+  const blind = page("en", { list: list({ items: mine.map(item => ({ ...item, stock: null, low: null })), counts: { ...counts, outOfStock: null, low: null, totalStock: null } }) });
+  assert.doesNotMatch(blind, /Low stock|Total stock|Out of stock|>Low</);
+  assert.ok(blind.includes("Wholesale price") && blind.includes("20 pieces"));
+  assert.doesNotMatch(page("en"), /Low|Wholesale|Minimum order|SKU/);
+  assert.equal(shownStatus({ status: "waiting", stock: 3, low: true }), "waiting");
+  assert.equal(readAddress(new URLSearchParams("stock=low")).stock, "", "a vendor's list does not know it");
+  assert.equal(readAddress(new URLSearchParams("stock=low"), /^(in|out|low)$/).stock, "low");
 });
