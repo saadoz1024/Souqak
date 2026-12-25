@@ -339,7 +339,7 @@ export default async function check({ origin, people, as, addPerson, database, u
       await page.locator("#reason").waitFor(); await page.keyboard.type("Please correct it");
       await page.keyboard.press("Tab"); await rest(page); await page.keyboard.press("Enter");
       await page.locator('main [role="status"]').getByText("Please correct it").waitFor();
-      assert.equal(await page.evaluate(() => document.activeElement.getAttribute("role")), "status", "the result has the keyboard");
+      await page.waitForFunction(() => document.activeElement.getAttribute("role") === "status"); // The result has the keyboard, a moment after its text.
       assert.equal((await team.own(one)).status, "more");
       return window;
     });

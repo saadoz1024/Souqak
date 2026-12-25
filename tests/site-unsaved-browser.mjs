@@ -12,6 +12,8 @@ export default async function check({ origin, people, as }) {
   const { stored, text, signIn, start, open, type } = editorTools({ browser, origin, people, as, problems });
   // A question takes no press in its first moment (components/store/question.ts).
   const answer = async ({ page, question }, name) => { await question.waitFor(); await page.waitForTimeout(1000); await question.getByRole("button", { name }).click(); await question.waitFor({ state: "hidden" }); };
+  // Nor does the page in the moment after it closed.
+  const free = ({ page }) => page.waitForFunction(() => !("hold" in document.documentElement.dataset));
   const copies = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("souqak.unsaved/")).length);
   const save = async page => { await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); };
   const quiet = async one => { await one.page.waitForTimeout(2500); assert.equal(await one.question.isVisible(), false, "nothing is offered"); };
@@ -112,6 +114,7 @@ export default async function check({ origin, people, as }) {
       await menu.getByRole("button", { name: "تسجيل الخروج" }).filter({ visible: true }).first().click();
       await menu.waitForURL(/sign-in/);
       assert.equal(await copies(menu), 0, "signing out takes the copies away");
+      await free(back); // Signing out can be faster than that moment.
       await type(back, "بعد الخروج");
       assert.equal(await copies(menu), 0);
       await back.page.getByText("لا يحتفظ هذا المتصفح بنسخة من عملك").waitFor();
