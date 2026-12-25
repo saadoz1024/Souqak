@@ -1,14 +1,16 @@
 "use client";
-// The store's name, link, description and address (V048). Saving changes the vendor's own version; customers see it after publishing.
-import { Copy, MapPin, Store } from "lucide-react";
-import { useRef, useState } from "react";
+// The store's name, link, description, address, logo and cover (V048). Saving changes the vendor's own version; customers see it after publishing.
+import { Copy, Image as ImageIcon, MapPin, Store } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { checkStore, hiddenText, publishStore, saveStore, storeFormOf, waiting, type Codes, type StoreForm, type StoreStored } from "../../lib/settings";
+import { checkStore, fieldsOf, hiddenText, pictureRules, pictures, publishStore, readPictureRules, saveStore, storeFormOf, waiting, type Codes, type StoreForm, type StoreStored } from "../../lib/settings";
 import { openQuestion } from "./question";
 import { about, Card, Field, goTo, Head, Refused, SaveBar, useSaving } from "./settings";
+import { accepted, StorePicture } from "./settings-picture";
 import css from "./settings.module.css";
 
 type Words = { ar: string; en: string };
+const unkept: Record<string, Words> = { invalid: { ar: "لم تُحفظ هذه الصورة، لأنها لم تعد موجودة أو رُفضت في الفحص. اختر صورة أخرى.", en: "This picture was not kept: it no longer exists or the check refused it. Choose another one." } };
 const wrong: Partial<Record<keyof StoreForm, Record<string, Words>>> = {
   name: { required: { ar: "اكتب اسم المتجر.", en: "Enter the store's name." }, long: { ar: "الحد الأقصى 80 حرفاً.", en: "At most 80 characters." } },
   handle: { required: { ar: "اكتب رابط المتجر.", en: "Enter the store's link." }, taken: { ar: "هذا الرابط مستخدم أو محجوز. اختر رابطاً آخر.", en: "This link is in use or reserved. Choose another one." },
@@ -17,11 +19,12 @@ const wrong: Partial<Record<keyof StoreForm, Record<string, Words>>> = {
   city: { required: { ar: "اكتب المدينة.", en: "Enter the city." }, long: { ar: "الحد الأقصى 100 حرف.", en: "At most 100 characters." } },
   address: { required: { ar: "اكتب العنوان الكامل.", en: "Enter the full address." }, long: { ar: "الحد الأقصى 500 حرف.", en: "At most 500 characters." } },
   postalCode: { long: { ar: "الحد الأقصى 20 خانة.", en: "At most 20 characters." } },
+  logoFileId: unkept, coverFileId: unkept,
 };
 const other: Words = { ar: "صحّح هذا الحقل.", en: "Correct this field." };
 /** The Gulf countries. A store that already has another one keeps it in the list. */
 const countries = ["SA", "AE", "KW", "BH", "QA", "OM"];
-const order = ["name", "handle", "description", "country", "city", "postalCode", "address"] as const;
+const order = ["name", "handle", "description", "country", "city", "postalCode", "address", ...pictures] as const;
 
 export function StoreSettings({ lang, account, store, first, may }: {
   lang: Locale; account: string; store: string; first: StoreStored; may: { page: boolean; place: boolean; publish: boolean };
@@ -31,9 +34,12 @@ export function StoreSettings({ lang, account, store, first, may }: {
   const [copied, setCopied] = useState<"" | "yes" | "no">(""), key = useRef(""), dialog = useRef<HTMLDialogElement>(null);
   const dirty = JSON.stringify(form) !== JSON.stringify(storeFormOf(stored, lang)), saving = useSaving(dirty), publishing = useSaving(false);
   const error = (name: keyof StoreForm) => errors[name] && (wrong[name]?.[errors[name]!] ?? other)[lang];
+  const [rules, setRules] = useState(pictureRules), [sending, setSending] = useState(0);
+  useEffect(() => { if (may.page) void readPictureRules(account, store).then(answer => { if (answer.ok) setRules(answer.value); }); }, []);
+  // Always from the newest form: a picture may arrive while somebody is typing.
   const put = (change: Partial<StoreForm>) => {
-    setForm({ ...form, ...change });
-    setErrors(Object.fromEntries(Object.entries(errors).filter(([name]) => !(name in change))));
+    setForm(now => ({ ...now, ...change }));
+    setErrors(now => Object.fromEntries(Object.entries(now).filter(([name]) => !(name in change))));
   };
   const show = (found: Codes<StoreForm>) => {
     setErrors(found);
@@ -43,6 +49,7 @@ export function StoreSettings({ lang, account, store, first, may }: {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (saving.busy || publishing.busy) return;
+    if (sending) return saving.say("uploading");
     const found = checkStore(form, stored);
     if (Object.keys(found).length) { saving.say("invalid"); return show(found); }
     key.current ||= crypto.randomUUID();
@@ -60,7 +67,7 @@ export function StoreSettings({ lang, account, store, first, may }: {
     dialog.current?.close();
     if (saving.busy) return;
     const answer = await publishing.run(() => publishStore({ account, store }, stored.page));
-    if (answer?.ok) setStored({ ...stored, page: answer.value });
+    if (answer?.ok) setStored({ ...stored, page: answer.value }); else if (answer) show(fieldsOf(answer.fields));
   }
   const ahead = waiting(stored.page), address = stored.page.live?.page.profile?.handle, names = new Intl.DisplayNames([lang], { type: "region" });
   const hidden = hiddenText(stored.page.page?.profile?.name, lang);
@@ -76,7 +83,7 @@ export function StoreSettings({ lang, account, store, first, may }: {
         </div>
       )}
       <p role="status" className={css.said}>{publishing.done && !ahead && t("نُشرت التغييرات ويراها العملاء الآن.", "The changes are published and customers see them now.")}</p>
-      <Refused lang={lang} code={publishing.trouble} own={{ invalid: { ar: "لم تُنشر الصفحة لأن بيانات ناقصة فيها. أكملها في «موقعي» ثم انشر.", en: "The page was not published because details are missing. Complete them in My website, then publish." } }} />
+      <Refused lang={lang} code={publishing.trouble} own={{ invalid: { ar: "لم تُنشر الصفحة. صحّح الحقول المعلّمة واحفظ، ثم انشر.", en: "The page was not published. Correct the marked fields and save, then publish." } }} />
       <form onSubmit={save} noValidate>
         <fieldset disabled={!may.page && !may.place} style={{ margin: 0, padding: 0, border: 0 }}>
           <div className={css.grid}>
@@ -113,10 +120,17 @@ export function StoreSettings({ lang, account, store, first, may }: {
                 </Field>
               </div>
             </Card>
+            <Card id="identity" all icon={ImageIcon} title={t("هوية المتجر", "Store identity")} sub={t("ارفع شعار متجرك وصورة غلافه", "Upload a logo and cover image for your store")}>
+              <div className={css.pictures}>
+                {pictures.map(name => <StorePicture key={name} name={name} lang={lang} account={account} store={store} value={form[name]} was={storeFormOf(stored, lang)[name]} rules={rules} error={error(name)}
+                  off={!may.page || saving.busy} change={id => put({ [name]: id })} sending={step => setSending(now => now + step)} />)}
+              </div>
+              <p className={css.hint} id="pictures-hint" style={{ marginBlockStart: 16 }}>{rules.open ? accepted(rules.limits, lang) : t("رفع الصور غير متاح بعد. باقي الإعدادات تعمل كالمعتاد.", "Uploading pictures is not available yet. Everything else on this page works as usual.")}</p>
+            </Card>
           </div>
         </fieldset>
         {may.page || may.place ? <SaveBar lang={lang} saving={saving} /> : <p className={css.hint} style={{ marginBlockStart: 16 }}>{t("يمكنك القراءة فقط. اطلب صلاحية التعديل من مالك المتجر.", "You can only read this. Ask the store's owner for the right to change it.")}</p>}
-        <Refused lang={lang} code={saving.trouble} />
+        <Refused lang={lang} code={saving.trouble === "uploading" && !sending ? "" : saving.trouble} own={{ uploading: { ar: "انتظر حتى يكتمل رفع الصورة، ثم احفظ.", en: "Wait until the picture is uploaded, then save." } }} />
       </form>
       <dialog ref={dialog} className={css.ask} aria-labelledby="publish-title" aria-describedby="publish-text">
         <h2 id="publish-title">{t("تنشر التغييرات الآن؟", "Publish the changes now?")}</h2>

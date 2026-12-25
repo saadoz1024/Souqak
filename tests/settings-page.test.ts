@@ -1,12 +1,13 @@
 // The settings pages: what they check before sending, what they say after a lost answer, and what they draw. No server and no browser.
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { component } from "./fixtures/draw.ts";
 import {
-  changeSecurity, checkStore, colourOf, drawnNotices, listed, minorOf, noticesFormOf, onWhite, publishStore, quietError, readable, readInvestment, rewrite, riyals, saveConsent, saveInvestment, saveLook,
-  saveNotices, saveStore, storeFormOf, waiting, type Consent, type Investment, type Location, type NoticeKind, type Notices, type Security, type StoreStored,
+  changeSecurity, checkStore, colourOf, drawnNotices, fieldsOf, listed, minorOf, noticesFormOf, onWhite, pictureFault, pictureRules, publishStore, quietError, readable, readInvestment, rewrite, riyals, saveConsent, saveInvestment, saveLook,
+  saveNotices, saveStore, storeFormOf, uploadPicture, waiting, whyHidden, type Consent, type Investment, type Location, type NoticeKind, type Notices, type Security, type StoreStored,
 } from "../lib/settings.ts";
 import { canEdit, changeCoupon, couponFormOf, createCoupon, readCoupon, type Coupon } from "../lib/coupons.ts";
 
@@ -286,4 +287,110 @@ test("coupons are drawn with only the buttons that this person may press", async
   assert.match(uses, /o-7/);
   assert.match(uses, /153 ر\.س/);
   assert.match(uses, /أُعيد الاستخدام/);
+});
+
+// ---------------------------------------------------------------- The logo and the cover (V048)
+
+const logo = "f-00000000-0000-4000-8000-000000000001", cover = "f-00000000-0000-4000-8000-000000000002";
+const pictured: StoreStored = { ...stored, page: { ...stored.page, page: { profile: { ...profile, logoFileId: logo, coverFileId: cover }, home: { a: 1 } } } };
+
+test("pictures: only a changed one is sent, and taking one away sends null", async () => {
+  const form = storeFormOf(pictured, "ar"), answer = { revision: "4", page: { profile: { ...profile, coverFileId: cover } } };
+  const named = server(answer);
+  await saveStore(at, { ...form, name: "جديد" }, pictured, named.send);
+  assert.deepEqual(Object.keys(named.calls[0]!.body.page.profile), ["name", "handle", "description"], "a picture that stayed is not sent");
+  const gone = server(answer), saved = await saveStore(at, { ...form, logoFileId: "" }, pictured, gone.send);
+  assert.deepEqual([gone.calls[0]!.body.page.profile.logoFileId, "coverFileId" in gone.calls[0]!.body.page.profile], [null, false]);
+  assert.deepEqual([storeFormOf(saved.stored, "ar").logoFileId, storeFormOf(saved.stored, "ar").coverFileId], ["", cover]);
+});
+
+test("pictures: after a lost answer a new one counts only when it is stored", async () => {
+  const form = { ...storeFormOf(stored, "ar"), logoFileId: logo };
+  const lost = await saveStore(at, form, stored, server("lost", stored.page).send);
+  assert.deepEqual([lost.refusal, storeFormOf(lost.stored, "ar").logoFileId], ["unsaved", ""]);
+  const kept = await saveStore(at, form, stored, server("lost", { ...pictured.page, revision: "4", page: { profile: { ...profile, logoFileId: logo } } }).send);
+  assert.deepEqual([kept.refusal, storeFormOf(kept.stored, "ar").logoFileId], ["", logo]);
+});
+
+test("pictures: a refused one is named at its own box, when saving and when publishing", async () => {
+  const refusing = async () => Response.json({ error: "invalid", fields: { "profile.coverFileId": "invalid" } }, { status: 422 });
+  const saved = await saveStore(at, { ...storeFormOf(stored, "ar"), coverFileId: cover }, stored, refusing);
+  assert.deepEqual([saved.refusal, saved.fields], ["invalid", { coverFileId: "invalid" }]);
+  const published = await publishStore(at, pictured.page, refusing);
+  assert.deepEqual(published.ok || fieldsOf(published.fields), { coverFileId: "invalid" });
+});
+
+test("pictures: a file that cannot be taken is told before it is sent", () => {
+  const { limits } = pictureRules, file = (type: string, size: number) => pictureFault({ type, size }, limits);
+  assert.deepEqual([file("image/png", 1), file("image/gif", limits.maxBytes), file("image/jpeg", limits.maxBytes + 1), file("image/webp", 1), file("", 1), file("image/png", 0)],
+    ["", "", "too_large", "wrong_type", "wrong_type", "broken"]);
+});
+
+test("pictures: a file goes to the drafts of this store with its key, and a broken upload is not a refusal", async () => {
+  type Sent = { method: string; address: string; headers: Record<string, string>; file: unknown };
+  const sent: Sent[] = [], answers: (Response | null)[] = [];
+  class Request {
+    upload: { onprogress?: (event: { loaded: number; total: number }) => void } = {};
+    status = 0; responseText = ""; onload = () => {}; onerror = () => {};
+    now: Sent = { method: "", address: "", headers: {}, file: null };
+    open(method: string, address: string) { Object.assign(this.now, { method, address }); }
+    setRequestHeader(name: string, value: string) { this.now.headers[name.toLowerCase()] = value; }
+    async send(file: unknown) {
+      sent.push({ ...this.now, file });
+      this.upload.onprogress?.({ loaded: 1, total: 3 });
+      const answer = answers.shift();
+      if (!answer) return this.onerror();
+      this.status = answer.status;
+      this.responseText = await answer.text();
+      this.onload();
+    }
+  }
+  const before = globalThis.XMLHttpRequest, far: number[] = [];
+  globalThis.XMLHttpRequest = Request as unknown as typeof XMLHttpRequest;
+  try {
+    const file = new File(["made-up"], "شعار مختلق.png", { type: "image/png" }), go = () => uploadPicture("made-up-person", "made-up-store", file, "made-up-key", percent => far.push(percent));
+    answers.push(Response.json({ result: { id: logo, scan: "waiting" } }, { status: 201 }), Response.json({ error: "closed" }, { status: 503 }), new Response("<html>", { status: 502 }), null);
+    const [taken, closed, proxy, broken] = [await go(), await go(), await go(), await go()];
+    assert.deepEqual(taken, { ok: true, value: { id: logo, scan: "waiting" } });
+    assert.deepEqual([closed, proxy, broken].map(answer => answer.ok || answer.code), ["closed", "unconfirmed", "unconfirmed"]);
+    assert.deepEqual([sent[0]!.method, sent[0]!.address, sent[0]!.file === file, far[0]], ["POST", "/api/files/of/made-up-store/store-picture", true, 33]);
+    assert.deepEqual(sent[0]!.headers, { "x-souqak-account": "made-up-person", "content-type": "image/png", "x-file-name": encodeURIComponent(file.name), "x-upload-key": "made-up-key" });
+  } finally { globalThis.XMLHttpRequest = before; }
+});
+
+test("pictures: a hidden one says why, and only what the server said", async () => {
+  const why = (status: number, body: object) => whyHidden("a", "s", logo, async address => { assert.equal(address, `/api/files/${logo}?as=s`); return Response.json(body, { status }); });
+  assert.deepEqual([await why(409, { error: "waiting" }), await why(409, { error: "refused" }), await why(404, { error: "missing" }), await why(503, { error: "unavailable" }), await why(403, { error: "denied" })],
+    ["waiting", "refused", "missing", "failed", "failed"]);
+});
+
+test("pictures are drawn with a way in for those who may, and shown from the server", async () => {
+  const props = { lang: "en", account: "a", store: "s", first: pictured, may: { page: true, place: true, publish: true } };
+  const html = await draw("../components/store/settings-store", "StoreSettings", props), empty = await draw("../components/store/settings-store", "StoreSettings", { ...props, first: stored });
+  assert.match(html, new RegExp(`<img src="/api/files/${logo}\\?as=s" alt="The store&#x27;s logo"`));
+  assert.match(html, /Change logo.*Remove<span class="spoken"> logo.*Change cover image/s);
+  assert.match(empty, /No picture.*Upload logo.*No picture.*Upload cover image/s);
+  assert.doesNotMatch(empty, /<img|Remove/);
+  assert.match(box(html, "store-logoFileId"), /type="file"[^>]* accept="image\/jpeg,image\/png,image\/gif"/);
+  assert.match(html, /Accepted formats: JPG, PNG, GIF - maximum 3\.1MB/);
+  const reader = await draw("../components/store/settings-store", "StoreSettings", { ...props, may: { page: false, place: true, publish: false } });
+  assert.match(box(reader, "store-coverFileId"), / disabled=""/);
+  assert.doesNotMatch(reader, /Remove/);
+});
+
+test("no page takes a title or another plain value from a file of the browser", () => {
+  // On the server such a value is only a reference, and the tab reads "Souqak | undefined".
+  const root = new URL("../app/(store)/vendor/", import.meta.url), found: string[] = [];
+  const pages = ["settings", "coupons", "investment"].flatMap(name => readdirSync(new URL(name + "/", root), { recursive: true, encoding: "utf8" })
+    .filter(file => file.endsWith("page.tsx")).map(file => new URL(name + "/" + file.replaceAll("\\", "/").replaceAll("[", "%5B").replaceAll("]", "%5D"), root)));
+  assert.equal(pages.length, 9);
+  for (const page of pages) {
+    const text = readFileSync(page, "utf8"), used = text.replace(/import[^;]*;/g, "").replace(/"[^"\n]*"/g, '""');
+    for (const [, names, from] of text.matchAll(/import \{([^}]*)\} from "(\.[^"]*\/components\/[^"]*)"/g)) {
+      if (!/^"use client"/.test(readFileSync(new URL(from + ".tsx", page), "utf8"))) continue;
+      for (const name of names!.split(",").map(one => one.trim()).filter(one => one && !one.startsWith("type ")))
+        if ([...used.matchAll(new RegExp(`(.)\\b${name}\\b`, "g"))].some(([, sign]) => sign !== "<" && sign !== "/")) found.push(page.pathname.split("/vendor/")[1] + ": " + name);
+    }
+  }
+  assert.deepEqual(found, []);
 });

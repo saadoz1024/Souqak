@@ -1,5 +1,6 @@
 // The settings pages of a store in a real browser, signed in: drawn in both languages and six widths, saved, and after a lost answer.
 //   node tools/app-local.mjs 3150 tools/checks/settings.mjs          (after a build, or with --dev)
+// The logo and the cover need one more run with SOUQAK_TEST_UPLOADS=1, the simulated storage. Without it the page must say that uploading is closed.
 // SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_STEPS=<pattern> runs only the cases with such a name, so that
 // several of these can share the work: "-ar-" and "-en-" are the two halves.
 // coupons.mjs and investment.mjs use the helpers of this file.
@@ -113,6 +114,8 @@ const base = "/vendor/settings", pages = {
   store: ["إعدادات المتجر", "Store settings"], notifications: ["الإشعارات", "Notifications"], security: ["الأمان", "Security"],
 };
 const to = name => base + (name && "/" + name), at = name => to(name) + "?store=" + mine;
+/** A picture of one dot. */
+const dot = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const saved = ["تم الحفظ", "Saved"], saveWords = ["حفظ التغييرات", "Save changes"];
 
 export default async function check({ origin, people, as }) {
@@ -208,6 +211,44 @@ export default async function check({ origin, people, as }) {
         await page.keyboard.press("Escape");
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert.equal(sent("/" + mine), 1, "nothing was published");
+      }));
+
+      kit.alone(`store-pictures-${lang}-${width}`, () => open("store", async ({ page, main, n, sent, status, save }) => {
+        const logo = page.locator("#store-logoFileId"), text = (...words) => main.getByText(words[n], { exact: true }).waitFor();
+        if (process.env.SOUQAK_TEST_UPLOADS !== "1") {
+          await text("رفع الصور غير متاح بعد. باقي الإعدادات تعمل كالمعتاد.", "Uploading pictures is not available yet. Everything else on this page works as usual.");
+          return assert.ok(await logo.isDisabled(), "nobody can choose a picture");
+        }
+        await page.fill("#store-name", ["متجر مختلق", "Made-up shop"][n]);
+        await page.fill("#store-handle", `made-up-${lang}-${width}`);
+        await logo.setInputFiles({ name: "made-up.webp", mimeType: "image/webp", buffer: dot });
+        await text("هذا النوع غير مقبول. اختر صورة JPG أو PNG أو GIF.", "This type is not accepted. Choose a JPG, PNG or GIF picture.");
+        // Somebody types while the picture is on its way. Saving waits for it, and nothing typed is lost when it arrives.
+        const words = ["وصف مختلق", "Made-up description"][n] + " " + width;
+        await page.route("**/store-picture", async route => {
+          if (route.request().method() === "POST") await new Promise(done => setTimeout(done, 1500));
+          await route.continue();
+        });
+        await logo.setInputFiles({ name: "made-up.png", mimeType: "image/png", buffer: dot });
+        await page.fill("#store-description", words);
+        await save.click();
+        await text("انتظر حتى يكتمل رفع الصورة، ثم احفظ.", "Wait until the picture is uploaded, then save.");
+        assert.equal(sent("/" + mine), 0, "nothing is saved without the picture");
+        await text("رُفعت الصورة. احفظ التغييرات لتبقى.", "The picture is uploaded. Save the changes to keep it.");
+        assert.equal(await page.inputValue("#store-description"), words, "what was typed meanwhile is still there");
+        await save.click();
+        await status(saved[n]);
+        await page.reload();
+        assert.equal(await page.inputValue("#store-description"), words, "it is stored");
+        // Taken away, brought back, and taken away for good.
+        const press = (...name) => main.getByRole("button", { name: name[n], exact: true }).click();
+        await press("إزالة الشعار", "Remove logo");
+        await press("تراجع عن تغيير الشعار", "Undo change of logo");
+        await press("إزالة الشعار", "Remove logo");
+        await save.click();
+        await status(saved[n]);
+        await page.reload();
+        await text("رفع الشعار", "Upload logo");
       }));
 
       kit.alone(`notifications-saves-${lang}-${width}`, () => open("notifications", async ({ page, main, n, sent, status, save }) => {

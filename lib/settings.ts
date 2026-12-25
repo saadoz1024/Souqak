@@ -1,6 +1,6 @@
 // The settings of a store and of the person who works in it: what the pages read and send. No words of a screen here.
 import type { Locale } from "./catalog.ts";
-import { call, type Answer, type Send } from "./vendor-documents.ts";
+import { call, type Answer, type Limits, type Send } from "./vendor-documents.ts";
 
 export type Both = { ar?: string; en?: string };
 /** `null` as a revision: nothing is stored yet. The server calls that "0". */
@@ -132,7 +132,10 @@ export async function saveConsent(account: string, store: string, before: Consen
 
 // ---------------------------------------------------------------- The store's name, link, description and address
 
-export type Profile = { handle?: string | null; name?: Both | null; description?: Both | null };
+/** The two pictures of a store, by their names in the page. */
+export const pictures = ["logoFileId", "coverFileId"] as const;
+export type PictureName = typeof pictures[number];
+export type Profile = { handle?: string | null; name?: Both | null; description?: Both | null } & { [Name in PictureName]?: string | null };
 type Layout = Record<string, unknown> & { profile?: Profile };
 /** `page` is what the vendor works on, `live` is what customers see. The website's own parts lie in the same page. */
 export type StorePage = { revision: string; page: Layout | null; live: { revision: string; page: Layout } | null };
@@ -140,11 +143,12 @@ const kept = ["nameAr", "nameEn", "country", "city", "address", "postalCode", "b
 export type Location = { id: string; revision: string; main: boolean } & Record<typeof kept[number], unknown> & { country: string; city: string; address: string; postalCode: string | null };
 /** `place` null: no address yet. */
 export type StoreStored = { page: StorePage; place: Location | null };
-export type StoreForm = { name: string; handle: string; description: string; country: string; city: string; postalCode: string; address: string };
+export type StoreForm = { name: string; handle: string; description: string; country: string; city: string; postalCode: string; address: string } & Record<PictureName, /** Empty: no picture. */ string>;
 
 export const mainPlace = (rows: Location[]) => rows.find(({ main }) => main) ?? rows[0] ?? null;
 export const storeFormOf = ({ page, place }: StoreStored, lang: Locale): StoreForm => ({
   name: shownIn(page.page?.profile?.name, lang), handle: page.page?.profile?.handle ?? "", description: shownIn(page.page?.profile?.description, lang),
+  logoFileId: page.page?.profile?.logoFileId ?? "", coverFileId: page.page?.profile?.coverFileId ?? "",
   country: place?.country ?? "SA", city: place?.city ?? "", postalCode: place?.postalCode ?? "", address: place?.address ?? "",
 });
 
@@ -177,8 +181,9 @@ export function checkStore(form: StoreForm, stored: StoreStored): Codes<StoreFor
 
 export type StoreAt = { account: string; store: string; page: Locale; /** One per opened form: a new address is made once. */ key: string; may: { page: boolean; place: boolean } };
 export type StoreSaved = { stored: StoreStored; refusal: string; fields: Codes<StoreForm> };
-const boxOf: Record<string, keyof StoreForm> = { name: "name", handle: "handle", description: "description", country: "country", city: "city", postalCode: "postalCode", address: "address", nameAr: "name", nameEn: "name" };
-const fieldsOf = (fields: Record<string, string>) => Object.fromEntries(Object.entries(fields).flatMap(([name, code]) => {
+const boxOf: Record<string, keyof StoreForm> = { name: "name", handle: "handle", description: "description", country: "country", city: "city", postalCode: "postalCode", address: "address", nameAr: "name", nameEn: "name", logoFileId: "logoFileId", coverFileId: "coverFileId" };
+/** The boxes that the server found wrong. */
+export const fieldsOf = (fields: Record<string, string>) => Object.fromEntries(Object.entries(fields).flatMap(([name, code]) => {
   const box = boxOf[name.split(".").find(part => part in boxOf) ?? ""];
   return box ? [[box, code]] : [];
 })) as Codes<StoreForm>;
@@ -191,11 +196,14 @@ export async function saveStore(at: StoreAt, form: StoreForm, stored: StoreStore
   const refused = (answer: { code: string; fields: Record<string, string> }): StoreSaved => ({ stored: now, refusal: answer.code, fields: fieldsOf(answer.fields) });
   const profile = now.page.page?.profile ?? {}, name = rewrite(profile.name, form.name.trim(), at.page), description = rewrite(profile.description, form.description.trim(), at.page), handle = form.handle.trim();
   const text = (value: Both | null | undefined) => JSON.stringify([value?.ar || "", value?.en || ""]);
-  const fits = (other: Profile) => text(other.name) === text(name) && text(other.description) === text(description) && other.handle === handle;
+  const pictured = (other: Profile, one: PictureName) => (other[one] ?? "") === form[one];
+  const fits = (other: Profile) => text(other.name) === text(name) && text(other.description) === text(description) && other.handle === handle && pictures.every(one => pictured(other, one));
   if (at.may.page && !fits(profile)) {
     const { revision } = now.page;
+    // Only a changed picture: the server refuses the whole save when it is given one that is gone, also when it was there before.
+    const changed = Object.fromEntries(pictures.filter(one => !pictured(profile, one)).map(one => [one, form[one] || null]));
     const sent = await call<{ revision: string; page: Layout }>(send, at.account, place(at.store), "POST",
-      { action: "save", revision, page: { profile: { name, handle, description: description.ar || description.en ? description : null } } });
+      { action: "save", revision, page: { profile: { name, handle, description: description.ar || description.en ? description : null, ...changed } } });
     const answer = await settle<{ revision: string; page: Layout | null }>(sent, () => readStorePage(send, at), revision, ({ page }) => !!page?.profile && fits(page.profile));
     if (!answer.ok) return refused(answer);
     now = { ...now, page: { ...now.page, revision: answer.value.revision, page: answer.value.page } };
@@ -230,6 +238,43 @@ export async function publishStore({ account, store }: Pick<StoreAt, "account" |
   if (sent.code !== "unconfirmed") return sent;
   const now = await call<StorePage>(send, account, place(store), "GET");
   return !now.ok ? sent : waiting(now.value) ? { ok: false, code: "unsaved", fields: {} } : now;
+}
+
+// ---------------------------------------------------------------- The logo and the cover
+
+export type Picture = { id: string; scan: "waiting" | "clean" | "refused" };
+/** `open` is false while nobody can upload. */
+export type PictureRules = { open: boolean; limits: Pick<Limits, "mediaTypes" | "maxBytes"> };
+/** The rule of the server (store-picture in db/migrations/2026-12-24-12-shared-files.sql) until its own answer is there. */
+export const pictureRules: PictureRules = { open: true, limits: { mediaTypes: ["image/jpeg", "image/png", "image/gif"], maxBytes: 3_250_585 } };
+const pictureBox = (store: string) => `/api/files/of/${encodeURIComponent(store)}/store-picture`;
+export const pictureAt = (store: string, id: string) => `/api/files/${encodeURIComponent(id)}?as=${encodeURIComponent(store)}`;
+export const readPictureRules = (account: string, store: string, send: Send = fetch) => call<PictureRules>(send, account, pictureBox(store), "GET");
+
+/** What is wrong with a file before it is sent. The server looks at the content itself. */
+export const pictureFault = ({ type, size }: Pick<File, "type" | "size">, { mediaTypes, maxBytes }: PictureRules["limits"]): "" | "broken" | "wrong_type" | "too_large" =>
+  !size ? "broken" : !mediaTypes.includes(type) ? "wrong_type" : size > maxBytes ? "too_large" : "";
+
+/** Sends like fetch, and tells how far the file is. */
+const sendFile = (file: File, key: string, progress: (percent: number) => void): Send => (address, { headers }) => new Promise((done, broke) => {
+  const request = new XMLHttpRequest();
+  request.open("POST", address);
+  request.timeout = 5 * 60_000;
+  for (const [name, value] of Object.entries({ ...headers as Record<string, string>, "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name), "X-Upload-Key": key }))
+    request.setRequestHeader(name, value);
+  request.upload.onprogress = ({ loaded, total }) => progress(total ? Math.floor(loaded / total * 100) : 0);
+  request.onload = () => done(new Response(request.responseText, { status: request.status }));
+  request.onerror = request.ontimeout = request.onabort = () => broke(new TypeError("network"));
+  request.send(file);
+});
+/** One picture. It belongs to the store only once the page that names it is saved. The same key again never keeps a second one. */
+export const uploadPicture = (account: string, store: string, file: File, key: string, progress: (percent: number) => void) =>
+  call<Picture>(sendFile(file, key, progress), account, pictureBox(store), "POST");
+
+/** Why the browser cannot show a stored picture. "failed": nobody knows. */
+export async function whyHidden(account: string, store: string, id: string, send: Send = fetch): Promise<"waiting" | "refused" | "missing" | "failed"> {
+  const answer = await call<never>(send, account, pictureAt(store, id), "GET"), code = answer.ok ? "" : answer.code;
+  return code === "waiting" || code === "refused" || code === "missing" ? code : "failed";
 }
 
 // ---------------------------------------------------------------- Which notices reach a person, and when

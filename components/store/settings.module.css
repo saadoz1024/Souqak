@@ -28,6 +28,22 @@
 .cardHead p { color: var(--grey); }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px 13px; }
 .group { display: grid; gap: 6px; min-inline-size: 0; }
+/* The logo and the cover, as drawn in V048. */
+.pictures { display: grid; grid-template-columns: 194px minmax(0, 1fr); align-items: start; gap: 16px; }
+.picture { display: grid; gap: 8px; min-inline-size: 0; }
+.picture h3 { margin: 0; font-size: 14px; font-weight: 500; line-height: 20px; }
+.preview { display: grid; place-items: center; block-size: 164px; overflow: hidden; border-radius: 12px; color: var(--grey); background: var(--tint); }
+.preview img { inline-size: 100%; block-size: 100%; object-fit: contain; }
+.picture:last-child .preview img { object-fit: cover; }
+.pictureButtons { display: flex; flex-wrap: wrap; gap: 8px; }
+.pictureButtons label { flex: 1; padding-inline: 12px; cursor: pointer; }
+.pictureButtons label:focus-within { outline: 2px solid var(--purple); outline-offset: 3px; }
+.pictureButtons label[data-off] { opacity: .5; cursor: default; }
+.pictureButtons button { padding-inline: 12px; }
+.picture .error button { padding: 0; border: 0; color: inherit; background: none; font: inherit; font-weight: 500; text-decoration: underline; cursor: pointer; }
+.progress { display: flex; align-items: center; gap: 8px; color: var(--grey); font-size: 12px; }
+.progress span { flex: 1; block-size: 6px; overflow: hidden; border-radius: 3px; background: var(--line); }
+.progress i { display: block; block-size: 100%; border-radius: 3px; background: var(--purple); }
 .group > label, .label { font-weight: 500; }
 .box { display: flex; align-items: center; gap: 8px; min-inline-size: 0; min-block-size: 48px; border: 1px solid var(--edge); border-radius: 12px; background: #fff; }
 .box:focus-within { outline: 2px solid var(--purple); outline-offset: 3px; }
@@ -88,7 +104,7 @@
   .button, .small { min-block-size: 44px; }
 }
 @media (max-width: 759px) {
-  .choices, .grid, .fields { grid-template-columns: minmax(0, 1fr); }
+  .choices, .grid, .fields, .pictures { grid-template-columns: minmax(0, 1fr); }
   .choice { min-block-size: 0; }
   .card { padding: 15px 12px; }
   .foot .button { inline-size: 100%; }
