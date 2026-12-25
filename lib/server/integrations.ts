@@ -286,8 +286,9 @@ function readCompany<T>(env: Env, setting: string, companies: Companies<T>): { s
 }
 
 /**
- * One call to a company, ended after `ms`, also when `call` does not hear its signal. Node's fetch can lose it: after
- * a garbage collection an answer that comes in slowly held a call for good (Node 24.10). Read all of it inside `call`.
+ * One call to a company, ended after `ms`, also when `call` does not hear its signal. Read all of the answer inside it.
+ * With `redirect` on "error" Node 24.10's fetch loses the signal at the next garbage collection, and a slow answer then
+ * held a call for good. "manual" keeps it and closes the connection too, and a redirect is a status like any other.
  */
 export function within<T>(ms: number, call: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const stop = new AbortController();
