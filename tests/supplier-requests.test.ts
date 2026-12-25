@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { Batch, Offer, Side } from "../lib/server/manufacturing.ts";
-import { batchWords, countOf, eventWords, listAddress, listQuery, lookAgain, makerOf, mayEnd, missingOf, offerWords, readList, stages, stageWords, stepRefusal, takeStep } from "../lib/supplier-requests.ts";
+import { batchWords, countOf, eventStep, eventWords, listAddress, listQuery, lookAgain, makerOf, mayEnd, missingOf, offerWords, readList, stages, stageWords, stepRefusal, takeStep } from "../lib/supplier-requests.ts";
 
 const read = (query: string) => readList(new URLSearchParams(query), stages);
 const offer = (status: Offer["status"], ...batches: Batch["status"][]) => ({ status, batches: batches.map(one => ({ status: one })) }) as Offer;
@@ -66,6 +66,15 @@ test("every step that the database keeps has its own words, and anything else is
   }
   assert.equal(eventWords({ action: "constructor", detail: {} }, "en"), "The request was updated");
   assert.deepEqual([{ batch: 2 }, { batch: "2" }].map(detail => eventWords({ action: "handover", detail }, "en")), ["Goods handed over (batch 2)", "Goods handed over"]);
+});
+
+test("a line of the history names the step of the plan it is about", () => {
+  // Written by the database with every start and finish, in one language or in both.
+  const names = [{ batch: 1, step: 1, name: { ar: "قص", en: "Cutting" } }, { batch: 1, step: 2, name: { en: "Assembly" } }, { batch: 1 }, {}].map(detail => ({ detail }));
+  assert.deepEqual(names.map(line => eventStep(line, "ar")), ["قص", "Assembly", "", ""]);
+  assert.deepEqual(names.map(line => eventStep(line, "en")), ["Cutting", "Assembly", "", ""]);
+  const sql = readFileSync(new URL("../db/migrations/2026-12-24-20-manufacturing.sql", import.meta.url), "utf8");
+  assert.match(sql, /'batch', batch\.position, 'step', work\.position, 'name', work\.name/);
 });
 
 test("a refusal says what to do, and only a request that moved on is looked at again", () => {

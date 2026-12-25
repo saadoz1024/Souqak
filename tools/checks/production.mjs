@@ -42,7 +42,14 @@ export default async function check({ origin, as }) {
     if (title) assert.equal(await at.page.title(), t("سوقك | ", "Souqak | ") + t(...title));
     assert.equal(await main(at).getByText(/NaN|undefined|null/).count(), 0);
     if (screen === "F003") assert.equal(await main(at).getByText(t("قص", "Cutting"), { exact: true }).count(), 1);
-    if (screen === "own") assert.ok(await main(at).locator("tbody tr").count() >= 6);
+    if (screen === "own") {
+      const count = await main(at).locator("tbody tr").count();
+      assert.ok(count >= 6);
+      await main(at).getByText(t(`عرض 1 إلى ${count} من `, `Showing 1 to ${count} of `)).waitFor();
+    }
+    // The history says which step of the plan was started and finished.
+    if (screen === "own-one") for (const words of [t("بدأت مرحلة (الدفعة 1): قص", "A step started (batch 1): Cutting"), t("انتهت مرحلة (الدفعة 1): تجميع", "A step finished (batch 1): Assembly")])
+      assert.equal(await main(at).locator("li").getByText(words, { exact: true }).count(), 1, words);
     await rest(at.page);
     await shot(at.page, `${screen}-${lang}-${width}`, true);
     await sound(at.page, width, "main");

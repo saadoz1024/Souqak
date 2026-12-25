@@ -1,7 +1,7 @@
 // A supplier's own manufacturing requests: the list, one request with its steps, and the words. What is the same for the factory
 // (addresses of a list, one step, the history) stands here too. Used by the pages and in the browser.
 import type { Locale } from "./catalog.ts";
-import { pageNumber, searchWords, type Partner } from "./factories.ts";
+import { pageNumber, searchWords, shown, type Partner } from "./factories.ts";
 import { unitsOf } from "./manufacturing.ts";
 import type { Label, Offer, Side, SupplierRequest, TimelineLine } from "./server/manufacturing.ts";
 import { call, type Answer, type Send } from "./vendor-documents.ts";
@@ -84,6 +84,8 @@ export function eventWords({ action, detail }: Pick<TimelineLine, "action" | "de
   };
   return say(Object.hasOwn(words, action) ? words[action]! : ["تحديث على الطلب", "The request was updated"], lang) + say(of, lang);
 }
+/** The step of the plan that such a line is about. It stands apart from the words, because it may be in the other language. */
+export const eventStep = ({ detail }: Pick<TimelineLine, "detail">, lang: Locale): string => shown(detail.name as Partial<Label> | undefined, lang);
 
 export function stepRefusal(code: string, lang: Locale): string {
   const words: Record<string, Words> = {

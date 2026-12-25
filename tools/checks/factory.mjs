@@ -22,13 +22,25 @@ export default async function check({ origin, as }) {
   /** Waits until the list of the new address stands there, then counts it. */
   const after = async (at, name, value) => { await at.page.waitForURL(url => (url.searchParams.get(name) ?? "") === value); await at.ready(); return rows(at).count(); };
 
+  /** How this list differs from the approved drawing. Said all at once, so that one difference does not hide the next one. */
+  async function differences(at, lang, count) {
+    const t = (ar, en) => lang === "ar" ? ar : en, wrong = [];
+    const names = await main(at).locator("ul").first().locator("li").evaluateAll(all => all.map(e => e.lastElementChild.firstElementChild.textContent));
+    if (names.join() !== [t("متوسط مدة التنفيذ", "Average production time"), t("جاهزة للتسعير", "Ready to price"), t("قيد المراجعة", "In review"), t("طلبات جديدة", "New requests")].join()) wrong.push("the figures stand as " + names.join(", "));
+    const lines = await rows(at).evaluateAll(all => all.map(({ cells: { 7: cell } }) => { const words = new Range(); words.selectNodeContents(cell); return new Set([...words.getClientRects()].map(({ top }) => Math.round(top))).size; }));
+    if (Math.max(...lines) > 1) wrong.push(`a date takes ${Math.max(...lines)} lines`);
+    if (!await main(at).getByText(t(`عرض 1 إلى ${count} من ${count} نتيجة`, `Showing 1 to ${count} of ${count} results`), { exact: true }).count()) wrong.push("nothing says how many are shown");
+    return wrong;
+  }
+
   for (const lang of ["ar", "en"]) for (const width of widths) cases[`look-F002-${lang}-${width}`] = async () => {
     const at = await open("maker", lang, width), t = (ar, en) => lang === "ar" ? ar : en;
     await at.go(list);
     assert.equal(await at.page.locator("html").getAttribute("dir"), t("rtl", "ltr"));
     assert.equal(await at.page.title(), t("سوقك | طلبات التصنيع", "Souqak | Manufacturing requests"));
     assert.equal(await rows(at).count(), all);
-    assert.deepEqual(await main(at).locator("ul").first().locator("b").allInnerTexts(), ["1", "1", "1", t("أقل من يوم", "Less than a day")]);
+    assert.deepEqual(await differences(at, lang, all), []);
+    assert.deepEqual(await main(at).locator("ul").first().locator("b").allInnerTexts(), [t("أقل من يوم", "Less than a day"), "1", "1", "1"]);
     assert.equal(await main(at).getByText(/NaN|undefined|null/).count(), 0);
     // A word that has no Arabic stands on the Arabic page as it was written.
     assert.equal(await row(at, "review").getByText(english).count(), 1);
@@ -119,5 +131,34 @@ export default async function check({ origin, as }) {
     return at;
   };
 
-  return run(cases);
+  // Alone at the end, because the longer list would change what the others count. The trader's own list has the same page numbers.
+  const last = {};
+  last["pages"] = async () => {
+    for (let n = all; n < 45; n++) await world.request("sent");
+    for (const [who, address, name, lang, width] of [["maker", list, "F002", "en", 1440], ["buyer", "/supplier/manufacturing?store=ask-one", "own", "ar", 390], ["maker", list, "F002", "ar", 1440]]) {
+      const at = await open(who, lang, width), { page } = at, t = (ar, en) => lang === "ar" ? ar : en, nav = main(at).getByRole("navigation", { name: t("الصفحات", "Pages"), exact: true });
+      const says = (from, to) => main(at).getByText(t(`عرض ${from} إلى ${to} من 45 نتيجة`, `Showing ${from} to ${to} of 45 results`), { exact: true }).waitFor();
+      const numbers = async () => (await nav.locator("[aria-current], [aria-disabled], a").allInnerTexts()).map(text => text.trim());
+      await at.go(address);
+      await says(1, 20);
+      assert.deepEqual(await numbers(), [t("السابق", "Previous"), "1", "2", "3", t("التالي", "Next")]);
+      assert.deepEqual([await nav.locator("[aria-current]").innerText(), await nav.locator("[aria-disabled]").innerText()], ["1", t("السابق", "Previous")]);
+      await rest(page);
+      await nav.getByRole("link", { name: t("صفحة 2", "Page 2"), exact: true }).click();
+      assert.equal(await after(at, "page", "2"), 20);
+      await says(21, 40); await rest(page);
+      await shot(page, `${name}-second-page-${lang}-${width}`, true);
+      await sound(page, width, "main");
+      await nav.getByRole("link", { name: t("التالي", "Next"), exact: true }).click();
+      assert.equal(await after(at, "page", "3"), 5);
+      await says(41, 45);
+      assert.equal(await nav.locator("[aria-disabled]").innerText(), t("التالي", "Next"));
+      // Another choice begins at the first page again.
+      await rest(page); await status(at).selectOption({ index: 1 });
+      await page.waitForURL(url => url.searchParams.has("status") && !url.searchParams.has("page"));
+      assert.deepEqual(at.errors, []); await at.context.close();
+    }
+  };
+
+  return run(cases, last);
 }

@@ -17,14 +17,14 @@ import requests from "./supplier-requests.module.css";
 
 /** F002: what traders asked this factory to make. */
 export function FactoryRequests({ lang, store, address, list }: { lang: Locale; store: string; address: RequestsAddress; list: Rows }) {
-  const { items, total, page, pageSize, counts, averageDays, skus } = list, t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const { items, page, counts, averageDays, skus } = list, t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const [message, setMessage] = useState<string[]>([]);
   const href = (now: RequestsAddress, change: Partial<RequestsAddress>) => requestsAddress(store, now, change);
   const { waiting, chosen, words, setWords, panel, go, type } = useList({ lang, address, list, page, rows: items.map(({ id }) => id).join(), href, read: readRequests, say: setMessage });
   const number = (count = 0) => count.toLocaleString("en-US");
   const figures = [
-    [Inbox, t("طلبات جديدة", "New requests"), number(counts.new)], [ScanSearch, t("قيد المراجعة", "In review"), number(counts.review)], [Tag, t("جاهزة للتسعير", "Ready to price"), number(counts.ready)],
     [Clock3, t("متوسط مدة التنفيذ", "Average production time"), averageDays === null ? t("لم يكتمل طلب بعد", "Nothing completed yet") : averageDays ? countDays(averageDays, lang) : t("أقل من يوم", "Less than a day")],
+    [Tag, t("جاهزة للتسعير", "Ready to price"), number(counts.ready)], [ScanSearch, t("قيد المراجعة", "In review"), number(counts.review)], [Inbox, t("طلبات جديدة", "New requests"), number(counts.new)],
   ] as const;
   const head = [t("رقم الطلب", "Request no."), t("التاجر", "Trader"), t("المنتج", "Product"), t("المواصفات", "Specifications"), t("الحالة", "Status"), t("الكمية", "Quantity"), t("الحد الأدنى للطلب", "Minimum order"), t("تاريخ الطلب", "Request date"), t("الإجراءات", "Actions")];
   const cut = (text: string) => text && <span className={shared.cutText} title={text}><bdi>{text}</bdi></span>, small = (text: string) => text && <small className={shared.cutText} title={text}><bdi>{text}</bdi></small>;
@@ -62,7 +62,7 @@ export function FactoryRequests({ lang, store, address, list }: { lang: Locale; 
             <button type="button" className={requests.link} onClick={() => { setWords(""); go({ search: "", stage: "", month: "", sku: "" }); }}>{t("عرض كل الطلبات", "Show all requests")}</button></div>
         ) : <p className={shared.empty}>{t("لا توجد طلبات بعد. يظهر الطلب هنا عندما يرسله تاجر إلى مصنعك.", "No requests yet. A request appears here when a trader sends it to your factory.")}</p>}
       </section>
-      <Pages lang={lang} page={page} pages={Math.ceil(total / pageSize)} to={n => href(address, { page: String(n) })} />
+      <Pages lang={lang} list={list} to={page => href(address, { page })} go={go} />
       <Said lang={lang} lines={message} close={() => setMessage([])} />
     </div>
   );

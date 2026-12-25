@@ -1,12 +1,14 @@
 "use client";
-import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileText, Search, SquarePlus } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Eye, FileText, Search, SquarePlus } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../lib/catalog";
 import { countDays, countUnits, factoryAddress, newRequestAddress, shown } from "../../lib/factories";
 import { fileAddress, formAddress, packagingWords, requestAddress, requestsAddress, speedWords } from "../../lib/manufacturing";
+import { pageNumbers } from "../../lib/search-results";
 import type { Batch, Offer, Side, Specification, SupplierRequest, TimelineLine } from "../../lib/server/manufacturing";
 import { day, money } from "../../lib/supplier-orders";
-import { batchWords, countOf, eventWords, listAddress, lookAgain, makerOf, mayEnd, missingOf, offerWords, readList, requestsTitle, requestTitle, stageWords, stages, stepRefusal, takeStep,
+import { batchWords, countOf, eventStep, eventWords, listAddress, lookAgain, makerOf, mayEnd, missingOf, offerWords, readList, requestsTitle, requestTitle, stageWords, stages, stepRefusal, takeStep,
   type ListAddress, type Rows, type Step } from "../../lib/supplier-requests";
 import { Said } from "./factories";
 import { changed, openForm, openQuestion } from "./question";
@@ -22,7 +24,7 @@ const inLang = (lang: Locale) => (ar: string, en: string) => lang === "ar" ? ar 
 // ---------- the list ----------
 
 export function SupplierRequests({ lang, store, address, list, mayWrite }: { lang: Locale; store: string; address: ListAddress; list: Rows; mayWrite: boolean }) {
-  const { items, total, page, pageSize, counts } = list, t = inLang(lang);
+  const { items, page, counts } = list, t = inLang(lang);
   const [message, setMessage] = useState<string[]>([]);
   const href = (now: ListAddress, change: Partial<ListAddress>) => listAddress("/supplier/manufacturing", store, now, change);
   const { waiting, chosen, words, setWords, panel, go, type } = useList({ lang, address, list, page, rows: items.map(({ id }) => id).join(), href, read: params => readList(params, stages), say: setMessage });
@@ -57,7 +59,7 @@ export function SupplierRequests({ lang, store, address, list, mayWrite }: { lan
             <button type="button" className={css.link} onClick={() => { setWords(""); go({ search: "", stage: "" }); }}>{t("عرض كل الطلبات", "Show all requests")}</button></div>
         ) : <p className={shared.empty}>{t("لا توجد طلبات بعد. اختر مصنعًا واطلب منه تصنيع منتجك.", "No requests yet. Choose a factory and ask it to make your product.")}</p>}
       </section>
-      <Pages lang={lang} page={page} pages={Math.ceil(total / pageSize)} to={n => href(address, { page: String(n) })} />
+      <Pages lang={lang} list={list} to={page => href(address, { page })} go={go} />
       <Said lang={lang} lines={message} close={() => setMessage([])} />
     </div>
   );
@@ -81,12 +83,25 @@ export function Filters({ lang, label, words, type, search, stage, choose, optio
   );
 }
 
-/** The server gives 20 rows and takes no other size, so the shared pager with its choice of sizes does not fit. */
-export function Pages({ lang, page, pages, to }: { lang: Locale; page: number; pages: number; to: (page: number) => string }) {
-  const t = inLang(lang);
-  return pages > 1 && <nav className={css.pages} aria-label={t("صفحات القائمة", "Pages of the list")}>
-    {page > 1 && <a className={css.link} href={to(page - 1)}>{t("السابق", "Previous")}</a>}<span>{t(`صفحة ${page} من ${pages}`, `Page ${page} of ${pages}`)}</span>
-    {page < pages && <a className={css.link} href={to(page + 1)}>{t("التالي", "Next")}</a>}</nav>;
+/** `Pager` of supplier-list.tsx without its choice of sizes: the server gives 20 rows and takes no other size. */
+export function Pages({ lang, list: { items, page, pageSize, total }, to, go }: {
+  lang: Locale; list: { items: unknown[]; page: number; pageSize: number; total: number }; to: (page: string) => string; go: (change: { page: string }) => void;
+}) {
+  const t = inLang(lang), pages = Math.ceil(total / pageSize), first = (page - 1) * pageSize;
+  const link = (n: number) => ({ href: to(String(n)), scroll: false, onNavigate: (event: { preventDefault: () => void }) => { event.preventDefault(); go({ page: String(n) }); } });
+  const step = (n: number, children: ReactNode) => n < 1 || n > pages ? <a className={shared.step} role="link" aria-disabled="true">{children}</a> : <Link className={shared.step} {...link(n)}>{children}</Link>;
+  const [Before, After] = lang === "ar" ? [ChevronRight, ChevronLeft] : [ChevronLeft, ChevronRight];
+  return (
+    <div className={shared.pager + " " + css.pages}>
+      <p role="status">{total ? t(`عرض ${first + 1} إلى ${first + items.length} من ${total} نتيجة`, `Showing ${first + 1} to ${first + items.length} of ${total} results`) : t("0 نتيجة", "0 results")}</p>
+      {pages > 1 && <nav aria-label={t("الصفحات", "Pages")}>
+        {step(page - 1, <><Before size={16} aria-hidden="true" /><span>{t("السابق", "Previous")}</span></>)}
+        {pageNumbers(page, pages).map((n, i) => !n ? <span key={"dots" + i} aria-hidden="true">....</span>
+          : <Link key={n} className={shared.num} {...link(n)} aria-current={n === page ? "page" : undefined} aria-label={t("صفحة ", "Page ") + n}>{n}</Link>)}
+        {step(page + 1, <><span>{t("التالي", "Next")}</span><After size={16} aria-hidden="true" /></>)}
+      </nav>}
+    </div>
+  );
 }
 
 // ---------- the steps of one request, for both sides ----------
@@ -159,7 +174,8 @@ export const Facts = ({ facts }: { facts: [string, string | null | undefined][] 
 
 export function History({ lang, lines }: { lang: Locale; lines: TimelineLine[] }) {
   return lines.length > 0 && <section className={quotes.card}><div className={quotes.cardHead}><h2>{inLang(lang)("سجل الطلب", "History")}</h2></div>
-    <ol className={css.history}>{lines.map((line, n) => <li key={n}><span>{eventWords(line, lang)}</span><time dateTime={line.at}>{day(line.at, lang)}</time></li>)}</ol></section>;
+    <ol className={css.history}>{lines.map((line, n) => { const step = eventStep(line, lang);
+      return <li key={n}><span>{eventWords(line, lang)}{step && <>: <bdi>{step}</bdi></>}</span><time dateTime={line.at}>{day(line.at, lang)}</time></li>; })}</ol></section>;
 }
 
 // ---------- one request of the supplier ----------
