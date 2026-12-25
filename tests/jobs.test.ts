@@ -1,6 +1,10 @@
 // The worker's loop and its list of work, with stand-ins for the database, the storage and the companies.
 // The claims of the real database are in worker-claims.mjs, and the process itself is in worker.test.mjs.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import { setImmediate as turn, setTimeout as pause } from "node:timers/promises";
 import { format } from "node:util";
@@ -10,6 +14,7 @@ import type { Mail, Payment, Sms } from "../lib/server/integrations.ts";
 import {
   cleanFiles, expireOrders, runJobs, scanFiles, sendMessages, usual, workerJobs, type Job, type Limits, type Parts,
 } from "../lib/server/jobs.ts";
+import { createS3Store } from "../lib/server/s3-store.ts";
 
 const fast: Limits = { graceMs: 40, roundMs: 60_000, longestPauseMs: 4, shortPauseMs: 0 };
 const never = new AbortController().signal;
@@ -196,7 +201,11 @@ test("the log names the work and a code, never what an error says", limit, async
     [new Error(secret), "Error"],
     [Object.assign(new Error(secret), { code: "57P01", detail: secret }), "Error 57P01"],
     [new TypeError(secret, { cause: Object.assign(new Error(secret), { code: "ECONNREFUSED" }) }), "TypeError ECONNREFUSED"],
+    [Object.assign(new Error(secret), { code: 401 }), "Error 401"],
+    [new TypeError(secret, { cause: Object.assign(new Error(secret), { code: 503 }) }), "TypeError 503"],
+    // The number of these, 23, says nothing.
     [new DOMException(secret, "TimeoutError"), "TimeoutError"],
+    [new TypeError(secret, { cause: new DOMException(secret, "TimeoutError") }), "TypeError"],
     [secret, "no code"], [null, "no code"], [undefined, "no code"],
   ];
   const expected = errors.map(([, code]) => `The worker could not look: ${code}`);
@@ -253,7 +262,8 @@ test("while the storage or the scanner is away, each try puts off one file, not 
       return "clean";
     } },
   });
-  assert.equal(await runJobs([job], stop.signal, { ...usual, roundMs }), true);
+  // The grace time is a real one: the last result is still being saved when the stop comes.
+  assert.equal(await runJobs([job], stop.signal, { ...usual, roundMs, graceMs: roundMs }), true);
   assert.deepEqual(pauses.slice(0, 6), [6_000, 12_000, 24_000, 48_000, 96_000, usual.shortPauseMs]);
   // Five tries, five files. The other 95 follow as soon as both are back.
   assert.equal(scanned.length, 95);
@@ -261,6 +271,30 @@ test("while the storage or the scanner is away, each try puts off one file, not 
   // The name says which of the two failed.
   assert.deepEqual(lines, [...Array(2).fill("StorageError ECONNREFUSED"), ...Array(3).fill("ScannerUnreachable")]
     .map(name => `The worker could not scan files: ${name}`));
+});
+
+test("the log says what is wrong with a storage, and nothing of what is in a file", limit, async t => {
+  const lines = listen(t);
+  const answers: ((response: ServerResponse) => void)[] = [
+    // In two parts, so it goes out without a length.
+    response => { response.setHeader("ETag", '"invented"').write("private "); response.end("content"); },
+    // Without an ETag, as from a server that is no S3. Its answer looks like an error, but may be a file.
+    response => { response.end("<Code>private</Code>"); },
+  ];
+  const server = createServer((_, response) => answers.shift()!(response)).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const store = createS3Store({ endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    region: "invented-region", bucket: "files", key: "INVENTEDKEY", secret: "invented-secret" });
+  const stop = stopper(t);
+  const query: Query = async () => {
+    if (answers.length === 1) stop.abort();
+    return { rows: [{ keys: [randomUUID()] }], rowCount: 1 };
+  };
+  const job = { ...scanFiles(query, { store, scanner: { scan: async () => "clean" } }), pauseMs: 0 };
+  assert.equal(await runJobs([job], stop.signal, { ...fast, graceMs: 5_000 }), true);
+  assert.deepEqual(lines, ["StorageError NO_LENGTH", "StorageError 200 NOT_S3"]
+    .map(reason => `The worker could not scan files: ${reason}`));
 });
 
 test("a file that was replaced or deleted since the claim is passed by", limit, async () => {

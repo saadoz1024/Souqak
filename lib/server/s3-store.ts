@@ -32,7 +32,7 @@ export function signed(signer: Signer, method: string, url: URL, given: Readonly
   return headers;
 }
 
-// scanWaitingFiles() logs only the name.
+// The worker logs the name and the code (jobs.ts): never an address, a key or what is in a file.
 const failure = (message: string, code: unknown) =>
   Object.assign(new Error(`The storage ${message}: ${code}`), { name: "StorageError", code });
 
@@ -71,8 +71,11 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
       body: content as BodyInit | undefined, redirect: "manual", cache: "no-store" });
   }
 
-  /** What the storage says is wrong, such as NoSuchKey. */
-  const problem = async (response: Response) => /<Code>(\w{1,64})<\/Code>/.exec(await response.text())?.[1] ?? "";
+  /** What the storage says is wrong, such as NoSuchKey. A server that is no S3 may say 200, and its text may be a file. */
+  const problem = async (response: Response) => {
+    const said = await response.text();
+    return response.ok ? "NOT_S3" : /<Code>(\w{1,64})<\/Code>/.exec(said)?.[1] ?? "";
+  };
   /** Also for a server at a wrong address, which may say 200 to everything. */
   const refused = (response: Response, code: string) =>
     failure(response.ok ? "does not answer like S3" : "refused", `${response.status} ${code}`.trim());
@@ -124,7 +127,7 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
       const length = response.headers.get("content-length");
       if (!length || !response.body) {
         stop.abort();
-        throw failure("gave no length", response.status);
+        throw failure("gave no length", "NO_LENGTH");
       }
       const bytes = Number(length);
       const reader = response.body.getReader();

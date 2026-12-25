@@ -34,11 +34,13 @@ const second = 1_000;
 export const usual: Limits = { graceMs: 8_000, roundMs: 300_000, longestPauseMs: 300_000, shortPauseMs: 100 };
 
 // Never the text of an error: it can quote an address, a key or what a person typed. The name says who failed, such
-// as StorageError, and the code says why. The code of a time limit is the number 23, which says nothing.
+// as StorageError, and the code says why, a word or a number. Only the number of a DOMException, such as 23 for a time
+// limit, says nothing.
 const why = (error: unknown) => {
-  const { code, cause, name } = (error ?? {}) as { code?: unknown; cause?: { code?: unknown }; name?: unknown };
-  const reason = [code, cause?.code].find(word => typeof word === "string");
-  return [name, reason].filter(word => typeof word === "string").join(" ") || "no code";
+  const { name, cause } = (error ?? {}) as { name?: unknown; cause?: unknown };
+  const says = (word: unknown) => typeof word === "string" || typeof word === "number";
+  const code = [error, cause].map(one => one instanceof DOMException ? null : (one as { code?: unknown } | null)?.code).find(says);
+  return [name, code].filter(says).join(" ") || "no code";
 };
 
 /** Ends early, and without an error, when `signal` says so. */

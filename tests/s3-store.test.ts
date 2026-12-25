@@ -136,7 +136,7 @@ test("a server that says yes to everything is no storage", async t => {
       if (status === 200) response.removeHeader("ETag");
       response.writeHead(status).end(status === 204 ? undefined : "<html>invented</html>");
     });
-    const expected = quietly(new RegExp(`^The storage does not answer like S3: ${status}$`));
+    const expected = quietly(new RegExp(`^The storage does not answer like S3: ${status} NOT_S3$`));
     await assert.rejects(store.put(key, Buffer.from("a")), expected);
     await assert.rejects(store.get(key), expected);
     // S3 itself says 204 here.
@@ -189,7 +189,7 @@ test("content that breaks off or stops coming never looks whole", async t => {
   for (const store of [broken, stuck])
     await assert.rejects(text((await store.get(key))!.stream), quietly(/^The storage did not answer: /));
   const { store: noLength } = await storage(t, (_, response) => { response.write("a"); response.end("b"); });
-  await assert.rejects(noLength.get(key), quietly(/^The storage gave no length: 200$/));
+  await assert.rejects(noLength.get(key), quietly(/^The storage gave no length: NO_LENGTH$/));
 });
 
 test("a storage that only drips is cut off, although it is never silent", async t => {
