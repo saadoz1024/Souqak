@@ -1,4 +1,4 @@
-// The coupons of a store in a real browser, signed in: the two lists, adding, starting, stopping, and after a lost answer.
+// The coupons of a store in a real browser, signed in: the two lists, adding, leaving with something typed, starting, stopping, and after a lost answer.
 //   node tools/app-local.mjs 3150 tools/checks/coupons.mjs          (after a build, or with --dev)
 // SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_STEPS=<pattern> runs only the cases with such a name: "-ar-" and "-en-" are the two halves.
 import assert from "node:assert/strict";
@@ -40,6 +40,25 @@ export default async function check({ origin, people, as }) {
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "detached" });
       assert.ok(await add.evaluate(node => node === document.activeElement), "the keyboard is back on the button");
+
+      // With something typed, Escape and X ask first. Twice, because Chrome asks the page only once when nothing is pressed in between.
+      const question = page.getByRole("dialog", { name: ["تغلق النافذة دون حفظ؟", "Close without saving?"][n] }), unsaved = "كوبون مختلق لم يُحفظ";
+      await add.click();
+      await page.fill("#coupon-name", unsaved);
+      for (let time = 0; time < 2; time++) {
+        await page.keyboard.press("Escape");
+        await question.waitFor();
+        await page.keyboard.press("Escape");
+        await question.waitFor({ state: "hidden" });
+        assert.equal(await page.inputValue("#coupon-name"), unsaved);
+      }
+      await button(dialog, ["إغلاق", "Close"]).click();
+      await question.waitFor();
+      await kit.shot(page, `coupons-leave-${lang}-${width}`);
+      await kit.healthy(page, errors, width);
+      await button(question, ["نعم، أغلق دون حفظ", "Yes, close without saving"]).click();
+      await dialog.waitFor({ state: "detached" });
+      assert.ok(await add.evaluate(node => node === document.activeElement), "the keyboard is back on the button after the question too");
 
       await add.click();
       await save.click();

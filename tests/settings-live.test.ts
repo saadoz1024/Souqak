@@ -12,7 +12,7 @@ import type { Consent, Investment, StoreStored } from "../lib/settings.ts";
 const page = new Window({ url: "https://souqak.test/vendor/settings", width: 390, height: 844 });
 for (const [name, value] of Object.entries({
   window: page, document: page.document, location: page.location, IS_REACT_ACT_ENVIRONMENT: true,
-  addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page),
+  addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page), requestAnimationFrame: page.requestAnimationFrame.bind(page),
 })) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 const { createRoot } = await import("react-dom/client");
 /** How often a page asked for its list again. */
@@ -52,6 +52,19 @@ const type = (id: string, text: string) => act(async () => {
   box(id).dispatchEvent(event("input"));
 });
 const press = (node: Element | null) => act(async () => { (node as HTMLElement ?? assert.fail("nothing to press")).click(); });
+const button = (words: string) => [...document.querySelectorAll("button")].find(one => (one.getAttribute("aria-label") ?? one.textContent) === words) ?? null;
+/** No press answers a question before somebody can have read it. */
+const reading = () => act(async () => { await new Promise(done => setTimeout(done, 900)); });
+/** Escape, as the browser does it: the key, then `cancel` at the window on top, then it closes. Where the page takes one of the first two, the window stays. The answer says which.
+ * A phone's way back begins with `cancel`. Without a press since the last one Chrome leaves that out too and just closes. */
+const escape = (from: "key" | "cancel" | "close" = "key") => act(async () => {
+  const top = [...document.querySelectorAll("dialog")].filter(({ open }) => open).at(-1) ?? assert.fail("no window is open");
+  const taken = (node: Element | null, event: object) => !node!.dispatchEvent(event as Event);
+  if (from === "key" && taken(top.querySelector("button"), new page.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))) return "key";
+  if (from !== "close" && taken(top, new page.Event("cancel", { cancelable: true }))) return "cancel";
+  top.close();
+  return "nothing";
+});
 const save = (id: string) => act(async () => { box(id).closest("form")!.dispatchEvent(event("submit")); });
 const saysSaved = (id: string) => /Saved/.test(box(id).closest("form")!.querySelector(".said")!.textContent!);
 
@@ -61,7 +74,7 @@ const profile = { name: { en: "Shop" }, handle: "shop", description: null };
 const stored = { page: { revision: "3", page: { profile, home: {} }, live: { revision: "1", page: { profile, home: {} } } }, place: null } as unknown as StoreStored;
 const offer: Investment = { revision: "4", sharePercent: 10, goal: "a", targetMinor: null, takesOffers: false };
 const consent: Consent = { sales: false, growth: false, orders: false, products: false, revision: "0", agreedAt: null };
-const may = { page: true, place: true, publish: true };
+const may = { page: true, seePlace: true, place: true, publish: true };
 
 test("store details: words typed during a save stay, and the page does not call them saved", async () => {
   await open("store/settings-store", "StoreSettings", { first: stored, may });
@@ -136,7 +149,7 @@ test("coupons at 390: every row is a card that names its values, so the state an
 
 async function newCoupon() {
   await coupons();
-  await press([...document.querySelectorAll("button")].find(({ textContent }) => textContent === "Add coupon") ?? null);
+  await press(button("Add coupon"));
   for (const [name, text] of Object.entries({ name: "Snow", code: "SNOW", value: "10", endsOn: "2026-12-31" })) await type("coupon-" + name, text);
 }
 
@@ -153,4 +166,41 @@ test("a new coupon that was changed after two lost answers: a draft is stored, s
   assert.match(said, /already saved as a draft/);
   assert.doesNotMatch(said, /Nothing was saved/);
   assert.deepEqual([list.readAgain - before, box("coupon-name").value], [1, "Snow sale"]);
+});
+
+const question = () => document.getElementById("leave-title")?.closest("dialog")?.open ?? false;
+for (const [way, leave, taken] of [
+  ["X", () => press(button("Close")), undefined], ["Escape", () => escape(), "key"], ["a phone's way back", () => escape("cancel"), "cancel"], ["a browser that does not ask the page", () => escape("close"), "nothing"],
+] as const) test("a coupon's window with something typed in it asks before it closes: " + way, async () => {
+  await newCoupon();
+  assert.equal(await leave(), taken);
+  assert.deepEqual([question(), document.activeElement?.textContent, box("coupon-name").closest("dialog")!.open], [true, "No, keep editing", true]);
+  // Escape is an answer too, and it loses nothing.
+  await escape();
+  assert.deepEqual([question(), box("coupon-name").closest("dialog")!.open, box("coupon-name").value, box("coupon-code").value], [false, true, "Snow", "SNOW"]);
+  await leave();
+  await reading();
+  await press(button("Yes, close without saving"));
+  assert.deepEqual([document.querySelector("dialog"), asked.length], [null, 0]);
+});
+
+test("a coupon's window with nothing typed in it closes at once", async () => {
+  await coupons();
+  for (const leave of [() => press(button("Close")), () => escape(), () => escape("cancel"), () => escape("close")]) {
+    await press(button("Add coupon"));
+    assert.equal(document.querySelector("dialog")!.open, true);
+    await leave();
+    assert.equal(document.querySelector("dialog"), null);
+  }
+});
+
+test("a coupon that is being saved takes no more words and does not close, because its window goes away with the answer", async () => {
+  await newCoupon();
+  await save("coupon-name");
+  await type("coupon-name", "Snow sale");
+  assert.equal(box("coupon-name").value, "Snow");
+  for (const from of ["key", "cancel", "close"] as const) await escape(from);
+  assert.deepEqual([question(), box("coupon-name").closest("dialog")!.open], [false, true]);
+  await sent().answer({ coupon: { ...coupon, id: "c-2", name: "Snow", code: "SNOW", status: "draft", used: 0, discountedMinor: 0, revision: "1" } });
+  assert.equal(document.querySelector("dialog"), null);
 });

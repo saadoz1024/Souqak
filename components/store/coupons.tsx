@@ -2,10 +2,11 @@
 // A store's coupons and the orders that used one (V016).
 import { Pencil, Play, Plus, Search, Square, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { canEdit, canStart, canStop, changeCoupon, couponFormOf, createCoupon, readCoupon, statuses, type Coupon, type CouponForm, type CouponUse } from "../../lib/coupons";
 import { riyals, type Codes } from "../../lib/settings";
+import { openForm, openQuestion } from "./question";
 import { about, day, Field, goTo, Refused, useSaving } from "./settings";
 import css from "./coupons.module.css";
 import shared from "./settings.module.css";
@@ -104,9 +105,17 @@ export function Coupons({ lang, account, store, today, may, shown }: Who & { tod
 function CouponDialog({ lang, account, store, today, open: { key, coupon }, again, close, done }: Who & { today: string; open: { key: string; coupon: Coupon | null }; /** Reads the list again. */ again: () => void; close: () => void; done: (coupon: Coupon) => void }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const [first] = useState(() => couponFormOf(coupon, today)), [form, setForm] = useState(first), [errors, setErrors] = useState<Codes<CouponForm>>({});
-  const saving = useSaving(JSON.stringify(form) !== JSON.stringify(first));
+  const typed = JSON.stringify(form) !== JSON.stringify(first), saving = useSaving(typed);
+  const box = useRef<HTMLDialogElement>(null), question = useRef<HTMLDialogElement>(null), over = useRef(false);
+  useEffect(() => { if (!box.current!.open) openForm(box.current!); }, []);
+  const end = () => { over.current = true; box.current!.close(); };
+  /** X, Escape and a phone's way back. What is typed is not thrown away without a question. */
+  const leave = () => { if (saving.busy) return; if (typed) openQuestion(question.current!); else end(); };
+  /** A browser may close the window without asking the page, for example at a second Escape. Then it opens again. */
+  const closed = () => { if (over.current) return close(); openForm(box.current!); leave(); };
   const error = (name: keyof CouponForm) => errors[name] && (wrong[name][errors[name]!] ?? wrong[name].invalid ?? required)[lang];
-  const put = (change: Partial<CouponForm>) => { setForm({ ...form, ...change }); setErrors(Object.fromEntries(Object.entries(errors).filter(([name]) => !(name in change)))); };
+  // The window goes away with the answer, and what is typed until then would go with it.
+  const put = (change: Partial<CouponForm>) => { if (saving.busy) return; setForm({ ...form, ...change }); setErrors(Object.fromEntries(Object.entries(errors).filter(([name]) => !(name in change)))); };
   const show = (found: Codes<CouponForm>) => { setErrors(found); const box = (["name", "code", "value", "useLimit", "startsOn", "endsOn"] as const).find(name => found[name]); if (box) goTo("coupon-" + box); };
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -119,11 +128,12 @@ function CouponDialog({ lang, account, store, today, open: { key, coupon }, agai
     if (answer) show(answer.fields);
   }
   const text = (name: Exclude<keyof CouponForm, "kind">, hint = false) => ({ ...about("coupon-" + name, error(name), hint), value: form[name], onChange: (event: React.ChangeEvent<HTMLInputElement>) => put({ [name]: event.target.value }) });
-  return (
-    <dialog className={css.dialog} aria-labelledby="coupon-title" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={event => { if (saving.busy) event.preventDefault(); }} onClose={close}>
+  return (<>
+    <dialog ref={box} className={css.dialog} aria-labelledby="coupon-title" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); if (!event.repeat) leave(); } }}
+      onCancel={event => { event.preventDefault(); leave(); }} onClose={closed}>
       <form className={shared.page} onSubmit={save} noValidate>
         <div className={css.top}><div><h2 id="coupon-title">{coupon ? t("تعديل الكوبون", "Edit the coupon") : t("إضافة كوبون جديد", "Add a new coupon")}</h2><p>{t("حدد شروط الكوبون ومعلوماته الأساسية", "Set the coupon's terms and basic details")}</p></div>
-          <button type="button" className={css.x} aria-label={t("إغلاق", "Close")} disabled={saving.busy} onClick={close}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button></div>
+          <button type="button" className={css.x} aria-label={t("إغلاق", "Close")} disabled={saving.busy} onClick={leave}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button></div>
         <div className={shared.fields}>
           <Field id="coupon-name" label={t("اسم الكوبون", "Coupon name")} error={error("name")}><input {...text("name")} maxLength={100} autoComplete="off" /></Field>
           <Field id="coupon-code" label={t("كود الكوبون", "Coupon code")} error={error("code")}><input {...text("code")} dir="ltr" maxLength={30} autoComplete="off" spellCheck={false} style={{ textTransform: "uppercase" }} /></Field>
@@ -138,5 +148,12 @@ function CouponDialog({ lang, account, store, today, open: { key, coupon }, agai
         <Refused lang={lang} code={saving.trouble} own={own} />
       </form>
     </dialog>
-  );
+    {/* Beside the window and not in it: React would hand the closing of an inner one to the window too. */}
+    <dialog ref={question} className={shared.ask} aria-labelledby="leave-title" aria-describedby="leave-text">
+      <h2 id="leave-title">{t("تغلق النافذة دون حفظ؟", "Close without saving?")}</h2>
+      <p id="leave-text">{t("ما لم يُحفظ في هذه النافذة يضيع عند إغلاقها.", "What is not saved in this window is lost when it closes.")}</p>
+      <button type="button" className={`${shared.button} ${shared.danger}`} onClick={() => { question.current!.close(); end(); }}>{t("نعم، أغلق دون حفظ", "Yes, close without saving")}</button>
+      <button type="button" className={shared.button} data-safe onClick={() => question.current!.close()}>{t("لا، أكمل التعديل", "No, keep editing")}</button>
+    </dialog>
+  </>);
 }
