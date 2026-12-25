@@ -14,8 +14,8 @@ const products: Product[] = Array.from({ length: 40 }, (_, i) => ({
   category: "home", brand: "Brand " + (i % 8), priceHalalas: 18900, originalHalalas: i ? 0 : 25200,
   image: `/design/p-${i}.webp`, rating: 4.7, store: "shop",
 }));
-const draw = (lang: "ar" | "en", query: string) => renderToStaticMarkup(createElement(Search, {
-  lang, query, products, pictures: { "p-0": "/design/p-0.webp" }, visitor: "out", results: searchResults(products, new URLSearchParams(query)),
+const draw = (lang: "ar" | "en", query: string, list = products) => renderToStaticMarkup(createElement(Search, {
+  lang, query, products: list, pictures: { "p-0": "/design/p-0.webp" }, visitor: "out", results: searchResults(list, new URLSearchParams(query)),
   categories: [{ slug: "home", ar: "المنزل", en: "Home" }],
 })) as string;
 const count = (html: string, part: string) => html.split(part).length - 1;
@@ -39,6 +39,12 @@ test("a product without a picture shows a quiet sign, not a broken picture", () 
   const html = draw("en", "");
   assert.equal(count(html, 'src="/design/p-'), 1);
   assert.equal(count(html, "no-picture"), 17);
+});
+
+test("a product that its store named in one language has its name and its link on both pages", () => {
+  const list = [{ ...products[0]!, name: { ar: "", en: "Lamp" } }, { ...products[1]!, name: { ar: "كرسي", en: "" } }, products[2]!];
+  for (const [lang, both] of [["ar", "كوب 2"], ["en", "Cup 2"]] as const)
+    assert.deepEqual([...draw(lang, "", list).matchAll(/<h3 id="[^"]+"><a href="[^"]+">(.*?)<\/a><\/h3>/g)].map(([, name]) => name), ["Lamp", "كرسي", both], lang);
 });
 
 test("the word beside the number fits the number, in both languages", () => {

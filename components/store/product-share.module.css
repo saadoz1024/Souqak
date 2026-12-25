@@ -1,0 +1,24 @@
+/* The window with the link of a product, measured from the approved W030. */
+.share { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 16px; background: #fff; color: var(--ink); overflow: auto; overflow-wrap: anywhere; }
+.share::backdrop { background: #0c0a2033; }
+.sheet { padding: 24px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.head h2 { color: #1f242e; font-size: 18px; font-weight: 500; line-height: 27px; }
+.close { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border: 1px solid transparent; border-radius: 50%; background: var(--line); color: #1f242e; }
+.close svg { width: 16px; height: 16px; }
+.label { display: block; margin-block-start: 21px; font-size: 14px; font-weight: 500; line-height: 21px; }
+.link { display: flex; gap: 12px; margin-block-start: 6px; }
+.link input { flex: 1; min-width: 0; height: 48px; padding-inline: 11px; border: 1px solid #8d93a2; border-radius: 12px; background: #fff; color: var(--ink); font-size: 16px; text-overflow: ellipsis; }
+[dir="rtl"] .link input { text-align: right; }
+.link button { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: #1f242e; }
+.or { display: flex; align-items: center; gap: 12px; margin-block: 24px 22px; color: #555463; font-size: 14px; line-height: 22px; text-align: center; }
+.or::before, .or::after { content: ""; flex: 1 0 12px; border-block-start: 1px dashed var(--line-strong); }
+.places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.places :is(a, button) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 8px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: #1f242e; font-size: 16px; line-height: 24px; text-align: center; transition: background-color .15s; }
+@media (hover: hover) {
+  .link button:hover, .places :is(a, button):hover { background: var(--line); }
+}
+/* Drawn small, but a finger needs more. */
+@media (max-width: 1100px) { .close { width: 44px; height: 44px; } }
+@media (max-width: 540px) { .sheet { padding: 20px 16px; } }
+@media (prefers-reduced-motion: reduce) { .places :is(a, button) { transition: none; } }
