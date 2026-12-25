@@ -1,8 +1,10 @@
 // The places where other companies' services are connected. Server only.
 //
 // Each integration has one contract (a type below), one block of settings and one place for its adapter.
-// A block without any setting is off. A half-filled block stops the app at the start: the error names the
-// setting, never its value. An empty text counts as not set, because Compose passes unset settings that way.
+// A block without any setting is off. A half-filled block is an error that names the setting, never its value.
+// It ends the worker at its start. The app reads its settings only when somebody asks, so it stays up: /api/health
+// answers 503 and the log names the setting. An empty text counts as not set, because Compose passes unset
+// settings that way.
 //
 //   storage    SOUQAK_S3_ENDPOINT, _REGION, _BUCKET, _KEY, _SECRET
 //   scanner    SOUQAK_CLAMAV=host:port
@@ -159,8 +161,8 @@ export type Env = Readonly<Record<string, string | undefined>>;
 export type Block<T, S = Record<string, string>> = Readonly<{
   needs: Readonly<Record<keyof S, string>>;
   /**
-   * Builds the adapter without calling anybody. Left out until it is written: filling the block then stops
-   * the app. `origin` is SOUQAK_ORIGIN as typed. An error about a setting comes from wrongSetting().
+   * Builds the adapter without calling anybody. Left out until it is written: filling the block is then an
+   * error too. `origin` is SOUQAK_ORIGIN as typed. An error about a setting comes from wrongSetting().
    */
   make?(settings: S, origin: string | undefined): T;
 }>;
@@ -352,7 +354,7 @@ const directions = (place: Place) => "https://www.google.com/maps/dir/?" + new U
   api: "1", destination: "address" in place ? place.address : `${place.lat},${place.lng}`,
 });
 
-/** Throws on a half-filled block, so call it once at the start. `parts` is for tests. */
+/** Throws on a half-filled block. The worker asks at its start, the app at its first request. `parts` is for tests. */
 export function readIntegrations(env: Env, parts: Adapters = adapters): Integrations {
   const store = readOne(env, parts.storage);
   const virusScanner = readOne(env, parts.scanner);

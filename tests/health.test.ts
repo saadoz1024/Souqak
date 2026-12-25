@@ -1,6 +1,7 @@
 // app/api/health/route.ts with a pretended pool. tests/production-system.mjs asks the real one.
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import { GET } from "../app/api/health/route.ts";
 import { createDatabase, type Database, type Pool } from "../lib/server/db.ts";
@@ -96,6 +97,22 @@ test("not ready with a half-filled block of settings, and the log names the miss
   }
   connect();
   assert.equal((await ask()).status, 200);
+});
+
+test("a half-filled block does not end the app, and integrations.ts says so", async () => {
+  connect();
+  process.env.SOUQAK_PAYMENT = "test";
+  try {
+    assert.deepEqual(await ask("?only=alive"), { status: 200, body: { alive: true } });
+    assert.deepEqual(await ask(), notReady);
+  } finally {
+    delete process.env.SOUQAK_PAYMENT;
+  }
+  // Its words as one line. How the worker ends is in tests/worker.test.mjs.
+  const file = readFileSync(new URL("../lib/server/integrations.ts", import.meta.url), "utf8");
+  const words = file.replaceAll(/\s+(?:\/\/|\*) /g, " ");
+  assert.match(words, /The app .* stays up: \/api\/health answers 503/);
+  assert.doesNotMatch(words, /stops the app/);
 });
 
 test("alive does not ask the database", async () => {
