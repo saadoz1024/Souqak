@@ -127,7 +127,7 @@ export function CustomerDrawer({ lang, owner, store, first, block, here, close, 
           <h3 ref={list} tabIndex={-1}>{t("الطلبات", "Orders")} (<bdi>{customer.orderTotal.toLocaleString("en-US")}</bdi>)</h3>
           {rows.length > 0 ? <ul className={css.orders}>
             {rows.map(one => (
-              <li key={one.id}><span className={css.number}><bdi>#{one.number}</bdi></span><span className={shared.pill + " " + (orderTones[one.status] ?? shared.off)}>{orderWord(one.status, lang)}</span>
+              <li key={one.id}><span className={css.number}><bdi>{one.number}</bdi></span><span className={shared.pill + " " + (orderTones[one.status] ?? shared.off)}>{orderWord(one.status, lang)}</span>
                 <span className={css.day}>{day(one.placedAt, lang)}</span><b><bdi>{money(one.totalMinor, lang)}</bdi></b></li>
             ))}
           </ul> : <p className={drawer.small}>{t("لا توجد طلبات لعرضها.", "There are no orders to show.")}</p>}

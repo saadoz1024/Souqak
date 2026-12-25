@@ -11,7 +11,7 @@ const arabic = /[\u0600-\u06ff]/;
 const id = "0c0de000-0000-4000-8000-000000000001", other = "0c0de000-0000-4000-8000-000000000002";
 const one: Customer = { id, name: "سارة", city: "الرياض", since: "2026-08-31T22:00:00.000Z", lastOrderAt: "2026-12-20T09:00:00.000Z", orders: 24, spentMinor: 123_450, state: "active", blocked: false };
 const detail: CustomerDetail = { ...one, currency: "SAR", blockReason: null, revision: "7", phone: "hidden", email: "hidden", picture: "hidden", orderTotal: 24, page: 1, size: 10,
-  orderList: [{ id: "o-1", number: "1042", status: "completed", placedAt: "2026-12-20T09:00:00.000Z", totalMinor: 9_900 }, { id: "o-2", number: "1041", status: "accepted", placedAt: "2026-12-01T09:00:00.000Z", totalMinor: 5_000 }] };
+  orderList: [{ id: "o-1", number: "#ORD-261220-0000001A", status: "completed", placedAt: "2026-12-20T09:00:00.000Z", totalMinor: 9_900 }, { id: "o-2", number: "#ORD-261201-00000019", status: "accepted", placedAt: "2026-12-01T09:00:00.000Z", totalMinor: 5_000 }] };
 const list: CustomerList = { page: 1, size: 10, currency: "SAR", total: 2, counts: { all: 2, active: 1, inactive: 0, blocked: 1 }, figures: { all: 9, active: 8, newThisMonth: 3, ordersPerCustomer: 2.44 },
   cities: ["الرياض", "جدة"], items: [one, { ...one, id: other, name: "Omar", state: "inactive", blocked: true }] };
 const address = readAddress(new URLSearchParams());
@@ -101,7 +101,7 @@ test("the drawer shows the customer, the newest orders and a way to all of them"
   const ar = open("ar"), en = open("en");
   for (const page of [ar, en]) assert.doesNotMatch(page, /MISSING-|undefined|NaN|hidden<|1042<\/a>/);
   for (const words of ["تفاصيل العميل", "عميل نشط", "منذ سبتمبر 2026", "عدد الطلبات", "إجمالي الإنفاق", "عرض كل الطلبات", "مكتمل", "قيد التنفيذ", "حظر العميل"]) assert.ok(ar.includes(words), words);
-  for (const words of ["Orders (<bdi>24</bdi>)", "#1042", "99 SAR", "View all orders", "Block customer"]) assert.ok(en.includes(words), words);
+  for (const words of ["Orders (<bdi>24</bdi>)", "<bdi>#ORD-261220-0000001A</bdi>", "99 SAR", "View all orders", "Block customer"]) assert.ok(en.includes(words), words);
   assert.ok(!open("en", { orderTotal: 2 }).includes("View all orders"));
 });
 test("a blocked customer shows the reason and the way back, and without the right there is no button", () => {
