@@ -43,6 +43,9 @@ test("payments through a company", async t => {
     const id = await order();
     const begun = await ask(a, "begin_payment($1,'test')", [id]);
     assert.deepEqual([begun.outcome, begun.payment.amountMinor, begun.payment.key], ["ok", 700, "order:" + id]);
+    const { left } = await one("SELECT extract(epoch FROM held_until-$2::timestamptz)::float AS left FROM souqak.shopper_orders WHERE id=$1",
+      [id, begun.payment.expiresAt]);
+    assert.ok(Math.abs(left - 180) < 0.01, `the page closes 3 minutes before the order ends, not ${left} seconds`);
     const reference = "pay-" + id;
     assert.deepEqual(await pays("payment_started($1,'test',$2,'http://127.0.0.1:4010/pay/x')", id, reference), { outcome: "ok" });
     return { id, reference };
@@ -111,8 +114,10 @@ test("payments through a company", async t => {
       assert.equal(await settle(reference, event, "succeeded", amount, currency), "mismatch");
     assert.equal(await status(id), "awaiting_payment", "another amount sells nothing");
     for (const event of ["p-3", "p-3", "p-4"]) assert.equal(await settle(reference, event, "succeeded", 700, "SAR"), "ok");
-    assert.equal(await settle(reference, "p-3", "failed", 700, "SAR"), "conflict", "the same event with other content");
-    assert.equal(await settle(reference, "p-5", "failed", 700, "SAR"), "conflict");
+    for (const event of ["p-3", "p-5"]) assert.equal(await settle(reference, event, "failed", 700, "SAR"), "conflict", event);
+    for (const [event, result, amount, currency] of [["p-3", "succeeded", 701, "SAR"], ["p-3", "succeeded", 700, "USD"],
+      ["end-1", "abandoned", 700, "SAR"]])
+      assert.equal(await settle(reference, event, result, amount, currency), "reused", "an earlier event with another amount or payment");
     assert.equal(await status(id), "paid");
     assert.equal((await one("SELECT count(*)::int AS n FROM money.events WHERE order_id=$1 AND kind='sale'", [id])).n, 1);
     assert.deepEqual(await refunds(id), []);
@@ -122,9 +127,13 @@ test("payments through a company", async t => {
     assert.equal((await ask(a, "cancel_order($1,NULL,NULL)", [id])).outcome, "ok");
     const key = `refund:cancel:${id}:shop-a`;
     assert.deepEqual(await refunds(id), [{ key, amount: 700, state: "waiting" }]);
-    assert.deepEqual(await nextRefund(), { key, reference, amountMinor: 700, currency: "SAR" });
+    assert.deepEqual(await nextRefund(), { key, reference, amountMinor: 700, currency: "SAR", refundReference: null });
     assert.equal(await nextRefund(), null, "its next turn comes later");
-    for (const state of ["waiting", "succeeded", "succeeded"]) assert.equal(await told(key, state), "ok");
+    assert.equal((await pays("settle_refund($1,NULL,'waiting')", key)).outcome, "invalid", "without a name it would be sent again");
+    assert.equal(await told(key, "waiting"), "ok");
+    await admin("UPDATE souqak.payment_refunds SET next_try_at=now() WHERE key=$1", [key]);
+    assert.equal((await nextRefund()).refundReference, "ref-1", "from now on it is only asked about");
+    for (const state of ["succeeded", "succeeded"]) assert.equal(await told(key, state), "ok");
     assert.equal(await told(key, "failed"), "conflict");
     assert.equal((await refunds(id))[0].state, "succeeded");
   });
@@ -152,7 +161,7 @@ test("payments through a company", async t => {
     const asked = { outcome: "ok", refund: { key: second, state: "waiting", amountMinor: 700, currency: "SAR" } };
     for (const press of ["once", "twice"]) assert.deepEqual(await again(key), asked, press);
     assert.deepEqual(await problems(id), []);
-    assert.deepEqual(await nextRefund(), { key: second, reference, amountMinor: 700, currency: "SAR" });
+    assert.deepEqual(await nextRefund(), { key: second, reference, amountMinor: 700, currency: "SAR", refundReference: null });
     assert.equal((await one("SELECT asked_by FROM souqak.payment_refunds WHERE key=$1", [second])).asked_by, b.id);
 
     assert.equal(await told(second, "failed"), "ok");
@@ -172,13 +181,30 @@ test("payments through a company", async t => {
       const { id, reference } = await started();
       if (first) assert.equal(await settle(reference, `l-1-${id}`, first, 700, "SAR"), "ok");
       else await overdue(id);
-      for (const event of ["l-2", "l-3"])
+      // A company that names its events after the payment says yes under the same id as its no.
+      for (const event of first ? ["l-1", "l-1"] : ["l-2", "l-3"])
         assert.equal(await settle(reference, `${event}-${id}`, "succeeded", 700, "SAR"), "conflict");
       assert.equal(await status(id), first ? "payment_failed" : "expired");
       assert.deepEqual(await refunds(id), [{ key: "late:" + id, amount: 700, state: "waiting" }]);
       assert.equal(await told("late:" + id, "succeeded"), "ok");
       assert.equal(await late(id), "returned");
     }
+  });
+
+  await t.test("a page is not opened when a payment could no longer arrive in time", async () => {
+    const minutes = (id, left) => admin("UPDATE souqak.shopper_orders SET held_until=now()+make_interval(mins=>$2) WHERE id=$1", [id, left]);
+    const begin = id => ask(a, "begin_payment($1,'test')", [id]);
+    const { id: open } = await started();
+    await minutes(open, 2);
+    assert.equal((await begin(open)).payment.url, "http://127.0.0.1:4010/pay/x", "an open page knows best how it ended");
+    assert.equal(await settle("pay-" + open, "m-1", "succeeded", 700, "SAR"), "ok", "paid just before");
+
+    const id = await order();
+    await minutes(id, 4);
+    assert.equal((await begin(id)).outcome, "ok");
+    await minutes(id, 2);
+    const over = await begin(id);
+    assert.deepEqual([over.outcome, over.order.status, await status(id)], ["conflict", "expired", "expired"]);
   });
 
   await t.test("a late payment that the company refuses to send back goes back by hand or by a new try, never both", async () => {
@@ -207,7 +233,7 @@ test("payments through a company", async t => {
     const { id, reference } = await started();
     const key = "other:" + id;
     for (const [event, state, amount, currency] of [["o-0", "succeeded", 0, "SAR"], ["o-1", "failed", 801, "SAR"],
-      ["o-2", "succeeded", 801, "SAR"], ["o-3", "succeeded", 900, "USD"]])
+      ["o-2", "succeeded", 801, "SAR"], ["o-3", "failed", 900, "USD"], ["o-3", "succeeded", 900, "USD"]])
       assert.equal(await settle(reference, event, state, amount, currency), "mismatch");
     assert.deepEqual((await troubles(id)).map(({ problem, eventId, provider, amountMinor, currency }) =>
       [problem, eventId, provider, amountMinor, currency]), [["other_amount", "o-3", "test", 900, "USD"]], "the company's last word");
@@ -221,7 +247,7 @@ test("payments through a company", async t => {
     // Our amount after all: sold, or late and sent back, it would be one payment that counts twice.
     assert.equal(await settle(reference, "o-4", "succeeded", 700, "SAR"), "mismatch");
     assert.equal(await status(id), "awaiting_payment");
-    assert.deepEqual(await nextRefund(), { key, reference, amountMinor: 900, currency: "USD" });
+    assert.deepEqual(await nextRefund(), { key, reference, amountMinor: 900, currency: "USD", refundReference: null });
     assert.equal(await told(key, "succeeded"), "ok");
     await overdue(id);
     assert.equal(await settle(reference, "o-5", "succeeded", 700, "SAR"), "mismatch");
@@ -255,6 +281,10 @@ test("payments through a company", async t => {
     assert.deepEqual(await problems(id), []);
     await asked(25);
     assert.deepEqual(await problems(id), [["refund_unanswered", key]], "also when nobody ever tried");
+    assert.equal(await told(key, "waiting"), "ok");
+    assert.deepEqual(await problems(id), [], "a slow bank is no trouble while the company answers");
+    await admin("UPDATE souqak.payment_refunds SET answered_at=now()-interval '25 hours' WHERE key=$1", [key]);
+    assert.deepEqual(await problems(id), [["refund_unanswered", key]], "and then nothing for a day");
     assert.equal(await told(key, "succeeded"), "ok");
     assert.deepEqual(await problems(id), []);
 
@@ -265,6 +295,10 @@ test("payments through a company", async t => {
     await begun(73);
     assert.deepEqual((await troubles(open)).map(({ at, ...rest }) => [typeof at, rest]), [["string", { problem: "payment_unanswered",
       orderId: open, provider: "test", reference, amountMinor: 700, currency: "SAR", key: null, eventId: null }]]);
+    for (const known of [reference, "pay-unknown"]) assert.equal(await settle(known, "s-0", "waiting", 700, "SAR"), "waiting");
+    assert.deepEqual(await problems(open), [], "still open on the last day: the shopper only closed the page");
+    await admin("UPDATE souqak.shopper_order_payments SET answered_at=started_at+interval '1 day' WHERE order_id=$1", [open]);
+    assert.deepEqual(await problems(open), [["payment_unanswered", null]], "nothing on the last day");
     assert.equal(await settle(reference, "s-1", "succeeded", 1, "SAR"), "mismatch");
     assert.deepEqual(await problems(open), [["other_amount", "s-1"]], "one line for one problem");
     assert.equal(await settle(reference, "s-2", "abandoned", 700, "SAR"), "ok");
@@ -332,5 +366,22 @@ test("payments through a company", async t => {
     assert.deepEqual(await sendRefunds(payment, database), { done: 1, unclear: 0 });
     assert.deepEqual((await refunds(id)).map(({ state }) => state), ["failed", "succeeded"]);
     assert.deepEqual(await troubles(id), []);
+
+    // A bank that takes its time: sent once, and then only asked about.
+    const slow = await order();
+    const opened = await startPayment(person, slow, { payment, database, origin });
+    await fetch(opened.value.url, { method: "POST", redirect: "manual", body: new URLSearchParams({ action: "refund-waits" }) });
+    await company.quiet();
+    await admin("UPDATE souqak.shopper_order_payments SET next_look_at=now() WHERE order_id=$1", [slow]);
+    assert.deepEqual(await lookUpPayments(payment, database), { done: 1, unclear: 0 });
+    assert.equal((await ask(a, "cancel_order($1,NULL,NULL)", [slow])).outcome, "ok");
+    const sent = [], states = [];
+    const counted = { ...payment, refund: wanted => { sent.push(wanted.key); return payment.refund(wanted); } };
+    for (let turn = 0; turn < 4; turn++) {
+      await admin("UPDATE souqak.payment_refunds SET next_try_at=now() WHERE order_id=$1", [slow]);
+      assert.deepEqual(await sendRefunds(counted, database), { done: 1, unclear: 0 });
+      states.push((await refunds(slow))[0].state);
+    }
+    assert.deepEqual([states, sent.length], [["waiting", "waiting", "waiting", "succeeded"], 1]);
   });
 });

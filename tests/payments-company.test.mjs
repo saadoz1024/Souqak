@@ -11,7 +11,8 @@ const id = "ord-261225-7k3m9qxt";
 const listen = server => new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(server.address().port)));
 
 /** The app and the company, each on its own port. `answers`: what the database says to the next notices. */
-async function start(t, { lateMs = 100, answers = [] } = {}) {
+async function start(t, { lateMs = 100, answers = [], openMs = 720_000 } = {}) {
+  const expiresAt = new Date(Date.now() + openMs).toISOString();
   t.mock.method(console, "log", () => {});
   t.mock.method(console, "warn", () => {});
   t.mock.method(console, "error", () => {});
@@ -45,17 +46,18 @@ async function start(t, { lateMs = 100, answers = [] } = {}) {
   notices = createPaymentNotices(async () => ({ payment, database }));
 
   const person = { accountId: "person-a", query: async () => ({ rowCount: 1, rows: [{ answer: { outcome: "ok", payment: {
-    paid: false, url: started?.url ?? null, amountMinor: 1501, currency: "SAR", method: "card", key: `order:${id}` } } }] }) };
+    paid: false, url: started?.url ?? null, amountMinor: 1501, currency: "SAR", method: "card", key: `order:${id}`,
+    expiresAt } } }] }) };
   const pay = () => startPayment(person, id, { payment, database, origin });
   const { value } = await pay();
   const press = action => fetch(value.url, { method: "POST", redirect: "manual", body: new URLSearchParams({ action }) });
-  return { company, payment, database, origin, url, page: value.url, pay, press, settled, replies, due,
+  return { company, payment, database, origin, url, expiresAt, page: value.url, pay, press, settled, replies, due,
     get reference() { return started.reference; } };
 }
 
 for (const [button, result, amount = 1501, times = 1] of [
   ["paid", "succeeded"], ["failed", "failed"], ["given-up", "abandoned"], ["twice", "succeeded", 1501, 2],
-  ["wrong-amount", "succeeded", 1601], ["refund-refused", "succeeded"],
+  ["wrong-amount", "succeeded", 1601], ["refund-refused", "succeeded"], ["refund-waits", "succeeded"],
 ]) {
   test(`button ${button}`, async t => {
     const shop = await start(t);
@@ -84,6 +86,15 @@ test("button late: open until the time is over, then paid", async t => {
   assert.deepEqual(shop.settled.map(values => values[3]), ["succeeded"]);
 });
 
+test("a page that ran out takes no payment, and the company says so", async t => {
+  const shop = await start(t, { openMs: 300 });
+  assert.equal((await shop.payment.look(shop.reference)).result, "waiting");
+  for (let tries = 0; !shop.settled.length && tries < 100; tries++) await new Promise(resolve => { setTimeout(resolve, 20); });
+  await shop.press("paid");
+  await shop.company.quiet();
+  assert.deepEqual(shop.settled.map(values => values[3]), ["abandoned"]);
+});
+
 test("button wrong-signature: refused, nothing is saved and the payment stays open", async t => {
   const shop = await start(t);
   const response = await shop.press("wrong-signature");
@@ -100,10 +111,10 @@ test("button card-refused: nothing ended, and another card still pays", async t 
   const html = await (await shop.press("card-refused")).text();
   assert.match(html, /HTTP 200/);
   assert.match(html, /value="paid"/);
-  assert.deepEqual([shop.replies, shop.settled], [[200], []]);
+  assert.deepEqual(shop.replies, [200]);
   await shop.press("paid");
   await shop.company.quiet();
-  assert.deepEqual(shop.settled.map(values => values[3]), ["succeeded"]);
+  assert.deepEqual(shop.settled.map(values => values[3]), ["waiting", "succeeded"]);
 });
 
 test("button no-notice: only our own question finds the money", async t => {
@@ -140,9 +151,11 @@ test("a notice that somebody changed, or kept for later, is refused", async t =>
 test("the same key never starts a second payment and never pays back twice", async t => {
   const shop = await start(t);
   const wanted = { purpose: "order", subjectId: id, amountMinor: 1501, currency: "SAR", method: "card", key: `order:${id}`,
+    expiresAt: shop.expiresAt,
     returnUrl: `${shop.origin}/checkout/payment/${id}`, notifyUrl: `${shop.origin}/api/payments/test/notice` };
   assert.deepEqual(await shop.payment.start(wanted), { reference: shop.reference, url: shop.page });
-  await assert.rejects(shop.payment.start({ ...wanted, amountMinor: 1 }), { code: 409 });
+  for (const other of [{ amountMinor: 1 }, { expiresAt: new Date(Date.now() + 60_000).toISOString() }])
+    await assert.rejects(shop.payment.start({ ...wanted, ...other }), { code: 409 });
 
   const refund = (key, amountMinor, currency = "SAR") => shop.payment.refund({ reference: shop.reference, key, amountMinor, currency });
   await assert.rejects(refund("a", 1000), { code: 409 }, "not paid yet");
@@ -172,5 +185,5 @@ test("the company answers only with the key, and never sends anything away from 
   await assert.rejects(wrong.look(shop.reference), { code: 401 });
   await assert.rejects(shop.payment.look("pay_unknown"), { code: 404 });
   await assert.rejects(shop.payment.start({ purpose: "order", subjectId: id, amountMinor: 1, currency: "SAR", method: "card",
-    key: "other", returnUrl: shop.origin, notifyUrl: "https://www.example.com/notice" }), { code: 400 });
+    key: "other", expiresAt: shop.expiresAt, returnUrl: shop.origin, notifyUrl: "https://www.example.com/notice" }), { code: 400 });
 });
