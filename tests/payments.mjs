@@ -233,7 +233,14 @@ test("payments through a company", async t => {
   await t.test("another amount goes back when staff say so, and then it buys nothing", async () => {
     const { id, reference } = await started();
     const key = "other:" + id;
-    for (const [event, state, amount, currency] of [["o-0", "succeeded", 0, "SAR"], ["o-1", "failed", 801, "SAR"],
+    /** A line without a button: the only button there is would not do it either. */
+    async function onlyAtCompany(event, why) {
+      assert.deepEqual(await problems(id), [["only_at_company", event]], why);
+      assert.equal((await sendBack(event)).outcome, "conflict", why);
+    }
+    assert.equal(await settle(reference, "o-0", "succeeded", 0, "SAR"), "mismatch");
+    await onlyAtCompany("o-0", "nothing came, so nothing can go back");
+    for (const [event, state, amount, currency] of [["o-1", "failed", 801, "SAR"],
       ["o-2", "succeeded", 801, "SAR"], ["o-3", "failed", 900, "USD"], ["o-3", "succeeded", 900, "USD"]])
       assert.equal(await settle(reference, event, state, amount, currency), "mismatch");
     assert.deepEqual((await troubles(id)).map(({ problem, eventId, provider, amountMinor, currency }) =>
@@ -247,13 +254,14 @@ test("payments through a company", async t => {
 
     // Our amount after all: sold, or late and sent back, it would be one payment that counts twice.
     assert.equal(await settle(reference, "o-4", "succeeded", 700, "SAR"), "mismatch");
+    await onlyAtCompany("o-4", "the other amount is on its way");
     assert.equal(await status(id), "awaiting_payment");
     assert.deepEqual(await nextRefund(), { key, reference, amountMinor: 900, currency: "USD", refundReference: null });
     assert.equal(await told(key, "succeeded"), "ok");
     await overdue(id);
     assert.equal(await settle(reference, "o-5", "succeeded", 700, "SAR"), "mismatch");
     assert.deepEqual(await refunds(id), [{ key, amount: 900, state: "succeeded" }]);
-    assert.deepEqual(await problems(id), [["other_amount", "o-5"]], "and staff see it");
+    await onlyAtCompany("o-5", "the other amount went back");
     await ask(a, "expire_unpaid_orders(20)");
   });
 
@@ -268,7 +276,10 @@ test("payments through a company", async t => {
     // It named the amount wrongly, and that is why it refused.
     assert.equal(await settle(reference, "q-2", "succeeded", 802, "SAR"), "mismatch");
     assert.deepEqual((await sendBack("q-2")).refund, { key: key + ":again-1", state: "waiting", amountMinor: 802, currency: "SAR" });
+    assert.equal(await settle(reference, "q-1-again", "succeeded", 801, "SAR"), "mismatch");
+    assert.deepEqual(await problems(id), [["only_at_company", "q-1-again"]], "the first amount again, the second on its way");
     assert.equal(await told(key + ":again-1", "failed"), "ok");
+    assert.deepEqual(await problems(id), [["other_amount", "q-1-again"], ["refund_refused", key + ":again-1"]], "now either can go back");
     assert.equal(await settle(reference, "q-3", "succeeded", 700, "SAR"), "ok", "our amount came after all");
     assert.equal(await status(id), "paid");
     for (const answer of [await again(key + ":again-1"), await sendBack("q-2")]) assert.equal(answer.outcome, "conflict");
