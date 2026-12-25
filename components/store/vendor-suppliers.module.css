@@ -1,0 +1,47 @@
+/* V030. The page, the head, the empty line and the choice of a store come from products.module.css. */
+.filters { display: flex; gap: 16px; padding: 24px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.search { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; height: 44px; padding-inline: 12px; border: 1px solid #8d93a2; border-radius: 8px; color: var(--grey); }
+.search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: inherit; font: 400 14px/20px "Souqak Readex Field", inherit; }
+.search:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+.filters button { flex: none; min-width: 96px; height: 44px; border: 0; border-radius: 8px; background: var(--purple); color: #fff; font: 500 14px/20px inherit; cursor: pointer; }
+.trouble { color: #c93527; font-size: 14px; line-height: 20px; }
+.trouble:empty { display: none; }
+.trouble a { text-decoration: underline; }
+
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.card { position: relative; overflow: hidden; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+/* The server keeps no cover picture yet: a quiet band instead of an invented one. */
+.cover { height: 64px; background: linear-gradient(90deg, #f4f0f8, #e8e8fa); }
+.heart { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--grey); cursor: pointer; }
+.heart[aria-pressed="true"] { color: #d62a4a; }
+.heart[aria-pressed="true"] svg { fill: currentColor; }
+.inside { display: flex; flex-direction: column; padding: 0 20px 20px; height: calc(100% - 64px); }
+.logo { display: grid; place-items: center; width: 44px; height: 44px; margin-block: -22px 10px; border: 3px solid #fff; border-radius: 50%; background: #1f1b2e; color: #fff; font-size: 16px; font-weight: 600; }
+.card h2 { overflow-wrap: anywhere; font-size: 16px; font-weight: 500; line-height: 24px; }
+.place { display: flex; align-items: center; gap: 6px; margin-block-start: 6px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block-start: 14px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.facts li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.facts li + li { padding-inline-start: 12px; border-inline-start: 1px solid #d1d5de; }
+.facts b { color: #1f1b2e; font-weight: 500; }
+.facts svg { fill: #f5b63f; color: #f5b63f; }
+.goods { margin-block-start: 10px; overflow-wrap: anywhere; color: var(--grey); font-size: 13px; line-height: 20px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: auto; padding-block-start: 16px; }
+.acts a { flex: 1 1 140px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: 12px; background: #f7f4fa; box-shadow: inset 0 0 0 1px var(--line); color: var(--purple); font-size: 14px; font-weight: 500; line-height: 20px; }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.foot nav, .foot nav ul { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.foot nav li a, .foot nav li span { display: grid; place-items: center; min-width: 44px; height: 44px; border-radius: 50%; }
+.foot nav li a[aria-current] { background: #1f1b2e; color: #fff; }
+.step { display: flex; align-items: center; gap: 6px; height: 44px; padding-inline: 16px; border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+[dir="rtl"] .step svg { transform: scaleX(-1); }
+.foot label { display: flex; align-items: center; gap: 12px; }
+.foot select { height: 44px; padding-inline: 12px; border: 1px solid #8d93a2; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+
+@media (max-width: 1199px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 699px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .filters { flex-direction: column; gap: 12px; padding: 16px; }
+  .search { flex: none; }
+  .foot { flex-direction: column; }
+}
+@media (forced-colors: active) { .card, .acts a, .step { border: 1px solid; } }
