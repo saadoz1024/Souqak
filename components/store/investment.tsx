@@ -108,7 +108,7 @@ export function InvestmentRequest({ lang, account, store, filter, first, may }: 
   ];
   return (
     <div className={shared.page}>
-      <a className={shared.link} href={address(store, filter)}>{t("العودة إلى طلبات الاستثمار", "Back to the investment requests")}</a>
+      <a className={`${shared.link} ${css.back}`} href={address(store, filter)}>{t("العودة إلى طلبات الاستثمار", "Back to the investment requests")}</a>
       <div className={css.request}>
         <div className={css.requestHead}><h1>{t("تفاصيل طلب الاستثمار", "Investment request details")}</h1><StateLabel lang={lang} state={enquiry.state} /></div>
         <p className={css.who}><Letter name={name} /><b>{name}</b></p>
