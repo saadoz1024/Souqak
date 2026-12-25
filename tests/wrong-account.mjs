@@ -26,6 +26,7 @@ const others = {
   "local-shopper/checkout-outcome/[id]": "old local demo, refuses every write",
   "local-shopper/orders": "old local demo, refuses every write",
   "local-shopper/orders/[id]": "old local demo, refuses every write",
+  "delivery/[provider]/notice": "a delivery company calls it. Its signature says who asks, not a session",
   "payments/[provider]/notice": "a payment company calls it. Its signature says who asks, not a session",
   "supplier/quote-preview": "old local demo, saves nothing",
   "vendor/appearance/[store]": "old store editor with its own session",
