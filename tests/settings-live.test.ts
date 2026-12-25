@@ -1,6 +1,7 @@
 // The settings while somebody works in them. A page in memory (happy-dom): no server, no browser, and nothing here says how it looks.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { afterEach, test } from "node:test";
 import { Window } from "happy-dom";
 import { act, createElement } from "react";
@@ -14,6 +15,10 @@ for (const [name, value] of Object.entries({
   addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page),
 })) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 const { createRoot } = await import("react-dom/client");
+/** How often a page asked for its list again. */
+const list = Object.assign(globalThis, { readAgain: 0 });
+registerHooks({ resolve: (specifier, context, next) => specifier !== "next/navigation" ? next(specifier, context)
+  : { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent("export const useRouter = () => ({ refresh() { globalThis.readAgain++; } })") } });
 
 /** Every request waits here until the test answers it. "lost": the connection breaks. Another text: that refusal. */
 let asked: { method: string; address: string; body: any; answer: (result: object | null | string) => Promise<void> }[] = [];
@@ -125,4 +130,27 @@ test("coupons at 390: every row is a card that names its values, so the state an
   // Without a box display the browser forgets that it is a table, so the roles are written down.
   assert.deepEqual(["table", "tbody", "tbody tr", "tbody th", "tbody td"].map(tag => document.querySelector(tag)!.getAttribute("role")), ["table", "rowgroup", "row", "rowheader", "cell"]);
   style.remove();
+});
+
+// ---------------------------------------------------------------- The window of a coupon
+
+async function newCoupon() {
+  await coupons();
+  await press([...document.querySelectorAll("button")].find(({ textContent }) => textContent === "Add coupon") ?? null);
+  for (const [name, text] of Object.entries({ name: "Snow", code: "SNOW", value: "10", endsOn: "2026-12-31" })) await type("coupon-" + name, text);
+}
+
+test("a new coupon that was changed after two lost answers: a draft is stored, so the page says so and reads its list again", async () => {
+  await newCoupon();
+  await save("coupon-name");
+  await sent().answer("lost");
+  await sent().answer("lost");
+  await type("coupon-name", "Snow sale");
+  await save("coupon-name");
+  const before = list.readAgain;
+  await sent().answer("conflict");
+  const said = document.querySelector("dialog [role=alert]")!.textContent!;
+  assert.match(said, /already saved as a draft/);
+  assert.doesNotMatch(said, /Nothing was saved/);
+  assert.deepEqual([list.readAgain - before, box("coupon-name").value], [1, "Snow sale"]);
 });

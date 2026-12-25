@@ -23,7 +23,9 @@ const wrong: Record<keyof CouponForm, Record<string, Words>> = {
   useLimit: { invalid: { ar: "اكتب عدداً أكبر من صفر، أو اترك الحقل فارغاً.", en: "Enter a number above zero, or leave the box empty." } },
   endsOn: { required, before_start: { ar: "تاريخ النهاية قبل تاريخ البداية.", en: "The end date is before the start date." } },
 };
-const own: Record<string, Words> = { stale: { ar: "غيّر شخص آخر هذا الكوبون قبل حفظك، فلم يُحفظ شيء.", en: "Somebody changed this coupon before you saved, so nothing was saved." } };
+const own: Record<string, Words> = { stale: { ar: "غيّر شخص آخر هذا الكوبون قبل حفظك، فلم يُحفظ شيء.", en: "Somebody changed this coupon before you saved, so nothing was saved." },
+  // Only for a new one: its first answers were lost, but it is stored, and then something was changed in the window.
+  conflict: { ar: "حُفظ هذا الكوبون كمسودة بما كتبته أولاً، ولم يُحفظ تعديلك بعدها. أغلق النافذة، ثم عدّل المسودة من القائمة.", en: "This coupon is already saved as a draft with what you typed first. Your change after that was not saved. Close this window, then edit the draft in the list." } };
 
 export type CouponsShown = { search: string; status: string; page: number; size: number; total: number } & ({ view: "coupons"; rows: Coupon[] } | { view: "uses"; rows: CouponUse[] });
 type Who = { lang: Locale; account: string; store: string };
@@ -93,13 +95,13 @@ export function Coupons({ lang, account, store, today, may, shown }: Who & { tod
         {page > 1 && <a className={small} href={to({ page: page - 1 })}>{t("السابق", "Previous")}</a>}
         {page < last && <a className={small} href={to({ page: page + 1 })}>{t("التالي", "Next")}</a>}
       </nav>}
-      {open && <CouponDialog key={open.key || open.coupon!.id} {...{ lang, account, store, today, open }} close={() => setOpen(null)} done={coupon => keep(coupon, open.coupon ? t("حُفظ الكوبون: ", "The coupon was saved: ") + coupon.code
+      {open && <CouponDialog key={open.key || open.coupon!.id} {...{ lang, account, store, today, open }} again={() => router.refresh()} close={() => setOpen(null)} done={coupon => keep(coupon, open.coupon ? t("حُفظ الكوبون: ", "The coupon was saved: ") + coupon.code
         : may.publish ? t("حُفظ الكوبون كمسودة. اضغط تشغيل ليعمل عند الدفع: ", "The coupon was saved as a draft. Press Start so that it works at checkout: ") + coupon.code : t("حُفظ الكوبون كمسودة. يشغّله من لديه صلاحية النشر: ", "The coupon was saved as a draft. Somebody with the right to publish starts it: ") + coupon.code)} />}
     </div>
   );
 }
 
-function CouponDialog({ lang, account, store, today, open: { key, coupon }, close, done }: Who & { today: string; open: { key: string; coupon: Coupon | null }; close: () => void; done: (coupon: Coupon) => void }) {
+function CouponDialog({ lang, account, store, today, open: { key, coupon }, again, close, done }: Who & { today: string; open: { key: string; coupon: Coupon | null }; /** Reads the list again. */ again: () => void; close: () => void; done: (coupon: Coupon) => void }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const [first] = useState(() => couponFormOf(coupon, today)), [form, setForm] = useState(first), [errors, setErrors] = useState<Codes<CouponForm>>({});
   const saving = useSaving(JSON.stringify(form) !== JSON.stringify(first));
@@ -112,7 +114,9 @@ function CouponDialog({ lang, account, store, today, open: { key, coupon }, clos
     const read = readCoupon(form, coupon);
     if (read.errors) { saving.say("invalid"); return show(read.errors); }
     const answer = await saving.run(() => coupon ? changeCoupon(account, store, coupon, "edit", read.body) : createCoupon(account, store, key, read.body));
-    if (answer?.ok) done(answer.value); else if (answer) show(answer.fields);
+    if (answer?.ok) return done(answer.value);
+    if (answer?.code === "conflict") again();
+    if (answer) show(answer.fields);
   }
   const text = (name: Exclude<keyof CouponForm, "kind">, hint = false) => ({ ...about("coupon-" + name, error(name), hint), value: form[name], onChange: (event: React.ChangeEvent<HTMLInputElement>) => put({ [name]: event.target.value }) });
   return (
