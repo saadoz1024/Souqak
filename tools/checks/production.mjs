@@ -20,6 +20,16 @@ export default async function check({ origin, as }) {
   const read = async (side, id) => { const answer = await readManufacturing(side, world.member(side === "factory" ? "maker" : "buyer"), id); assert.ok(answer.ok); return answer.value; };
   const pill = (at, words) => main(at).locator("h1 + span").getByText(words, { exact: true }).waitFor();
   const press = async (at, where, name, times = 2) => { await button(where, name).click({ clickCount: times }); };
+  /** A slow double click: the second press lands on the button that came in the place of the first one, half a second after the
+   *  first by the browser's own time, however long this computer took. Two quick presses never get that far: the first is still on its way. */
+  const slowly = async (at, first, next) => {
+    const cdp = await at.context.newCDPSession(at.page), began = Date.now() / 1000;
+    for (const [where, timestamp] of [[first, began], [next, began + .5]]) {
+      await where.scrollIntoViewIfNeeded(); // waits until it is there
+      const { x, y, width, height } = await where.boundingBox();
+      for (const type of ["mousePressed", "mouseReleased"]) await cdp.send("Input.dispatchMouseEvent", { type, x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1, timestamp });
+    }
+  };
   const opened = async at => { await form(at).waitFor(); await rest(at.page); }, closed = async at => { await form(at).waitFor({ state: "hidden" }); await rest(at.page); };
 
   // ---------- how the pages look ----------
@@ -54,9 +64,10 @@ export default async function check({ origin, as }) {
   cases["act-quote"] = async () => {
     const { offer } = await world.request("sent"), at = await open("maker", "en"), { page } = at, sent = writes(at);
     await at.go(made(offer));
-    await press(at, main(at), "Start the review"); await button(main(at), "Ready to price").waitFor(); await rest(page);
+    await slowly(at, button(main(at), "Start the review"), button(main(at), "Ready to price")); await rest(page);
+    assert.deepEqual(actions(sent), ["review"], "the second press takes no other step");
     await press(at, main(at), "Ready to price"); await button(main(at), "Ready to price").waitFor({ state: "hidden" }); await rest(page);
-    assert.deepEqual(actions(sent), ["review", "ready"], "the second press takes no other step");
+    assert.deepEqual(actions(sent), ["review", "ready"], "and a quick one takes the same step once");
     await button(main(at), "Create quote").click(); await opened(at);
     assert.equal(await field(at, "quantity").inputValue(), "100", "what the trader asked for stands there");
     await button(form(at), "Send the quote").click(); await form(at).getByText("This field is required.").first().waitFor();
