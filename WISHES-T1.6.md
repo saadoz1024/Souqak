@@ -2,9 +2,9 @@
 
 Points 1 to 4 were applied together in a scratch copy of this branch: `npm run typecheck` and both delivery tests pass there. Until point 1 is in, `SOUQAK_DELIVERY=test` gives the plain simulated company and the notice address answers 404.
 
-## Before anything else: the draft migration
+## The migration
 
-`db/migrations/DRAFT-delivery.sql` must get its number, its header line "DRAFT: ..." removed, and its place and digest in `db/pilot/migrations.json`. It goes after `2026-12-25-fulfilment.sql`. Until then the pilot list check (`node tools/test-db.mjs migrations`) will refuse the branch, because the file is not in the list. The embedded test databases already apply it: they read every `.sql` file, and `D` sorts after `2`.
+Done in the second trial 4f56a7a4, on which this branch stands: `db/migrations/2027-01-10-04-delivery.sql` (a trial number), with its line in `db/pilot/migrations.json`.
 
 It replaces `souqak.parcels_view` (only `deliveredAt` is new). If another branch replaces it too, join the two bodies.
 
@@ -22,11 +22,12 @@ const delivery: Companies<ShippingCompany> = {
 ```
 Then `SOUQAK_DELIVERY=test` without the secret stops the start, as every half-filled block does. The secret needs at least 32 characters. The two files import each other. That works in both orders (tried).
 
-### 2. `tests/integrations.test.ts:142`
+### 2. `tests/integrations.test.ts`, "a test version never calls itself connected"
 ```ts
-  assert.deepEqual(readIntegrations({ SOUQAK_DELIVERY: "test", SOUQAK_DELIVERY_NOTICE_SECRET: "invented".repeat(4) }).states,
-    { ...off, delivery: "test" });
+  assert.deepEqual(readIntegrations({ SOUQAK_ORIGIN: "http://127.0.0.1:3000", SOUQAK_DELIVERY: "test",
+    SOUQAK_DELIVERY_NOTICE_SECRET: "invented".repeat(4) }).states, { ...off, delivery: "test" });
 ```
+Without the origin it fails since the review repair.
 
 ### 3. `lib/server/shipping.ts`: "delivered" shows when the company says so
 ```ts
@@ -47,17 +48,16 @@ and in `steps`:
   deliveredAt: string | null;
 ```
 
-### 5. `lib/server/request.ts`: one set of integrations for the whole app
-The notice address calls `readIntegrations(process.env)` once for itself, which also builds the adapters of mail, storage and the others. A shared accessor is better, for example:
-```ts
-const sharedIntegrations = globalThis as typeof globalThis & { souqakIntegrations?: Integrations };
-export const integrations = () => sharedIntegrations.souqakIntegrations ??= readIntegrations(process.env);
-```
+### 5. Done: one set of integrations for the whole app
+The notice address takes `integrations()` of `lib/server/integrations.ts`. Its lines are word for word those that T1.4 asked for, so `request.ts` needs none of its own.
 
 ### 6. `lib/server/route.ts`: one reader for raw bodies
 `stop()` refuses every POST without an `Origin`, and `readJson()` gives the parsed body only. Neither fits a company's notice, so `delivery.ts` has its own `readRaw(request, limit)`. The payment notice needs the same one: keep one copy in `route.ts` and export it. `serve()` of `service.ts` does not fit either, because it wants a signed-in person. `ask()`, `refuse()`, `send()` and `failed()` are used as they are.
 
-### 7. `tools/test-db.mjs`
+### 7. `tools/start.mjs` (T1.1): the secret of the notices
+It sets `SOUQAK_DELIVERY=test` alone. With point 1 the system then refuses to start: "SOUQAK_DELIVERY_NOTICE_SECRET is missing". Add `"DELIVERY_NOTICE_SECRET"` to `secretNames`, `SOUQAK_DELIVERY_NOTICE_SECRET: system.SYSTEM_DELIVERY_NOTICE_SECRET,` below `SOUQAK_DELIVERY`, and correct the comment at the top that calls `SOUQAK_DELIVERY` a block by itself.
+
+### 8. `tools/test-db.mjs`
 Nothing. `tests/delivery.mjs` is found by rule, as an embedded test.
 
 ## What a real company will still need
@@ -72,7 +72,7 @@ Nothing. `tests/delivery.mjs` is found by rule, as an embedded test.
 ## After the join (my own later edits)
 1. In `delivery.mjs`, after `["shipped", null]`, once point 3 is in:
    `assert.deepEqual(part.parcels[0].steps.map(step => step.step), ["label_created", "handed_over", "delivered"]);`
-2. Use the shared `integrations()` in the notice address (point 5) and the shared `readRaw` (point 6).
+2. Use the shared `readRaw` in the notice address (point 6).
 3. Name the migration in the header of `delivery.ts`.
 4. Two real connections with the same event at the same moment: a `-native` test. The embedded database has one connection.
 5. `souqak.delivery_events` only grows. Give it a clean-up with the other tidy jobs.

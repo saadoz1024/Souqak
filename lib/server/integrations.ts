@@ -354,3 +354,7 @@ export function readIntegrations(env: Env, parts: Adapters = adapters): Integrat
     },
   };
 }
+
+// One for the whole process, because Next can load this file twice.
+const shared = globalThis as typeof globalThis & { souqakIntegrations?: Integrations };
+export const integrations = () => shared.souqakIntegrations ??= readIntegrations(process.env);
