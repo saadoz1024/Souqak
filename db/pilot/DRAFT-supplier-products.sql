@@ -1,5 +1,5 @@
 -- DRAFT: the lead gives it its number and its line in migrations.json. It changes nothing that exists.
--- S009, the supplier's own list: souqak.list_products with the SKU, the minimum order, "low" and the total stock.
+-- S009, the supplier's own list: souqak.list_products with the picture, the SKU, the minimum order, "low" and the total stock.
 -- "Low" means: there is stock, but less than the minimum order, so no trader can order the product. No other limit
 -- is stored anywhere, and a product without a minimum order is never low. The search also finds a SKU.
 BEGIN;
@@ -63,7 +63,10 @@ BEGIN
                 FROM souqak.stores s, souqak.order_store_name(s.id) n WHERE s.id = store),
             'items', (
                 SELECT coalesce(jsonb_agg(souqak.product_view(p) - 'descriptionAr' - 'descriptionEn'
-                    || jsonb_build_object('stock', f.stock, 'sku', f.sku, 'minimum', f.minimum, 'low', f.low)
+                    || jsonb_build_object('stock', f.stock, 'sku', f.sku, 'minimum', f.minimum, 'low', f.low,
+                        -- The first picture that passed the scan, of a draft too. /api/files/{id}?as={store} shows it.
+                        'pictureId', (SELECT picture.id FROM souqak.files_at(store, 'product-picture', p.id) picture
+                            WHERE picture.scan = 'clean' ORDER BY picture.position, picture.id LIMIT 1))
                     ORDER BY f.number DESC), '[]')
                 FROM (SELECT * FROM found ORDER BY number DESC
                       LIMIT most OFFSET (page_number - 1)::bigint * most) f

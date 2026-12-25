@@ -1,5 +1,5 @@
-// The supplier's own list (S009) on embedded PostgreSQL: the SKU, the minimum order, what is low and the total
-// stock, each behind its right. Run with: node --test tests/supplier-products-list.mjs
+// The supplier's own list (S009) on embedded PostgreSQL: the picture, the SKU, the minimum order, what is low and the
+// total stock, each behind its right. Run with: node --test tests/supplier-products-list.mjs
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -72,6 +72,15 @@ test("the list of a supplier's products", async t => {
   await admin("UPDATE souqak.products SET waiting=true, sent_at=now() WHERE id=$1", [sent]);
   await product(who.rival, "Rival", { stock: 1, sku: "LOW-77", minimum: 9 });
   for (let n = 1; n <= 101; n++) await product(who.many, "Cup " + n);
+  // The pictures as an upload leaves them. Their ids run against their positions, so only the position can order them.
+  const file = n => "f-00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+  for (const [n, nameEn, position, scan, purpose = "product-picture"] of [[9, "Plain", 1, "waiting"], [8, "Plain", 2, "clean"],
+    [7, "Plain", 3, "clean"], [1, "Enough", 1, "clean", "store-picture"], [5, "Enough", 2, "clean"], [4, "Empty", 1, "refused"],
+    [3, "Old", 1, "clean"], [2, "Rival", 1, "clean"]])
+    await admin(`INSERT INTO souqak.files (id, merchant_id, purpose, parent_id, position, name, media_type, bytes, width, height, sha256,
+        storage_key, scan, uploaded_by, upload_key)
+      SELECT $1, p.merchant_id, $3, p.id, $4, 'made-up.png', 'image/png', 1000, 10, 10, $5, gen_random_uuid(), $6, 'keeper',
+        gen_random_uuid() FROM souqak.products p WHERE p.name_en = $2`, [file(n), nameEn, purpose, position, "a".repeat(64), scan]);
 
   async function list(person, { words = null, category = null, status = null, stock = null, page = 1, size = 100 } = {}) {
     const { rows } = await person.query("SELECT souqak.list_supplier_products($1,$2,$3,$4,$5::integer,$6::integer) AS answer",
@@ -95,6 +104,15 @@ test("the list of a supplier's products", async t => {
         ["Enough", 20, null, 20, false], ["Few", 5, "LOW-77", 20, true], ["Plain", 50, "PL-1", null, false]]);
       const [row] = (await list(keeper)).items;
       assert.ok(!("descriptionAr" in row) && !("descriptionEn" in row) && row.priceMinor === 1200 && row.revision);
+    },
+    "the picture is the first one that passed the virus scan, of a draft and of the archive too": async () => {
+      const pictures = async (person, filter) => (await list(person, filter)).items.map(({ nameEn, pictureId }) => [nameEn, pictureId]);
+      // "looker" may not see stock, and sees the pictures.
+      for (const person of [keeper, who.looker])
+        assert.deepEqual(await pictures(person), [["Sent", null], ["Options", null], ["Unknown", null], ["Empty", null],
+          ["Enough", file(5)], ["Few", null], ["Plain", file(8)]]);
+      assert.deepEqual(await pictures(keeper, { status: "archived" }), [["Old and empty", null], ["Old", file(3)]]);
+      assert.deepEqual(await pictures(who.rival), [["Rival", file(2)]]);
     },
     "the stock filter": async () => {
       assert.deepEqual(await names(keeper, { stock: "low" }), ["Options", "Few"]);
