@@ -358,6 +358,11 @@ test("a wrong client secret, another issuer and an unsafe address stop it", asyn
   await assert.rejects(telling({ issuer: "https://other.example" }).address(real, back, "s"), { code: "other_issuer" });
   for (const unsafe of ["http://company.example/a", "http://127.0.0.1/a", "javascript:alert(1)", "/a", ""])
     await assert.rejects(telling({ authorization_endpoint: unsafe }).address(real, back, "s"), { code: "endpoint" }, unsafe);
+  // Only the test company may name addresses without encryption, and only on this computer or beside the app.
+  const named = (address: string) =>
+    telling({ authorization_endpoint: address }, companies[0]!.issuer).address(companies[0]!, back, "s");
+  assert.match(await named("http://sign-in:4100/a"), /^http:\/\/sign-in:4100\/a\?/);
+  for (const far of ["http://[2001:db8::1]/a", "http://company.example/a"]) await assert.rejects(named(far), { code: "endpoint" }, far);
   // The test company, where anybody can be anybody, never works for an app that others can reach.
   await assert.rejects(createOpenIdClient({ clock }).address(companies[0]!, "https://shop.example/callback", "s"), { code: "test_company" });
 });

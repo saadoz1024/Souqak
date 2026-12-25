@@ -20,7 +20,7 @@ import { createPostgresAccountStore } from "./account-store.ts";
 import { readTexts, refused } from "./account.ts";
 import { limits, normalizeEmail } from "./auth.ts";
 import type { Query } from "./db.ts";
-import { readIntegrations, type OpenId } from "./integrations.ts";
+import { isLocal, readIntegrations, type OpenId } from "./integrations.ts";
 import type { Accounts } from "./request.ts";
 import { answer, refuse, send } from "./route.ts";
 import { deviceOf, securityLimits, type Result } from "./security.ts";
@@ -86,10 +86,7 @@ async function askCompany(fetch: Fetch, address: string, form?: URLSearchParams)
   return asObject(value) ?? (() => { throw problem("not_json"); })();
 }
 
-// This computer, or a neighbour in Compose. Only the test company is reached without encryption.
-const isLocal = ({ hostname }: URL) => !hostname.includes(".") || /^127\.[\d.]+$/.test(hostname);
-
-/** An address that the company names for itself. */
+/** An address that the company names for itself. Only the test company is reached without encryption. */
 function endpoint(value: unknown, issuer: string) {
   const url = typeof value === "string" && URL.canParse(value) ? new URL(value) : null;
   const plain = url?.protocol === "http:" && issuer.startsWith("http:") && isLocal(url);
