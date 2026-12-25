@@ -3,6 +3,7 @@
 import type { Locale } from "./catalog.ts";
 import { forAccount } from "./for-account.ts";
 import { staffPermits } from "./membership.ts";
+import { price } from "./price.ts";
 
 export type Pair = readonly [ar: string, en: string];
 export const inWords = (pair: Pair, lang: Locale) => pair[lang === "ar" ? 0 : 1];
@@ -23,7 +24,7 @@ export const staffPlaces = {
   people: { href: "/staff/people", name: ["أعضاء الفريق", "Team members"], needs: ["staff.rights.manage"],
     text: ["من يعمل في سوقك وما يحق له", "Who works for Souqak and what they may do"] },
   money: { href: "/staff/money", name: ["المال", "Money"], needs: ["staff.money.read"],
-    text: ["طلبات السحب والدفعات المتأخرة ومطابقة الدفتر", "Withdrawal requests, late payments and the check of the ledger"] },
+    text: ["طلبات السحب والدفعات المتأخرة ومشاكل الدفع ومطابقة الدفتر", "Withdrawal requests, late payments, payment problems and the check of the ledger"] },
 } as const satisfies Record<string, StaffPlace>;
 export type PlaceKey = keyof typeof staffPlaces;
 export const placeKeys = Object.keys(staffPlaces) as PlaceKey[];
@@ -164,7 +165,7 @@ export const rightWords: Record<string, Pair> = {
   "staff.dispute.decide": ["البت في النزاعات", "Decide disputes"],
   "staff.dispute.assign": ["توزيع النزاعات على الفريق", "Assign disputes"],
   "staff.money.read": ["قراءة قوائم المال", "Read the money lists"],
-  "staff.money.manage": ["إغلاق طلبات السحب وتسجيل إعادة المبالغ", "Close withdrawals and record money given back"],
+  "staff.money.manage": ["إغلاق طلبات السحب وتسجيل إعادة المبالغ وطلبها من شركة الدفع", "Close withdrawals, record money given back and ask the payment company to send it back"],
   "staff.rights.manage": ["منح صلاحيات الفريق وسحبها", "Give and withdraw the team's rights"],
 };
 export const rightText = (right: string, lang: Locale) => rightWords[right] ? inWords(rightWords[right], lang) : right;
@@ -192,10 +193,10 @@ export const isAccountNumber = (value: string) => value.length <= 128 && /^[a-z0
 
 // ---------------------------------------------------------------- Money
 
-export const moneyParts = ["requests", "late", "check"] as const;
+export const moneyParts = ["requests", "late", "payments", "check"] as const;
 export type MoneyPart = typeof moneyParts[number];
 export const moneyPartWords: Record<MoneyPart, Pair> = {
-  requests: ["طلبات السحب", "Withdrawal requests"], late: ["دفعات وصلت متأخرة", "Payments that came late"], check: ["مطابقة الدفتر", "Ledger check"],
+  requests: ["طلبات السحب", "Withdrawal requests"], late: ["دفعات وصلت متأخرة", "Payments that came late"], payments: ["مشاكل الدفع", "Payment problems"], check: ["مطابقة الدفتر", "Ledger check"],
 };
 export const requestStates = ["in_transfer", "paid", "cancelled"] as const;
 export type RequestState = typeof requestStates[number];
@@ -215,6 +216,13 @@ export type LatePage = { simulated: boolean; page: number; size: number; total: 
 /** `differences` holds at most 200 of `total`. */
 export type LedgerCheck = { simulated: boolean; total: number; differences: Difference[] };
 export const moneyAtOnce = 20;
+/** A payment that only a person can sort out. `provider` is the payment company and `reference` its name for the payment. */
+export type PaymentTrouble = {
+  problem: string; key: string | null; eventId: string | null; orderId: string; provider: string; reference: string | null; amountMinor: number; currency: string; at: string;
+};
+export type TroublePage = { troubles: PaymentTrouble[] };
+/** The server gives the newest 100 of each problem. */
+export const mostOfOneProblem = 100;
 
 export const methodWords: Record<string, Pair> = { card: ["بطاقة", "Card"], apple_pay: ["Apple Pay", "Apple Pay"], google_pay: ["Google Pay", "Google Pay"], paypal: ["PayPal", "PayPal"] };
 export const endedOrderWords: Record<string, Pair> = { payment_failed: ["فشل الدفع", "Payment failed"], abandoned: ["ترك المشتري الدفع", "The buyer gave up paying"], expired: ["انتهت مهلة الدفع", "The time to pay ran out"] };
@@ -228,6 +236,44 @@ export const differenceWords: Record<string, Pair> = {
   withdrawal_not_booked: ["طلب سحب لا يطابق الدفتر", "A withdrawal that does not match the ledger"],
 };
 
+export type PaymentStep = "again" | "return";
+/** The problems that end from here: a refused refund is asked for again, and another amount than the order's goes back. For
+ * every other one, also one this page does not know yet, somebody has to look at the payment company. */
+const paymentSteps: Record<string, PaymentStep> = { refund_refused: "again", other_amount: "return" };
+export const paymentStep = ({ problem }: Pick<PaymentTrouble, "problem">): PaymentStep | null => Object.hasOwn(paymentSteps, problem) ? paymentSteps[problem]! : null;
+
+const paymentTroubleNames: Record<string, Pair> = {
+  refund_refused: ["رفضت شركة الدفع إعادة المبلغ", "The payment company refused to send the money back"],
+  refund_unanswered: ["لم تجب شركة الدفع عن إعادة المبلغ", "The payment company gave no answer about sending the money back"],
+  other_amount: ["وصل مبلغ يختلف عن مبلغ الطلب", "The amount that came is not the order's"],
+  only_at_company: ["وصل مبلغ يختلف عن مبلغ الطلب، ولا يستطيع سوقك إعادته", "The amount that came is not the order's, and Souqak cannot send it back"],
+  payment_unanswered: ["لم تخبرنا شركة الدفع كيف انتهت الدفعة", "The payment company never said how this payment ended"],
+};
+export const paymentTroubleName = ({ problem }: Pick<PaymentTrouble, "problem">, lang: Locale) => paymentTroubleNames[problem] ? inWords(paymentTroubleNames[problem], lang) : problem;
+
+const stays: Pair = ["راجع الدفعة لدى شركة الدفع. يبقى هذا السطر هنا، لأن سوقك لا يستطيع إغلاقه.", "Look at the payment at the payment company. This line stays here, because Souqak cannot close it."];
+/** What to do, or why nothing can be done from here. */
+export function paymentTroubleText({ problem, amountMinor }: Pick<PaymentTrouble, "problem" | "amountMinor">, lang: Locale): string {
+  if (problem === "only_at_company") return inWords(amountMinor === 0 ? ["ذكرت الشركة مبلغ 0، فلا يوجد ما يُعاد.", "The company named an amount of 0, so there is nothing to send back."]
+    : ["أُعيد مبلغ آخر من هذه الدفعة أو هو في طريقه، فلا يُعاد هذا أيضًا من هنا.", "Another amount of this payment went back or is on its way, so this one cannot be sent back from here as well."], lang) + " " + inWords(stays, lang);
+  const texts: Record<string, Pair> = {
+    refund_refused: ["يمكنك أن تطلب الإعادة مرة أخرى.", "You can ask for it again."],
+    refund_unanswered: ["مرّ يوم على الأقل. تحقق لدى شركة الدفع هل عاد المبلغ.", "At least a day has passed. Check at the payment company whether the money went back."],
+    other_amount: ["لم يُبَع شيء بهذه الدفعة. أعد المبلغ إلى المشتري.", "Nothing was sold with this payment. Send the amount back to the buyer."],
+    payment_unanswered: ["سألها سوقك ثلاثة أيام ثم توقف. تحقق لديها هل دُفع المبلغ.", "Souqak asked for 3 days and then stopped. Check there whether it was paid."],
+  };
+  return inWords(texts[problem] ?? ["راجع الدفعة لدى شركة الدفع.", "Look at the payment at the payment company."], lang);
+}
+/** Whether a problem can have more lines than the server gives. */
+export const troublesCut = (troubles: PaymentTrouble[]) => troubles.some(({ problem }) => troubles.filter(one => one.problem === problem).length >= mostOfOneProblem);
+
+/** An amount as the payment company named it. It can be in another currency than ours, with its own number of decimals. */
+export function amountIn(minor: number, currency: string): string {
+  if (currency === "SAR") return price(minor);
+  const digits = new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  return (minor / 10 ** digits).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }) + " " + currency;
+}
+
 export const readMoneyPart = (value: unknown): MoneyPart => moneyParts.find(one => one === value) ?? "requests";
 /** The open work first: without a choice the page shows what still has to be done. */
 export const readRequestState = (value: unknown): RequestState => requestStates.find(one => one === value) ?? "in_transfer";
@@ -237,4 +283,9 @@ export const moneyAddress = (part: MoneyPart, state?: RequestState | LateState, 
 
 export const closeWithdrawal = (account: string, { id, revision }: Withdrawal, state: "paid" | "cancelled", send?: Send) =>
   ask<Withdrawal>("/api/staff/money", account, { id, revision, state }, send);
+/** What came of asking the payment company to send money back. */
+export type AskedBack = { key: string; state: string; amountMinor: number; currency: string };
+/** The step of this line. Only for a line that has one. */
+export const solvePayment = (account: string, one: PaymentTrouble, send?: Send) => ask<AskedBack>("/api/staff/money/payments", account,
+  paymentStep(one) === "again" ? { action: "again", key: one.key } : { action: "return", provider: one.provider, eventId: one.eventId }, send);
 export const returnLate = (account: string, { orderId, revision }: LatePayment, send?: Send) => ask<LatePayment>("/api/staff/money/late", account, { orderId, revision }, send);

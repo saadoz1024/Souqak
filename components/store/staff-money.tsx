@@ -4,8 +4,8 @@ import { useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { price } from "../../lib/price";
 import { say, waited } from "../../lib/staff-applications";
-import { closeWithdrawal, differenceWords, endedOrderWords, inWords, lateStates, lateStateWords, methodWords, moneyAddress, moneyParts, moneyPartWords, requestStates, requestStateWords, returnLate,
-  type LatePage, type LatePayment, type LateState, type LedgerCheck, type MoneyPart, type RequestPage, type RequestState, type Withdrawal } from "../../lib/staff-pages";
+import { amountIn, closeWithdrawal, differenceWords, endedOrderWords, inWords, lateStates, lateStateWords, methodWords, moneyAddress, moneyParts, moneyPartWords, mostOfOneProblem, paymentStep, paymentTroubleName, paymentTroubleText, requestStates, requestStateWords, returnLate, solvePayment, troublesCut,
+  type LatePage, type LatePayment, type LateState, type LedgerCheck, type MoneyPart, type PaymentStep, type PaymentTrouble, type RequestPage, type RequestState, type TroublePage, type Withdrawal } from "../../lib/staff-pages";
 import { changed } from "./question";
 import { When } from "./staff-applications";
 import css from "./staff-applications.module.css";
@@ -132,6 +132,52 @@ export function LatePayments({ lang, state, found, account, mayRecord, now }: { 
         text={<>{t("سجّل هذا فقط إذا عاد المبلغ كاملًا. لا يمكن التراجع: ", "Record this only if the whole amount went back. It cannot be undone: ")}<Money minor={asking.amountMinor} /></>}>
         {close => <>
           <button type="button" className={css.main} onClick={() => { close(); void work.work("late", () => returnLate(account, asking), () => t("سُجّل أن المبلغ عاد إلى المشتري.", "It is recorded that the buyer has the money back.")); }}>{t("نعم، عاد المبلغ", "Yes, it went back")}</button>
+          <button type="button" data-safe className={css.second + " " + css.quiet} onClick={close}>{t("رجوع", "Back")}</button>
+        </>}
+      </Window>}
+    </>
+  );
+}
+
+/** Payments that only a person can sort out. A line has a button when its problem ends from here. The others say why they have none, and where to look. */
+export function PaymentTroubles({ lang, found: { troubles }, account, maySolve }: { lang: Locale; found: TroublePage; account: string; maySolve: boolean }) {
+  const t = say(lang), work = useWork(), here = moneyAddress("payments");
+  const [asking, setAsking] = useState<{ trouble: PaymentTrouble; step: PaymentStep } | null>(null);
+  const names = { problem: t("المشكلة", "Problem"), amount: t("المبلغ", "Amount"), order: t("الطلب", "Order"), end: t("الإجراء", "Action") };
+  const steps: Record<PaymentStep, { press: string; title: string; text: string; yes: string }> = {
+    again: { press: t("اطلب الإعادة مجددًا", "Ask again"), title: t("هل تطلب إعادة المبلغ مرة أخرى؟", "Ask for this refund again?"), yes: t("نعم، اطلب الإعادة", "Yes, ask again"),
+      text: t("تُسأل شركة الدفع مرة أخرى أن تعيد المبلغ كاملًا إلى المشتري. لا يمكن التراجع: ", "The payment company is asked once more to send the whole amount back to the buyer. This cannot be undone: ") },
+    return: { press: t("أعد المبلغ", "Send it back"), title: t("هل تعيد هذا المبلغ إلى المشتري؟", "Send this amount back to the buyer?"), yes: t("نعم، أعد المبلغ", "Yes, send it back"),
+      text: t("تُسأل شركة الدفع أن تعيد المبلغ كاملًا. لا يمكن التراجع: ", "The payment company is asked to send the whole amount back. This cannot be undone: ") },
+  };
+  return (
+    <>
+      {troubles.some(one => one.provider === "test") && <p className={look.simulated}><FlaskConical size={20} strokeWidth={1.5} aria-hidden="true" />{t("الدفعات لدى الشركة test تجريبية، ولا يتحرك فيها مال حقيقي.", "Payments at the company “test” are simulated: no real money moves.")}</p>}
+      {troubles.some(paymentStep) && <ReadOnly lang={lang} may={maySolve} />}
+      {troublesCut(troubles) && <p className={own.help + " " + look.line}>{t(`تظهر أحدث ${mostOfOneProblem} دفعة من كل مشكلة.`, `Only the newest ${mostOfOneProblem} payments of each problem are shown.`)}</p>}
+      <div className={look.said}><Said work={work} /><Problem lang={lang} work={work} at="payments" here={here} /></div>
+      {!troubles.length ? <Nothing title={t("لا توجد مشكلة في أي دفعة", "No payment has a problem")} text={t("إذا احتاجت دفعة إلى من يراجعها تظهر هنا.", "When somebody has to look at a payment, it appears here.")} /> : (
+        <div className={css.rows}>
+          <div className={css.row + " " + css.names} aria-hidden="true"><span>{names.problem}</span><span>{names.amount}</span><span>{names.order}</span><span>{names.end}</span></div>
+          <ul>
+            {troubles.map(one => {
+              const step = paymentStep(one);
+              return (
+                <li className={css.row} key={[one.problem, one.key ?? one.eventId ?? one.orderId].join(" ")}>
+                  <span className={css.store}><span className={own.names}><span>{paymentTroubleName(one, lang)}</span><span className={own.sub}>{paymentTroubleText(one, lang)}</span></span></span>
+                  <span><small>{names.amount}</small><bdi>{amountIn(one.amountMinor, one.currency)}</bdi><span className={own.sub}><When at={one.at} lang={lang} /></span></span>
+                  <span className={look.code}><small>{names.order}</small><Code>{one.orderId}</Code><span className={own.sub}>{t("لدى الشركة ", "At the company ")}<Code>{one.provider}</Code>{one.reference && <>{t("، برقم ", ", as ")}<Code>{one.reference}</Code></>}</span></span>
+                  {step && maySolve ? <span className={css.act}><button type="button" className={css.open} aria-disabled={work.blocked || undefined} aria-label={steps[step].press + t("، الطلب ", ", order ") + one.orderId} onClick={() => { if (!work.blocked) { work.forget(); setAsking({ trouble: one, step }); } }}>{steps[step].press}</button></span>
+                    : <span><small>{names.end}</small>{step ? t("يحتاج صلاحية أخرى", "Needs another right") : t("لدى شركة الدفع", "At the payment company")}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {asking && <Window lang={lang} closed={() => setAsking(null)} title={steps[asking.step].title} text={<>{steps[asking.step].text}<bdi>{amountIn(asking.trouble.amountMinor, asking.trouble.currency)}</bdi></>}>
+        {close => <>
+          <button type="button" className={css.main} onClick={() => { close(); void work.work("payments", () => solvePayment(account, asking.trouble), () => t("طُلب من شركة الدفع أن تعيد المبلغ. إذا رفضت أو لم تجب خلال يوم، يظهر هنا من جديد.", "The payment company was asked to send the money back. If it refuses or gives no answer within a day, it appears here again.")); }}>{steps[asking.step].yes}</button>
           <button type="button" data-safe className={css.second + " " + css.quiet} onClick={close}>{t("رجوع", "Back")}</button>
         </>}
       </Window>}

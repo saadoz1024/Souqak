@@ -1,13 +1,17 @@
 // What the pages of Souqak's team send and read, without a browser and without a server.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { staffActions } from "../lib/membership.ts";
+import { createPaymentTroubles } from "../lib/server/payment-troubles.ts";
 import { send as answered, type Result } from "../lib/server/route.ts";
 import { addContent, contactWrong, contentAddress, contentParts, editContent, fieldTrouble, formOf, kindOf, pictureMisfit, readContentPart, sameForm, serverName, slotsOf,
   slotWords, stepContent, toClock, toSend, uploadPicture, visible, type ContentRow, type FormKey } from "../lib/staff-content.ts";
-import { ask, changePerson, closeWithdrawal, decideListing, isAccountNumber, lateStates, listingsAtOnce, mayOpen, moderateReview, moneyAddress, nameIn, needsRefresh, nextListings,
+import { amountIn, ask, changePerson, closeWithdrawal, decideListing, isAccountNumber, lateStates, listingsAtOnce, mayOpen, moderateReview, moneyAddress, nameIn, needsRefresh, nextListings,
   otherName, placeKeys, readFirst, readLateState, readMoneyPart, readPage, readRequestState, readReviewState, requestStates, returnLate, reviewsAddress, reviewStates, rightGroups,
-  rightWords, staffPlaces, type LatePayment, type Listing, type Send, type StaffReview, type Withdrawal } from "../lib/staff-pages.ts";
+  rightWords, solvePayment, staffPlaces, troublesCut, type LatePayment, type Listing, type PaymentTrouble, type Send, type StaffReview, type Withdrawal } from "../lib/staff-pages.ts";
+import { component } from "./fixtures/draw.ts";
 
 const account = "account-one", rights = [...staffActions];
 
@@ -93,7 +97,8 @@ test("each address of the money lists opens the list it was made for, and the op
     const address = moneyAddress(part, state, page);
     assert.deepEqual([readMoneyPart(given(address, "part")), read(given(address, "state")), readPage(given(address, "page"))], [part, state, page], address);
   }
-  assert.deepEqual([moneyAddress("requests", "in_transfer"), moneyAddress("late", "to_return"), moneyAddress("check")], ["/staff/money", "/staff/money?part=late", "/staff/money?part=check"]);
+  assert.deepEqual([moneyAddress("requests", "in_transfer"), moneyAddress("late", "to_return"), moneyAddress("payments"), moneyAddress("check")], ["/staff/money", "/staff/money?part=late", "/staff/money?part=payments", "/staff/money?part=check"]);
+  assert.deepEqual(["payments", "check"].map(readMoneyPart), ["payments", "check"]);
   assert.deepEqual([readMoneyPart("salaries"), readRequestState("to_return"), readLateState("paid")], ["requests", "in_transfer", "to_return"]);
 });
 
@@ -133,6 +138,115 @@ test("a change of rights names one right, and the end of all rights names none",
   await changePerson(account, person, "give", "staff.money.read", send);
   await changePerson(account, person, "end", undefined, send);
   assert.deepEqual(bodies(calls), [{ ...person, action: "give", permission: "staff.money.read" }, { ...person, action: "end" }]);
+});
+
+// ---------------------------------------------------------------- Names on the pages
+
+const { Listings } = await component("store/staff-listings"), { ReviewList } = await component("store/staff-reviews"), { ContentList } = await component("store/staff-content");
+test("a name that was written in one language stands on every page, whichever language the page has", () => {
+  const at = "2026-12-25T10:00:00.000Z";
+  // Nobody wrote the other one: the database says null, some answers say "".
+  for (const lang of ["ar", "en"]) for (const [nameAr, nameEn] of [["كوب", null], ["كوب", ""], [null, "Cup"], ["", "Cup"]] as const) {
+    const name = nameAr || nameEn, second = (one: string | null) => one && one + " 2", about = { id: "x-1", revision: "1" };
+    const row = { ...about, published: true, position: 1, titleAr: nameAr, titleEn: nameEn, updatedAt: at }, topic = { ...row, id: "x-2", titleAr: second(nameAr), titleEn: second(nameEn) };
+    for (const [page, props, names] of [
+      [Listings, { first: { isOn: true, products: [{ ...about, nameAr, nameEn, slug: "x", number: 1, category: "home", descriptionAr: null, descriptionEn: null, priceMinor: 100, originalPriceMinor: null, storeId: "shop-a", sentAt: at, own: false }] },
+        more: false, maySwitch: true, now: at }, [name]],
+      [ReviewList, { state: "all", found: { total: 1, page: 1, size: 10, reviews: [{ ...about, stars: 4, text: null, optionAr: second(nameAr), optionEn: second(nameEn), writtenAt: at, editedAt: null, answer: null, helpful: 0, notHelpful: 0,
+        hiddenReason: null, photos: [], product: { slug: "x", nameAr, nameEn } }] } }, [name, name + " 2"]],
+      [ContentList, { part: "articles", rows: [{ ...row, topicId: topic.id }], topics: [topic], history: [], now: at }, [name, name + " 2"]],
+    ] as const) {
+      const html = renderToStaticMarkup(createElement(page, { lang, account, ...props }));
+      for (const one of names) assert.match(html, new RegExp(`>${one}<`), `${(page as { name: string }).name}, ${lang}`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------- Payments with a problem
+
+const { PaymentTroubles } = await component("store/staff-money");
+const trouble = (problem: string, more: Partial<PaymentTrouble> = {}): PaymentTrouble =>
+  ({ problem, key: null, eventId: null, orderId: "order-" + problem, provider: "test", reference: "pay-1", amountMinor: 1250, currency: "SAR", at: "2026-12-25T10:00:00.000Z", ...more });
+/** Each problem as the database names it, three amounts that can go back, and a problem that this page does not know yet. */
+const troubles = [
+  trouble("refund_refused", { key: "return:r-1:0" }), trouble("refund_unanswered", { key: "return:r-2:0" }), trouble("payment_unanswered"),
+  ...["e-1", "e-2", "e-3"].map(eventId => trouble("other_amount", { eventId, orderId: "order-" + eventId })),
+  trouble("only_at_company", { eventId: "e-4" }), trouble("only_at_company", { eventId: "e-5", orderId: "order-e-5", amountMinor: 0 }), trouble("a_later_problem"),
+];
+const list = (lang: "ar" | "en", some = troubles, maySolve = true): string => renderToStaticMarkup(createElement(PaymentTroubles, { lang, found: { troubles: some }, account, maySolve }));
+const linesOf = (html: string) => [...html.matchAll(/<li\b.*?<\/li>/gs)].map(([line]) => line);
+const buttonsOf = (html: string) => [...html.matchAll(/<button\b[^>]*aria-label="([^"]*)"[^>]*>([^<]*)<\/button>/g)].map(([, name, words]) => [name, words]);
+
+test("a refused refund and every other amount have one button, and no other problem has one", () => {
+  for (const [lang, words, order] of [["ar", { refund_refused: "اطلب الإعادة مجددًا", other_amount: "أعد المبلغ" }, "، الطلب "], ["en", { refund_refused: "Ask again", other_amount: "Send it back" }, ", order "]] as const) {
+    const html = list(lang), press = words as Record<string, string>;
+    assert.deepEqual(linesOf(html).map(buttonsOf), troubles.map(({ problem, orderId }) => press[problem] ? [[press[problem] + order + orderId, press[problem]]] : []));
+    assert.equal(html.split("<button").length - 1, 4, "and none beside the lines");
+    assert.doesNotMatch(html, /MISSING/);
+  }
+});
+
+test("an amount that only the company can send back stays in the list and says why", () => {
+  const only = troubles.filter(({ problem }) => problem === "only_at_company");
+  for (const [lang, sent, nothing, stays] of [
+    ["ar", "أُعيد مبلغ آخر من هذه الدفعة أو هو في طريقه، فلا يُعاد هذا أيضًا من هنا.", "ذكرت الشركة مبلغ 0، فلا يوجد ما يُعاد.", "راجع الدفعة لدى شركة الدفع. يبقى هذا السطر هنا، لأن سوقك لا يستطيع إغلاقه."],
+    ["en", "Another amount of this payment went back or is on its way, so this one cannot be sent back from here as well.", "The company named an amount of 0, so there is nothing to send back.",
+      "Look at the payment at the payment company. This line stays here, because Souqak cannot close it."]] as const) {
+    const lines = linesOf(list(lang, only));
+    assert.deepEqual(lines.map(line => [line.includes(sent), line.includes(nothing), line.includes(stays), line.includes("<button")]), [[true, false, true, false], [false, true, true, false]], lang);
+  }
+});
+
+test("who may only read the payments has no button, and hears of the missing right only where a button would stand", () => {
+  const html = list("en", troubles, false);
+  assert.equal(linesOf(html).length, troubles.length);
+  assert.doesNotMatch(html, /<button/);
+  assert.deepEqual([html.includes("You may only read."), html.split("Needs another right").length - 1], [true, 4]);
+  assert.doesNotMatch(list("en", troubles.filter(({ problem }) => problem === "only_at_company"), false), /You may only read|Needs another right/);
+});
+
+/** The real route of the payments, with a member of the team whose database writes down what it was asked. */
+function paymentRoute(granted: string[], answer: Record<string, unknown> = { outcome: "ok", refund: { key: "k", state: "waiting", amountMinor: 1250, currency: "SAR" } }) {
+  const asked: unknown[][] = [], origin = "http://127.0.0.1";
+  const query = async (sql: string, params: unknown[]) => { asked.push([/souqak\.(\w+)\(/.exec(sql)?.[1], ...params]); return { rows: [{ answer }] }; };
+  const route = createPaymentTroubles({ origin, who: { staff: async () => ({ accountId: account, granted, query }) } } as unknown as Parameters<typeof createPaymentTroubles>[0]);
+  const send: Send = (address, init = {}) => route(new Request(origin + address, { ...init, headers: { ...init.headers as Record<string, string>, host: "127.0.0.1", origin } }));
+  return { asked, send };
+}
+
+test("each button asks for its own line, through the route to the function that does it", async () => {
+  const { asked, send } = paymentRoute(rights);
+  for (const one of troubles.filter(({ problem }) => problem === "refund_refused" || problem === "other_amount")) assert.equal((await solvePayment(account, one, send)).ok, true, one.orderId);
+  assert.deepEqual(asked, [["money_refund_again", "return:r-1:0"], ...["e-1", "e-2", "e-3"].map(event => ["money_return_other_amount", "test", event])]);
+  // Somebody was faster, or our own amount came in between.
+  assert.deepEqual(await solvePayment(account, troubles[3]!, paymentRoute(rights, { outcome: "conflict" }).send), { ok: false, trouble: "changed", fields: {} });
+});
+
+test("the payments are read and solved only with the right for it, and nothing half named reaches the database", async () => {
+  const address = "/api/staff/money/payments", reader = paymentRoute(["staff.money.read"], { outcome: "ok", troubles }), stranger = paymentRoute(["staff.support.read"]);
+  assert.deepEqual(await ask(address, account, undefined, reader.send), { ok: true, value: { troubles } });
+  assert.deepEqual(reader.asked.splice(0), [["money_payment_troubles"]]);
+  for (const answer of [await solvePayment(account, troubles[0]!, reader.send), await solvePayment(account, troubles[3]!, reader.send), await ask(address, account, undefined, stranger.send)])
+    assert.deepEqual(answer, { ok: false, trouble: "denied", fields: {} });
+  const chief = paymentRoute(rights);
+  for (const body of [{}, { action: "close", key: "k" }, { action: "again" }, { action: "again", key: "" }, { action: "again", key: "k".repeat(301) }, { action: "again", key: "k", eventId: "e-1" },
+    { action: "return", provider: "test" }, { action: "return", provider: "test", eventId: 7 }, { action: "return", provider: "test", eventId: "e-1", amountMinor: 1 }]) {
+    const refused = await ask(address, account, body, chief.send);
+    assert.ok(!refused.ok && refused.trouble === "invalid", JSON.stringify(body));
+  }
+  assert.deepEqual([reader.asked, stranger.asked, chief.asked], [[], [], []]);
+});
+
+test("an amount stands in the currency the company named, with the decimals of that currency", () => {
+  assert.deepEqual([["SAR", 1250], ["USD", 1250], ["KWD", 1250], ["JPY", 1250], ["USD", 123456789]].map(([currency, minor]) => amountIn(minor as number, currency as string)),
+    ["12.50 SAR", "12.50 USD", "1.250 KWD", "1,250 JPY", "1,234,567.89 USD"]);
+  const [line] = linesOf(list("en", [trouble("other_amount", { eventId: "e-1", currency: "USD" })]));
+  assert.ok(line!.includes("<bdi>12.50 USD</bdi>") && !line!.includes("SAR"));
+});
+
+test("the list says that it is cut when one problem alone has as many lines as the server gives", () => {
+  const many = (problem: string, count: number) => Array.from({ length: count }, (_, n) => trouble(problem, { eventId: "e-" + n, orderId: "o-" + n }));
+  assert.deepEqual([troublesCut([...many("other_amount", 99), ...many("only_at_company", 99)]), troublesCut([...many("other_amount", 2), ...many("only_at_company", 100)])], [false, true]);
 });
 
 test("money is closed by its own number and by the state the page showed", async () => {
