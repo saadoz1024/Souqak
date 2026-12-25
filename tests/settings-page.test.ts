@@ -8,6 +8,7 @@ import {
   changeSecurity, checkStore, colourOf, drawnNotices, listed, minorOf, noticesFormOf, onWhite, publishStore, quietError, readable, readInvestment, rewrite, riyals, saveConsent, saveInvestment, saveLook,
   saveNotices, saveStore, storeFormOf, waiting, type Consent, type Investment, type Location, type NoticeKind, type Notices, type Security, type StoreStored,
 } from "../lib/settings.ts";
+import { canEdit, changeCoupon, couponFormOf, createCoupon, readCoupon, type Coupon } from "../lib/coupons.ts";
 
 /** A page as the server draws it. A class that its styles do not have would show as "MISSING-". */
 async function draw(file: string, name: string, props: object): Promise<string> {
@@ -146,6 +147,14 @@ test("the page says what customers do not see yet", async () => {
   assert.equal(published.ok && waiting(published.value), "");
 });
 
+test("the agreement says what each switch shows to investors", async () => {
+  const consent: Consent = { sales: true, growth: false, orders: false, products: false, revision: "1", agreedAt: null };
+  const html = await draw("store/settings", "InvestmentProfile", { lang: "en", account: "a1", store: "m1", offer: null, consent, mayConsent: false });
+  assert.match(html, /<b>Sales growth<\/b><span class="hint" id="seen-growth-hint">How fast sales grow, and also orders and each product if those are on too/);
+  assert.match(html, /new customers, and the shares of repeat purchases and returns/);
+  assert.match(box(html, "seen-sales"), /disabled/);
+});
+
 // ---------------------------------------------------------------- Notifications
 
 const kind = (name: string, more: Partial<NoticeKind> = {}): NoticeKind =>
@@ -229,4 +238,51 @@ test("security is drawn for its three states, without the parts nobody built", a
   assert.match(on, /Recovery codes left: <bdi>7/);
   assert.match(on, /New recovery codes<\/button>/);
   for (const html of [off, none, on]) assert.doesNotMatch(html, /API|report/i);
+});
+
+// ---------------------------------------------------------------- Coupons
+
+const coupon: Coupon = { id: "c-1", name: "Winter", code: "WINTER", kind: "percent", value: 10, currency: "SAR", startsOn: "2026-12-01", endsOn: "2026-12-31", minimumMinor: 5000, useLimit: 100, personLimit: null,
+  products: ["p1"], status: "running", used: 3, discountedMinor: 4500, revision: "2" };
+
+test("coupons: the form follows the server's rules", () => {
+  const good = { name: " Winter ", code: "winter", kind: "percent", value: "\u0661\u0660%", useLimit: "", startsOn: "2026-12-01", endsOn: "2026-12-01" } as const;
+  assert.deepEqual(readCoupon(good, null), { body: { name: "Winter", code: "WINTER", kind: "percent", value: 10, currency: "SAR", startsOn: "2026-12-01", endsOn: "2026-12-01" } });
+  assert.equal(readCoupon({ ...good, kind: "amount", value: "12.50" }, null).body?.value, 1250);
+  assert.deepEqual(readCoupon({ ...good, name: "", code: "a b", value: "101", useLimit: "0", endsOn: "2026-11-30" }, null).errors, { name: "required", code: "invalid", value: "percent", useLimit: "invalid", endsOn: "before_start" });
+  assert.deepEqual(readCoupon({ ...good, kind: "amount", value: "0" }, null).errors, { value: "amount" });
+});
+
+test("coupons: terms without a box stay as they are stored", () => {
+  const { body } = readCoupon({ ...couponFormOf(coupon, ""), name: "Snow" }, coupon);
+  assert.deepEqual([body?.name, body?.minimumMinor, body?.products, body?.useLimit, body && "personLimit" in body], ["Snow", 5000, ["p1"], 100, false]);
+});
+
+test("coupons: a lost answer is asked for again with the same key, a change is read", async () => {
+  const body = readCoupon(couponFormOf(coupon, ""), coupon).body!, made = server("lost", { coupon });
+  assert.equal((await createCoupon("a1", "m1", "k1", body, made.send)).ok, true);
+  assert.deepEqual(made.calls.map(({ method, body: sent }) => [method, sent.key]), [["POST", "k1"], ["POST", "k1"]]);
+  const stopped = server("lost", { coupon: { ...coupon, status: "stopped", revision: "3" }, history: [] }), answer = await changeCoupon("a1", "m1", coupon, "stop", undefined, stopped.send);
+  assert.equal(answer.ok && answer.value.status, "stopped");
+  assert.deepEqual(stopped.calls[0], { method: "POST", address: "/api/vendor/coupons/m1/c-1", body: { action: "stop", revision: "2" } });
+  const same = await changeCoupon("a1", "m1", coupon, "stop", undefined, server("lost", { coupon, history: [] }).send);
+  assert.equal(!same.ok && same.code, "unsaved");
+});
+
+test("coupons are drawn with only the buttons that this person may press", async () => {
+  const page = (rows: Coupon[], may: { write: boolean; publish: boolean }) => draw("store/coupons", "Coupons", { lang: "en", account: "a1", store: "m1", today: "2026-12-25", may, shown: { view: "coupons", search: "", status: "", page: 1, size: 10, total: 12, rows } });
+  const all = await page([coupon, { ...coupon, id: "c-2", code: "DRAFT", status: "draft" }], { write: true, publish: true }), writer = await page([coupon], { write: true, publish: false }), reader = await page([coupon], { write: false, publish: false });
+  assert.match(all, /aria-label="Stop WINTER"/);
+  assert.match(all, /aria-label="Start DRAFT"/);
+  assert.match(all, /Showing 1 to 10 of 12 results/);
+  assert.match(all, /href="\/vendor\/coupons\?store=m1&amp;page=2"/);
+  assert.match(writer, /Add coupon/);
+  assert.doesNotMatch(writer, /Edit WINTER|Stop WINTER/);
+  assert.doesNotMatch(reader, /Add coupon|Edit |Stop /);
+  assert.equal(canEdit({ ...coupon, status: "draft" }, { write: true, publish: false }), true);
+  const uses = await draw("store/coupons", "Coupons", { lang: "ar", account: "a1", store: "m1", today: "", may: { write: false, publish: false }, shown: { view: "uses", search: "", status: "", page: 1, size: 10, total: 1,
+    rows: [{ orderId: "o-7", couponId: "c-1", code: "WINTER", beforeMinor: 17000, discountMinor: 1700, afterMinor: 15300, usedAt: began, released: true }] } });
+  assert.match(uses, /o-7/);
+  assert.match(uses, /153 ر\.س/);
+  assert.match(uses, /أُعيد الاستخدام/);
 });
