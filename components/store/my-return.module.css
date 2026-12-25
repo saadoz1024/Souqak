@@ -1,0 +1,35 @@
+/* The returns of an own order, in the look of W047 and W048. No page was drawn for the window itself. */
+.box { display: grid; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: #1f242e; font-size: 14px; line-height: 20px; }
+.box h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
+.box h3 { margin-block-end: 8px; font-size: 14px; font-weight: 500; line-height: 20px; }
+.box [role]:empty { display: none; }
+.good, .failed { padding: 10px 16px; border: 1px solid #a9d5b3; border-radius: 12px; color: #047a21; }
+.failed { border-color: #e9b8b3; color: #b3261e; }
+.part { display: grid; gap: 12px; }
+.item { display: grid; justify-items: start; gap: 8px; padding: 12px 16px; border-radius: 12px; background: #f9fafc; overflow-wrap: anywhere; }
+.item ul { display: grid; gap: 4px; margin: 0; padding: 0; font-weight: 500; list-style: none; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; inline-size: 100%; color: var(--grey); font-size: 12px; line-height: 16px; }
+.chip { flex: none; padding: 6px 10px; border: 1px solid transparent; border-radius: 100px; background: #f1f3f7; color: #1f242e; font-weight: 500; line-height: 15px; }
+.chip[data-tone="moving"] { background: #ebf0fe; color: #3427ac; }
+.chip[data-tone="good"] { background: #edfaf0; color: #097224; }
+.chip[data-tone="bad"] { background: #fdeceb; color: #b3261e; }
+.small { color: var(--grey); }
+.ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.main, .other { min-block-size: 44px; padding-inline: 20px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: #1a144f; font-size: 14px; font-weight: 500; line-height: 20px; }
+.main { background: var(--purple); color: #fff; }
+.form { inline-size: min(520px, calc(100% - 32px)); max-block-size: calc(100% - 32px); margin: auto; padding: 24px; overflow-y: auto; border: 0; outline: 1px solid transparent; border-radius: 16px; background: #fff; color: #1f242e; font-size: 14px; line-height: 20px; }
+.form::backdrop { background: #0c0a2033; backdrop-filter: blur(6px); }
+.form h2 { margin-block-end: 16px; font-size: 18px; font-weight: 500; line-height: 28px; }
+.form fieldset { display: grid; gap: 8px; min-inline-size: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.form legend { margin-block-end: 8px; padding: 0; font-weight: 500; }
+.count { display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.count small { color: var(--grey); font-size: 12px; }
+.count input { flex: none; inline-size: 88px; }
+.count input, .words textarea { min-block-size: 48px; padding: 11px 15px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+.count [aria-invalid] { border-color: #b3261e; }
+.choice { display: flex; align-items: center; gap: 12px; min-block-size: 44px; }
+.choice input { flex: none; inline-size: 20px; block-size: 20px; accent-color: var(--purple); }
+.words { display: grid; gap: 6px; }
+.wrong { margin-block-start: 8px; color: #b3261e; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 16px; }
+@media (max-width: 760px) { .buttons > *, .ask > button { inline-size: 100%; } }

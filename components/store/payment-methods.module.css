@@ -1,0 +1,36 @@
+/* W049, taken over from the approved page. */
+.body { padding: 24px 23px 23px; }
+.body h2 { color: var(--ink); font-size: 18px; font-weight: 500; line-height: 28px; }
+.body h3 { margin: 0; color: #1f242e; font-size: 14px; font-weight: 500; line-height: 20px; }
+.good, .failed { margin-block-end: 16px; padding: 10px 16px; border: 1px solid #a9d5b3; border-radius: 12px; color: #047a21; font-size: 14px; line-height: 20px; }
+.failed { border-color: #e9b8b3; color: #b3261e; }
+.unread { display: grid; justify-items: start; gap: 16px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.others { margin-block-start: 32px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
+.card, .wallet { min-inline-size: 0; border: 1px solid var(--line); border-radius: 16px; background: #fff; overflow-wrap: anywhere; }
+.backdrop { padding: 12px 12px 0; }
+.face { display: flex; flex-direction: column; justify-content: space-between; min-block-size: 180px; padding: 16px 16px 12px; border-radius: 12px; outline: 1px solid transparent; background: #0f0f0f; box-shadow: 0 -3px 12px #0000001f; color: #fff; }
+.face[data-brand="visa"] { background: #1a144f; }
+.brand { font-size: 16px; font-weight: 600; line-height: 24px; }
+.numbers { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14px; line-height: 21px; }
+.foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; min-block-size: 71px; padding: 16px 15px 15px; }
+.foot p { margin-block-start: 2px; color: var(--grey); font-size: 12px; line-height: 16px; }
+.marks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chip { padding: 4px 9px; border: 1px solid transparent; border-radius: 100px; background: #ebf0fe; color: #3427ac; font-size: 12px; font-weight: 500; line-height: 14px; }
+.chip[data-tone="bad"] { background: #fdeceb; color: #b3261e; }
+.press { min-block-size: 44px; padding-inline: 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: #1f242e; font-size: 14px; font-weight: 500; line-height: 16px; }
+.remove { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid transparent; border-radius: 12px; background: #fdf4f3; color: #d54033; }
+.none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-block-size: 277px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: #f9fafc; color: var(--grey); font-size: 14px; line-height: 20px; text-align: center; }
+.sign { display: grid; place-items: center; inline-size: 48px; block-size: 48px; border: 1px solid transparent; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px #00000026; color: var(--ink); }
+.wallet { padding: 15px; }
+.wallet h3 { margin-block-start: 16px; }
+.wallet p { margin-block-start: 4px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.shape { display: grid; place-items: center; inline-size: 52px; block-size: 52px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: #1f242e; }
+.kind { color: var(--grey); font-size: 12px; line-height: 16px; }
+@media (max-width: 1100px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .body { padding-inline: 15px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .none { min-block-size: 160px; }
+}
