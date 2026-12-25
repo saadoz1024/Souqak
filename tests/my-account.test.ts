@@ -1,12 +1,15 @@
 // The shopper's own account without a browser: what it sends, how it reads an answer and its words.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   addressLine, addressName, askedOrders, birthDay, cancelOrder, canCancel, canPay, changeAddress, changeMethod, isExpired, orderTabs, ordersAddress, pageNumbers,
   problemWords, profileChanges, profileDraft, readMethods, rebaseDraft, refused, shownExpiry, type Doing, type Problem,
 } from "../lib/my-account.ts";
 import type { Order } from "../lib/server/orders.ts";
 import type { Profile } from "../lib/server/profile.ts";
+import { component } from "./fixtures/draw.ts";
 
 const now = Date.parse("2026-12-25T12:00:00Z");
 const profile = { revision: "3", fullName: "Sara", country: "SA", language: "ar", birthDate: "2000-12-31" } as unknown as Profile;
@@ -95,4 +98,19 @@ test("every refusal has words in both languages, and an unread state is not call
   assert.match(problemWords({ problem: "unconfirmed" }, "address", "en"), /what is saved now/);
   assert.match(problemWords({ problem: "unconfirmed" }, "address", "en", false), /do not know/);
   assert.match(problemWords({ problem: "too_late" }, "return", "en"), /time to give this back/);
+});
+
+test("an order names its stores and its product in the page's language, or in the one they have", async () => {
+  const { MyOrders } = await component("store/my-orders");
+  const store = (merchantId: string, nameAr: string, nameEn: string) => ({ merchantId, nameAr, nameEn, status: "accepted", expectedOn: "2026-12-27", lines: [{ slug: "chair", nameAr: "كرسي", nameEn: "" }] });
+  const order = {
+    id: "ord-1", number: "ORD-1", status: "accepted", placedAt: "2026-12-20T09:00:00Z", totalMinor: 10000, payment: { provider: "simulated", method: "card", status: "succeeded" },
+    shipTo: { name: "Sara", phone: "", city: "Riyadh" }, stores: [store("oak", "البلوط", ""), store("fir", "", "Fir"), store("elm", "الدردار", "Elm")],
+  };
+  const draw = (lang: "ar" | "en") => renderToStaticMarkup(createElement(MyOrders, {
+    lang, categories: [], visitor: "in", owner: "me", count: 0, orders: 1, tab: "all", pictures: {}, list: { orders: [order], total: 1, page: 1, size: 5 },
+  }));
+  assert.match(draw("en"), />البلوط, Fir, Elm</);
+  assert.match(draw("en"), />كرسي and 2 others</);
+  assert.match(draw("ar"), />البلوط، Fir، الدردار</);
 });

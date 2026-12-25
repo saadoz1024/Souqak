@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  canCancel, cancelOrder, orderTabs, orderWords, ordersAddress, pageNumbers, pagesOf, problemWords, readOrder, refused, weekday, type OrderTab,
+  canCancel, cancelOrder, inWords, orderTabs, orderWords, ordersAddress, pageNumbers, pagesOf, problemWords, readOrder, refused, weekday, type OrderTab,
 } from "../../lib/my-account";
 import { nameOrder, paidWith, townWords } from "../../lib/payment";
 import type { Order } from "../../lib/server/orders";
@@ -100,7 +100,7 @@ export function MyOrders({ list, tab, pictures, ...page }: AccountPage & {
         <div className={css.item}>
           <Picture src={pictures[order.stores[0]?.lines[0]?.slug ?? ""]} className={css.picture!} />
           <div>
-            <p className={css.shop}>{order.stores.map(store => lang === "ar" ? store.nameAr : store.nameEn).join(t("، ", ", "))}</p>
+            <p className={css.shop}>{order.stores.map(store => inWords(store.nameAr, store.nameEn, lang)).join(t("، ", ", "))}</p>
             <p className={css.name}>{nameOrder(order, lang)}</p>
             <p className={css.total}>{t("الإجمالي : ", "Total: ")}<Money minor={order.totalMinor} lang={lang} /></p>
           </div>

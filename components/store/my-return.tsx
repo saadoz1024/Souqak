@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { refused, weekday } from "../../lib/my-account";
+import { inWords, refused, weekday } from "../../lib/my-account";
 import {
-  askReturn, lineWords, readOrderReturns, reasons, reasonWords, returnWords, wanted, withdrawReturn, type Reason, type Return, type ReturnPart,
+  askReturn, goodsWords, lineWords, readOrderReturns, reasons, reasonWords, returnWords, wanted, withdrawReturn, type Reason, type Return, type ReturnPart,
 } from "../../lib/returns";
 import type { Order } from "../../lib/server/orders";
 import type { Gone } from "./account-frame";
@@ -66,7 +66,7 @@ export function MyReturns({ lang, owner, order, lost }: {
         const store = order.stores.find(({ merchantId }) => merchantId === part.merchantId);
         return (
           <div className={css.part} key={part.merchantId}>
-            {order.stores.length > 1 && store && <h3><bdi>{lang === "ar" ? store.nameAr : store.nameEn}</bdi></h3>}
+            {order.stores.length > 1 && store && <h3><bdi>{inWords(store.nameAr, store.nameEn, lang)}</bdi></h3>}
             {part.returns.map(item => {
               const { words, tone } = returnWords[item.status];
               return (
@@ -135,7 +135,7 @@ function AskForm({ lang, part, order, kept, busy, close, go }: {
           {lines.map(({ line, left }) => {
             const item = bought.find(product => product.line === line);
             return (
-              <label className={css.count} key={line}><span><bdi>{item ? (lang === "ar" ? item.nameAr : item.nameEn) : t("منتج", "Product")}</bdi> <small>{t(`من ${left}`, `of ${left}`)}</small></span>
+              <label className={css.count} key={line}><span><bdi>{item ? goodsWords(item, lang) : t("منتج", "Product")}</bdi> <small>{t(`من ${left}`, `of ${left}`)}</small></span>
                 <input type="text" inputMode="numeric" maxLength={7} placeholder="0" value={typed.counts[line] ?? ""} aria-invalid={wrong?.at === "count" || undefined}
                   onChange={event => type({ counts: { ...typed.counts, [line]: event.target.value } })} /></label>
             );

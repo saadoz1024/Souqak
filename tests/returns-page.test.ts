@@ -1,7 +1,11 @@
 // Giving things back, without a browser: the store's page and the shopper's window.
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
-import { arrived, askedReturns, askReturn, reasons, reasonWords, returnsAddress, returnStates, returnWords, stepReturn, wanted, withdrawReturn } from "../lib/returns.ts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { arrived, askedReturns, askReturn, lineWords, reasons, reasonWords, returnsAddress, returnStates, returnWords, stepReturn, wanted, withdrawReturn } from "../lib/returns.ts";
+import { component } from "./fixtures/draw.ts";
 
 const back = { id: "ret-1", revision: "2", lines: [] };
 function server(status: number, body: unknown) {
@@ -48,4 +52,62 @@ test("every state and reason has words in both languages", () => {
     assert.match(ar, /^[\u0600-\u06ff\s]+$/);
     assert.match(en, /^[A-Za-z ]+$/);
   }
+});
+
+const goods = { line: 1, quantity: 2, bought: 2, good: null, damaged: null, nameAr: "كرسي", nameEn: "Chair", optionAr: "أسود", optionEn: "Black" };
+/** One language is enough for a name. The one that nobody wrote comes as "". */
+const arabicOnly = { ...goods, nameEn: "", optionEn: "" }, englishOnly = { ...goods, nameAr: "", optionAr: "" };
+
+test("a product and an option are shown in the page's language, or in the one they have", () => {
+  assert.equal(lineWords(goods, "ar"), "كرسي، أسود × 2");
+  assert.equal(lineWords(goods, "en"), "Chair, Black × 2");
+  assert.equal(lineWords(arabicOnly, "en"), "كرسي, أسود × 2");
+  assert.equal(lineWords(englishOnly, "ar"), "Chair، Black × 2");
+  // Each of the two by itself.
+  assert.equal(lineWords({ ...goods, nameEn: "" }, "en"), "كرسي, Black × 2");
+  assert.equal(lineWords({ ...goods, optionEn: "" }, "en"), "Chair, أسود × 2");
+  assert.equal(lineWords({ ...goods, optionAr: null, optionEn: null }, "en"), "Chair × 2");
+});
+
+test("the shopper's form names every line and its store, and tells two colours of one product apart", async () => {
+  // The form opens after a press, so the list behind it gets a stand-in that has it open.
+  registerHooks({ resolve: (specifier, context, next) => specifier === "./own-list" && context.parentURL?.endsWith("/my-return.tsx")
+    ? { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent("export const useOwnList = () => globalThis.ownList;") } : next(specifier, context) });
+  const { MyReturns } = await component("store/my-return");
+  const draw = (lang: "ar" | "en", line: typeof goods, store: { nameAr: string; nameEn: string }) => {
+    const lines = [line, { ...line, line: 2, optionAr: line.optionAr && "أبيض", optionEn: line.optionEn && "White" }];
+    const part = { merchantId: "oak", returnUntil: null, canReturn: true, lines: lines.map(({ line, bought }) => ({ line, bought, left: bought })), returns: [] };
+    Object.assign(globalThis, { ownList: { list: [part], asked: { kind: "ask", part }, note: null, busy: null, gone: null } });
+    const stores = [{ merchantId: "oak", status: "completed", lines, ...store }, { merchantId: "fir", status: "new", lines: [], nameAr: "التنوب", nameEn: "Fir" }];
+    const html = renderToStaticMarkup(createElement(MyReturns, { lang, owner: "me", order: { id: "ord-1", stores }, lost() {} }));
+    return { store: html.match(/<h3><bdi>([^<]*)</)?.[1], lines: [...html.matchAll(/<label[^>]*><span><bdi>([^<]*)</g)].map(([, name]) => name) };
+  };
+  assert.deepEqual(draw("en", arabicOnly, { nameAr: "البلوط", nameEn: "" }), { store: "البلوط", lines: ["كرسي, أسود", "كرسي, أبيض"] });
+  assert.deepEqual(draw("ar", englishOnly, { nameAr: "", nameEn: "Oak" }), { store: "Oak", lines: ["Chair، Black", "Chair، White"] });
+  assert.deepEqual(draw("ar", goods, { nameAr: "البلوط", nameEn: "Oak" }), { store: "البلوط", lines: ["كرسي، أسود", "كرسي، أبيض"] });
+});
+
+test("/vendor/returns opens with its tab, the name of the store and what was asked back, and shows what the door says instead", async () => {
+  const stand = (code: string) => ({ shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(code) });
+  registerHooks({ resolve(specifier, context, next) {
+    if (!context.parentURL?.includes("/app/")) return next(specifier, context);
+    if (specifier === "../open-page") return stand("export const locale = async () => globalThis.lang, openVendorPage = async () => globalThis.door;");
+    if (specifier.endsWith("/lib/server/returns")) return stand("export const listStoreReturns = async () => globalThis.listed, readStoreReturn = listStoreReturns;");
+    for (const end of [".tsx", ".ts"]) try { return next(specifier + end, context); } catch { /* the other ending */ }
+    return next(specifier, context);
+  } });
+  const { default: ReturnsPage, generateMetadata } = await import(new URL("../app/(store)/vendor/returns/page.tsx", import.meta.url).href);
+  const asked = { ...back, orderId: "ord-1", number: "ORD-1", status: "asked", reason: "damaged", words: null, refusalReason: null, askedAt: "2026-12-20T09:00:00Z",
+    decidedAt: null, receivedAt: null, refundMinor: null, lines: [arabicOnly], pictures: [] };
+  const open = async (lang: "ar" | "en", name: { ar: string; en: string }) => {
+    Object.assign(globalThis, { lang, listed: { ok: true, value: { page: 1, size: 20, total: 1, counts: { asked: 1 }, returns: [asked] } },
+      door: { lang, member: { accountId: "me" }, business: { id: "oak", name, active: true, permissions: [] }, frame: (content: unknown) => content } });
+    const html = renderToStaticMarkup(await ReturnsPage({ searchParams: Promise.resolve({ store: "oak" }) }));
+    return [(await generateMetadata()).title, html.match(/<h1[^>]*>([^<]*)</)?.[1], html.match(/<\/h1><p[^>]*><bdi>([^<]*)</)?.[1], html.includes("كرسي")];
+  };
+  assert.deepEqual(await open("en", { ar: "البلوط", en: "Oak" }), ["Souqak | Returns", "Returns", "Oak", true]);
+  assert.deepEqual(await open("ar", { ar: "البلوط", en: "Oak" }), ["سوقك | المرتجعات", "المرتجعات", "البلوط", true]);
+  assert.deepEqual(await open("en", { ar: "البلوط", en: "" }), ["Souqak | Returns", "Returns", "البلوط", true]);
+  Object.assign(globalThis, { door: { page: "Choose a store" } });
+  assert.equal(await ReturnsPage({ searchParams: Promise.resolve({}) }), "Choose a store");
 });

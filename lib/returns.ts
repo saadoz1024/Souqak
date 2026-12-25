@@ -1,7 +1,7 @@
 // Giving things back, as the browser sees it: the store's page (/vendor/returns) and the shopper's window on an order (W047).
 import type { Locale } from "./catalog.ts";
 import { call } from "./checkout.ts";
-import { plainDigits, tell, type Told, type Tone } from "./my-account.ts";
+import { inWords, plainDigits, tell, type Told, type Tone } from "./my-account.ts";
 
 type Send = (address: string, init?: RequestInit) => Promise<Response>;
 type Words = readonly [ar: string, en: string];
@@ -98,8 +98,10 @@ export const reasonWords: Record<Reason, Words> = {
   damaged: ["وصل تالفًا", "It arrived damaged"], wrong_item: ["ليس المنتج الذي طُلب", "It is not what was ordered"],
   not_as_described: ["لا يطابق الوصف", "It is not as described"], not_needed: ["لم يعد مطلوبًا", "It is no longer needed"], other: ["سبب آخر", "Another reason"],
 };
-/** "MacBook Air, silver × 2" */
-export function lineWords({ nameAr, nameEn, optionAr, optionEn, quantity }: ReturnLine, lang: Locale) {
-  const [name, option] = lang === "ar" ? [nameAr, optionAr] : [nameEn, optionEn];
-  return name + (option ? (lang === "ar" ? "، " : ", ") + option : "") + " × " + quantity.toLocaleString("en-US");
+/** "MacBook Air, silver" */
+export function goodsWords({ nameAr, nameEn, optionAr, optionEn }: Pick<ReturnLine, "nameAr" | "nameEn" | "optionAr" | "optionEn">, lang: Locale) {
+  const option = inWords(optionAr, optionEn, lang);
+  return inWords(nameAr, nameEn, lang) + (option && (lang === "ar" ? "، " : ", ") + option);
 }
+/** "MacBook Air, silver × 2" */
+export const lineWords = (line: ReturnLine, lang: Locale) => goodsWords(line, lang) + " × " + line.quantity.toLocaleString("en-US");

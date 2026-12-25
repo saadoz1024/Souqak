@@ -9,6 +9,8 @@ import type { Profile } from "./server/profile.ts";
 
 type Send = (address: string, init?: RequestInit) => Promise<Response>;
 type Words = readonly [ar: string, en: string];
+/** A name in the page's language, or the one there is: one language is enough, and the missing one is "". Never save the answer. */
+export const inWords = (ar: string | null, en: string | null, lang: Locale): string => (lang === "ar" ? ar || en : en || ar) ?? "";
 
 // ---------------------------------------------------------------- One way to read every answer
 
