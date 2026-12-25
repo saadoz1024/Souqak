@@ -8,6 +8,12 @@ import { accountPage, earlierPage, stepPage } from "./vendor-register.ts";
 /** A vendor has /vendor/start and /vendor/documents. For the other three both are one page. */
 export type BusinessKind = Exclude<Application["kind"], "vendor">;
 export const startPage = (kind: Application["kind"]) => `/${kind}/start`;
+/** The name of that page. Here and not beside the components: a page on the server gets only a reference out of a browser file. */
+export const startTitle: Record<BusinessKind, Text> = {
+  supplier: { ar: "طلبك كمورّد", en: "Your supplier application" },
+  factory: { ar: "طلبك كمصنع", en: "Your factory application" },
+  investor: { ar: "طلبك كمستثمر", en: "Your investor application" },
+};
 /** The dashboard, which exists from the approval on. */
 export const homePage = (kind: BusinessKind, store: string) => `/${kind}/home?store=${encodeURIComponent(store)}`;
 /** Where the owner agrees to be found by others. Nobody looks for an investor. */

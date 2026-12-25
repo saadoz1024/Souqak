@@ -3,7 +3,7 @@
 // documents are the vendor's own panel: Souqak asks all four for the same things.
 import { useRef, useState } from "react";
 import {
-  afterBegin, beginApplication, detailPage, homePage, listingPage, mayChange, startPage, wantsDocuments,
+  afterBegin, beginApplication, detailPage, homePage, listingPage, mayChange, startPage, startTitle, wantsDocuments,
   type BusinessKind, type BusinessScreen, type BusinessStart, type Detail,
 } from "../../lib/business-start";
 import type { Locale, Text } from "../../lib/catalog";
@@ -16,13 +16,6 @@ import css from "./business-start.module.css";
 
 type Say = (ar: string, en: string) => string;
 const say = (lang: Locale): Say => (ar, en) => lang === "ar" ? ar : en;
-
-const titles: Record<BusinessKind, Text> = {
-  supplier: { ar: "طلبك كمورّد", en: "Your supplier application" },
-  factory: { ar: "طلبك كمصنع", en: "Your factory application" },
-  investor: { ar: "طلبك كمستثمر", en: "Your investor application" },
-};
-export const startTitle = (kind: BusinessKind) => titles[kind];
 
 const Label = ({ kind = "", children }: { kind?: "" | "good" | "care" | "bad" | "now"; children: React.ReactNode }) =>
   <span className={start.label + (kind && " " + start[kind])}>{children}</span>;
@@ -107,7 +100,7 @@ function Lead({ lang, own }: { lang: Locale; own: BusinessStart }) {
 }
 
 export function BusinessApplication({ lang, own }: { lang: Locale; own: BusinessStart }) {
-  const { kind, account, application } = own, title = titles[kind][lang], here = startPage(kind);
+  const { kind, account, application } = own, title = startTitle[kind][lang], here = startPage(kind);
   // The panel for documents and the one for applying again bring a heading of the page with them.
   const panel = application && (wantsDocuments(own) ? <VendorDocuments lang={lang} account={account} application={application} own={here} />
     : own.phase === "refused" ? <ApplyAgain lang={lang} account={account} reason={application.reason} own={here} /> : null);
@@ -194,7 +187,7 @@ export function BusinessLoading({ lang, kind }: { lang: Locale; kind: BusinessKi
   const bone = (blockSize: number, inlineSize: string) => <i className={start.bone} style={{ blockSize, inlineSize }} />;
   return (
     <div className={start.page + " " + css.page}>
-      <div className={start.head}><h1>{titles[kind][lang]}</h1></div>
+      <div className={start.head}><h1>{startTitle[kind][lang]}</h1></div>
       <p className="spoken" role="status">{say(lang)("جارٍ التحميل", "Loading")}</p>
       <div className={start.stack} aria-hidden="true">
         <div className={`${start.card} ${start.lead} ${start.alone}`}><div className={start.stack}>{bone(24, "40%")}{bone(16, "90%")}{bone(48, "150px")}</div></div>

@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BusinessApplication, BusinessLoading, BusinessNotice, startTitle } from "../../components/store/business-start";
+import { BusinessApplication, BusinessLoading, BusinessNotice } from "../../components/store/business-start";
 import { StoreHeader } from "../../components/store/header";
-import { startPage, type BusinessKind } from "../../lib/business-start";
+import { startPage, startTitle, type BusinessKind } from "../../lib/business-start";
 import type { Locale } from "../../lib/catalog";
 import { businessStart } from "../../lib/server/business-start";
 import { supplierHeader } from "../../lib/server/supplier-page";
@@ -16,7 +16,7 @@ export type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export async function startMetadata(kind: BusinessKind): Promise<Metadata> {
   const lang = await locale();
-  return { title: (lang === "en" ? "Souqak | " : "سوقك | ") + startTitle(kind)[lang] };
+  return { title: (lang === "en" ? "Souqak | " : "سوقك | ") + startTitle[kind][lang] };
 }
 
 /** The shop's header stands above it, not the dashboard's menu: before the approval no place in that menu opens. */
