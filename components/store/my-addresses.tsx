@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { readAddresses, shownPhone } from "../../lib/checkout";
-import { addressLine, addressName, changeAddress, mostAddresses, problemWords, refused, type NamedAddress } from "../../lib/my-account";
-import { AccountFrame, goneBy, type AccountPage, type Gone } from "./account-frame";
+import { addressLine, addressName, changeAddress, mostAddresses, type NamedAddress } from "../../lib/my-account";
+import { AccountFrame, type AccountPage } from "./account-frame";
 import { AccountQuestion } from "./account-question";
 import { AddressDialog } from "./address-form";
-import { moved } from "./question";
+import { useOwnList } from "./own-list";
 import css from "./my-addresses.module.css";
 
 const here = "/account/addresses";
@@ -17,47 +17,12 @@ export function MyAddresses({ book, ...page }: AccountPage & {
 }) {
   const { lang, owner } = page;
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  const [rows, setRows] = useState(book);
   const [editing, setEditing] = useState<NamedAddress | "new" | null>(null);
-  const [asked, setAsked] = useState<NamedAddress | null>(null);
-  const [note, setNote] = useState<{ good: boolean; words: string } | null>(null);
-  /** The address that is being changed. */
-  const [busy, setBusy] = useState<string | null>(null);
-  const [gone, setGone] = useState<Gone | null>(null);
-  const working = useRef(false);
-  /** What gets the keyboard's place when the button that was pressed has left the page. */
-  const next = useRef<string | null>(null);
-  useEffect(() => {
-    if (next.current) document.getElementById(next.current)?.focus();
-    next.current = null;
-  }, [rows, note]);
-
-  // Everything private leaves the page, also what stands in an open form.
-  function lose(why: Gone) { setRows(null); setEditing(null); setAsked(null); setNote(null); setGone(why); }
-  /** Another address may lie under the pointer now. */
-  function put(now: NamedAddress[]) { setRows(now); moved(); }
-
-  async function change(address: NamedAddress, action: "default" | "delete") {
-    if (working.current || owner === null) return;
-    working.current = true; setBusy(address.id); setNote(null);
-    const told = await changeAddress(owner, address, action);
-    if (!refused(told)) {
-      next.current = action === "delete" ? "count-title" : "address-" + address.id;
-      put(told.value);
-      setNote({ good: true, words: action === "delete" ? t("حُذف العنوان.", "The address is deleted.")
-        : t("تغيّر عنوانك الافتراضي.", "Your default address has changed.") });
-    } else {
-      const why = goneBy(told.problem);
-      if (why) lose(why); else {
-        // What stands on the page is read again before anything is said about it.
-        const now = await readAddresses(owner);
-        if ("addresses" in now) put(now.addresses);
-        next.current = "count-title";
-        setNote({ good: false, words: problemWords(told, "address", lang, "addresses" in now) });
-      }
-    }
-    setAsked(null); setBusy(null); working.current = false;
-  }
+  const { list: rows, asked, ask, note, quiet, busy, gone, put, lose, say, change } = useOwnList<NamedAddress[], NamedAddress>({
+    first: book, lang, doing: "address", title: "count-title",
+    reread: async () => { const now = await readAddresses(owner!); return "addresses" in now ? now.addresses : null; },
+  });
+  const edit = (what: NamedAddress | "new") => { if (!busy) { quiet(); setEditing(what); } };
 
   const count = rows?.length ?? 0;
   const card = (address: NamedAddress) => {
@@ -73,12 +38,12 @@ export function MyAddresses({ book, ...page }: AccountPage & {
         <div className={css.buttons}>
           {!address.isDefault && (
             <button type="button" className={css.press} aria-disabled={off} aria-label={t("تعيين كافتراضي: ", "Set as default: ") + name + spoken}
-              onClick={() => change(address, "default")}>{t("تعيين كافتراضي", "Set as default")}</button>
+              onClick={() => change(address.id, () => changeAddress(owner!, address, "default"), "address-" + address.id, t("تغيّر عنوانك الافتراضي.", "Your default address has changed."))}>{t("تعيين كافتراضي", "Set as default")}</button>
           )}
           <button type="button" className={css.press} aria-haspopup="dialog" aria-disabled={off} aria-label={t("تعديل: ", "Edit: ") + name + spoken}
-            onClick={() => { if (!working.current) { setNote(null); setEditing(address); } }}><Icon name="pen" /><span>{t("تعديل", "Edit")}</span></button>
+            onClick={() => edit(address)}><Icon name="pen" /><span>{t("تعديل", "Edit")}</span></button>
           <button type="button" className={css.remove} aria-haspopup="dialog" aria-disabled={off} aria-label={t("حذف: ", "Delete: ") + name + spoken}
-            onClick={() => { if (!working.current) { setNote(null); setAsked(address); } }}><Icon name="bin" /></button>
+            onClick={() => { if (!busy) { quiet(); ask(address); } }}><Icon name="bin" /></button>
         </div>
       </li>
     );
@@ -101,7 +66,7 @@ export function MyAddresses({ book, ...page }: AccountPage & {
             {rows.slice(0, 2).map(card)}
             <li className={css.add}>
               {count < mostAddresses ? (
-                <button type="button" aria-haspopup="dialog" onClick={() => { if (!working.current) { setNote(null); setEditing("new"); } }}>
+                <button type="button" aria-haspopup="dialog" onClick={() => edit("new")}>
                   <span className={css.plus} aria-hidden="true"><Icon name="plus" /></span><span>{t("إضافة عنوان جديد", "Add a new address")}</span></button>
               ) : <p>{t(`وصلت إلى ${mostAddresses} عنوانًا، وهو الحد الأقصى. احذف عنوانًا لتضيف غيره.`, `You have ${mostAddresses} addresses, which is the most. Delete one to add another.`)}</p>}
             </li>
@@ -111,15 +76,16 @@ export function MyAddresses({ book, ...page }: AccountPage & {
       </div>
       {editing && owner !== null && (
         <AddressDialog key={editing === "new" ? "new" : editing.id} lang={lang} owner={owner} here={here} editing={editing === "new" ? undefined : editing} first={!count}
-          saved={(now, id) => { next.current = "address-" + id; setEditing(null); put(now); setNote({ good: true, words: t("حُفظ العنوان.", "The address is saved.") }); }}
-          refreshed={put} lost={() => lose("other_account")} close={() => setEditing(null)} />
+          saved={(now, id) => { setEditing(null); put(now); say("address-" + id, true, t("حُفظ العنوان.", "The address is saved.")); }}
+          refreshed={put} lost={() => { setEditing(null); lose("other_account"); }} close={() => setEditing(null)} />
       )}
       {asked && (
         <AccountQuestion title={<>{t("حذف ", "Delete ")}<bdi>{addressName(asked)}</bdi>{t("؟", "?")}</>}
           text={(asked.isDefault && count > 1 ? t("هذا عنوانك الافتراضي. بعد حذفه يصير أحدث عنوان لديك هو الافتراضي. ", "This is your default address. After it, your newest address becomes the default. ") : "")
             + t("الطلبات السابقة تحتفظ بعنوانها.", "Earlier orders keep their address.")}
           keep={t("الاحتفاظ بالعنوان", "Keep the address")} act={busy ? t("جارٍ الحذف…", "Deleting…") : t("حذف العنوان", "Delete address")}
-          busy={!!busy} close={() => { if (!working.current) setAsked(null); }} go={() => change(asked, "delete")} />
+          busy={!!busy} close={() => { if (!busy) ask(null); }}
+          go={() => change(asked.id, () => changeAddress(owner!, asked, "delete"), "count-title", t("حُذف العنوان.", "The address is deleted."))} />
       )}
     </AccountFrame>
   );
