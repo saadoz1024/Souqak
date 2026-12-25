@@ -20,7 +20,7 @@ import { createPostgresAccountStore } from "./account-store.ts";
 import { readTexts, refused } from "./account.ts";
 import { limits, normalizeEmail } from "./auth.ts";
 import type { Query } from "./db.ts";
-import { isLocal, readIntegrations, type OpenId } from "./integrations.ts";
+import { isLocal, readIntegrations, within, type OpenId } from "./integrations.ts";
 import type { Accounts } from "./request.ts";
 import { answer, refuse, send } from "./route.ts";
 import { deviceOf, securityLimits, type Result } from "./security.ts";
@@ -72,10 +72,9 @@ const asObject = (value: unknown) =>
 
 type Fetch = (address: string, init: RequestInit) => Promise<Response>;
 
-async function askCompany(fetch: Fetch, address: string, form?: URLSearchParams) {
+const askCompany = (fetch: Fetch, address: string, form?: URLSearchParams) => within(openIdLimits.callMs, async signal => {
   const response = await fetch(address, {
-    method: form ? "POST" : "GET", redirect: "manual", cache: "no-store",
-    signal: AbortSignal.timeout(openIdLimits.callMs),
+    method: form ? "POST" : "GET", redirect: "manual", cache: "no-store", signal,
     headers: { Accept: "application/json", ...(form && { "Content-Type": "application/x-www-form-urlencoded" }) },
     ...(form && { body: form.toString() }),
   });
@@ -84,7 +83,7 @@ async function askCompany(fetch: Fetch, address: string, form?: URLSearchParams)
   let value: unknown;
   try { value = JSON.parse(text ?? ""); } catch { /* The next line reports it. */ }
   return asObject(value) ?? (() => { throw problem("not_json"); })();
-}
+});
 
 /** An address that the company names for itself. Only the test company is reached without encryption. */
 function endpoint(value: unknown, issuer: string) {

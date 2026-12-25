@@ -375,3 +375,24 @@ test("a company that does not answer costs the person only a message", async () 
   assert.equal(answer.headers.get("location"), "/sign-in?company=google&answer=failed&next=%2Fbasket");
   assert.equal(lastLog(), "Sign-in with google failed: ECONNREFUSED");
 });
+
+test("a company that never ends its answer is given up after 8 seconds", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // It begins to answer, and the call does not hear its signal: Node's fetch can lose it (within() in integrations.ts).
+  let heard: AbortSignal | null | undefined;
+  const client = createOpenIdClient({ clock, fetch: async (_, { signal }) => {
+    heard = signal;
+    return new Response(new ReadableStream());
+  } });
+  let ended = "still waiting";
+  client.address(companies[0]!, back, "s").then(() => { ended = "answered"; }, (error: Error) => { ended = error.name; });
+  const after = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    await new Promise(resolve => { setImmediate(resolve); });
+    return ended;
+  };
+  assert.equal(await after(0), "still waiting");
+  assert.equal(await after(openIdLimits.callMs - 1), "still waiting");
+  assert.equal(await after(1), "TimeoutError");
+  assert.equal(heard?.aborted, true, "the connection can close");
+});
