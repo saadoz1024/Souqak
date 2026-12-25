@@ -271,5 +271,9 @@
   [
     "2027-01-10-03-payments.sql",
     "5eaaf4f97ea2f767c46529e7d168dd9d5956466736d4e63df40570fa26f1c8c4"
+  ],
+  [
+    "2027-01-10-04-delivery.sql",
+    "114b19551d08b546eef6aabf732a3cee16a0826eda7344e589febae30d971fe4"
   ]
 ]
