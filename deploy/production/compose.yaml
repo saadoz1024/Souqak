@@ -1,0 +1,192 @@
+# The whole system on one computer. Start it with `node tools/start.mjs up`, which writes the settings in
+# local/<name>/ first. Every port is open on this computer only.
+#
+# The mailbox, the app, the worker and the two test companies use the network of `network`. So 127.0.0.1:<port>
+# is the same place for the browser, the app and the companies: the app allows plain http for this computer
+# only, and a pay page or a sign-in address must be the same for all of them. `network` does nothing else,
+# because all of them lose their network when its owner restarts.
+name: ${COMPOSE_PROJECT_NAME:?Start with node tools/start.mjs up}
+services:
+  network:
+    # The same image as in the Dockerfile, so that nothing more is downloaded.
+    image: node:24.10.0-bookworm-slim@sha256:b8d2197aff9129d16c801a3e3e1b2a873c4946480f5a310f38056df2268c38d9
+    entrypoint: ["sleep", "infinity"]
+    user: node
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SYSTEM_APP_PORT:?}:${SYSTEM_APP_PORT:?}"
+      - "127.0.0.1:${SYSTEM_SMTP_PORT:?}:${SYSTEM_SMTP_PORT:?}"
+      - "127.0.0.1:${SYSTEM_MAIL_PORT:?}:${SYSTEM_MAIL_PORT:?}"
+      - "127.0.0.1:${SYSTEM_PAYMENT_PORT:?}:${SYSTEM_PAYMENT_PORT:?}"
+      - "127.0.0.1:${SYSTEM_SIGN_IN_PORT:?}:${SYSTEM_SIGN_IN_PORT:?}"
+
+  database:
+    image: postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    # A cancelled statement stops early.
+    command: ["postgres", "-c", "client_connection_check_interval=1s"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${SYSTEM_DATABASE_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      SYSTEM_OWNER_PASSWORD: ${SYSTEM_OWNER_PASSWORD:?}
+    ports:
+      - "127.0.0.1:${SYSTEM_DATABASE_PORT:?}:5432"
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/souqak.sql:ro
+    healthcheck:
+      # Over the network: while the first start prepares the database, only the socket answers. pg_isready does not
+      # notice a missing database. After an interrupted first start it is missing for good, because
+      # postgres-init.sql runs only on an empty volume. The socket asks for no password.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d souqak && psql -U postgres -d souqak -c 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  # Speaks S3 and keeps the files in a folder. A bucket is a folder in it.
+  storage:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "mkdir -p \"/data/$$SYSTEM_STORAGE_BUCKET\" && exec versitygw --port :7070 --health /health posix /data"]
+    environment:
+      ROOT_ACCESS_KEY: ${SYSTEM_STORAGE_KEY:?}
+      ROOT_SECRET_KEY: ${SYSTEM_STORAGE_SECRET:?}
+      VGW_REGION: us-east-1
+      SYSTEM_STORAGE_BUCKET: souqak
+    ports:
+      - "127.0.0.1:${SYSTEM_STORAGE_PORT:?}:7070"
+    volumes:
+      - storage:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7070/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # ClamAV asks for at least 3 GiB of memory, better 4, and its first start takes some minutes. When memory runs
+  # out, only the program ends and the container stays: `start.mjs up` then restarts it.
+  scanner:
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    restart: unless-stopped
+    environment:
+      # Without these three, a file that nobody could look into counts as clean: one that grows past the limits
+      # when it is unpacked, or one with a password.
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_AlertEncryptedDoc: "yes"
+      CLAMD_CONF_AlertEncryptedArchive: "yes"
+      # The daily update would hold the signatures twice, up to 2.4 GiB. This way scans wait until it is done.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    ports:
+      - "127.0.0.1:${SYSTEM_SCANNER_PORT:?}:3310"
+    volumes:
+      - scanner:/var/lib/clamav
+    healthcheck:
+      # The image's own check, but with as much time for the first download as start.mjs gives it.
+      start_period: 15m
+
+  # Shows mails in a page and never sends them on. It has its own health check.
+  mailbox:
+    image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
+    restart: unless-stopped
+    network_mode: service:network
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_BIND_ADDR: 0.0.0.0:${SYSTEM_SMTP_PORT:?}
+      MP_UI_BIND_ADDR: 0.0.0.0:${SYSTEM_MAIL_PORT:?}
+    volumes:
+      - mailbox:/data
+
+  # Runs once and ends: `docker compose run`. The only one that gets the owner's login.
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    pull_policy: never
+    profiles: ["setup"]
+    init: true
+    command: ["node", "tools/migrate.mjs"]
+    env_file:
+      - ./local/${SYSTEM_NAME:?}/app.env
+      - ./local/${SYSTEM_NAME:?}/worker.env
+      - ./local/${SYSTEM_NAME:?}/owner.env
+
+  app:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    build:
+      context: ../..
+      dockerfile: deploy/production/Dockerfile
+      target: product
+    init: true
+    restart: unless-stopped
+    # As on Cloud Run, for the worker too.
+    stop_grace_period: 10s
+    network_mode: service:network
+    security_opt: ["no-new-privileges:true"]
+    env_file: ./local/${SYSTEM_NAME:?}/app.env
+    environment:
+      PORT: ${SYSTEM_APP_PORT:?}
+    healthcheck:
+      # Alive, not ready: the app also starts before its database is prepared.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health?only=alive').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+  worker:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 10s
+    network_mode: service:network
+    security_opt: ["no-new-privileges:true"]
+    command: ["node", "tools/worker.mjs"]
+    env_file:
+      - ./local/${SYSTEM_NAME:?}/app.env
+      - ./local/${SYSTEM_NAME:?}/worker.env
+
+  # Invented companies. No money moves and nobody real signs in.
+  payment-company:
+    image: ${COMPOSE_PROJECT_NAME}-test-companies
+    build: &companies
+      context: ../..
+      dockerfile: deploy/production/Dockerfile
+      target: test-companies
+    init: true
+    restart: unless-stopped
+    network_mode: service:network
+    security_opt: ["no-new-privileges:true"]
+    command: ["node", "tools/test-payment-company.mjs"]
+    healthcheck: &company-health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    environment:
+      PORT: ${SYSTEM_PAYMENT_PORT:?}
+      SOUQAK_PAYMENT_KEY: ${SYSTEM_PAYMENT_KEY:?}
+      SOUQAK_PAYMENT_NOTICE_SECRET: ${SYSTEM_PAYMENT_NOTICE_SECRET:?}
+
+  sign-in-company:
+    image: ${COMPOSE_PROJECT_NAME}-test-companies
+    build: *companies
+    init: true
+    restart: unless-stopped
+    network_mode: service:network
+    security_opt: ["no-new-privileges:true"]
+    command: ["node", "tools/test-sign-in-company.mjs"]
+    healthcheck: *company-health
+    environment:
+      PORT: ${SYSTEM_SIGN_IN_PORT:?}
+      SOUQAK_ORIGIN: http://127.0.0.1:${SYSTEM_APP_PORT:?}
+      SOUQAK_OIDC_GOOGLE_CLIENT_ID: souqak-test-google
+      SOUQAK_OIDC_GOOGLE_CLIENT_SECRET: ${SYSTEM_GOOGLE_SECRET:?}
+      SOUQAK_OIDC_APPLE_CLIENT_ID: souqak-test-apple
+      SOUQAK_OIDC_APPLE_CLIENT_SECRET: ${SYSTEM_APPLE_SECRET:?}
+
+volumes:
+  database:
+  storage:
+  scanner:
+  mailbox:

@@ -1,0 +1,2 @@
+# Settings and secrets that tools/start.mjs writes on the first start. Losing them locks the data in the volumes.
+/local/
