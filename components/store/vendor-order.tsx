@@ -2,7 +2,7 @@
 import { ChevronDown, CreditCard, ImageOff, MapPin, UserRound, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { addressLines, countPieces, day, deliveryWords, destination, money, parcelWords, paymentWords, pieces, place, readPieces, refusalWords, stepsOf, takeStep, unpacked,
+import { addressLines, countPieces, day, deliveryWords, destination, lineWords, money, parcelWords, paymentWords, pieces, place, readPieces, refusalWords, stepsOf, takeStep, unpacked,
   type Attempt, type ListedOrder, type OrderDetails, type Refusal, type Rights, type Step } from "../../lib/vendor-orders";
 import { changed, openForm, openQuestion } from "./question";
 import { StagePill } from "./vendor-order-parts";
@@ -57,8 +57,8 @@ export function VendorOrder({ lang, owner, store, order, rights, here, close, to
   const rest = parcels ? unpacked({ lines: order.lines, parcels }) : [], waits = !!parcels?.some(({ shippedAt }) => !shippedAt);
   const divides = steps.includes("pack") && pieces(rest) > 1;
   const open = stage === "new" || stage === "being_prepared" || stage === "ready_to_ship";
-  const nameOf = (line: number) => { const one = order.lines.find(item => item.line === line); return one ? lang === "ar" ? one.nameAr : one.nameEn : ""; };
-  const optionOf = (line: number) => { const one = order.lines.find(item => item.line === line); return (lang === "ar" ? one?.optionAr : one?.optionEn) ?? ""; };
+  const wordsOf = (line: number) => { const one = order.lines.find(item => item.line === line); return one ? lineWords(one, lang) : { name: "", option: "" }; };
+  const nameOf = (line: number) => wordsOf(line).name, optionOf = (line: number) => wordsOf(line).option;
   const stepWords: Record<Step, readonly [string, string]> = {
     accept: ["تأكيد الطلب", "Confirm the order"],
     pack: parcels?.length ? ["تجهيز الباقي للشحن", "Pack the rest"] : ["جاهز للشحن", "Ready to ship"],

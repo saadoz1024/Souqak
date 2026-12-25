@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Locale } from "../lib/catalog.ts";
 import type { Parcel } from "../lib/server/fulfilment.ts";
-import { addressLines, beforeDiscount, countOf, exportOrders, fileStatus, lateWords, listAddress, moveOrder, parcelWords, periods, periodWords, place, readAddress, readOrder, readPieces, refusalWords,
+import { addressLines, beforeDiscount, countOf, exportOrders, fileStatus, lateWords, lineWords, listAddress, moveOrder, parcelWords, periods, periodWords, place, readAddress, readOrder, readPieces, refusalWords,
   stages, stageWords, stepsOf, tabOf, takeStep, unpacked, type Attempt, type Destination, type OrderDetails, type Refusal, type Rights } from "../lib/vendor-orders.ts";
 
 const id = "ord-251225-7k3m9qab";
@@ -95,6 +95,16 @@ test("an order that cannot be read is not shown", async () => {
   assert.equal(await readOrder("me", "shop-a", id, answer({ error: "missing" }, 404)), null);
   assert.equal(await readOrder("me", "shop-a", id, async () => { throw new TypeError("network"); }), null);
   assert.deepEqual(await readOrder("me", "shop-a", id, answer({ result: { id, stage: "new" } })), { id, stage: "new" });
+});
+
+test("a product written in one language keeps its name on the page of the other", () => {
+  const both = { nameAr: "كوب", nameEn: "Cup", optionAr: "كبير", optionEn: "Large" }, ar = { name: "كوب", option: "كبير" }, en = { name: "Cup", option: "Large" };
+  assert.deepEqual([lineWords(both, "ar"), lineWords(both, "en")], [ar, en]);
+  for (const lang of ["ar", "en"] as const) {
+    assert.deepEqual(lineWords({ ...both, nameEn: "", optionEn: "" }, lang), ar, lang);
+    assert.deepEqual(lineWords({ ...both, nameAr: "", optionAr: "" }, lang), en, lang);
+    assert.equal(lineWords({ ...both, optionAr: null, optionEn: null }, lang).option, "", "no option, nothing to show");
+  }
 });
 
 const number = "#" + id.toUpperCase(), now = { id, stage: "cancelled", revision: "9" };

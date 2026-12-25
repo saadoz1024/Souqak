@@ -216,6 +216,10 @@ export async function exportOrders(account: string, store: string, lang: Locale,
   }
 }
 
+/** A product and its option in the language of the page, or in the only one they were written in: a missing name comes as "". */
+export const lineWords = ({ nameAr, nameEn, optionAr, optionEn }: Pick<OrderDetails["lines"][number], "nameAr" | "nameEn" | "optionAr" | "optionEn">, lang: Locale) =>
+  lang === "ar" ? { name: nameAr || nameEn, option: optionAr || optionEn || "" } : { name: nameEn || nameAr, option: optionEn || optionAr || "" };
+
 export function refusalWords(refusal: Refusal, lang: Locale): string {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   switch (refusal) {
