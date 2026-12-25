@@ -20,6 +20,8 @@ const interestWords: Record<Interest, Words> = {
 };
 const own: Record<string, Words> = {
   stale: { ar: "تغيّر هذا الطلب قبل أن ترفضه، فلم يُرفض.", en: "This request changed before you declined it, so it was not declined." },
+  // The same, and the page has read the request again.
+  changed: { ar: "تغيّر هذا الطلب قبل أن ترفضه، فلم يُرفض. تراه الآن كما هو.", en: "This request changed before you declined it, so it was not declined. You see it now as it is." },
   unconfirmed: { ar: "انقطع الاتصال ولا نعرف هل رُفض الطلب. ارفضه مرة أخرى للتأكد.", en: "The connection was lost and we do not know whether the request was declined. Decline it again to be sure." },
   signed_out: { ar: "انتهت جلستك ولم يُرفض الطلب. سجّل الدخول في تبويب آخر ثم حاول مرة أخرى.", en: "Your session ended and the request was not declined. Sign in in another tab, then try again." },
   failed: { ar: "لم يُرفض الطلب. حاول مرة أخرى بعد قليل.", en: "The request was not declined. Try again in a little while." },
@@ -95,12 +97,25 @@ export function InvestmentRequest({ lang, account, store, filter, first, may }: 
       return answer.ok ? answer.value : first;
     });
   }, [account, store, first]);
+  function show(now: Enquiry) {
+    newest.current = Promise.resolve(now);
+    setEnquiry(now);
+    // The button goes away with a request that is over, so the keyboard moves on to what happened.
+    if (!canDecline(now)) goTo("request-over");
+  }
   async function decline() {
     question.current?.close();
-    // Marking it as read gave it a new revision, and declining needs the newest one.
-    const answer = await saving.run(async () => stepEnquiry(account, store, await newest.current, "decline"));
-    // The button goes away with the answer, so the keyboard moves on to what happened.
-    if (answer?.ok) { setEnquiry(answer.value); goTo("request-over"); }
+    await saving.run(async () => {
+      // Marking it as read gave it a new revision, and declining needs the newest one.
+      const answer = await stepEnquiry(account, store, await newest.current, "decline");
+      if (answer.ok) show(answer.value);
+      if (answer.ok || answer.code !== "stale") return answer;
+      // The investor withdrew it, or a colleague was faster. Opening it once more changes nothing and answers with the request as it is now.
+      const now = await stepEnquiry(account, store, first, "open");
+      if (!now.ok) return answer;
+      show(now.value);
+      return { ...answer, code: "changed" };
+    });
   }
   const facts = [
     [t("نوع الاهتمام", "Type of interest"), interestOf(enquiry, lang)], [t("حجم الاستثمار المتوقع", "Expected investment"), <bdi key="amount">{enquiry.amount}</bdi>],

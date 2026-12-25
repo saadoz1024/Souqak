@@ -7,6 +7,7 @@ import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import { component } from "./fixtures/draw.ts";
 import type { Coupon } from "../lib/coupons.ts";
+import type { Enquiry } from "../lib/investment.ts";
 import type { Consent, Investment, StoreStored } from "../lib/settings.ts";
 
 const page = new Window({ url: "https://souqak.test/vendor/settings", width: 390, height: 844 });
@@ -203,4 +204,38 @@ test("a coupon that is being saved takes no more words and does not close, becau
   assert.deepEqual([question(), box("coupon-name").closest("dialog")!.open], [false, true]);
   await sent().answer({ coupon: { ...coupon, id: "c-2", name: "Snow", code: "SNOW", status: "draft", used: 0, discountedMinor: 0, revision: "1" } });
   assert.equal(document.querySelector("dialog"), null);
+});
+
+// ---------------------------------------------------------------- An investment request that changes while it is open here
+
+const enquiry: Enquiry = { id: "e-1", interest: "growth", amount: "300,000", goal: "Growth", message: "Hello", state: "read", revision: "2", createdAt: "2026-12-20T22:30:00.000Z", chat: "c-9" };
+async function decline() {
+  await press(button("Decline request"));
+  await reading();
+  await press(button("Yes, decline it"));
+}
+/** Declining is refused, because the request is another one by now. */
+async function late(now: Partial<Enquiry>) {
+  await open("store/investment", "InvestmentRequest", { filter: { state: "", interest: "", page: 1 }, first: enquiry, may: { answer: true, write: false } });
+  await decline();
+  await sent().answer("stale");
+  assert.deepEqual(sent().body, { action: "open" });
+  await sent().answer({ ...enquiry, ...now });
+  assert.match(document.querySelector("[role=alert]")!.textContent!, /so it was not declined/);
+  assert.equal(button("Load the page again"), null);
+}
+
+test("a request that the investor withdrew meanwhile is shown as withdrawn, and nobody can decline it again and again", async () => {
+  await late({ state: "withdrawn", revision: "3" });
+  await reading();
+  assert.deepEqual([document.querySelector("[data-state]")!.textContent, button("Decline request"), box("request-over").textContent, document.activeElement?.id],
+    ["Withdrawn", null, "The investor withdrew this request.", "request-over"]);
+});
+
+test("a request that somebody else answered meanwhile can still be declined, with its new revision", async () => {
+  await late({ state: "answered", revision: "3" });
+  await decline();
+  assert.deepEqual(sent().body, { action: "decline", revision: "3" });
+  await sent().answer({ ...enquiry, state: "declined", revision: "4" });
+  assert.deepEqual([document.querySelector("[data-state]")!.textContent, document.querySelector("[role=alert]")], ["Declined", null]);
 });
