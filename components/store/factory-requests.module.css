@@ -1,0 +1,14 @@
+/* F002. The parts come from the supplier's lists; here are the widths of nine columns and the picture. */
+.list th:nth-child(1) { inline-size: 9%; }
+.list th:nth-child(2) { inline-size: 13%; }
+.list th:nth-child(3) { inline-size: 17%; }
+.list th:nth-child(4) { inline-size: 14%; }
+.list th:nth-child(5) { inline-size: 13%; }
+.list th:nth-child(9) { inline-size: 8%; }
+.two { display: grid; min-inline-size: 0; }
+.two small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.product { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.product img { flex: none; inline-size: 40px; block-size: 40px; border-radius: 4px; object-fit: cover; background: #f1f3f7; }
+.month, .sku { inline-size: 170px; }
+
+@media (max-width: 1100px) { .month, .sku { inline-size: auto; } }
