@@ -215,9 +215,11 @@ test("the short address opens the start page, and a build without the demo has n
   const here = process.cwd();
   t.after(() => process.chdir(here));
   process.chdir(work);
-  assert.deepEqual(await config.redirects(), []);
+  // The icon of the tab has a test of its own: tab-icon.test.mjs.
+  const redirects = async () => (await config.redirects()).filter(({ source }) => source !== "/favicon.ico");
+  assert.deepEqual(await redirects(), []);
   mkdirSync("public/demo-app", { recursive: true });
   copyFileSync(join(out, "index.html"), "public/demo-app/index.html");
-  assert.deepEqual(await config.redirects(), [{ source: "/demo-app", destination: "/demo-app/index.html", permanent: false }]);
+  assert.deepEqual(await redirects(), [{ source: "/demo-app", destination: "/demo-app/index.html", permanent: false }]);
   assert.ok(files.includes("index.html"));
 });
