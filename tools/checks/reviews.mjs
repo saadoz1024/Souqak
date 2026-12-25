@@ -9,18 +9,18 @@ import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? ""), slug = "watch";
 const words = {
-  tab: ["المراجعات", "Reviews"], all: ["جميع المراجعات", "All reviews"], rate: ["قيّم هذا المنتج", "Rate this product"], mine: ["مراجعتك", "Your review"],
+  tab: ["المراجعات", "Reviews"], all: ["جميع المراجعات", "All reviews"], rate: ["قيّم هذا المنتج", "Rate this product"], begin: ["كتابة مراجعة", "Write a review"], mine: ["مراجعتك", "Your review"],
   write: [/مراجعتك \(اختياري\)/, /Your review \(optional\)/], stars: ["4 من 5", "4 of 5"], enlarge: [/تكبير/, /Enlarge/], close: ["إغلاق", "Close"], signIn: [/تسجيل الدخول|سجّل الدخول/, /Sign in/],
 };
 
-export default async function check({ origin, as, people }) {
+export default async function check({ origin, as, people, addPerson }) {
   assert.equal(process.env.SOUQAK_PUBLIC_STORES, "1", "start with SOUQAK_PUBLIC_STORES=1: reviews are closed without it");
   if (out) mkdirSync(out, { recursive: true });
   const [product] = await as(null, "SELECT id, merchant_id AS store FROM souqak.products WHERE slug = $1 AND published", [slug]);
   assert.ok(product, "no test product " + slug);
   const buyer = people.shopper.accountId, order = "ord-261225-0000000a";
   // Two people have written, and a third has received the product and has not written yet.
-  for (const [who, stars, text] of [[people.teamOne, 5, "ساعة ممتازة، وصلت في الموعد."], [people.teamTwo, 2, "The strap is shorter than I expected."]])
+  for (const [who, stars, text] of [[await addPerson("firstWriter"), 5, "ساعة ممتازة، وصلت في الموعد."], [await addPerson("secondWriter"), 2, "The strap is shorter than I expected."]])
     await as(null, "INSERT INTO souqak.reviews (product_id, merchant_id, person_id, order_id, stars, body) VALUES ($1,$2,$3,$4,$5,$6)", [product.id, product.store, who.accountId, "ord-" + stars, stars, text]);
   await as(null, `INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision, status, held_until, delivery, ship_to, bill_to,
     items_minor, savings_minor, discount_minor, shipping_minor, tax_minor, total_minor, paid_at) VALUES ($1,$2,$3,'d',1,'paid',now(),'standard','{}','{}',100,0,0,0,0,100,now())`, [order, buyer, randomUUID()]);
@@ -58,6 +58,11 @@ export default async function check({ origin, as, people }) {
     assert.deepEqual((await new AxeBuilder({ page }).include(part).analyze()).violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
     assert.deepEqual(errors, []);
   }
+  /** The buyer has not written yet, whatever the case before did. A review has a history, which goes first. */
+  async function forget() {
+    await as(null, "DELETE FROM souqak.review_history WHERE review_id IN (SELECT id FROM souqak.reviews WHERE person_id = $1)", [buyer]);
+    await as(null, "DELETE FROM souqak.reviews WHERE person_id = $1", [buyer]);
+  }
   const add = (id, work) => wanted.test(id) && cases.push([id, work]);
 
   for (const lang of ["ar", "en"]) for (const width of [1440, 390]) {
@@ -66,7 +71,7 @@ export default async function check({ origin, as, people }) {
       await at.main.getByRole("tab", { name: words.tab[at.n], exact: true }).click();
       await at.main.getByRole("heading", { name: words.all[at.n], exact: true }).waitFor();
       await cards.nth(1).waitFor();
-      await at.main.getByText("3.5", { exact: true }).waitFor();
+      await at.main.getByRole("tabpanel", { name: words.tab[at.n], exact: true }).getByText("3.5", { exact: true }).waitFor();
       assert.ok(await at.main.getByRole("link", { name: words.signIn[at.n] }).count(), "a guest is told to sign in");
       await healthy(at, width, id);
       await at.main.getByRole("combobox").first().selectOption("2");
@@ -78,6 +83,7 @@ export default async function check({ origin, as, people }) {
       const at = await open(lang, width, signedIn), text = "تصل بسرعة " + id;
       await at.main.getByRole("tab", { name: words.tab[at.n], exact: true }).click();
       await at.main.getByRole("heading", { name: words.rate[at.n], exact: true }).waitFor();
+      await at.main.getByRole("button", { name: words.begin[at.n], exact: true }).click();
       await at.main.getByRole("radio", { name: words.stars[at.n], exact: true }).check({ force: true });
       await at.main.getByRole("textbox", { name: words.write[at.n] }).fill(text);
       await healthy(at, width, id);
@@ -86,7 +92,6 @@ export default async function check({ origin, as, people }) {
       const saved = await as(null, "SELECT stars, body FROM souqak.reviews WHERE person_id = $1", [buyer]);
       assert.deepEqual(saved, [{ stars: 4, body: text }]);
       await healthy(at, width, id + "-after");
-      await as(null, "DELETE FROM souqak.reviews WHERE person_id = $1", [buyer]);
       await at.context.close();
     });
     add(`gallery-${lang}-${width}`, async id => {
@@ -104,7 +109,7 @@ export default async function check({ origin, as, people }) {
   assert.ok(cases.length, "no case has such a name");
   try {
     for (const [id, work] of cases)
-      try { await work(id); console.log("ok   " + id); } catch (error) { failures.push(id); console.log("FAIL " + id + "\n     " + error.message.split("\n").slice(0, 9).join("\n     ")); }
+      try { await forget(); await work(id); console.log("ok   " + id); } catch (error) { failures.push(id); console.log("FAIL " + id + "\n     " + error.message.split("\n").slice(0, 9).join("\n     ")); }
   } finally { await browser.close(); }
   console.log(`${cases.length - failures.length} of ${cases.length} passed`);
   assert.deepEqual(failures, []);

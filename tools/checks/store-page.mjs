@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { addSetting, publishPage, readPage, savePage } from "../../lib/server/store-settings.ts";
+import { addSetting, publishPage, readPage, savePage, stepSetting } from "../../lib/server/store-settings.ts";
 import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
@@ -26,25 +26,27 @@ export default async function check({ origin, as, database }) {
   const browser = await launch(), failures = [], notRun = [], cases = [];
   let passed = 0;
 
-  /** The first owner whose store visitors can open gets a page, a branch with a place and hours, and one with neither. */
+  /** The first owner of an open store gets a page, a branch with a place and hours, and one with neither. */
   async function openStore() {
-    const owners = await as(null, "SELECT user_id, merchant_id, permissions FROM souqak.memberships WHERE permissions @> '{vendor.store.write,vendor.store.publish,vendor.locations.write}' ORDER BY merchant_id", []);
-    for (const { user_id: accountId, merchant_id: merchantId, permissions } of owners) {
-      const who = { personId: accountId, businessId: merchantId };
-      const owner = { accountId, merchantId, memberships: [{ userId: accountId, merchantId, active: true, permissions }],
-        query: (sql, values) => database.query(who, sql, values), transaction: work => database.transaction(who, work) };
-      // A logo and a cover whose virus scan never ends, unless a case says so.
-      for (const id of files) await as(null, `INSERT INTO souqak.files (id, merchant_id, purpose, name, media_type, bytes, width, height, sha256, storage_key, uploaded_by, upload_key)
-        VALUES ($1,$2,'store-picture','test.png','image/png',68,1,1,$3,$4,$5,$6)`, [id, merchantId, "0".repeat(64), randomUUID(), accountId, randomUUID()]);
-      const saved = good(await savePage(owner, good(await readPage(owner)).revision, { profile: { handle: merchantId, name: { ar: name[0], en: name[1] }, logoFileId: files[0], coverFileId: files[1] } }));
-      good(await publishPage(owner, saved.revision));
-      if ((await fetch(`${origin}/stores/${merchantId}`)).status !== 200) continue;
-      good(await addSetting(owner, "location", randomUUID(), { nameAr: branch, country: "SA", city: "الرياض", address: "طريق الملك فهد", phone: "+966500000000",
-        latitude: 24.71, longitude: 46.67, hours: Object.fromEntries(days.map(day => [day, [{ from: "00:00", to: "00:00" }]])) }));
-      good(await addSetting(owner, "location", randomUUID(), { nameAr: other, country: "SA", city: "جدة", address: "طريق الكورنيش" }));
-      return merchantId;
-    }
-    assert.fail("no store of the test people can be visited");
+    const [found] = await as(null, `SELECT m.user_id, m.merchant_id, m.permissions FROM souqak.memberships m JOIN souqak.stores s ON s.id = m.merchant_id AND s.active
+      WHERE m.permissions @> '{vendor.store.write,vendor.store.publish,vendor.locations.write}' ORDER BY m.merchant_id LIMIT 1`, []);
+    assert.ok(found, "no test person owns an open store");
+    const { user_id: accountId, merchant_id: merchantId, permissions } = found;
+    const who = { personId: accountId, businessId: merchantId };
+    const owner = { accountId, merchantId, memberships: [{ userId: accountId, merchantId, active: true, permissions }],
+      query: (sql, values) => database.query(who, sql, values), transaction: work => database.transaction(who, work) };
+    // A logo and a cover whose virus scan never ends, unless a case says so.
+    for (const id of files) await as(null, `INSERT INTO souqak.files (id, merchant_id, purpose, name, media_type, bytes, width, height, sha256, storage_key, uploaded_by, upload_key)
+      VALUES ($1,$2,'store-picture','test.png','image/png',68,1,1,$3,$4,$5,$6)`, [id, merchantId, "0".repeat(64), randomUUID(), accountId, randomUUID()]);
+    const saved = good(await savePage(owner, good(await readPage(owner)).revision, { profile: { handle: merchantId, name: { ar: name[0], en: name[1] }, logoFileId: files[0], coverFileId: files[1] } }));
+    good(await publishPage(owner, saved.revision));
+    assert.equal((await fetch(`${origin}/stores/${merchantId}`)).status, 200, "visitors can open the store");
+    // Visitors see a branch only after it is published, which is a step of its own.
+    const add = async input => { const { id, revision } = good(await addSetting(owner, "location", randomUUID(), input)); good(await stepSetting(owner, "location", id, "publish", revision)); };
+    await add({ nameAr: branch, country: "SA", city: "الرياض", address: "طريق الملك فهد", phone: "+966500000000",
+      latitude: 24.71, longitude: 46.67, hours: Object.fromEntries(days.map(day => [day, [{ from: "00:00", to: "00:00" }]])) });
+    await add({ nameAr: other, country: "SA", city: "جدة", address: "طريق الكورنيش" });
+    return merchantId;
   }
   /** `picture` answers for the files of the store: a picture, or nothing at all. */
   async function open(lang, width, address, picture) {

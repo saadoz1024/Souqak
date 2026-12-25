@@ -97,6 +97,9 @@
   .band { padding: 32px 16px; } .arrivals { padding-inline: 0; } .arrivals .head, .rail { padding-inline: 16px; }
   .rail { gap: 12px; } .rail .card { flex-basis: min(300px, calc(100vw - 48px)); }
   .pill, .sort { flex: 1 0 100%; } .sort select { flex: 1; min-width: 0; }
+  .card h3 a { display: flex; align-items: center; min-height: 44px; }
+  /* Follow, branches and share stay on one line of a 390 px phone, for a guest too. */
+  .act { gap: 6px; padding-inline: 9px; }
 }
 @media (forced-colors: active) {
   .bar, .band { border-block-end: 1px solid; }
