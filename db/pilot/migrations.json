@@ -259,5 +259,9 @@
   [
     "2027-01-09-booking.sql",
     "19b3e503c2bb8793c7fa18c235959bbfee578957714f111ad52b0be1a486a7ec"
+  ],
+  [
+    "2027-01-10-01-worker-and-payments-roles.sql",
+    "9860b3ee2ac4f1399c71f393f6669df0d226213d53f9e6d0a1651a09c9c679c7"
   ]
 ]
