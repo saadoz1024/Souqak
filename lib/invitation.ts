@@ -12,6 +12,22 @@ const refusals: ReadonlySet<string> = new Set(["missing", "expired", "taken", "d
 /** After these the invitation cannot be accepted here any more. Every other refusal keeps it on the screen. */
 export const over: ReadonlySet<string> = new Set(["missing", "expired", "taken"]);
 
+/** An answer with the invitation that it was given to. */
+export type Answered = Accepted & { to: Invitation };
+export type InvitationView = { at: "closed" } | { at: "failed" } | { at: "none" } | { at: "choose" } | { at: "open"; one: Invitation }
+  | { at: "joined"; one: Invitation; store: string; status: "active" | "inactive" } | { at: "ended"; why: InvitationRefusal };
+
+/** What the page shows. The person's own answer goes before the list: once accepted, the invitation is no longer in the list
+ *  when the page is read again, for example in the other language. */
+export function invitationView(kind: "open" | "none" | "failed" | "closed", invitations: readonly Invitation[], answer: Answered | null): InvitationView {
+  if (answer && !answer.refusal) return { at: "joined", one: answer.to, store: answer.store, status: answer.status };
+  if (answer?.refusal && over.has(answer.refusal)) return { at: "ended", why: answer.refusal };
+  if (kind !== "open") return { at: kind };
+  if (invitations.length !== 1) return { at: "choose" };
+  const one = invitations[0]!;
+  return one.expired ? { at: "ended", why: "expired" } : { at: "open", one };
+}
+
 export const invitationAddress = (id: string) => "/invitation" + (id ? "?id=" + encodeURIComponent(id) : "");
 
 /** Accepting twice is safe: the second time finds the same person in the place. */

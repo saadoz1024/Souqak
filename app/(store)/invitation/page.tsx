@@ -28,7 +28,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (!person) redirect("/sign-in?next=" + encodeURIComponent(invitationAddress(asked)));
   const [listed, profile] = await Promise.all([listInvitations(person).catch(() => null), readProfile(person).catch(() => null)]);
   const who = { account: person.accountId, email: profile?.ok ? profile.value.profile.email : null };
-  if (!listed?.ok) return <InvitationPage lang={lang} asked={asked} kind="failed" who={who} />;
+  // What the person answered here stays when the page is read again. Another account starts afresh.
+  const same = person.accountId + " " + asked;
+  if (!listed?.ok) return <InvitationPage key={same} lang={lang} asked={asked} kind="failed" who={who} />;
   const { invitations } = listed.value, found = asked ? invitations.filter(one => one.id === asked) : invitations;
-  return <InvitationPage key={asked} lang={lang} asked={asked} kind={found.length ? "open" : "none"} who={who} invitations={found} />;
+  return <InvitationPage key={same} lang={lang} asked={asked} kind={found.length ? "open" : "none"} who={who} invitations={found} />;
 }
