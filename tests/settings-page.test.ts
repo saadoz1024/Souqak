@@ -37,6 +37,7 @@ test("amounts are whole halalas, also from Arabic digits", () => {
   assert.equal(minorOf("12.345"), null);
   assert.equal(minorOf("-5"), null);
   assert.equal(riyals(123_450), "1234.50");
+  assert.equal(riyals(123_405), "1234.05");
   assert.equal(riyals(5_000_000), "50000");
 });
 

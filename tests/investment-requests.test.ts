@@ -112,6 +112,9 @@ test("a request offers only what this person may do now", async () => {
   assert.doesNotMatch(reader, /conversations|Decline request/);
   assert.match(reader, /<button[^>]*disabled=""[^>]*aria-describedby="message-off"/);
   assert.match(reader, /id="message-off">Messages are not available now/);
+  const closed = await request({}, { answer: true, write: false });
+  assert.match(closed, /aria-describedby="message-off"/);
+  assert.match(closed, /Decline request/);
 });
 
 test("a request that is over says so and cannot be declined again", async () => {
