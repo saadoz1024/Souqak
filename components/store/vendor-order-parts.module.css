@@ -1,0 +1,7 @@
+/* The label of an order's stage, and the three figures. Their cards are the shared ones of products.module.css. */
+.fresh { border-color: #eee7f3; color: var(--purple); background: #f8f6fa; }
+
+.small > li { align-items: center; block-size: 82px; }
+@media (max-width: 640px) {
+  .small > li { flex-direction: row; }
+}

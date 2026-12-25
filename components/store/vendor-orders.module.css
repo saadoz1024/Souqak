@@ -1,0 +1,37 @@
+/* V011. The figures, the filters, the table and the page numbers are the shared ones of products.module.css, the export
+ * button is the one of supplier-orders.module.css. */
+/* Drawn 164 wide. "Being prepared" needs a little more. */
+.choice { gap: 8px; inline-size: 184px; }
+.choice svg.lead { position: static; flex: none; color: var(--grey); }
+
+.tabs { display: flex; padding-inline: 15px; border-radius: 16px 16px 0 0; background: #fff; }
+.tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 1 0; min-block-size: 54px; border-block-end: 1px solid var(--line); color: var(--grey); }
+.tabs button:hover { color: var(--purple); }
+.tabs button[aria-pressed="true"] { border-block-end: 2px solid var(--purple); color: var(--purple); font-weight: 500; }
+.count { display: grid; place-items: center; min-inline-size: 20px; block-size: 20px; padding-inline: 5px; border-radius: 10px; color: var(--ink); background: var(--soft-line); font-size: 12px; font-weight: 500; line-height: 16px; }
+.tabs button[aria-pressed="true"] .count { color: var(--purple); background: #f4f0f8; }
+
+/* Order numbers are long: "#ORD-251225-7K3M9QAB". In a narrow column they break after a hyphen. */
+.list th:nth-child(1) { inline-size: 18.5%; }
+.list th:nth-child(2) { inline-size: 14.5%; }
+.list th:nth-child(3), .list th:nth-child(4) { inline-size: 11%; }
+.list th:nth-child(5), .list th:nth-child(7) { inline-size: 12%; }
+.list th:nth-child(6) { inline-size: 13.5%; }
+.list th, .list td { padding-inline: 12px; }
+.list td { font-size: 14px; line-height: 20px; }
+.list td b { font-weight: 500; }
+.list td .number { color: var(--purple); }
+.list td button:last-child { color: var(--purple); }
+
+@container (max-width: 1000px) {
+  .list td, .list td > * { overflow-wrap: anywhere; }
+}
+@media (max-width: 1240px) { .choice { inline-size: auto; } }
+@media (max-width: 640px) {
+  .tabs { flex-wrap: wrap; padding-inline: 8px; }
+  .tabs button { flex: 1 1 40%; min-block-size: 48px; }
+}
+@media (forced-colors: active) {
+  .tabs button[aria-pressed="true"] { border-block-end: 4px solid Highlight; }
+  .count { outline: 1px solid; outline-offset: -1px; }
+}
