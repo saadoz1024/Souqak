@@ -1,4 +1,4 @@
--- DRAFT: the lead gives this file its date and number, after 2027-01-10-01, which brings sq_worker.
+-- Number of the trial join. It comes after 2027-01-10-01, which gives sq_worker the schema.
 --
 -- The outbox gets a real sender. Until now nothing read souqak.simulated_outbox. The table keeps its name,
 -- because the released app and its tests use it. souqak.notify() stays as it is.

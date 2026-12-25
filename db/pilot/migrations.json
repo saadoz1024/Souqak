@@ -263,5 +263,9 @@
   [
     "2027-01-10-01-worker-and-payments-roles.sql",
     "9860b3ee2ac4f1399c71f393f6669df0d226213d53f9e6d0a1651a09c9c679c7"
+  ],
+  [
+    "2027-01-10-02-outbox.sql",
+    "ef40bb066dd66ed5d37e9d7bdee9d930f6ad82f32e3644404ae9ef8f85aaf97e"
   ]
 ]
