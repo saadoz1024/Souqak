@@ -1,0 +1,30 @@
+/* The categories, taken over from the approved W003: its first two columns. */
+:global(.main-bar):has(.place) { position: relative; }
+.place { inset-inline-start: 165px; top: 88px; width: 686px; }
+.place > svg { inset-inline-start: 202px; }
+.head { display: flex; align-items: center; justify-content: space-between; min-height: 55px; padding-inline: 15px 18px; }
+.head h2 { color: #1f242e; font-size: 18px; font-weight: 500; line-height: 27px; }
+.body { display: grid; grid-template-columns: 332px minmax(0, 1fr); max-height: min(611px, calc(100vh - 180px)); overflow-y: auto; }
+.kinds { background: var(--surface); }
+.kinds a { display: flex; align-items: center; min-height: 48px; padding-inline: 15px; border-inline-start: 4px solid transparent; color: #4e5663; font-size: 16px; line-height: 24px; } /* original #666d80, darkened for the grey ground */
+.kinds [data-chosen] { border-inline-start-color: #1f242e; background: #fff; color: #1f242e; }
+.kinds [aria-current] { font-weight: 500; }
+.kinds a:focus-visible { outline-offset: -3px; }
+.brands { padding: 9px 12px 16px; }
+.brands h3 { color: var(--ink); font-size: 16px; font-weight: 500; line-height: 24px; }
+.brands p { margin-block-start: 12px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.brands ul { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
+.brands a, .again { display: grid; place-items: center; min-height: 44px; padding-inline: 16px; border: 1px solid var(--line-strong); border-radius: 22px; color: #1f242e; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.brands a:hover { border-color: var(--purple); color: var(--purple); }
+.again { margin-block-start: 12px; }
+@media (max-width: 1439px) { .place { inset-inline-start: 40px; } .place > svg { inset-inline-start: 240px; } }
+@media (max-width: 1100px) {
+  .place { inset-inline: 16px; top: calc(100% - 4px); width: auto; }
+  .place > svg { inset-inline-start: 44px; }
+  .body { grid-template-columns: 200px minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .body { display: block; }
+  .kinds ul { display: grid; grid-template-columns: 1fr 1fr; }
+  .brands { padding-block: 16px; }
+}
