@@ -28,6 +28,9 @@ const exceptions = {
   "sq_worker: EXECUTE function souqak.next_file_cleaning(integer)": "files whose content is no longer needed",
   "sq_worker: EXECUTE function souqak.file_cleaned(uuid)": "the content is gone",
   "sq_worker: EXECUTE function souqak.expire_unpaid_orders(integer)": "frees the stock of unpaid orders",
+  "sq_worker: EXECUTE function souqak.claim_outbox(text[],integer)": "the next notice to send",
+  "sq_worker: EXECUTE function souqak.mark_outbox_sent(bigint,uuid)": "a notice was sent",
+  "sq_worker: EXECUTE function souqak.mark_outbox_failed(bigint,uuid,text)": "a notice was not sent",
   // What decides about money, through a login of its own.
   "sq_payments: USAGE schema souqak": "for the functions of the payments piece",
 };

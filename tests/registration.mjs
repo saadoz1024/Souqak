@@ -18,10 +18,12 @@ const origin = "http://127.0.0.1:3000";
 const inbox = [];
 // "off": the mailbox says it takes nothing. "drops": it says yes and then refuses the mail.
 let trouble = "";
+let timesAsked = 0;
 const mailpit = createServer(async (request, response) => {
   let body = "";
   for await (const part of request) body += part;
   const asked = request.url === "/readyz";
+  if (asked) timesAsked++;
   const refuses = trouble === "off" || (trouble === "drops" && !asked);
   if (!refuses && !asked) inbox.push({ path: request.url, ...JSON.parse(body) });
   response.writeHead(refuses ? 500 : 200).end("{}");
@@ -38,7 +40,8 @@ const work = [];
 const mailbox = localMailbox({ SOUQAK_LOCAL_MAILBOX: mailAddress }, origin);
 const shop = codes => createAccounts(opened.database, { origin, addressHeader: "x-caller" }, {
   mail: { ...codes, ready: mailbox.ready },
-  security: createAccountSecurity({ database: opened.database, clock: () => time, codes,
+  security: createAccountSecurity({ database: opened.database, clock: () => time,
+    codes: { ...codes, ready: mailbox.ready },
     deliver: mailbox.deliver,
     contactInbox: () => { throw Error("not used"); }, background: job => { work.push(job); } }),
 });
@@ -319,7 +322,8 @@ test("no mailbox to reach: said at once, the same for everybody, and no mail is 
   for (const step of [register, requestRecovery]) {
     const body = ({ email, password }) => step === register ? { email, password } : { email };
     for (let n = 0; n < limits.confirmationMails + 1; n++) {
-      const [one, two] = [await send(long, step, body(known), { from: "192.0.2.7" }), await send(long, step, body(fresh), { from: "192.0.2.7" })];
+      const from = `192.0.2.${100 + n}`; // Another each time, because the limit of one caller counts first.
+      const [one, two] = [await send(long, step, body(known), { from }), await send(long, step, body(fresh), { from })];
       assert.deepEqual([one.status, one.error], [503, "mail_unavailable"]);
       assert.deepEqual(seen(one), seen(two));
     }
@@ -327,6 +331,19 @@ test("no mailbox to reach: said at once, the same for everybody, and no mail is 
   trouble = "";
   assert.equal((await send(long, register, fresh, { from: "192.0.2.7" })).mails, 1);
   assert.equal((await send(long, requestRecovery, { email: known.email }, { from: "192.0.2.7" })).mails, 1);
+});
+
+test("the limit of requests counts first: a guest over it makes nobody ask the mail server", async () => {
+  time += limits.confirmationMs + 1;
+  for (const step of [register, requestRecovery]) {
+    const { email, password } = person(), body = step === register ? { email, password } : { email };
+    trouble = "off";
+    timesAsked = 0;
+    const statuses = [];
+    for (let n = 0; n < limits.attempts + 3; n++) statuses.push((await send(long, step, body, { from: "192.0.2.9" })).status);
+    assert.deepEqual(statuses, [...Array(limits.attempts).fill(503), 429, 429, 429]);
+    assert.equal(timesAsked, limits.attempts);
+  }
 });
 
 test("a mail that is refused in the end: the same answer, no code is kept, and the log names nobody", async t => {
