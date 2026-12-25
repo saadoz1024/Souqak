@@ -115,33 +115,37 @@ export const day = (lang: Locale, at: string) => new Intl.DateTimeFormat(lang ==
 
 // ---------------------------------------------------------------- V017
 
-const choices: { icon: LucideIcon; href: string; title: Words; text: Words }[] = [
-  { icon: HandCoins, href: "/vendor/settings/investment", title: { ar: "الاستثمار", en: "Investment" }, text: { ar: "حدد نسبة الاستثمار المتاحة، والهدف الاستثماري، والمبلغ المستهدف لجذب المستثمرين.", en: "Set the available investment share, the goal and the target amount to attract investors." } },
-  { icon: Package, href: "/vendor/products", title: { ar: "إدارة المتجر", en: "Store management" }, text: { ar: "إدارة منتجاتك، الكميات، الأسعار، التصنيفات والخيارات بكل سهولة.", en: "Manage products, quantities, prices, categories and options with ease." } },
-  { icon: Layers, href: "/vendor/plan", title: { ar: "الخدمات والباقات", en: "Services and plans" }, text: { ar: "استعرض الباقات المتاحة، وأدر اشتراكاتك.", en: "Browse the available plans and manage your subscription." } },
-  { icon: BadgeCheck, href: "/vendor/documents", title: { ar: "توثيق المتجر", en: "Store verification" }, text: { ar: "وثق متجرك في لحظات", en: "Verify your store in moments" } },
-  { icon: Truck, href: "/vendor/settings/shipping", title: { ar: "الشحن والتوصيل", en: "Shipping and delivery" }, text: { ar: "إدارة شركات الشحن، مناطق التوصيل، التكاليف وأوقات الشحن.", en: "Manage shipping companies, delivery areas, costs and shipping times." } },
-  { icon: Palette, href: "/vendor/settings/appearance", title: { ar: "إعدادات المظهر الخارجي", en: "Appearance settings" }, text: { ar: "خصص الألوان وحجم الخط لتناسبك.", en: "Choose the colours and the text size that suit you." } },
+/** Whether a person may open the page behind a card. That page asks again. */
+type May = (has: (right: string) => boolean) => boolean;
+const choices: { icon: LucideIcon; href: string; may: May; title: Words; text: Words }[] = [
+  { icon: HandCoins, href: "/vendor/settings/investment", may: has => ["write", "read", "consent"].some(right => has("vendor.investment." + right)), title: { ar: "الاستثمار", en: "Investment" }, text: { ar: "حدد نسبة الاستثمار المتاحة، والهدف الاستثماري، والمبلغ المستهدف لجذب المستثمرين.", en: "Set the available investment share, the goal and the target amount to attract investors." } },
+  { icon: Package, href: "/vendor/products", may: has => has("vendor.catalog.read"), title: { ar: "إدارة المتجر", en: "Store management" }, text: { ar: "إدارة منتجاتك، الكميات، الأسعار، التصنيفات والخيارات بكل سهولة.", en: "Manage products, quantities, prices, categories and options with ease." } },
+  { icon: Layers, href: "/vendor/plan", may: has => has("vendor.setup.read") && has("business.plan.manage"), title: { ar: "الخدمات والباقات", en: "Services and plans" }, text: { ar: "استعرض الباقات المتاحة، وأدر اشتراكاتك.", en: "Browse the available plans and manage your subscription." } },
+  // The documents belong to the person's own application. Without one that is open they lead to the home page, which asks for this right.
+  { icon: BadgeCheck, href: "/vendor/documents", may: has => has("vendor.setup.read"), title: { ar: "توثيق المتجر", en: "Store verification" }, text: { ar: "وثق متجرك في لحظات", en: "Verify your store in moments" } },
+  { icon: Truck, href: "/vendor/settings/shipping", may: has => has("vendor.store.read"), title: { ar: "الشحن والتوصيل", en: "Shipping and delivery" }, text: { ar: "إدارة شركات الشحن، مناطق التوصيل، التكاليف وأوقات الشحن.", en: "Manage shipping companies, delivery areas, costs and shipping times." } },
+  { icon: Palette, href: "/vendor/settings/appearance", may: has => has("vendor.workspace.look"), title: { ar: "إعدادات المظهر الخارجي", en: "Appearance settings" }, text: { ar: "خصص الألوان وحجم الخط لتناسبك.", en: "Choose the colours and the text size that suit you." } },
 ];
-/** Drawn only in the settings' own menu. Here too, so that nobody has to guess the way. */
-const more: { icon: LucideIcon; href: string; title: Words }[] = [
-  { icon: Store, href: "/vendor/settings/store", title: { ar: "بيانات المتجر", en: "Store details" } },
+/** Drawn only in the settings' own menu. Here too, so that nobody has to guess the way. The last two belong to the person, not to the store. */
+const more: { icon: LucideIcon; href: string; may?: May; title: Words }[] = [
+  { icon: Store, href: "/vendor/settings/store", may: has => has("vendor.store.read"), title: { ar: "بيانات المتجر", en: "Store details" } },
   { icon: Bell, href: "/vendor/settings/notifications", title: { ar: "الإشعارات", en: "Notifications" } },
   { icon: ShieldCheck, href: "/vendor/settings/security", title: { ar: "الأمان", en: "Security" } },
 ];
 
-export function SettingsHome({ lang, store }: { lang: Locale; store: string }) {
+export function SettingsHome({ lang, store, rights }: { lang: Locale; store: string; rights: readonly string[] }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en, at = "?store=" + encodeURIComponent(store);
+  const open = ({ may }: { may?: May }) => !may || may(right => rights.includes(right)), cards = choices.filter(open);
   return (
     <div className={css.page}>
       <Head title={t("مرحبًا بك في مركز إدارة متجرك", "Welcome to your store management centre")} sub={t("يمكنك من هنا إدارة جميع جوانب متجرك وتطويره بسهولة.", "Manage and grow every part of your store from here.")} />
-      <ul className={css.choices}>
-        {choices.map(({ icon: Icon, href, title, text }) => (
+      {cards.length > 0 && <ul className={css.choices}>
+        {cards.map(({ icon: Icon, href, title, text }) => (
           <li key={href} style={{ display: "grid" }}><a className={css.choice} href={href + at}><i><Icon size={44} strokeWidth={1.25} aria-hidden="true" /></i><b>{title[lang]}</b><span>{text[lang]}</span></a></li>
         ))}
-      </ul>
+      </ul>}
       <nav className={css.more} aria-label={t("إعدادات أخرى", "More settings")}>
-        {more.map(({ icon: Icon, href, title }) => <a key={href} href={href + at}><Icon size={20} strokeWidth={1.5} aria-hidden="true" />{title[lang]}</a>)}
+        {more.filter(open).map(({ icon: Icon, href, title }) => <a key={href} href={href + at}><Icon size={20} strokeWidth={1.5} aria-hidden="true" />{title[lang]}</a>)}
       </nav>
     </div>
   );

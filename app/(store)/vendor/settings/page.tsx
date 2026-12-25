@@ -15,5 +15,5 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const opened = await openVendorPage({ current: "settings", title, path, here: path + (asked ? "?store=" + encodeURIComponent(asked) : ""), asked });
   if (!("frame" in opened)) return opened.page;
   const { lang, business, frame } = opened;
-  return frame(<SettingsHome lang={lang} store={business.id} />);
+  return frame(<SettingsHome lang={lang} store={business.id} rights={business.permissions} />);
 }

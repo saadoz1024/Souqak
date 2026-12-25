@@ -390,7 +390,9 @@ test("no page takes a title or another plain value from a file of the browser", 
   const root = new URL("../app/(store)/vendor/", import.meta.url), found: string[] = [];
   const pages = ["settings", "coupons", "investment"].flatMap(name => readdirSync(new URL(name + "/", root), { recursive: true, encoding: "utf8" })
     .filter(file => file.endsWith("page.tsx")).map(file => new URL(name + "/" + file.replaceAll("\\", "/").replaceAll("[", "%5B").replaceAll("]", "%5D"), root)));
-  assert.equal(pages.length, 9);
+  // Ours by name, not by number: other parts of the work add pages here, and those follow the same rule.
+  const names = pages.map(page => decodeURIComponent(page.pathname).split("/vendor/")[1]!.replace(/\/page\.tsx$/, ""));
+  assert.deepEqual(["settings", ...["appearance", "investment", "notifications", "security", "store"].map(name => "settings/" + name), "coupons", "investment", "investment/[enquiry]"].filter(name => !names.includes(name)), []);
   for (const page of pages) {
     const text = readFileSync(page, "utf8"), used = text.replace(/import[^;]*;/g, "").replace(/"[^"\n]*"/g, '""');
     for (const [, names, from] of text.matchAll(/import \{([^}]*)\} from "(\.[^"]*\/components\/[^"]*)"/g)) {
@@ -430,4 +432,20 @@ test("store details: whoever may not read the branches gets the page without the
   assert.deepEqual(parts(await drawPage("settings/store", { rights: ["vendor.store.read", "vendor.locations.write"], page, places: denied })), ["store-name", "You can only read this"]);
   // Everything else is refused as before.
   for (const now of [{ page, places: failed }, { page: denied, places }, { page: denied, places: denied }, { page: failed, places }]) assert.deepEqual(parts(await drawPage("settings/store", { rights, ...now })), []);
+});
+
+test("the settings home shows a card only to whoever may open the page behind it", async () => {
+  const home = (rights: string) => drawPage("settings", { rights: rights.split(" "), page: {}, places: {} });
+  const cards = (html: string) => [...html.matchAll(/ href="\/vendor\/(?:settings\/)?([a-z]+)\?store=m1"/g)].map(([, name]) => name).join(" ");
+  const shown = {
+    "vendor.investment.write": "investment", "vendor.investment.read": "investment", "vendor.investment.consent": "investment",
+    "vendor.catalog.read": "products", "vendor.store.read": "shipping store", "vendor.workspace.look": "appearance",
+    // The plan asks for both of its rights. The documents lead to the home page, which asks for the first of them.
+    "business.plan.manage": "", "vendor.setup.read": "documents", "vendor.setup.read business.plan.manage": "plan documents",
+    "vendor.order.read": "",
+  };
+  // The notices and the security of a person are no matter of the store.
+  for (const [rights, names] of Object.entries(shown)) assert.equal(cards(await home(rights)), (names + " notifications security").trim(), rights);
+  assert.equal(cards(await home(Object.keys(shown).join(" "))), "investment products plan documents shipping appearance store notifications security");
+  assert.doesNotMatch(await home("vendor.order.read"), /<ul/, "no empty list");
 });
