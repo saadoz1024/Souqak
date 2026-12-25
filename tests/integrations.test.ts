@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { inspect } from "node:util";
 import {
   readIntegrations, type Adapters, type Block, type Env, type IntegrationName, type Mail, type Payment,
-  type PaymentTestSettings, type Sms, type State,
+  type PaymentStart, type PaymentTestSettings, type RefundRequest, type Sms, type State,
 } from "../lib/server/integrations.ts";
 import type { FileStore, VirusScanner } from "../lib/server/file-store.ts";
 import { simulatedShippingCompany } from "../lib/server/shipping.ts";
@@ -176,3 +176,11 @@ test("a link to directions needs no key", () => {
     "https://www.google.com/maps/dir/?api=1&destination=24.7136%2C46.6753");
   assert.equal(new URL(directions({ address: "شارع 1 & 2, الرياض" })).searchParams.get("destination"), "شارع 1 & 2, الرياض");
 });
+
+// For the type check only: it is red as soon as one of these may be left out.
+// @ts-expect-error The company must hear when its page closes, or it takes money for an order that has ended.
+({} as Omit<PaymentStart, "expiresAt">) satisfies PaymentStart;
+// @ts-expect-error The company may have taken another currency than ours.
+({} as Omit<RefundRequest, "currency">) satisfies RefundRequest;
+// @ts-expect-error A refund that waits is asked about. Sent again much later, it could be paid twice.
+({} as Omit<Payment, "lookRefund">) satisfies Payment;

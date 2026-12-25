@@ -70,18 +70,24 @@ export type PaymentStart = Readonly<{
   notifyUrl: string;
   /** The same key never starts a second payment. */
   key: string;
+  /** The page takes no payment after this. A time such as 2026-12-25T10:12:00.000Z. */
+  expiresAt: string;
 }>;
 
 /** What the company says about one payment. The caller compares amount and currency with its own. */
 export type Notice = Readonly<{
   /** The company's name for the payment, as start() gave it. */
   reference: string;
-  /** waiting: not decided yet. */
+  /**
+   * failed and abandoned only when this payment can no longer succeed: the order ends and its stock is free.
+   * A refused card while another can be tried is waiting. A page that ran out is abandoned.
+   * A signed notice about something else, such as a refund, is waiting too.
+   */
   result: "succeeded" | "failed" | "abandoned" | "waiting";
   amountMinor: number;
   /** Three capital letters, as the company sent them. It may be another one than ours. */
   currency: string;
-  /** The same event always has the same id, so that it counts once. */
+  /** The same event always has the same id. Another result is another event, with an id of its own. */
   eventId: string;
 }>;
 
@@ -89,7 +95,12 @@ export type RefundRequest = Readonly<{
   /** Of the payment. */
   reference: string;
   amountMinor: number;
-  /** The same key never refunds twice. */
+  /** Three capital letters. */
+  currency: string;
+  /**
+   * The same key never refunds twice, however much later it comes again. When the company forgets keys,
+   * the adapter looks for the refund first.
+   */
   key: string;
 }>;
 
@@ -99,7 +110,10 @@ export type Refund = Readonly<{
   state: "succeeded" | "failed" | "waiting";
 }>;
 
-/** Every call rejects when the company gives no clear answer. That never means "not paid". */
+/**
+ * Every call ends within 10 seconds, or rejects when the company gives no clear answer.
+ * That never means "not paid".
+ */
 export type Payment = Readonly<{
   /** Also the {provider} in /api/payments/{provider}/notice. */
   name: string;
@@ -110,6 +124,8 @@ export type Payment = Readonly<{
   /** Asks the company how a payment stands. */
   look(reference: string): Promise<Notice>;
   refund(refund: RefundRequest): Promise<Refund>;
+  /** How a refund stands, by the name that refund() gave. Never sends one. */
+  lookRefund(reference: string): Promise<Refund>;
 }>;
 
 /** One company for signing in. Pages get only `name`: clientSecret never leaves the server. */
