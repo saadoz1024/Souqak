@@ -1,10 +1,11 @@
 // What home, help and the information pages all need besides their own content: the header and the ways to reach us.
 // Server only.
+import { cache } from "react";
 import type { HeaderData } from "../components/store/dashboard.tsx";
 import { publicSnapshot } from "./dashboard-server.ts";
-import type { HelpContact, HelpTopic } from "./help.ts";
+import type { HelpArticle, HelpContact, HelpTopic } from "./help.ts";
 import { visibleLabels } from "./labels.ts";
-import { publicHelp } from "./server/content.ts";
+import { publicArticles, publicHelp } from "./server/content.ts";
 import { app } from "./server/request.ts";
 import { shopVisitor } from "./visitor.ts";
 
@@ -24,13 +25,26 @@ export async function shopPage(asked: Headers, here: string): Promise<{ header: 
   };
 }
 
-/** Null when nobody could read it, which is not the same as nothing published. */
-async function publishedHelp(): Promise<Help | null> {
+/** Read once for a page and its title. Null when nobody could read it, which is not the same as nothing published. */
+export const publishedHelp = cache(async (): Promise<Help | null> => {
   try {
     const running = await app();
     if (!running) return { topics: [], contacts: [] };
     const found = await publicHelp(running.guest);
     return found.ok ? found.value as unknown as Help : null;
+  } catch {
+    return null;
+  }
+});
+
+/** The answers of one topic, or the ones a search finds in all of them. "missing": no such topic. Null: not read. */
+export async function helpAnswers(topic: string | null, words: string | null): Promise<readonly HelpArticle[] | "missing" | null> {
+  try {
+    const running = await app();
+    if (!running) return topic === null ? [] : "missing";
+    const found = await publicArticles(running.guest, topic, words);
+    if (found.ok) return found.value as HelpArticle[];
+    return found.code === "missing" ? "missing" : null;
   } catch {
     return null;
   }

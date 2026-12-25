@@ -15,6 +15,25 @@ export const longestSearch = 100;
 export function contactLink({ slot, contact }: HelpContact): string | null {
   const written = contact.trim();
   if (slot === "help-email") return /^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(written) ? `mailto:${written}` : null;
-  const number = written.replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/[\s()‎‏-]/g, "");
+  const number = written.replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/[\s()\u200e\u200f-]/g, "");
   return /^\+?\d{3,15}$/.test(number) ? `tel:${number}` : null;
 }
+
+/** The most answers the server gives at once. */
+export const mostAnswers = 50;
+
+/** What somebody searches for, from the address. Empty means that they search for nothing. */
+export const helpWords = (asked: string | string[] | undefined): string =>
+  ([asked].flat()[0] ?? "").replace(/\s+/g, " ").trim().slice(0, longestSearch).trim();
+
+export type HelpIcon = "truck" | "box" | "person" | "tools" | "return" | "card" | "question";
+const icons: [HelpIcon, RegExp][] = [
+  ["return", /\b(returns?|refunds?|undo)\b/],
+  ["truck", /\b(shipping|shipments?|delivery|deliveries|trucks?)\b/],
+  ["card", /\b(payments?|pay|billing|bills?|invoices?|cards?|wallet)\b/],
+  ["box", /\b(orders?|box|boxes|packages?|parcels?)\b/],
+  ["person", /\b(accounts?|person|users?|profile)\b/],
+  ["tools", /\b(technical|tech|tools?|wrench|settings|support)\b/],
+];
+/** Staff write the name of an icon freely. One that nobody drew becomes a question mark. */
+export const helpIcon = (name: string): HelpIcon => icons.find(([, known]) => known.test(name))?.[0] ?? "question";
