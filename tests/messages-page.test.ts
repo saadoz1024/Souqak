@@ -168,6 +168,9 @@ test("names, subjects, counts and sizes read well in both languages", () => {
   assert.equal(subjectWords({ kind: "quote", id: "q", title: null }, "ar"), "عرض سعر");
   assert.equal(subjectWords({ kind: "product", id: "p", title: { ar: "كوب", en: "Cup" } }, "en"), "Cup");
   assert.equal(subjectWords({ kind: "something-new", id: "p", title: null }, "en"), "");
+  const cup = (ar: string | null, en: string | null) => (["ar", "en"] as const).map(lang => subjectWords({ kind: "product", id: "p", title: { ar, en } }, lang));
+  assert.deepEqual([cup("كوب", ""), cup("", "Cup"), cup("كوب", null)], [["كوب", "كوب"], ["Cup", "Cup"], ["كوب", "كوب"]], "a title in one language is shown in both");
+  assert.deepEqual(cup("", ""), ["منتج", "Product"], "no title at all: the kind says it");
 
   assert.deepEqual([0, 1, 2, 3, 10, 11, 100, 103].map(count => unreadWords(count, "ar")), ["لا رسائل غير مقروءة", "لديك رسالة واحدة غير مقروءة", "لديك رسالتان غير مقروءتين", "لديك 3 رسائل غير مقروءة",
     "لديك 10 رسائل غير مقروءة", "لديك 11 رسالة غير مقروءة", "لديك 100 رسالة غير مقروءة", "لديك 103 رسائل غير مقروءة"]);

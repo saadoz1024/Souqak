@@ -185,9 +185,9 @@ const kinds: Record<string, Words> = {
   product: ["منتج", "Product"], store: ["المتجر", "The store"], directory: ["دليل الأعمال", "Business directory"],
   quote: ["عرض سعر", "Quote"], manufacturing: ["طلب تصنيع", "Manufacturing request"], investment: ["الاستثمار", "Investment"],
 };
-/** What the chat is about. A kind that this page does not know says nothing. */
+/** What the chat is about. A language that the title does not have is null or an empty text. A kind that this page does not know says nothing. */
 export const subjectWords = ({ kind, title }: Subject, lang: Locale): string =>
-  title?.[lang] ?? title?.[lang === "ar" ? "en" : "ar"] ?? (kinds[kind] ? say(lang, kinds[kind]) : "");
+  title?.[lang] || title?.[lang === "ar" ? "en" : "ar"] || (kinds[kind] ? say(lang, kinds[kind]) : "");
 
 const counted = (count: number, lang: Locale, [one, two, few, many]: readonly [string, string, string, string], en: Words) => {
   if (lang === "en") return count === 1 ? en[0] : `${count} ${en[1]}`;
