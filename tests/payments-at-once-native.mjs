@@ -1,7 +1,7 @@
 // Two hands on the same money at the same moment. The embedded database has one connection and cannot show this.
 //   SOUQAK_PG_BIN=<PostgreSQL 17 bin folder> node --test tests/payments-at-once-native.mjs
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
@@ -38,7 +38,7 @@ test("one payment never goes back twice", { timeout: 120_000 }, async t => {
   const now = (who, call, ...values) => who(query => answer(query, call, values));
 
   /** The first has done its work and not saved it when the second starts. Returns both answers and whether the second waited. */
-  async function overlap([first, firstCall, ...firstValues], second) {
+  async function overlap([first, firstCall, ...firstValues], second, meanwhile = async () => {}) {
     let save, worked;
     const maySave = new Promise(resolve => { save = resolve; });
     const answered = new Promise(resolve => { worked = resolve; });
@@ -47,6 +47,7 @@ test("one payment never goes back twice", { timeout: 120_000 }, async t => {
       await maySave;
     });
     const before = await Promise.race([answered, saved]);
+    await meanwhile();
     let ended = false, waited = false;
     const after = now(...second).finally(() => { ended = true; });
     after.catch(() => {});
@@ -57,7 +58,7 @@ test("one payment never goes back twice", { timeout: 120_000 }, async t => {
     }
     save();
     await saved;
-    return [before.outcome, (await after).outcome, waited];
+    return [...[before, await after].map(answer => answer.outcome ?? answer), waited];
   }
 
   let number = 0;
@@ -129,5 +130,72 @@ test("one payment never goes back twice", { timeout: 120_000 }, async t => {
     assert.equal(due.n, 4);
     assert.deepEqual(await overlap([server, "next_refund('test')"], [server, "next_refund('test')"]), ["ok", "ok", false]);
     assert.deepEqual((await admin("SELECT tries FROM souqak.payment_refunds WHERE state='waiting' ORDER BY tries")).map(({ tries }) => tries), [0, 0, 1, 1]);
+  });
+
+  // From here on with orders as a shopper makes them, because the cup counts too.
+  const shopper = work => db.transaction({ personId: a.id }, work);
+  const address = { id: randomUUID(), revision: "1" };
+  assert.equal((await now(shopper, "add_address($1,$2::jsonb,false,20)", address.id, JSON.stringify({ country: "SA", firstName: "Test",
+    lastName: "Person", region: "riyadh", city: "Riyadh", district: null, building: "1", buildingType: "villa", postalCode: "12345",
+    phone: "+966500000000", fullAddress: "Example street 1" }))).outcome, "ok");
+  const choice = JSON.stringify({ delivery: "express", method: "card", address });
+  await admin("INSERT INTO souqak.shopper_baskets (account_id) VALUES ($1) ON CONFLICT DO NOTHING", [a.id]);
+
+  /** One cup is held for it, and with its parcel it costs 700. It waits for the company's word. */
+  async function ordered() {
+    await admin("UPDATE souqak.shopper_orders SET status='expired' WHERE status='awaiting_payment'");
+    await admin(`INSERT INTO souqak.shopper_items (account_id, slug, quantity, saved, product_id, merchant_id, legacy_selection)
+      VALUES ($1,'shop-a-cup',1,false,'shop-a-cup','shop-a',false) ON CONFLICT DO NOTHING`, [a.id]);
+    const seen = await now(shopper, "review_checkout($1::jsonb)", choice);
+    const placed = await now(shopper, "place_order($1,$2,$3::jsonb)", randomUUID(), seen.review?.review, choice);
+    assert.equal(placed.outcome, "ok", JSON.stringify([seen, placed]));
+    const { id } = placed.order;
+    assert.equal((await now(shopper, "begin_payment($1,'test')", id)).payment.amountMinor, 700);
+    assert.equal((await now(server, "payment_started($1,'test',$1,'x')", id)).outcome, "ok");
+    return id;
+  }
+  const cups = async () => Object.values(await one("SELECT on_hand::int, held::int FROM inventory.stock WHERE product_id='shop-a-cup'"));
+  /** How it ended, and how often each thing was written down. */
+  const written = id => one(`SELECT o.status, (SELECT count(*)::int FROM souqak.payment_events e WHERE e.order_id=o.id) AS events,
+      (SELECT count(*)::int FROM money.events m WHERE m.order_id=o.id AND m.kind='sale') AS sales,
+      (SELECT count(*)::int FROM souqak.payment_refunds r WHERE r.order_id=o.id) AS refunds
+    FROM souqak.shopper_orders o WHERE o.id=$1`, [id]);
+  const runsOut = (id, seconds) =>
+    admin("UPDATE souqak.shopper_orders SET held_until=clock_timestamp()+make_interval(secs=>$2) WHERE id=$1", [id, seconds]);
+
+  await t.test("the same notice twice, in time and too late", async () => {
+    for (const late of [false, true]) {
+      const [here, held] = await cups();
+      const id = await ordered();
+      assert.deepEqual(await cups(), [here, held + 1]);
+      if (late) await runsOut(id, -1);
+      const notice = settle(id, "n-1", "succeeded"), answer = late ? "conflict" : "ok";
+      assert.deepEqual(await overlap(notice, notice), [answer, answer, true]);
+      assert.deepEqual(await written(id), late ? { status: "expired", events: 1, sales: 0, refunds: 1 }
+        : { status: "paid", events: 1, sales: 1, refunds: 0 });
+      assert.deepEqual(await cups(), [late ? here : here - 1, held]);
+    }
+  });
+
+  await t.test("a yes while the order runs out", async () => {
+    const cleanUp = [staff, "expire_unpaid_orders(20)"];
+    const [here, held] = await cups();
+    // The yes came in time. Before it is saved the time is over, and the clean-up passes by.
+    const sold = await ordered();
+    await runsOut(sold, 3);
+    const over = async () => {
+      while (!(await one("SELECT held_until<clock_timestamp() AS over FROM souqak.shopper_orders WHERE id=$1", [sold])).over) await delay(50);
+    };
+    assert.deepEqual(await overlap(settle(sold, "n-1", "succeeded"), cleanUp, over), ["ok", 0, false]);
+    assert.equal(await now(...cleanUp), 0, "nor afterwards");
+    assert.deepEqual(await written(sold), { status: "paid", events: 1, sales: 1, refunds: 0 });
+    assert.deepEqual(await cups(), [here - 1, held]);
+
+    // The clean-up was first: the cup is free again, and the money goes back.
+    const ended = await ordered();
+    await runsOut(ended, -1);
+    assert.deepEqual(await overlap(cleanUp, settle(ended, "n-1", "succeeded")), [1, "conflict", true]);
+    assert.deepEqual(await written(ended), { status: "expired", events: 1, sales: 0, refunds: 1 });
+    assert.deepEqual(await cups(), [here - 1, held]);
   });
 });
