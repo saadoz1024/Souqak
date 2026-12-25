@@ -140,7 +140,9 @@ export default async function check({ origin, as, addPerson }) {
     };
     await byKeyboard();
     assert.ok(await has(field || menu ? on : sheet), "the keyboard is in the window");
-    await page.waitForLoadState("networkidle");
+    // The page finished loading before the window opened, so only the window itself says when its rows are there.
+    await until("nothing is loading any more", () => sheet.getByText(shown.t("جارٍ التحميل…", "Loading…")).filter({ visible: true }).count(), 0);
+    if (own === "categories") await sheet.locator("section a").first().waitFor();
     await settle(page);
     await shown.shot(`header-${own}-${name.endsWith("guest") ? "guest" : "account"}`);
     await sound(shown, sheet);
