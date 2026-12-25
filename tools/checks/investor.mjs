@@ -2,7 +2,7 @@
 //   SOUQAK_INVESTOR_FIGURES=1 SOUQAK_MESSAGES=1 SOUQAK_PICTURES=ready node tools/app-local.mjs 3161 tools/checks/investor.mjs
 // Without SOUQAK_INVESTOR_FIGURES=1 only the closed state is checked. The other settings stand in supplier-browser.mjs.
 //
-// NOT RUN YET, and it cannot run before tests/fixtures/investor-people.mjs is written. That file gives:
+// The people and stores come from tests/fixtures/investor-people.mjs:
 //   people: `investor` with every investor right in the business `fund-one`, `reader` with investor.store.read alone.
 //   stores: `full` agreed to all four groups and has orders in each of the last 13 whole weeks but one, which has too few;
 //           `sales` agreed to its sales only; `few` agreed to everything and has too few orders in every week.
@@ -14,8 +14,8 @@ import { openBrowser, widths } from "./supplier-browser.mjs";
 
 const mine = "store=fund-one", figuresOpen = process.env.SOUQAK_INVESTOR_FIGURES === "1";
 
-export default async function check({ origin, as }) {
-  const world = await addInvestors({ as, database: await globalThis.souqakDatabase }), { full, sales, few } = world.stores;
+export default async function check({ origin, as, addPerson, database }) {
+  const world = await addInvestors({ as, addPerson, database }), { full, sales, few } = world.stores;
   const { open, rest, sound, shot, run } = await openBrowser({ origin, world });
   const button = (at, name) => at.getByRole("button", { name, exact: true });
   const address = page => new URL(page.url()).pathname + decodeURIComponent(new URL(page.url()).search);
