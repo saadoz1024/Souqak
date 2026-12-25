@@ -123,6 +123,12 @@ export function hoursWords(opening: Opening, lang: Locale): string | null {
   return t("مفتوح ", "Open ") + periods.join(t("، ثم ", ", then "));
 }
 
+/** The label beside the hours. Null when they say it all: the store gave none, or today it is closed. */
+export function doorWords(opening: Opening, lang: Locale): string | null {
+  if (!opening || !opening.open && !opening.today.length) return null;
+  return opening.open ? lang === "ar" ? "مفتوح الآن" : "Open now" : lang === "ar" ? "مغلق الآن" : "Closed now";
+}
+
 /** One line of address, as the store wrote it. Another country than Saudi Arabia is named. */
 export function placeWords(branch: Pick<Branch, "country" | "city" | "address" | "postalCode" | "buildingNumber">, lang: Locale): string {
   const country = branch.country && branch.country !== "SA"
@@ -146,7 +152,8 @@ type Send = typeof fetch;
 const problems = ["signed_out", "other_account", "denied", "missing", "full"] as const;
 export type FollowProblem = typeof problems[number] | "failed" | "unconfirmed";
 
-async function ask(send: Send, address: string, init: RequestInit): Promise<{ status: number; result?: unknown; error?: string } | null> {
+/** One question to our server. Null: no answer came back. */
+export async function ask(send: Send, address: string, init: RequestInit): Promise<{ status: number; result?: unknown; error?: string } | null> {
   try {
     const response = await send(address, { cache: "no-store", ...init });
     const body = await response.json() as { result?: unknown; error?: string };

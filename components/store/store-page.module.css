@@ -19,6 +19,7 @@
 .facts b { color: var(--ink); font-weight: 500; }
 .actions { display: flex; flex-wrap: wrap; gap: 16px; }
 .act { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 19px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--purple); font-size: 14px; font-weight: 500; line-height: 21px; }
+.act[aria-current] { border-color: var(--purple); }
 .square { width: 44px; padding: 0; }
 .follow { background: var(--purple); color: #fff; }
 .follow[aria-pressed="true"] { border-color: var(--purple); background: #fff; color: var(--purple); }
@@ -91,6 +92,7 @@
   .about { padding: 32px 16px 56px; font-size: 18px; line-height: 29px; }
   .bar { padding: 64px 16px 24px; } .bar:not([data-hero]) { padding-inline-start: 120px; } .mark { inset-inline-start: 16px; }
   .actions { width: 100%; gap: 8px; } .bar:not([data-hero]) .actions { margin-inline-start: -104px; width: calc(100% + 104px); }
+  .text h1 a, .none a { display: inline-flex; align-items: center; min-height: 44px; }
   .band { padding: 32px 16px; } .arrivals { padding-inline: 0; } .arrivals .head, .rail { padding-inline: 16px; }
   .rail { gap: 12px; } .rail .card { flex-basis: min(300px, calc(100vw - 48px)); }
   .pill, .sort { flex: 1 0 100%; } .sort select { flex: 1; min-width: 0; }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  branchesAddress, categoryName, hoursWords, inWords, mapPlace, pictureAddress, placeWords, productsQuestion, setFollow,
+  branchesAddress, categoryName, doorWords, hoursWords, inWords, mapPlace, pictureAddress, placeWords, productsQuestion, setFollow,
   storeAddress, wantedProducts, type Branch,
 } from "../lib/store-page.ts";
 
@@ -63,6 +63,16 @@ test("today's hours are said in words", () => {
   assert.equal(hoursWords({ today: [{ from: "08:00", to: "08:00" }], open: true }, "en"), "Open 24 hours");
   assert.equal(hoursWords({ today: [], open: false }, "ar"), "مغلق اليوم");
   assert.equal(hoursWords(null, "ar"), null);
+});
+
+test("the label says how the door is now", () => {
+  const today = [{ from: "10:00", to: "20:00" }];
+  assert.equal(doorWords({ today, open: true }, "ar"), "مفتوح الآن");
+  assert.equal(doorWords({ today, open: false }, "en"), "Closed now");
+  // Closed today, but last night's hours still run after midnight.
+  assert.equal(doorWords({ today: [], open: true }, "en"), "Open now");
+  assert.equal(doorWords({ today: [], open: false }, "en"), null);
+  assert.equal(doorWords(null, "ar"), null);
 });
 
 test("an address is one line, and only another country is named", () => {

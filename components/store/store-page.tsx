@@ -59,10 +59,7 @@ export function StorePage({ lang, store, arrivals, wanted, found, products, pict
           ? <Products lang={lang} t={t} store={store} wanted={wanted} found={found} cards={cards} />
           : <Overview lang={lang} t={t} store={store} arrivals={arrivals} categoryPictures={categoryPictures} cards={cards} />}
       </main>
-      <p className={css.toast} role="status">
-        {basket.refused ? refusedWords(basket.refused, lang) : toast}
-        {basket.refused === "other_account" && <> <button type="button" onClick={() => location.reload()}>{t("حمّل الصفحة من جديد", "Load the page again")}</button></>}
-      </p>
+      <Toast lang={lang} refused={basket.refused} words={toast} />
     </>
   );
 }
@@ -76,6 +73,16 @@ export function useToast(): [string, (words: string) => void] {
     return () => clearTimeout(timer);
   }, [toast]);
   return [toast, setToast];
+}
+
+/** What just happened, or why the basket did not change. */
+export function Toast({ lang, refused, words }: { lang: Locale; refused: Parameters<typeof refusedWords>[0] | null; words: string }) {
+  return (
+    <p className={css.toast} role="status">
+      {refused ? refusedWords(refused, lang) : words}
+      {refused === "other_account" && <> <button type="button" onClick={() => location.reload()}>{lang === "ar" ? "حمّل الصفحة من جديد" : "Load the page again"}</button></>}
+    </p>
+  );
 }
 
 /** The cover, the name, the figures and what a person can do with a store. The page of its branches shows it too. */
@@ -131,7 +138,7 @@ export function StoreTop({ lang, store, visitor, owner, here, say, hero = true }
             ? <a className={`${css.act} ${css.follow}`} href={"/sign-in?next=" + encodeURIComponent(here)}><Plus />{t("سجّل الدخول للمتابعة", "Sign in to follow")}</a>
             : owner && <button type="button" className={`${css.act} ${css.follow}`} aria-pressed={followed} aria-disabled={busy || undefined} onClick={follow}>
               {!followed && <Plus />}{followed ? t("متابَع", "Following") : t("متابعة", "Follow")}</button>)}
-          {store.branchCount > 0 && <Link className={css.act} href={branchesAddress(store.handle)}><Pin />{t("فروع المتجر", "Store branches")}</Link>}
+          {store.branchCount > 0 && <Link className={css.act} href={branchesAddress(store.handle)} aria-current={here === branchesAddress(store.handle) ? "page" : undefined}><Pin />{t("فروع المتجر", "Store branches")}</Link>}
           <button type="button" className={`${css.act} ${css.square}`} aria-label={t("مشاركة المتجر", "Share the store")} onClick={share}>
             <svg viewBox="0 0 24 24" {...line} strokeWidth="1.6"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
           </button>
@@ -220,6 +227,19 @@ function Arrivals({ lang, t, children }: { lang: Locale; t: Say; children: React
   );
 }
 
+/** Where a page of the store stands: home, the store, and the page itself. */
+export function Path({ lang, store, title }: { lang: Locale; store: Store; title: string }) {
+  const t: Say = (ar, en) => lang === "ar" ? ar : en;
+  const next = <Way to={lang === "ar" ? "left" : "right"} />;
+  return (
+    <nav className={css.path} aria-label={t("مسار الصفحة", "Breadcrumb")}>
+      <Link href="/">{t("الرئيسية", "Home")}</Link>{next}
+      <Link href={storeAddress(store.handle)}>{inWords(store.name, lang)}</Link>{next}
+      <span aria-current="page">{title}</span>
+    </nav>
+  );
+}
+
 function Products({ lang, t, store, wanted, found, cards }: {
   lang: Locale; t: Say; store: Store; wanted: Wanted; found: CatalogSearch | "failed" | null; cards: Cards;
 }) {
@@ -235,11 +255,7 @@ function Products({ lang, t, store, wanted, found, cards }: {
   const filters = items[0] && "/search?" + new URLSearchParams({ store: items[0].store, ...(wanted.category && { category: wanted.category }) });
   return (
     <section className={css.band} aria-labelledby="col-title" aria-busy={waiting || undefined}>
-      <nav className={css.path} aria-label={t("مسار الصفحة", "Breadcrumb")}>
-        <Link href="/">{t("الرئيسية", "Home")}</Link><Way to={lang === "ar" ? "left" : "right"} />
-        <Link href={storeAddress(store.handle)}>{inWords(store.name, lang)}</Link><Way to={lang === "ar" ? "left" : "right"} />
-        <span aria-current="page">{title}</span>
-      </nav>
+      <Path lang={lang} store={store} title={title} />
       <div className={css.head}>
         <h2 id="col-title">{title}</h2>
         {found && found !== "failed" && <p className={css.count} role="status">{countProducts(found.total, lang)}</p>}
@@ -309,6 +325,6 @@ function Pages({ t, lang, page, pages, href }: { t: Say; lang: Locale; page: num
 const line = { width: 20, height: 20, fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 const Way = ({ to }: { to: "left" | "right" }) => <svg viewBox="0 0 24 24" {...line} width={16} height={16}><path d={to === "left" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"} /></svg>;
 const Plus = () => <svg viewBox="0 0 24 24" {...line}><path d="M5 12h14M12 5v14" /></svg>;
-const Glass = () => <svg viewBox="0 0 24 24" {...line}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>;
+export const Glass = () => <svg viewBox="0 0 24 24" {...line}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>;
 export const Pin = () => <svg viewBox="0 0 24 24" {...line}><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" /></svg>;
 const Star = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="#ffbe4c" aria-hidden="true"><path d="m12 2 3 6.3 6.9 1-5 4.8 1.2 6.9-6.1-3.3L5.900 21l1.200-6.900-5-4.800 6.900-1z" /></svg>;
