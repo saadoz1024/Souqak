@@ -34,6 +34,7 @@
 .total dd { color: var(--purple); font-weight: 600; }
 .done { display: grid; justify-items: center; gap: 12px; text-align: center; }
 .done > svg { color: #067647; }
+.done[data-state="cancelled"] > svg { color: #c93527; }
 .done h3 { font-size: 18px; font-weight: 600; }
 .done .sum { inline-size: 100%; text-align: start; }
 .sheet footer { display: grid; gap: 8px; padding: 16px 24px 24px; border-block-start: 1px solid #f1f3f7; }

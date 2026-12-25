@@ -7,12 +7,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Send } from "../lib/vendor-documents.ts";
 import { day, money } from "../lib/supplier-orders.ts";
-import { amountError, attemptFor, changePlan, chartLines, compareDays, historyQuestion, lastMonths, lineKinds, lineStates, movedToday, previewWithdrawal, readLost, settleLost, readWalletAddress, readWalletNow,
-  saveDestination, statementHref, suggestions, takeOut, walletAddress, type Attempt, type History, type InvestorPlan as Plan, type Overview, type PlanPage, type Wallet, type Withdrawal } from "../lib/wallet.ts";
+import { amount, amountError, attemptFor, changedFigures, changePlan, chartLines, compareDays, historyQuestion, lastMonths, lineKinds, lineStates, movedToday, newerThan, previewWithdrawal, readLost, settleLost, readWalletAddress, readWalletNow,
+  saveDestination, statementHref, suggestions, takeOut, walletAddress, type Attempt, type History, type InvestorPlan as Plan, type Overview, type PlanPage, type Preview, type Wallet, type Withdrawal } from "../lib/wallet.ts";
 import { component } from "./fixtures/draw.ts";
 
 const { WalletPage } = await component("store/wallet");
-const { Withdraw, closedWords, daysWords } = await component("store/withdraw");
+const { Withdraw, againWords, changedWords, closedWords, daysWords, madeWords } = await component("store/withdraw");
 const { InvestorPlan } = await component("store/investor-plan");
 const draw = (part: unknown, props: object) => renderToStaticMarkup(createElement(part as never, props));
 const arabic = /[\u0600-\u06ff]/, languages = ["ar", "en"] as const, kinds = ["vendor", "supplier"] as const;
@@ -29,14 +29,16 @@ const history: History = { page: 1, size: 10, total: 1, states: { available: 1 }
 const page = (more = {}) => draw(WalletPage, { lang: "en", kind: "vendor", account: "me", store: "test-store", address: readWalletAddress(new URLSearchParams()), overview, history, wallet, now, ...more });
 const sheet = (more = {}) => draw(Withdraw, { lang: "en", kind: "vendor", account: "me", store: "test-store", wallet, view: "amount", close() {}, ...more });
 
-/** Answers as souqak.money_withdraw does: the password comes first, then the key, then the amount. `lose`: so many answers are lost after the work is done. */
+/** Answers as souqak.money_withdraw does: the password comes first, then the key, then the newest withdrawal the person had seen, then the amount. `lose`: so many answers are lost after the work is done. */
 function bank(availableMinor = 100_000) {
   const shop = { availableMinor, lose: 0, made: [] as (Withdrawal & { key: string })[], asked: [] as { address: string; init: RequestInit }[] };
   const work = (init: RequestInit): [status: number, body: object] => {
     if (init.method === "GET") return [200, { result: { ...wallet, availableMinor: shop.availableMinor, withdrawals: shop.made.map(({ key: _, ...one }) => one).reverse() } }];
-    const { key, amountMinor, password } = JSON.parse(init.body as string), old = shop.made.find(one => one.key === key);
+    const { key, amountMinor, password, seen } = JSON.parse(init.body as string), old = shop.made.find(one => one.key === key);
     if (password !== "invented-password") return [403, { error: "wrong", field: "password" }];
     if (old) return old.amountMinor === amountMinor ? [200, { result: old }] : [409, { error: "conflict" }];
+    if (seen === undefined) return [400, { error: "invalid", fields: { seen: "required" } }];
+    if (seen !== (shop.made.at(-1)?.id ?? null)) return [409, { error: "stale" }];
     if (amountMinor > shop.availableMinor) return [400, { error: "invalid", fields: { amountMinor: "too_much" } }];
     const one = { key, id: "withdrawal-" + (shop.made.length + 1), amountMinor, feeMinor: 500, receiveMinor: amountMinor - 500, state: "in_transfer" as const,
       label: "Invented account", bankName: "Bank of Nowhere", lastFour: "0000", requestedAt: "2026-12-25T10:00:00Z" };
@@ -85,19 +87,99 @@ test("the password is asked before money moves and before the bank account chang
   assert.deepEqual(await take(one, shop.send, "another"), { ok: false, code: "wrong", fields: {} });
   assert.deepEqual([shop.made.length, shop.availableMinor, lost()], [0, 100_000, null]);
   assert.equal((await take(one, shop.send)).ok, true);
-  assert.deepEqual(shop.asked.map(({ init }) => JSON.parse(init.body as string)), ["another", "invented-password"].map(password => ({ key: one.key, amountMinor: 20_000, password })));
+  assert.deepEqual(shop.asked.map(({ init }) => JSON.parse(init.body as string)), ["another", "invented-password"].map(password => ({ key: one.key, amountMinor: 20_000, password, seen: null })));
   const asked: RequestInit[] = [];
   await saveDestination("me", "supplier", "test-store", "4", { label: "Invented", bankName: "Bank of Nowhere", lastFour: "0000" }, "invented-password",
     async (_, init) => { asked.push(init); return new Response(JSON.stringify({ result: wallet.destination })); });
   assert.deepEqual(JSON.parse(asked[0]!.body as string), { revision: "4", label: "Invented", bankName: "Bank of Nowhere", lastFour: "0000", password: "invented-password" });
 });
 
-test("a lost answer is looked up in the store's list, and the money is not asked for again", async () => {
-  const shop = bank();
+test("after a lost answer the same request is sent once more, and the money is taken once", async () => {
+  const shop = bank(), one = attemptFor(null, 20_000, []);
   shop.lose = 1;
-  const answer = await take(attemptFor(null, 20_000, []), shop.send);
+  const answer = await take(one, shop.send);
   assert.equal(answer.ok && answer.value.id, "withdrawal-1");
-  assert.deepEqual([shop.posts(), shop.availableMinor, lost()], [1, 80_000, null]);
+  assert.deepEqual(shop.asked.filter(({ init }) => init.method === "POST").map(({ init }) => JSON.parse(init.body as string).key), [one.key, one.key]);
+  assert.deepEqual([shop.made.length, shop.availableMinor, lost()], [1, 80_000, null]);
+});
+
+test("a withdrawal of the same amount from another device never passes for a request that did not arrive", async () => {
+  const shop = bank(), one = attemptFor(null, 20_000, []), cut: Send = async (address, init) => { if (init.method === "POST") throw new TypeError("no connection"); return shop.send(address, init); };
+  await take(attemptFor(null, 20_000, []), shop.send);
+  const answer = await take(one, cut), list = shop.made.map(({ key: _, ...other }) => other);
+  assert.deepEqual([answer.ok, one.lost, lost(list)?.key], [false, true, one.key], "in the window and after the page was loaded again");
+  const early = await settleLost("me", "vendor", "test-store", lost(list)!, shop.send);
+  assert.deepEqual([early.ok && early.value.alike?.id, early.ok && !!early.value.waitUntil, lost(list)?.key], ["withdrawal-1", true, one.key]);
+  // Only the key decides: sent again it is a request of its own, and that withdrawal is newer than its list. So nothing is taken.
+  const second = await take(lost(list)!, shop.send);
+  assert.deepEqual([second.ok || second.code, shop.made.length, lost()], ["stale", 1, null]);
+});
+
+test("the window says what became of the request, also when it was paid or cancelled in the meantime", () => {
+  for (const lang of languages) {
+    const [moving, paid, cancelled] = (["in_transfer", "paid", "cancelled"] as const).map(state => madeWords({ state, amountMinor: 20_000 }, lang).join(" "));
+    assert.equal(new Set([moving, paid, cancelled]).size, 3);
+    assert.match(moving!, lang === "ar" ? /قيد التحويل/ : /in transfer/);
+    assert.match(paid!, lang === "ar" ? /تم الدفع/ : /already been paid/);
+    assert.ok(cancelled!.includes(money(20_000, lang)) && !/قيد التحويل|in transfer/.test(cancelled! + paid!));
+    const again = [true, false].flatMap(alike => ["13:05", null].map(clock => againWords(alike, clock, lang)));
+    assert.equal(new Set(again).size, 4);
+    for (const text of [moving!, paid!, cancelled!, ...again]) assert.equal(arabic.test(text), lang === "ar", text);
+    assert.deepEqual(again.map(text => text.includes("13:05")), [true, false, true, false]);
+    assert.ok(!/لم يُسحب شيء|nothing was taken/.test(again[1]!), "with a withdrawal in the list nobody says that nothing was taken");
+  }
+});
+
+test("a fee that changed since the page was loaded is shown before any money moves", async () => {
+  const asked: string[] = [], says = (feeMinor: number, status = 200): Send => async (address, init) => { asked.push(init.method + " " + address);
+    return new Response(JSON.stringify(status === 200 ? { result: { amountMinor: 20_000, feeMinor, receiveMinor: 20_000 - feeMinor, availableMinor: 90_000 } } : { error: "unavailable" }), { status }); };
+  const seen = { feeMinor: 500, receiveMinor: 19_500, availableMinor: 90_000 }, ask = (send: Send, one = seen, lost = false) => changedFigures("me", "supplier", "test-store", { amountMinor: 20_000, lost }, one, send);
+  assert.deepEqual(await ask(says(500)), { ok: true, value: null });
+  assert.deepEqual(await ask(says(700)), { ok: true, value: { amountMinor: 20_000, feeMinor: 700, receiveMinor: 19_300, availableMinor: 90_000 } });
+  assert.equal((await ask(says(500), { ...seen, receiveMinor: 19_400 })).ok, true);
+  assert.notEqual(((await ask(says(500), { ...seen, receiveMinor: 19_400 })) as { value: unknown }).value, null, "what arrives counts too");
+  const other = await ask(says(500), { ...seen, availableMinor: 100_000 });
+  assert.equal(other.ok && other.value?.availableMinor, 90_000, "a balance that changed is shown too");
+  assert.deepEqual(await ask(says(500), { ...seen, availableMinor: 100_000 }, true), { ok: true, value: null }, "but not for a request in doubt: its own money may be missing already");
+  assert.equal((await ask(says(700), seen, true) as { value: Preview | null }).value?.feeMinor, 700, "its fee still counts");
+  assert.equal((await ask(says(500, 503))).ok, false);
+  assert.deepEqual([...new Set(asked)], ["GET /api/supplier/money/test-store/withdrawals?amount=20000"]);
+});
+
+test("two tabs with the same list take the money once, and the second one hears that its list is old", async () => {
+  const shop = bank(), [first, second] = [attemptFor(null, 20_000, []), attemptFor(null, 20_000, [])], answers = await Promise.all([take(first, shop.send), take(second, shop.send)]);
+  assert.deepEqual(answers.map(one => one.ok || one.code), [true, "stale"]);
+  assert.deepEqual([shop.made.length, shop.availableMinor, second.lost, lost()], [1, 80_000, false, null], "nothing is in doubt afterwards");
+  const list = shop.made.map(({ key: _, ...one }) => one).reverse(), next = attemptFor(null, 20_000, list);
+  assert.equal(newerThan(second, { withdrawals: list })?.id, "withdrawal-1");
+  assert.deepEqual([newerThan(next, { withdrawals: list }), newerThan(next, { withdrawals: [] })], [null, null]);
+  assert.notEqual(next.key, second.key);
+  assert.equal((await take(next, shop.send)).ok, true, "whoever saw the newer one may take money again");
+  assert.deepEqual([shop.made.length, JSON.parse(shop.asked.at(-1)!.init.body as string).seen], [2, "withdrawal-1"]);
+  assert.equal((await take(attemptFor(null, 10_000, [...shop.made].reverse()), shop.send)).ok, true, "the newest of several goes along");
+});
+
+test("a lost request never takes the money after another tab did, also when it arrives late", async () => {
+  const shop = bank(), sent: RequestInit[] = [], cut: Send = async (_, init) => { sent.push(init); throw new TypeError("no connection"); }, one = attemptFor(null, 20_000, []);
+  assert.equal((await take(one, cut)).ok, false);
+  assert.equal((await take(attemptFor(null, 20_000, []), shop.send)).ok, true, "a new tab knows nothing of it");
+  const list = shop.made.map(({ key: _, ...made }) => made);
+  storage.setItem("souqak.withdrawal.me.vendor.test-store", JSON.stringify(one));
+  const kept = lost(list)!, answer = await take(kept, shop.send);
+  assert.deepEqual([kept.key, answer.ok || answer.code, kept.lost, lost(list)], [one.key, "stale", false, null], "it is sent with the list it was made from, and the doubt is over");
+  assert.equal((await shop.send("late", sent[0]!)).status, 409);
+  assert.deepEqual([shop.made.length, shop.availableMinor], [1, 80_000]);
+});
+
+test("the window says why nothing was taken, and never says so of a request in doubt", () => {
+  const newer = { amountMinor: 20_000, requestedAt: "2026-12-25T10:05:00Z" }, says = (one: Partial<Parameters<typeof changedWords>[0]>, lang: "en" | "ar" = "en") => changedWords({ newer: null, fee: false, doubt: false, ...one }, lang);
+  for (const lang of ["en", "ar"] as const) for (const part of ["200", "13:05", "25"]) assert.ok(says({ newer }, lang).includes(part), `${lang}: ${part}`);
+  assert.match(says({ newer }), /^Nothing was taken now\. .* newer withdrawal .* only if you want another/);
+  assert.match(says({ fee: true }), /fee has changed, and nothing was taken/);
+  assert.match(says({}), /balance has changed, and nothing was taken/);
+  assert.doesNotMatch(says({ fee: true, doubt: true }), /nothing was taken/i);
+  assert.doesNotMatch(says({ fee: true, doubt: true }, "ar"), /لم يُسحب شيء/);
+  assert.equal(new Set([{ newer }, { fee: true }, {}, { fee: true, doubt: true }].flatMap(one => [says(one), says(one, "ar")])).size, 8);
 });
 
 test("an earlier withdrawal of the same amount is not taken for the lost one", async () => {
@@ -123,7 +205,7 @@ test("a lost answer never takes the money twice, also after the window was close
   assert.match(sheet().match(/<input\b[^>]*id="withdraw-amount"[^>]*>/)![0], /(?=.*readOnly="")(?=.*value="200")/);
   const second = await take(attemptFor(again, 20_000, []), shop.send);
   assert.equal(second.ok && second.value.id, "withdrawal-1");
-  assert.deepEqual([shop.posts(), shop.made.length, shop.availableMinor, lost()], [2, 1, 80_000, null]);
+  assert.deepEqual([shop.posts(), shop.made.length, shop.availableMinor, lost()], [3, 1, 80_000, null]);
 });
 
 test("the request is kept before it is sent, because the page can be gone before the answer", async () => {
@@ -151,9 +233,12 @@ test("only a clear answer about the request ends the doubt", async () => {
   const answer = await take(one, shop.send);
   assert.deepEqual([answer.ok ? null : answer.fields, one.lost, lost()], [{ amountMinor: "too_much" }, false, null]);
   assert.notEqual(attemptFor(one, 10_000, []).key, one.key, "another amount is another request");
-  // Standing in the list, it was made: the window starts empty, and the next request is a new one.
+  // A withdrawal of its amount in the list ends the doubt only when the request can no longer arrive.
   await take(one, gone);
   const made = { ...wallet, id: "late", amountMinor: 20_000 } as unknown as Withdrawal;
+  assert.deepEqual([lost()?.key, lost([made])?.key], [one.key, one.key]);
+  const [[where, text]] = [...box] as [[string, string]];
+  box.set(where, JSON.stringify({ ...JSON.parse(text), sentAt: Date.now() - 11 * 60_000 }));
   assert.deepEqual([lost()?.key, lost([made])], [one.key, null]);
 });
 
@@ -170,7 +255,7 @@ test("a request that never arrived can be given up, but never while it may still
   // It may arrive yet: its key and amount stay, and asking moves nothing.
   minutes(9);
   const early = await settle();
-  assert.deepEqual([early.ok && early.value.waitUntil, early.ok && early.value.made, lost()?.key, shop.posts()], [now + 10 * 60_000, null, key, 0]);
+  assert.deepEqual([early.ok && early.value.waitUntil, early.ok && early.value.alike, lost()?.key, shop.posts()], [now + 10 * 60_000, null, key, 0]);
   // Sent once more with the same key: from then on it may be on its way again.
   await take(lost()!, cut);
   minutes(18);
@@ -182,20 +267,22 @@ test("a request that never arrived can be given up, but never while it may still
   assert.equal(lost()?.key, key);
   // Long after, the server's list does not have it: a new request, with its own key and another amount.
   const late = await settle();
-  assert.deepEqual([late.ok && late.value.waitUntil, late.ok && late.value.made, lost(), offers()], [null, null, null, false]);
+  assert.deepEqual([late.ok && late.value.waitUntil, late.ok && late.value.alike, lost(), offers()], [null, null, null, false]);
   const next = attemptFor(lost(), 30_000, []);
   assert.notEqual(next.key, key);
   assert.equal((await take(next, shop.send)).ok, true);
   assert.deepEqual([shop.made.length, shop.availableMinor], [1, 70_000]);
 });
 
-test("a request that did arrive is found when somebody wants to start again, and is not made twice", async () => {
+test("a request that did arrive stands in the list when somebody wants to start again, and is not made twice", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now });
   const shop = bank();
-  // Neither its answer nor the list after it comes back.
+  // Neither of its two answers comes back.
   await take(attemptFor(null, 20_000, []), async (address, init) => { if (init.method === "POST") await shop.send(address, init); throw new TypeError("no connection"); });
-  assert.ok(lost());
-  const found = await settleLost("me", "vendor", "test-store", lost()!, shop.send);
-  assert.deepEqual([found.ok && found.value.made?.id, found.ok && found.value.waitUntil, lost(), shop.posts()], ["withdrawal-1", null, null, 1]);
+  const settle = async () => { const answer = await settleLost("me", "vendor", "test-store", lost()!, shop.send); return answer.ok && [answer.value.alike?.id, answer.value.waitUntil]; };
+  assert.deepEqual([await settle(), !!lost()], [["withdrawal-1", now + 10 * 60_000], true]);
+  t.mock.timers.setTime(now + 11 * 60_000);
+  assert.deepEqual([await settle(), lost(), shop.posts(), shop.made.length], [["withdrawal-1", null], null, 2, 1]);
 });
 
 test("without the tab's storage the key still lives as long as the window", async () => {
@@ -277,6 +364,24 @@ test("both pages are drawn in both languages, say that the money is a trial, and
     }
   }
   assert.deepEqual([1, 2, 3, 11, 103].map(count => daysWords(count, "ar")), ["يوم واحد", "يومين", "3 أيام", "11 يومًا", "103 أيام"]);
+});
+
+/** An amount as a reader sees it from left to right, with "$" for the Arabic currency. As in a browser, the first letter with a direction decides
+ * on which side the line begins; what is set apart (U+2066 to U+2069) stays whole and decides nothing. */
+const seen = (text: string) => {
+  const parts = text.replace("ر.س", "$").match(/\u2066[^\u2069]*\u2069|\d[\d.,]*|./gu)!, first = parts.find(part => /^[$\p{L}\u200e]/u.test(part));
+  return (first === "$" ? parts.reverse() : parts).join("").replace(/[\u200e\u2066\u2069]/g, "");
+};
+
+test("an amount has one form on the whole page: the currency keeps its side, and a minus stands in front of the number", () => {
+  assert.deepEqual([5_050, -5_050, -123_450].map(minor => seen(amount(minor, "ar"))), ["$ 50.50", "$ -50.50", "$ -1,234.50"]);
+  assert.equal(seen(amount(-5_050, "en")), "-50.50 SAR");
+  const lines = [12_345, -5_050].map((amountMinor, n) => ({ ...history.lines[0]!, id: `line-${n}`, amountMinor }));
+  for (const lang of languages) {
+    const html = page({ lang, history: { ...history, total: 2, lines }, overview: { ...overview, earnedMinor: 700_150, earnedTodayMinor: -5_050 } });
+    const times = (minor: number) => html.split(`<bdi>${amount(minor, lang)}</bdi>`).length - 1;
+    assert.deepEqual([times(700_150), times(12_345), times(-5_050)], [1, 1, 2], `${lang}: a card, a line of the table, and less than nothing in both`);
+  }
 });
 
 // ------------------------------------------------------------------------------------------------ The investor's plan
