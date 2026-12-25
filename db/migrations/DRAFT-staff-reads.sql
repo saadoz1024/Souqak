@@ -1,5 +1,6 @@
 -- What the pages of Souqak's team could not read: who a member is, one person by their email, the pictures and the store
 -- of a product that waits, whether the check of products is on, the store in the money lists, and every waiting count in one call.
+-- A yes to a product covers exactly the pictures that were seen. And the lists of a store's own terms can start with the oldest.
 -- DRAFT: it gets its number when it is joined, after DRAFT-pictures-in-lists.sql.
 BEGIN;
 
@@ -66,7 +67,8 @@ $$;
 
 -- ---------------------------------------------------------------- Products that wait for approval
 
--- As before, and the store's name and the pictures that shoppers would see, in their order.
+-- As before, and the store's name, the pictures that shoppers would see, in their order, and how many more are still being
+-- scanned: nobody can open those yet, and until then a yes is refused.
 CREATE OR REPLACE FUNCTION souqak.waiting_listings(after_id text, most integer) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -82,12 +84,69 @@ BEGIN
             'pictures', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'width', f.width, 'height', f.height)
                     ORDER BY f.position, f.id), '[]')
                 FROM souqak.files f WHERE f.purpose = 'product-picture' AND f.parent_id = p.id AND f.scan = 'clean'),
+            'scanning', (SELECT count(*) FROM souqak.files f
+                WHERE f.purpose = 'product-picture' AND f.parent_id = p.id AND f.scan = 'waiting'),
             'sentAt', to_char(p.sent_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
             'own', souqak.works_for(p.merchant_id)) ORDER BY p.sent_at, p.id), '[]')
         FROM (SELECT * FROM souqak.products x
               WHERE x.waiting AND (after_at IS NULL OR (x.sent_at, x.id) > (after_at, after_id))
               ORDER BY x.sent_at, x.id LIMIT least(greatest(most, 1), 100)) w
         JOIN souqak.products p ON p.id = w.id));
+END
+$$;
+
+-- As before, and a yes covers exactly the pictures that this person saw. A clean picture of a published product goes to the
+-- shoppers by itself, so the yes is 'not_ready' while one is being scanned, and 'stale' when a scan ended after the page was
+-- read. The revision cannot tell that: a scan locks the file and not the product, which every other step locks first.
+-- `seen` are the pictures of the row. Whoever names none saw none.
+DROP FUNCTION souqak.decide_listing(text,bigint,boolean,text);
+CREATE FUNCTION souqak.decide_listing(target_id text, expected bigint, approve boolean, reason text, seen text[] DEFAULT '{}')
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    saved souqak.products%ROWTYPE;
+    words text := CASE WHEN NOT approve THEN btrim(reason) END;
+    scanning boolean;
+    unseen boolean;
+BEGIN
+    IF NOT souqak.may_review_listings('staff.listing.review') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    IF approve IS NULL THEN
+        RAISE EXCEPTION 'A decision is yes or no' USING ERRCODE = '22004';
+    END IF;
+    SELECT * INTO saved FROM souqak.products p WHERE p.id = target_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN '{"outcome":"missing"}';
+    END IF;
+    IF souqak.works_for(saved.merchant_id) THEN
+        RETURN '{"outcome":"own"}';
+    END IF;
+    IF saved.revision IS DISTINCT FROM expected THEN
+        -- A double click: this person already decided exactly this, and nothing came after it.
+        IF saved.revision IS DISTINCT FROM expected + 1 OR NOT EXISTS (
+            SELECT FROM souqak.product_history h
+            WHERE h.merchant_id = saved.merchant_id AND h.product_id = saved.id AND h.revision = saved.revision
+              AND h.actor = souqak.request_user() AND h.action = CASE WHEN approve THEN 'approve' ELSE 'refuse' END
+              AND h.changes #>> '{refusal,to}' IS NOT DISTINCT FROM words) THEN
+            RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
+        END IF;
+    ELSIF NOT saved.waiting THEN
+        RETURN '{"outcome":"closed"}';
+    ELSE
+        -- With the product locked no picture can join it, so none begins to wait for a scan after this one look.
+        SELECT bool_or(f.scan = 'waiting'), bool_or(f.scan = 'clean' AND f.id <> ALL (coalesce(seen, '{}')))
+        INTO scanning, unseen FROM souqak.files f WHERE f.purpose = 'product-picture' AND f.parent_id = saved.id;
+        IF approve AND scanning THEN
+            RETURN '{"outcome":"not_ready"}';
+        ELSIF approve AND unseen THEN
+            RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
+        END IF;
+        UPDATE souqak.products p SET waiting = false, published = approve,
+            decided_by = souqak.request_user(), refusal = words
+        WHERE p.id = saved.id RETURNING * INTO saved;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'product', souqak.product_view(saved));
 END
 $$;
 
@@ -214,10 +273,30 @@ BEGIN
 END
 $$;
 
+-- ---------------------------------------------------------------- The lists of a store's own terms
+
+-- "sort": "oldest" turns the categories, attributes, brands and tags around. A migration that writes the whole function again
+-- may have done it before this one.
+DO $$
+DECLARE
+    before text := pg_get_functiondef('souqak.list_terms(jsonb)'::regprocedure);
+    place text := 'ORDER BY t.created_at DESC, t.id';
+BEGIN
+    IF position('filters->>''sort'' = ''oldest''' IN before) > 0 THEN
+        RETURN;
+    ELSIF (length(before) - length(replace(before, place, ''))) / length(place) <> 1 THEN
+        RAISE EXCEPTION 'Unexpected text in souqak.list_terms';
+    END IF;
+    EXECUTE replace(before, place,
+        'ORDER BY CASE WHEN filters->>''sort'' = ''oldest'' THEN t.created_at END, t.created_at DESC, t.id');
+END
+$$;
+
 REVOKE ALL ON FUNCTION souqak.store_names(text), service_private.staff_person(text), service_private.find_person(text),
+    souqak.decide_listing(text,bigint,boolean,text,text[]),
     souqak.staff_sees_product(text,text), souqak.read_listing_review(), money.keep_check(bigint),
     service_private.waiting_work() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION service_private.find_person(text), souqak.read_listing_review(),
+GRANT EXECUTE ON FUNCTION service_private.find_person(text), souqak.decide_listing(text,bigint,boolean,text,text[]), souqak.read_listing_review(),
     service_private.waiting_work() TO sq_app;
 
 COMMIT;

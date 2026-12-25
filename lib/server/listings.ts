@@ -8,7 +8,9 @@ import { ask, invalid, isId, isRevision, oneOf, refuse, serve, words, type Resul
 export type WaitingListing = Record<string, unknown> &
   { id: string; revision: string; storeId: string; storeAr: string; storeEn: string; sentAt: string; own: boolean;
     /** In the store's order. Each opens at /api/files/<id> for as long as the product waits. */
-    pictures: { id: string; width: number; height: number }[] };
+    pictures: { id: string; width: number; height: number }[];
+    /** Pictures that the virus scan has not finished. Nobody can open them yet, and "approve" waits for them. */
+    scanning: number };
 
 /** The longest waiting first, 50 at a time. `after` is the last product of the page before. */
 export async function listWaiting(staff: Staff, after?: unknown):
@@ -19,22 +21,29 @@ export async function listWaiting(staff: Staff, after?: unknown):
     answer => ({ isOn: answer.isOn as boolean, products: answer.products as WaitingListing[] }));
 }
 
-/** "approve" publishes. "refuse" needs a reason, which the vendor reads. */
+/** "approve" publishes. It names the pictures that this person saw, the ids of the row: one more since then makes it "stale", and
+ * one that is still being scanned "not_ready". "refuse" needs a reason, which the vendor reads. */
 export async function decideListing(staff: Staff, id: unknown, revision: unknown, action: unknown,
-  reason?: unknown): Promise<Result<Record<string, unknown>>> {
+  reason?: unknown, pictures?: unknown): Promise<Result<Record<string, unknown>>> {
   if (!staffPermits(staff.granted, "staff.listing.review")) return refuse("denied");
   if (!isId(id)) return refuse("missing");
   if (!isRevision(revision)) return invalid({ revision: revision === undefined ? "required" : "invalid" });
   const step = oneOf(["approve", "refuse"])(action);
   if ("error" in step) return invalid({ action: step.error });
-  let why: unknown = null;
+  let why: unknown = null, seen: string[] = [];
   // Checked here: without a reason the database raises an error instead of answering.
   if (action === "refuse") {
     const checked = words(1000, true)(reason);
     if ("error" in checked) return invalid({ reason: checked.error });
     why = checked.value;
-  } else if (reason !== undefined) return invalid({ reason: "not_supported" });
-  return ask(staff.query, "souqak.decide_listing($1,$2::bigint,$3,$4)", [id, revision, action === "approve", why],
+    if (pictures !== undefined) return invalid({ pictures: "not_supported" });
+  } else {
+    if (reason !== undefined) return invalid({ reason: "not_supported" });
+    if (pictures === undefined) return invalid({ pictures: "required" });
+    if (!Array.isArray(pictures) || pictures.length > 100 || !pictures.every(isId)) return invalid({ pictures: "invalid" });
+    seen = pictures;
+  }
+  return ask(staff.query, "souqak.decide_listing($1,$2::bigint,$3,$4,$5)", [id, revision, action === "approve", why, seen],
     answer => answer.product as Record<string, unknown>);
 }
 
@@ -57,8 +66,8 @@ export function staffListings(app: App | null, request: Request, id?: string) {
     GET: { takes: ["after"], run: (staff, input) => listWaiting(staff, input.after) },
   } : {
     POST: {
-      takes: ["action", "revision", "reason"],
-      run: (staff, input) => decideListing(staff, id, input.revision, input.action, input.reason),
+      takes: ["action", "revision", "reason", "pictures"],
+      run: (staff, input) => decideListing(staff, id, input.revision, input.action, input.reason, input.pictures),
     },
   });
 }

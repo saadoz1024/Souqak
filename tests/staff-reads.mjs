@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { checkLedger, listRequests } from "../lib/server/ledger.ts";
-import { listWaiting, readListingReview } from "../lib/server/listings.ts";
+import { decideListing, listWaiting, readListingReview } from "../lib/server/listings.ts";
 import { changeProduct, createProduct } from "../lib/server/products.ts";
 import { changeStaff, findPerson, listStaff, waitingWork } from "../lib/server/staff.ts";
 import { openDatabase } from "./fixtures/service-database.mjs";
@@ -85,26 +85,29 @@ test("what the pages of Souqak's team read", async t => {
   await db.query("INSERT INTO souqak.memberships VALUES ($1,'stall',true,$2)", [sara, rights]);
   await db.query("INSERT INTO souqak.listing_review_switch (is_on, actor) VALUES (true,$1)", [boss]);
 
+  const seller = await app.member(sara, "stall");
+  const make = async () => good(await createProduct(seller, { nameAr: "كوب", nameEn: "Cup", descriptionAr: "وصف", descriptionEn: "Words",
+    priceMinor: 1200, currency: "SAR" }, randomUUID()));
+  const picture = async (product, position, scan) => {
+    const id = `f-${randomUUID()}`;
+    await db.query(`INSERT INTO souqak.files (id, merchant_id, purpose, parent_id, position, name, media_type, bytes, width, height,
+        sha256, storage_key, scan, uploaded_by, upload_key)
+      VALUES ($1,'stall','product-picture',$2,$3,'a.png','image/png',10,7,5,$4,gen_random_uuid(),$5,'x',gen_random_uuid())`,
+    [id, product, position, "a".repeat(64), scan]);
+    return id;
+  };
+
   await t.test("a product that waits names its store and shows its pictures, which staff open only until the decision", async () => {
-    const seller = await app.member(sara, "stall");
-    const draft = good(await createProduct(seller, { nameAr: "كوب", nameEn: "Cup", descriptionAr: "وصف", descriptionEn: "Words",
-      priceMinor: 1200, currency: "SAR" }, randomUUID()));
-    const picture = async (position, scan) => {
-      const id = `f-${randomUUID()}`;
-      await db.query(`INSERT INTO souqak.files (id, merchant_id, purpose, parent_id, position, name, media_type, bytes, width, height,
-          sha256, storage_key, scan, uploaded_by, upload_key)
-        VALUES ($1,'stall','product-picture',$2,$3,'a.png','image/png',10,7,5,$4,gen_random_uuid(),$5,'x',gen_random_uuid())`,
-      [id, draft.id, position, "a".repeat(64), scan]);
-      return id;
-    };
-    const second = await picture(3, "clean"), first = await picture(2, "clean"), unknown = await picture(1, "waiting");
+    const draft = await make();
+    const second = await picture(draft.id, 3, "clean"), first = await picture(draft.id, 2, "clean");
+    const unknown = await picture(draft.id, 1, "waiting");
     const open = async (who, id) => (await who.query("SELECT souqak.open_file($1) AS answer", [id])).rows[0].answer;
     assert.equal((await open(judge, first)).outcome, "missing", "a draft is the store's own");
     const { revision } = await one("SELECT revision::text FROM souqak.products WHERE id=$1", [draft.id]);
     assert.equal(good(await changeProduct(seller, draft.id, "publish", revision)).status, "waiting");
     const [row] = good(await listWaiting(judge)).products;
-    assert.deepEqual([row.id, row.storeId, row.storeAr, row.storeEn, row.pictures],
-      [draft.id, "stall", "كشك", "كشك", [first, second].map(id => ({ id, width: 7, height: 5 }))]);
+    assert.deepEqual([row.id, row.storeId, row.storeAr, row.storeEn, row.pictures, row.scanning],
+      [draft.id, "stall", "كشك", "كشك", [first, second].map(id => ({ id, width: 7, height: 5 })), 1]);
     const seen = await open(judge, first);
     assert.deepEqual([seen.outcome, seen.public, seen.permissions.includes("staff.listing.review")], ["ok", false, true]);
     assert.notEqual((await open(judge, unknown)).outcome, "ok");
@@ -114,6 +117,48 @@ test("what the pages of Souqak's team read", async t => {
       db.query("UPDATE souqak.products SET waiting=false WHERE id=$1", [draft.id]));
     assert.equal((await open(judge, first)).outcome, "missing");
     await db.query("UPDATE souqak.products SET waiting=true, sent_at=now() WHERE id=$1", [draft.id]);
+  });
+
+  await t.test("a yes covers exactly the pictures that were seen, and waits for the virus scan", async () => {
+    const send = async () => {
+      const { id, revision } = await make(), first = await picture(id, 1, "clean");
+      return { id, first, late: await picture(id, 2, "waiting"), sent: good(await changeProduct(seller, id, "publish", revision)) };
+    };
+    const read = async id => {
+      const row = good(await listWaiting(judge)).products.find(one => one.id === id);
+      return { id, revision: row.revision, scanning: row.scanning, seen: row.pictures.map(file => file.id) };
+    };
+    const decide = (page, action, ...rest) => decideListing(judge, page.id, page.revision, action, ...rest);
+    const approve = page => decide(page, "approve", undefined, page.seen);
+    const scanned = async (file, result) => assert.equal((await one(
+      "SELECT souqak.set_scan_result(storage_key,$2) AS done FROM souqak.files WHERE id=$1", [file, result])).done, true);
+    const stands = id => one(`SELECT to_jsonb(p) AS product, (SELECT count(*)::int FROM souqak.product_history h WHERE h.product_id=p.id) AS lines
+      FROM souqak.products p WHERE p.id=$1`, [id]);
+
+    const cup = await send(), early = await read(cup.id), before = await stands(cup.id);
+    assert.deepEqual([early.seen, early.scanning], [[cup.first], 1]);
+    assert.equal(why(await approve(early)), "not_ready");
+    await scanned(cup.late, "clean");
+    const page = await read(cup.id);
+    assert.deepEqual(page, { ...early, scanning: 0, seen: [cup.first, cup.late] }, "a scan gives the product no new revision");
+    assert.equal(why(await approve(early)), "stale", "the page is from before the end of the scan");
+    for (const seen of ["", ",NULL"]) {
+      const { rows } = await judge.query(`SELECT souqak.decide_listing($1,$2::bigint,true,NULL${seen}) AS answer`, [page.id, page.revision]);
+      assert.deepEqual(rows[0].answer, { outcome: "stale", revision: page.revision }, "who names no picture saw none");
+    }
+    for (const [pictures, error] of [[undefined, "required"], ["x", "invalid"], [[1], "invalid"], [Array(101).fill(cup.first), "invalid"]])
+      assert.deepEqual(why(await decide(page, "approve", undefined, pictures)), { pictures: error });
+    assert.deepEqual(why(await decide(page, "refuse", "Why", [])), { pictures: "not_supported" });
+    assert.deepEqual(await stands(cup.id), before, "none of them changed anything");
+    for (let click = 0; click < 2; click++) assert.equal(good(await approve(page)).status, "published");
+
+    const bowl = await send();
+    const refused = good(await decide(await read(bowl.id), "refuse", "Blurred"));
+    assert.equal(refused.status, "draft", "a refusal waits for no scan");
+    good(await changeProduct(seller, bowl.id, "publish", refused.revision));
+    const again = await read(bowl.id);
+    await scanned(bowl.late, "refused");
+    assert.equal(good(await approve(again)).status, "published", "what the scan refused reaches nobody, so nobody has to see it");
   });
 
   await t.test("who turns the check sees how it stands", async () => {

@@ -683,7 +683,7 @@ test("store applications and their review", async t => {
       const refused = good(await decideListing(judge, made.id, sentIn.revision, "refuse", "Blurred picture"));
       assert.deepEqual([refused.status, refused.refusal], ["draft", "Blurred picture"]);
     }
-    assert.equal(why(await decideListing(judge, made.id, sentIn.revision, "approve")), "stale");
+    assert.equal(why(await decideListing(judge, made.id, sentIn.revision, "approve", undefined, [])), "stale");
     assert.deepEqual(good(await setListingReview(judge, false)), { isOn: false });
   });
 
