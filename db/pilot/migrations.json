@@ -275,5 +275,9 @@
   [
     "2027-01-10-04-delivery.sql",
     "114b19551d08b546eef6aabf732a3cee16a0826eda7344e589febae30d971fe4"
+  ],
+  [
+    "2027-01-10-05-openid.sql",
+    "fae63b04279dfd39934962d5e293c1784289a3859cfc6432440b70a4908dde17"
   ]
 ]

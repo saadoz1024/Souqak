@@ -1,4 +1,4 @@
--- DRAFT of T1.7. The lead gives it its number and adds it to db/pilot/migrations.json.
+-- T1.7, with the number of the trial join.
 -- Signing in with Google or Apple. Apply after 2026-12-24-09-account-security.sql, under the same migration owner.
 -- An account belongs to a company's SUBJECT, never to an email address alone. Subjects, addresses, states, tickets
 -- and sessions arrive hashed. Every bigint time is in milliseconds from the app's clock.
