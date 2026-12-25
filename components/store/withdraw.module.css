@@ -1,0 +1,46 @@
+/* V019 and S013: a sheet at the end of the page, the whole screen on a phone. */
+.window { position: fixed; inset: 0; inset-inline-start: auto; inline-size: 454px; max-inline-size: 100%; block-size: 100dvh; max-block-size: none; margin: 0; padding: 0; border: 0; border-start-start-radius: 16px; border-end-start-radius: 16px; color: var(--ink); background: #fff; }
+.window::backdrop { background: rgb(12 10 32 / 20%); }
+.sheet { display: flex; flex-direction: column; block-size: 100%; }
+.sheet h2, .sheet h3, .sheet p, .sheet dl, .sheet dd { margin: 0; }
+.sheet header { display: flex; align-items: start; gap: 12px; margin-inline: 24px; padding-block: 24px 16px; border-block-end: 1px solid #e9ebf0; }
+.sheet header > div { flex: 1; min-inline-size: 0; }
+.sheet h2 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.sheet header p { color: #b54708; font-size: 12px; line-height: 18px; }
+.x { display: grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; border-radius: 12px; }
+.body { display: grid; align-content: start; gap: 16px; flex: 1; min-block-size: 0; padding: 24px; overflow-y: auto; overscroll-behavior: contain; }
+.available { display: grid; gap: 4px; padding: 16px; border-radius: 16px; color: #fff; background: linear-gradient(120deg, #32128e, #7444a4); font-size: 14px; }
+.available b { font-size: 24px; font-weight: 600; line-height: 36px; }
+.saved { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid #e9ebf0; border-radius: 12px; }
+.saved p { display: grid; flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.saved b { font-weight: 500; }
+.saved small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.saved button { min-block-size: 44px; padding-inline: 12px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.field { display: grid; gap: 6px; }
+.field label { font-weight: 500; }
+.field input { inline-size: 100%; min-block-size: 48px; padding-inline: 12px; border: 1px solid #8d93a2; border-radius: 12px; color: #1f242e; background: #fff; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; text-align: start; }
+.field input[aria-invalid] { border-color: #c93527; }
+.field input:read-only { background: #f1f3f7; }
+.hint { color: var(--grey); font-size: 12px; line-height: 18px; }
+.error { color: #c93527; font-size: 14px; line-height: 20px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { min-block-size: 44px; padding-inline: 14px; border: 1px solid #d1d5de; border-radius: 22px; background: #fff; }
+.chips button[aria-pressed="true"] { border-color: var(--purple); color: var(--purple); background: #f8f5fa; font-weight: 500; }
+.sum { padding: 4px 16px; border: 1px solid #e9ebf0; border-radius: 16px; }
+.sum > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 10px; }
+.sum dt { color: #4e5663; }
+.sum dd { font-weight: 500; }
+.total { border-block-start: 1px dashed #d1d5de; }
+.total dd { color: var(--purple); font-weight: 600; }
+.done { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.done > svg { color: #067647; }
+.done h3 { font-size: 18px; font-weight: 600; }
+.done .sum { inline-size: 100%; text-align: start; }
+.sheet footer { display: grid; gap: 8px; padding: 16px 24px 24px; border-block-start: 1px solid #f1f3f7; }
+.main, .second { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; border: 1px solid transparent; border-radius: 12px; font-size: 16px; font-weight: 500; }
+.main { color: #fff; background: var(--purple); }
+.main[aria-disabled] { opacity: .6; }
+.second { border-color: #d1d5de; background: #fff; }
+.sheet button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 640px) { .window { inline-size: 100%; border-radius: 0; } .sheet header { margin-inline: 16px; } .body, .sheet footer { padding-inline: 16px; } }
+@media (forced-colors: active) { .window, .main, .available { outline: 1px solid; outline-offset: -1px; } }

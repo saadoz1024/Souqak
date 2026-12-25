@@ -1,0 +1,92 @@
+/* I005. The page is products.module.css, a figure is investor-stores.module.css. */
+.way ol { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 16px; padding: 0; list-style: none; color: var(--grey); }
+.way li + li::before { content: "/"; margin-inline-end: 8px; }
+.way a:hover { text-decoration: underline; }
+.head, .card { margin-block-end: 16px; padding: 24px; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.who { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.who h1 { font-size: 20px; font-weight: 600; line-height: 28px; }
+.who p { display: flex; align-items: center; gap: 4px; color: var(--grey); }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; }
+.main, .soft { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 44px; padding: 0 20px; border: 1px solid var(--purple); border-radius: 8px; font: inherit; font-weight: 500; cursor: pointer; }
+.main { color: #fff; background: var(--purple); }
+.soft { color: var(--purple); background: #fff; }
+.soft:hover { background: var(--tint); }
+.main[aria-disabled] { opacity: 0.6; cursor: default; }
+.said:not(:empty) { margin-block-end: 12px; padding: 12px 16px; border-radius: 12px; background: #fdecef; }
+.card h2 { margin-block-end: 16px; font-size: 16px; font-weight: 600; line-height: 24px; }
+.card h2:focus { outline: 0; }
+.card a { color: var(--purple); text-decoration: underline; }
+.letter { margin-block-end: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.periods { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 16px; }
+.periods a { display: grid; place-items: center; min-block-size: 40px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; }
+.periods a[aria-current] { border-color: var(--purple); color: var(--purple); background: var(--tint); font-weight: 500; }
+.periods p { color: var(--grey); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px 16px; margin: 0; }
+.facts dt { color: var(--grey); }
+.facts dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; line-height: 28px; overflow-wrap: anywhere; }
+.facts small { display: block; color: var(--grey); font-size: 12px; font-weight: 400; line-height: 16px; }
+.why { color: var(--grey); font-size: 13px; font-weight: 400; }
+/* The chart of weeks. 52px on its left hold the amounts; 12px are half the slider's button, which so stands below its week. */
+.chart { display: grid; gap: 16px; margin-block-end: 20px; }
+.week { color: var(--grey); }
+.names { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 4px 0 0; padding: 0; list-style: none; }
+.names li { display: flex; align-items: center; gap: 8px; min-inline-size: 0; overflow-wrap: anywhere; }
+.names b { font-weight: 600; }
+/* Four colours that people with any colour vision tell apart on white. Red and green stay free: they mean a state. */
+.tone { --tone: var(--purple); }
+.tone[data-place="1"] { --tone: #e0621a; }
+.tone[data-place="2"] { --tone: #1f7fd1; }
+.tone[data-place="3"] { --tone: #c2367f; }
+.mark { display: block; flex: none; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--tone); forced-color-adjust: none; }
+.mark[data-place="1"] { border-radius: 1px; }
+.mark[data-place="2"] { border-radius: 1px; rotate: 45deg; }
+.mark[data-place="3"] { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.field { position: relative; block-size: 200px; margin: 12px 12px 0 52px; touch-action: pan-y; }
+.field svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
+.field polyline { fill: none; stroke: var(--tone); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; forced-color-adjust: none; }
+.line { position: absolute; inset-inline: 0; border-block-start: 1px solid var(--line); }
+.line small { position: absolute; inset-inline-end: calc(100% + 16px); translate: 0 -50%; color: var(--grey); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.now { position: absolute; inset-block: 0; border-inline-start: 1px solid var(--edge); }
+.dot { position: absolute; padding: 2px; border-radius: 50%; background: #fff; translate: -50% 50%; }
+.dot[data-now] { scale: 1.3; }
+.days { position: relative; block-size: 16px; margin: 12px 12px 0 52px; }
+.days small { position: absolute; color: var(--grey); font-size: 12px; line-height: 16px; white-space: nowrap; }
+.slide { display: block; inline-size: calc(100% - 40px); block-size: 44px; margin: 0 0 0 40px; appearance: none; background: linear-gradient(var(--edge), var(--edge)) center / calc(100% - 24px) 2px no-repeat; cursor: pointer; }
+.slide::-webkit-slider-thumb { inline-size: 24px; block-size: 24px; appearance: none; border: 2px solid var(--purple); border-radius: 50%; background: #fff; }
+.slide::-moz-range-thumb { box-sizing: border-box; inline-size: 24px; block-size: 24px; border: 2px solid var(--purple); border-radius: 50%; background: #fff; }
+.gaps { margin: 0; padding: 0; list-style: none; color: var(--grey); }
+.figures summary { inline-size: fit-content; min-block-size: 32px; color: var(--purple); font-weight: 500; line-height: 32px; cursor: pointer; }
+.wide { overflow-x: auto; }
+.wide table { inline-size: 100%; min-inline-size: 560px; border-collapse: collapse; }
+.wide th, .wide td { padding: 12px 8px; border-block-end: 1px solid var(--soft-line); text-align: start; font-weight: 400; }
+.wide thead th { color: var(--grey); font-weight: 500; }
+
+.window { position: fixed; inset: 0; inline-size: min(640px, calc(100% - 32px)); max-inline-size: none; block-size: fit-content; max-block-size: calc(100dvh - 32px); margin: auto; padding: 24px; overflow: auto; border: 0; border-radius: 16px; color: #1f242e; background: #fff; }
+.window::backdrop { background: #0c0a2033; backdrop-filter: blur(6px); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 16px; }
+.top h2 { min-inline-size: 0; font-size: 18px; font-weight: 600; line-height: 28px; overflow-wrap: anywhere; }
+.x { display: grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; border: 0; border-radius: 8px; color: inherit; background: none; cursor: pointer; }
+.window form { display: grid; gap: 16px; }
+.kinds { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; }
+.kinds legend { margin-block-end: 8px; font-weight: 500; }
+.kinds label { display: flex; align-items: center; gap: 8px; min-block-size: 32px; cursor: pointer; }
+.kinds input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--purple); }
+.field { display: grid; gap: 8px; }
+.field label { font-weight: 500; }
+.field input, .field textarea { inline-size: 100%; min-block-size: 44px; padding: 9px 12px; border: 1px solid #8d93a2; border-radius: 8px; color: inherit; background: #fff; font: 16px/24px inherit; font-family: inherit; }
+.field [aria-invalid] { border-color: #b3261e; }
+.field [readonly] { background: #f6f8fa; }
+.bad { flex-basis: 100%; color: #b3261e; }
+.note { color: var(--grey); }
+
+@media (max-width: 760px) {
+  .head, .card, .window { padding: 16px; }
+  .acts, .acts > * { inline-size: 100%; }
+}
+
+/* 44px to touch on every investor page. A link within a line gets the room too, unless it has a shape of its own. */
+@media (max-width: 1099px) {
+  .touch :is(a, button, select, input:not([type="checkbox"], [type="radio"]), label:has(input)) { min-block-size: 44px; }
+  :where(.touch) :where(a) { display: inline-flex; align-items: center; }
+}
