@@ -1,0 +1,39 @@
+/* The commission of a store, from the picture "التسويق بالعمولة". Also the field styles of the booking card. */
+.note { margin-block-end: 16px; padding: 12px 16px; border: 1px solid #f9dbaf; border-radius: 12px; color: #7a3a05; background: #fef6ee; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.box { display: grid; gap: 12px; min-inline-size: 0; padding: 24px; }
+.two + .box, div + .box { margin-block-start: 16px; }
+.box h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; line-height: 26px; }
+.box h2 svg { flex: none; color: var(--purple); }
+.box label, .kinds legend { display: block; font-weight: 500; }
+.box input:not([type="range"], [type="radio"]) { inline-size: 100%; min-block-size: 48px; margin-block-start: 8px; padding: 8px 16px; border: 1px solid #8d93a2; border-radius: 12px; color: inherit; background: #fff; font: inherit; font-size: 16px; }
+.box input[aria-invalid] { border-color: #c93527; }
+.unit { position: relative; display: block; margin-block-start: -8px; }
+.unit input { padding-inline-end: 44px !important; }
+.unit > span { position: absolute; inset-block-end: 14px; inset-inline-end: 16px; color: var(--grey); }
+.hint { color: var(--grey); }
+.wrong { margin-block-start: 4px; color: #c93527; }
+.trouble { padding: 12px 16px; border: 1px solid #eab1bf; border-radius: 12px; color: #b92f55; background: #fdf8f9; }
+.now { padding: 12px 16px; border: 1px solid #abefc6; border-radius: 12px; color: #067647; background: #ecfdf3; }
+.said:empty { display: none; }
+.said { color: #067647; font-weight: 500; }
+
+/* The filled part runs with the language, because the range itself does. */
+.slider { appearance: none; inline-size: 100%; block-size: 44px; margin: 0; background: none; cursor: pointer; --from: right; }
+[dir="ltr"] .slider { --from: left; }
+.slider::-webkit-slider-runnable-track { block-size: 6px; border-radius: 99px; background: linear-gradient(var(--purple) 0 0) var(--from) / var(--part) 100% no-repeat #e4dcee; }
+.slider::-moz-range-track { block-size: 6px; border-radius: 99px; background: #e4dcee; }
+.slider::-moz-range-progress { block-size: 6px; border-radius: 99px; background: var(--purple); }
+.slider::-webkit-slider-thumb { appearance: none; inline-size: 24px; block-size: 24px; margin-block-start: -9px; border: 3px solid var(--purple); border-radius: 50%; background: #fff; }
+.slider::-moz-range-thumb { inline-size: 18px; block-size: 18px; border: 3px solid var(--purple); border-radius: 50%; background: #fff; }
+.ends { display: flex; justify-content: space-between; margin-block-start: -12px; color: var(--grey); }
+
+.kinds { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0; padding: 0; border: 0; }
+.kinds label { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; font-weight: 400; cursor: pointer; }
+.kinds input { inline-size: 20px; block-size: 20px; margin: 0; accent-color: var(--purple); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px 16px; }
+
+@media (max-width: 1099px) { .two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .box { padding: 16px; } }
+@media (max-width: 420px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+@media (forced-colors: active) { .slider { appearance: auto; } }

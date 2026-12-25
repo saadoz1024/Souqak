@@ -1,0 +1,48 @@
+/* The service providers for the team. Not drawn: page, tabs, buttons, cards and fields are those of the team's other pages. */
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.search { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 16px; padding: 16px; border-block-end: 1px solid var(--line); }
+.all { grid-column: 1 / -1; }
+.rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 64px; padding: 12px 16px; }
+.rows li + li { border-block-start: 1px solid #f1f3f7; }
+.rows li > div { min-inline-size: 0; }
+.rows :is(h2, b) { font-size: 14px; font-weight: 500; line-height: 20px; overflow-wrap: anywhere; }
+.rows p, .zone { color: var(--grey); font-size: 12px; line-height: 18px; }
+.rows :is(a, button) { flex: none; }
+.end { margin-inline-start: auto; }
+.line { display: block; }
+.link { display: inline-flex; align-items: center; min-block-size: 24px; margin-inline-end: 16px; color: var(--purple); text-decoration: underline; text-underline-offset: 3px; }
+.form { margin-block-start: 20px; }
+.hint { padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+.trouble { margin: 0; padding: 12px 16px; border: 1px solid #eab1bf; border-radius: 12px; color: #b92f55; background: #fdf8f9; }
+/* The card for the decision makes its lines small and grey, and its styles come later. This is neither. */
+section > p.trouble { color: #b92f55; font-size: 14px; line-height: 20px; }
+.trouble a { font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.tick { display: flex; align-items: center; gap: 12px; min-block-size: 44px; font-weight: 500; cursor: pointer; }
+.tick input { flex: none; inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--purple); }
+.press { display: flex; flex-wrap: wrap; gap: 12px; }
+.words { min-inline-size: 0; }
+.add { display: flex; align-items: center; gap: 8px; }
+.add button { flex: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; }
+.chips li { display: inline-flex; align-items: center; max-inline-size: 100%; min-block-size: 32px; padding-inline-start: 14px; border: 1px solid var(--line); border-radius: 16px; background: #f6f8fa; font-size: 12px; line-height: 18px; }
+.chips bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.chips button { display: grid; flex: none; place-items: center; inline-size: 32px; block-size: 32px; padding: 0; border: 0; border-radius: 50%; color: var(--grey); background: none; cursor: pointer; }
+.chips button:hover { color: #1f242e; background: var(--line); }
+.times > header { flex-wrap: wrap; justify-content: space-between; }
+.times .search { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; margin-block-start: 16px; padding: 16px 0 0; border-block: 1px solid var(--line) 0; }
+.times .rows li { padding-inline: 0; }
+.times .zone { margin-block-start: 16px; }
+.months { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.months b { font-weight: 500; }
+.said { color: #067647; font-weight: 500; }
+.said:not(:empty) { padding-block: 16px 0; }
+@media (max-width: 1099px) {
+  .chips li { min-block-size: 44px; border-radius: 22px; }
+  .chips button { inline-size: 44px; block-size: 44px; }
+  .link { min-block-size: 44px; }
+}
+@media (max-width: 760px) {
+  .search, .times .search { grid-template-columns: minmax(0, 1fr); }
+  .form > * { grid-column: 1 / -1; }
+  .head > a, .press > button { flex: 1 1 100%; }
+}

@@ -20,7 +20,7 @@ export function StaffHead({ lang, place }: { lang: Locale; place: PlaceKey | "st
   return <div className={css.head}><h1>{inWords(name, lang)}</h1><p>{inWords(text, lang)}</p></div>;
 }
 
-const placeIcons: Record<PlaceKey | "start", MenuIconName | null> = { start: "home", applications: "store", listings: "box", reviews: null, content: "web", people: "users", money: "wallet" };
+const placeIcons: Record<PlaceKey | "start", MenuIconName | null> = { start: "home", applications: "store", listings: "box", providers: "services", bookings: null, reviews: null, content: "web", people: "users", money: "wallet" };
 const placeIconsNow: Partial<Record<PlaceKey | "start", MenuIconName>> = { start: "homeOn", applications: "storeOn" };
 /** The picture of a place, in the menu and on the start page. `now`: the menu entry of the page that is open. */
 export function PlaceIcon({ place, size = 20, now = false }: { place: PlaceKey | "start"; size?: number; now?: boolean }) {

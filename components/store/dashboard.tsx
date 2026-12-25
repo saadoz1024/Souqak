@@ -33,7 +33,7 @@ const places: { key: string; icon: MenuIconName; on?: MenuIconName; ar: string; 
   { key: "suppliers", icon: "users", ar: "الموردين", en: "Suppliers", href: "/vendor/suppliers" },
   { key: "investment", icon: "invest", ar: "الاستثمار", en: "Investment", href: "/vendor/investment" },
   { key: "factories", icon: "factory", ar: "المصانع", en: "Factories" },
-  { key: "services", icon: "services", ar: "الخدمات", en: "Services" },
+  { key: "services", icon: "services", ar: "الخدمات", en: "Services", href: "/vendor/services" },
   { key: "digital", icon: "box", ar: "المنتجات الرقمية", en: "Digital products" },
   { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
   { key: "customers", icon: "users", ar: "العملاء", en: "Customers", href: "/vendor/customers" },
