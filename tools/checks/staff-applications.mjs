@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { POST as signIn } from "../../app/api/account/sign-in/route.ts";
-import { addTeam } from "../../tests/fixtures/staff-people.mjs";
+import { addTeam, rights } from "../../tests/fixtures/staff-people.mjs";
 import { openBrowser } from "./supplier-browser.mjs";
 
 const at = "/staff/applications", widths = [1440, 1280, 1024, 768, 390, 360];
@@ -321,6 +321,51 @@ export default async function check({ origin, people, as, addPerson, database, u
     await next.waitFor({ state: "detached" });
     await page.waitForFunction(() => document.activeElement === [...document.querySelectorAll("main li a")].at(-1));
     return window;
+  });
+  /** Asks for the next ones, and the server refuses. The button goes, and the message has the keyboard: a second quick press must not follow the link beside it. */
+  async function refused(window, words, link) {
+    const { page } = window;
+    await rest(page); await page.getByRole("button", { name: "عرض التالي" }).press("Enter");
+    await page.locator('main [role="alert"]', { hasText: words }).waitFor();
+    await page.waitForFunction(() => document.activeElement.matches('main [role="alert"]'));
+    await page.keyboard.press("Enter"); await page.keyboard.press("Tab");
+    if (link) assert.equal(await page.evaluate(() => document.activeElement.textContent), link, "the next stop");
+    await sound(page, 390, "main");
+    return quiet(window);
+  }
+  add(cases, "list-signed-out", async () => {
+    const window = await open("teamOne", "ar", 390);
+    await window.go(`${at}?status=refused`);
+    await window.context.clearCookies();
+    return refused(window, "انتهت جلستك. سجّل الدخول من جديد.", "تسجيل الدخول");
+  });
+  add(cases, "list-other-account", async () => {
+    const window = await open("teamOne", "ar", 390), { context, go } = window;
+    await go(`${at}?status=refused`);
+    await (await open("teamTwo")).context.close();
+    await context.addCookies(sessions.get("teamTwo"));
+    return refused(window, "سُجّل الدخول الآن بحساب آخر في هذا المتصفح.", "حمّل الصفحة من جديد");
+  });
+  add(cases, "list-denied", async () => {
+    // Somebody of their own, because the other cases need their people's rights at the same moment.
+    const name = "teamMoves-" + randomUUID(), { accountId } = await addPerson(name);
+    await as(null, "INSERT INTO souqak.staff VALUES ($1,true,$2)", [accountId, rights.read]);
+    const window = await open(name, "ar", 390);
+    await window.go(`${at}?status=refused`);
+    await team.setRights(name, rights.other);
+    return refused(window, "لم تعد لديك هذه الصلاحية.");
+  });
+  add(cases, "list-failed", async () => {
+    // Another try can help here, so the button stays and so does the keyboard.
+    const window = await open("teamOne", "ar", 1440), { page, go } = window, next = page.getByRole("button", { name: "عرض التالي" });
+    await go(`${at}?status=refused`);
+    await page.route(url => url.pathname === "/api/staff/applications", route => route.abort(), { times: 1 });
+    await rest(page); await next.press("Enter");
+    await page.locator('main [role="alert"]', { hasText: "تعذّر تحميل البقية. حاول مرة أخرى." }).waitFor();
+    assert.ok(await next.evaluate(button => button === document.activeElement), "still on the button");
+    await rest(page); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement === document.querySelectorAll("main li a")[50]);
+    return quiet(window);
   });
   for (const width of [1440, 390]) {
     add(cases, `keyboard-${width}`, async () => {

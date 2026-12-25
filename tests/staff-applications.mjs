@@ -171,3 +171,9 @@ test("the oldest comes first, and the second page follows without a gap", async 
   assert.deepEqual([...first.rows, ...next.rows].map(row => row.id), await all());
   assert.ok(!JSON.stringify(first).includes("+966"), "no personal data in the list"); // Without the plus a random id can match.
 });
+
+test("a refused second page says why, because each reason has another way on", async () => {
+  const last = { id: "a-last", sentAt: "2026-12-25T00:00:00.000Z" };
+  for (const [opened, now, trouble] of [["teamOne", "guest", "signed_out"], ["teamOne", "teamTwo", "other_account"], ["teamOther", "teamOther", "denied"]])
+    assert.deepEqual(await nextRows("submitted", last, made.people[opened].accountId, browser(now)), { ok: false, trouble }, now);
+});
