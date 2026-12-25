@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { inspect } from "node:util";
 import {
@@ -227,3 +228,15 @@ test("a link to directions needs no key", () => {
 ({} as Omit<RefundRequest, "currency">) satisfies RefundRequest;
 // @ts-expect-error A refund that waits is asked about. Sent again much later, it could be paid twice.
 ({} as Omit<Payment, "lookRefund">) satisfies Payment;
+
+test("every fetch of the server gives a redirect back and never follows it", () => {
+  // Without the setting fetch follows, and a 307 takes the body along: the secret of a sign-in, or a code by SMS.
+  // With "error" Node 24.10 loses the signal at a garbage collection, and a slow answer holds the call for good.
+  const root = new URL("../", import.meta.url);
+  const files = globSync(["lib/server/**/*.ts", "app/**/route.ts", "proxy.ts", "tools/*.{ts,mjs}"], { cwd: root });
+  const calls = files.flatMap(file => readFileSync(new URL(file, root), "utf8").split(/\bfetch\(/).slice(1)
+    .map(call => `${file}: fetch(${call.split(";")[0]}`));
+  // Without this, a search that finds nothing would pass.
+  assert.ok(calls.length);
+  assert.deepEqual(calls.filter(call => !call.includes('redirect: "manual"')), []);
+});

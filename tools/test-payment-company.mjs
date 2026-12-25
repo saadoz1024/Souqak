@@ -71,7 +71,7 @@ export function createTestPaymentCompany({ key, secret, pages, notices, lateMs =
     const signature = createHmac("sha256", signedWith).update(`${time}.`).update(body).digest("hex");
     try {
       const response = await fetch(notices ? new URL(target.pathname, notices) : target, {
-        method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000), body,
+        method: "POST", redirect: "manual", signal: AbortSignal.timeout(10_000), body,
         headers: { "Content-Type": "application/json", "X-Test-Payment-Time": time, "X-Test-Payment-Signature": signature },
       });
       await response.arrayBuffer();

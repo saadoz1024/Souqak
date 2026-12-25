@@ -28,7 +28,7 @@ export function testSms({ url }: SmsTestSettings, origin: string | undefined, li
       try {
         status = await within(limitMs, async signal => {
           const response = await fetch(page.origin + "/api/v1/send", {
-            method: "POST", redirect: "error", signal,
+            method: "POST", redirect: "manual", signal,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ From: { Email: "sms@souqak.invalid", Name: "Souqak SMS" },
               To: [{ Email: phone.slice(1) + "@sms.souqak.invalid" }], Subject: "SMS " + phone, Text: text }),

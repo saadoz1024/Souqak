@@ -284,7 +284,7 @@ export function testPaymentCompany(settings: PaymentTestSettings, origin: string
 
   const call = (path: string, body?: Record<string, unknown>) => within(10_000, async signal => {
     const response = await fetch(base + path, {
-      method: body ? "POST" : "GET", redirect: "error", signal,
+      method: body ? "POST" : "GET", redirect: "manual", signal,
       headers: { Authorization: `Bearer ${settings.key}`, ...(body && { "Content-Type": "application/json" }) },
       ...(body && { body: JSON.stringify(body) }),
     });

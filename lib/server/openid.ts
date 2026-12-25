@@ -73,7 +73,7 @@ type Fetch = (address: string, init: RequestInit) => Promise<Response>;
 
 async function askCompany(fetch: Fetch, address: string, form?: URLSearchParams) {
   const response = await fetch(address, {
-    method: form ? "POST" : "GET", redirect: "error", cache: "no-store",
+    method: form ? "POST" : "GET", redirect: "manual", cache: "no-store",
     signal: AbortSignal.timeout(openIdLimits.callMs),
     headers: { Accept: "application/json", ...(form && { "Content-Type": "application/x-www-form-urlencoded" }) },
     ...(form && { body: form.toString() }),

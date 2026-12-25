@@ -52,7 +52,7 @@ export function localMailbox(env: Env, origin: string) {
     await pause(afterAnswerMs);
     try {
       const response = await fetch(address + "/api/v1/send", {
-        method: "POST", redirect: "error", signal: AbortSignal.timeout(5_000),
+        method: "POST", redirect: "manual", signal: AbortSignal.timeout(5_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ From: { Email: "no-reply@souqak.invalid", Name: "Souqak" }, To: [{ Email: recipient }],
           Subject: subject, Text: `${line}\n\n${code}\n` }),
@@ -69,7 +69,7 @@ export function localMailbox(env: Env, origin: string) {
   /** Asked before a mail is counted, for every address alike: whether the mailbox takes mails now. */
   const ready = async (): Promise<boolean> => {
     try {
-      const response = await fetch(address + "/readyz", { redirect: "error", signal: AbortSignal.timeout(2_000) });
+      const response = await fetch(address + "/readyz", { redirect: "manual", signal: AbortSignal.timeout(2_000) });
       await response.arrayBuffer();
       return response.ok;
     } catch {

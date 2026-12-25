@@ -145,7 +145,7 @@ function callDocker(args, { quiet = false } = {}) {
 async function askHealth(system) {
   try {
     const response = await fetch(`http://127.0.0.1:${system.SYSTEM_APP_PORT}/api/health`,
-      { redirect: "error", signal: AbortSignal.timeout(10_000) });
+      { redirect: "manual", signal: AbortSignal.timeout(10_000) });
     const { alive, ready } = await response.json();
     return { alive: alive === true, ready: response.ok && ready === true };
   } catch {
