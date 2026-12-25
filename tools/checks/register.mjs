@@ -159,6 +159,17 @@ export default async function check({ origin, people }) {
     await one.title("تأكيد الحساب", "Verify your account");
   }
 
+  /** A new address, without its short National Address. */
+  async function fillAddress({ page, t }) {
+    const field = name => page.locator(`main [name="${name}"]`), city = page.getByLabel(t("المدينة", "City"), { exact: true });
+    for (const [name, value] of [["firstName", "اسم"], ["lastName", "تجريبي"], ["postalCode", "12345"], ["phone", "501234567"], ["fullAddress", "شارع تجريبي"]]) await field(name).fill(value);
+    await city.fill(t("الرياض", "Riyadh"));
+    await city.press("Tab");
+    await field("region").selectOption("riyadh");
+    await field("buildingType").selectOption("villa");
+    return { short: field("shortAddress"), label: page.locator('main label[for$="shortAddress"]') };
+  }
+
   const shoppers = sizes.map(([lang, width]) => () => step(`shopper ${lang} ${width}`, async open => {
     const email = `look-${lang}-${width}@example.test`, one = await open("/register", lang, width), { page, t, button, link, title, alert, ask, healthy } = one;
     await title("مرحبًا بعودتك !", "Welcome back!");
@@ -196,16 +207,13 @@ export default async function check({ origin, people }) {
     await title("حدد وجهة التسليم", "Choose the delivery address");
     await healthy("W019", "W019");
     if (lang === "ar") {
-      const field = name => page.locator(`main [name="${name}"]`), city = page.getByLabel("المدينة", { exact: true });
-      for (const [name, value] of [["firstName", "اسم"], ["lastName", "تجريبي"], ["postalCode", "12345"], ["phone", "501234567"], ["fullAddress", "شارع تجريبي"]]) await field(name).fill(value);
-      await city.fill("الرياض");
-      await city.press("Tab");
-      await field("region").selectOption("riyadh");
-      await field("buildingType").selectOption("villa");
+      const { short, label } = await fillAddress(one);
+      assert.equal(await label.innerText(), "العنوان الوطني المختصر (اختياري)");
+      await short.fill("abcd ١٢٣٤");
       await button("تأكيد", "Confirm").click();
     } else await link("تخطي", "Skip").click();
     await page.waitForURL(origin + "/register/interests");
-    assert.deepEqual((await ask("/api/account/addresses")).addresses.map(one => one.isDefault), lang === "ar" ? [true] : []);
+    assert.deepEqual((await ask("/api/account/addresses")).addresses.map(one => [one.isDefault, one.shortAddress]), lang === "ar" ? [[true, "ABCD1234"]] : []);
 
     await title("ما هو تخصصك", "What are you interested in?");
     await healthy("W020", "W020");
@@ -383,7 +391,29 @@ export default async function check({ origin, people }) {
     }),
   ]);
 
-  // These two change the server for everybody, so nothing else runs beside them.
+  // These three change the server for everybody, so nothing else runs beside them.
+  await step("every address needs its short one", async open => {
+    const email = "needed@example.test", one = await open("/register", "en", 390), { page, button, healthy, ask } = one, sent = [];
+    page.on("request", request => { if (request.method() === "POST" && request.url() === origin + "/api/account/addresses") sent.push(request.postDataJSON().address.shortAddress); });
+    await toCode(one, email);
+    await page.fill("#code", (await box.mail(email)).code);
+    process.env.SOUQAK_NATIONAL_ADDRESS_REQUIRED = "1";
+    try {
+      await button("", "Confirm").click();
+      await page.waitForURL(origin + "/register/address");
+      await settle(page);
+      const { short, label } = await fillAddress(one);
+      assert.equal(await label.innerText(), "Short National Address", "it is not called optional");
+      await button("", "Confirm").click();
+      await page.getByText("Enter the short National Address.").waitFor();
+      assert.deepEqual([await short.getAttribute("aria-invalid"), await short.evaluate(field => field === document.activeElement), sent], ["true", true, []], "said at the field, and nothing is sent");
+      await healthy("W019-short-needed");
+      await short.fill("ABCD1234");
+      await button("", "Confirm").click();
+      await page.waitForURL(origin + "/register/interests");
+      assert.deepEqual([sent, (await ask("/api/account/addresses")).addresses.map(one => one.shortAddress)], [["ABCD1234"], ["ABCD1234"]]);
+    } finally { delete process.env.SOUQAK_NATIONAL_ADDRESS_REQUIRED; }
+  });
   await step("no mail can go out", async open => {
     const one = await open("/register"), { page, button, title, alert } = one;
     await toDetails(one, "no-mail@example.test");

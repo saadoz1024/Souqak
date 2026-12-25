@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { DeliveryAddress } from "../../../../components/store/register";
-import { listAddresses } from "../../../../lib/server/addresses";
+import { listAddresses, shortAddressRequired } from "../../../../lib/server/addresses";
 import { app } from "../../../../lib/server/request";
 
 export const dynamic = "force-dynamic";
@@ -19,5 +19,5 @@ export default async function AddressPage() {
   if (!person) redirect("/sign-in?next=/register/address");
   // When the book cannot be read, the form is still right: the server makes the first address the default one anyway.
   const book = await listAddresses(person).catch(() => null);
-  return <DeliveryAddress lang={await locale()} owner={person.accountId} first={book?.ok === true && !book.value.addresses.length} />;
+  return <DeliveryAddress lang={await locale()} owner={person.accountId} first={book?.ok === true && !book.value.addresses.length} shortAddress={shortAddressRequired() ? "required" : "optional"} />;
 }

@@ -347,25 +347,27 @@ test("somebody who is signed in is asked for no email and no password, also whil
   assert.match(closed, /<button type="submit" disabled=""/);
 });
 
-// The page of V003 and V004 itself, with stand-ins for Next and for what the server knows about the person.
-const knows: { person: object | null; application: unknown } = { person: { accountId: "a1" }, application: null };
+// The pages of V003, V004 and W019 themselves, with stand-ins for Next and for what the server knows about the person.
+const knows: { person: object | null; application: unknown; shortNeeded: boolean } = { person: { accountId: "a1" }, application: null, shortNeeded: false };
 Object.assign(globalThis, { knows });
 const standIns: Record<string, string> = {
   "next/headers": `export const cookies = async () => ({ get: () => ({ value: "en" }) }); export const headers = async () => new Headers();`,
   "next/navigation": `export const redirect = to => { throw new Error("redirect " + to); };`,
-  "server/request": `export const accounts = async () => ({ who: { person: async () => knows.person } });`,
+  "server/request": `export const accounts = async () => ({ who: { person: async () => knows.person } }), app = accounts;`,
+  "server/addresses": `export const listAddresses = async () => ({ ok: true, value: { addresses: [] } }), shortAddressRequired = () => knows.shortNeeded;`,
   "server/registration": `export const registrationRules = async () => Response.json({ result: ${JSON.stringify(rules)} });`,
   "server/profile": `export const readProfile = async () => ({ ok: true, value: { profile: ${JSON.stringify(person)} } });`,
   "server/applications": `export { kinds } from ${JSON.stringify(import.meta.resolve("../lib/server/applications.ts"))};
     export const readApplication = async () => { if (knows.application === "unreadable") throw new Error("unavailable"); return { ok: true, value: knows.application }; };`,
 };
 registerHooks({ resolve(name, context, next) {
-  if (!context.parentURL?.endsWith("/vendor/register/account/page.tsx")) return next(name, context);
+  if (!/\/register\/(account|address)\/page\.tsx$/.test(context.parentURL ?? "")) return next(name, context);
   const stand = Object.keys(standIns).find(one => name.endsWith(one));
   if (stand) return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(standIns[stand]!) };
   return next(name.startsWith(".") ? name + (name.includes("/components/") ? ".tsx" : ".ts") : name, context);
 } });
 const { default: AccountPage } = await import(new URL("../app/(store)/vendor/register/account/page.tsx", import.meta.url).href);
+const { default: AddressPage } = await import(new URL("../app/(store)/register/address/page.tsx", import.meta.url).href);
 
 /** Opens the page. `press` presses its button and gives back the application as the server has it then, and the page that comes next. `read` is what the page got to see of it. */
 async function accountPage(query: Record<string, string>, application: any, read: unknown = application) {
@@ -468,7 +470,7 @@ test("closed recovery says so and sends nothing", () => {
 
 test("the steps after the account have the approved words, and each can be left out", () => {
   for (const [part, props, ar, en] of [
-    [DeliveryAddress, { owner: "a1", first: true }, ["حدد وجهة التسليم", "تخطي"], ["Choose the delivery address", "Skip"]],
+    [DeliveryAddress, { owner: "a1", first: true, shortAddress: "optional" }, ["حدد وجهة التسليم", "تخطي"], ["Choose the delivery address", "Skip"]],
     [Interests, { owner: "a1", before: [] }, ["ما هو تخصصك", "اختر 3 خيارات", "تخطي", "تأكيد"], ["What are you interested in?", "Choose 3 options", "Skip", "Confirm"]],
     [AccountReady, {}, ["أنت جاهز تمامًا !", "ابدأ التسوق", "اذهب إلى الصفحة الرئيسية"], ["You are all set!", "Start shopping", "Go to the home page"]],
   ] as [unknown, object, string[], string[]][]) for (const [lang, words] of [["ar", ar], ["en", en]] as const) {
@@ -479,9 +481,12 @@ test("the steps after the account have the approved words, and each can be left 
   }
 });
 
-test("the address form gets the account of the page, and the way back to this step", () => {
-  const given = /data-given="([^"]+)"/.exec(draw(DeliveryAddress, { lang: "en", owner: "a1", first: true }))![1].replaceAll("&quot;", '"');
-  assert.deepEqual(JSON.parse(given), { lang: "en", owner: "a1", here: "/register/address", first: true, button: "Confirm" });
+test("the address form gets the account of the page, the way back to this step, and whether the short National Address is needed", async () => {
+  for (const [needed, shortAddress] of [[false, "optional"], [true, "required"]] as const) {
+    Object.assign(knows, { person: { accountId: "a1" }, shortNeeded: needed });
+    const given = /data-given="([^"]+)"/.exec(renderToStaticMarkup(await AddressPage()))![1].replaceAll("&quot;", '"');
+    assert.deepEqual(JSON.parse(given), { lang: "en", owner: "a1", here: "/register/address", first: true, button: "Confirm", shortAddress });
+  }
 });
 
 test("the interests are those that the server knows, with the chosen ones ticked", () => {

@@ -8,6 +8,7 @@ import {
   applyAs, askRegistration, birthDate, counted, emailFits, fieldWords, interestWords, isProblem, openAccount, passEmail, problemWords, recoveryCode, saudiPhone, saveDetails, statusPage,
   takeEmail, whoIsIn, type Answer, type Applicant, type Doing, type Kind, type Problem, type Rules,
 } from "../../lib/register";
+import type { ShortRule } from "../../lib/short-address";
 import { AddressForm } from "./address-form";
 import {
   BirthField, Card, CodeField, CountryField, EmailField, Forward, Hint, LanguageField, Links, LongCodeField, Mark, Onward, Pair, PasswordField, PhoneField, Press, SendAgain,
@@ -337,8 +338,8 @@ export function CodeStep({ lang, digits, email, code, error, trouble, busy, sent
   );
 }
 
-/** W019. The form is the one of the address book. `first`: the book is still empty. */
-export function DeliveryAddress({ lang, owner, first }: { lang: Locale; owner: string; first: boolean }) {
+/** W019. The form is the one of the address book. `first`: the book is still empty. `shortAddress`: whether the short National Address is needed. */
+export function DeliveryAddress({ lang, owner, first, shortAddress }: { lang: Locale; owner: string; first: boolean; shortAddress: ShortRule }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   useEffect(() => {
     // Coming back with the Back button: that address is saved, and the next one is a new one.
@@ -350,7 +351,7 @@ export function DeliveryAddress({ lang, owner, first }: { lang: Locale; owner: s
     <StepPage lang={lang} steps={[3, 4]}>
       <Card width={264} title={t("حدد وجهة التسليم", "Choose the delivery address")}
         lead={t("دعنا نتأكد من أن عناصر المفضلة لديك تصل إليك بشكل أسرع.", "Let us make sure your favourite items reach you faster.")}>
-        <AddressForm lang={lang} owner={owner} here={after} first={first} button={t("تأكيد", "Confirm")}
+        <AddressForm lang={lang} owner={owner} here={after} first={first} shortAddress={shortAddress} button={t("تأكيد", "Confirm")}
           saved={() => location.assign("/register/interests")} lost={() => location.reload()} />
         {/* We deliver in Saudi Arabia only, and people of every country can register. */}
         <Links><a href="/register/interests">{t("تخطي", "Skip")}</a></Links>
