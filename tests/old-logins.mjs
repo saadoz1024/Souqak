@@ -31,8 +31,13 @@ const exceptions = {
   "sq_worker: EXECUTE function souqak.claim_outbox(text[],integer)": "the next notice to send",
   "sq_worker: EXECUTE function souqak.mark_outbox_sent(bigint,uuid)": "a notice was sent",
   "sq_worker: EXECUTE function souqak.mark_outbox_failed(bigint,uuid,text)": "a notice was not sent",
-  // What decides about money, through a login of its own.
-  "sq_payments: USAGE schema souqak": "for the functions of the payments piece",
+  // What decides about money, through a login of its own. sq_app must never get one of these five.
+  "sq_payments: USAGE schema souqak": "for these five",
+  "sq_payments: EXECUTE function souqak.payment_started(text,text,text,text)": "the company opened a payment",
+  "sq_payments: EXECUTE function souqak.settle_payment(text,text,text,text,bigint,text)": "the company says how it ended",
+  "sq_payments: EXECUTE function souqak.next_payment_to_look_up(text)": "a payment nobody told us the end of",
+  "sq_payments: EXECUTE function souqak.next_refund(text)": "the next refund to send",
+  "sq_payments: EXECUTE function souqak.settle_refund(text,text,text)": "the company says how a refund ended",
 };
 
 // Taken away on purpose. Each needs its reason.
