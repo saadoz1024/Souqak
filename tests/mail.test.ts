@@ -199,9 +199,9 @@ test("a wrong setting stops the start, names the setting and repeats nothing", (
 
 test("a public app cannot start with a mailbox nearby, whose page shows the codes of real people", () => {
   const elsewhere = [undefined, "", "https://souqak.example.com", "http://192.168.1.4:3000", "https://127.example.com",
-    "http://[2001:db8::1]:3000"];
+    "http://[2001:db8::1]:3000", "http://office-pc:3000", "https://office-pc"];
   for (const url of ["smtp://mailpit:1025", "smtp://localhost:1025", "smtp://127.0.0.1:1025", "smtp://[::1]:1025", "smtps://mailpit"]) {
-    for (const origin of ["http://localhost:3000", home, "http://[::1]:3000", "http://app:3000"]) smtpMail({ url, from }, origin);
+    for (const origin of ["http://localhost:3000", home, "http://[::1]:3000"]) smtpMail({ url, from }, origin);
     for (const origin of elsewhere)
       assert.throws(() => smtpMail({ url, from }, origin), { code: "SOUQAK_SMTP_URL" }, `${url} for ${origin}`);
   }

@@ -75,9 +75,9 @@ test("only a Mailpit nearby is taken, because the texts hold codes", () => {
 
 test("a public app cannot start with the test version", () => {
   const url = "http://mailpit:8025";
-  for (const origin of ["http://localhost:3000", home, "http://[::1]:3000", "http://app:3000"]) testSms({ url }, origin);
+  for (const origin of ["http://localhost:3000", home, "http://[::1]:3000"]) testSms({ url }, origin);
   for (const origin of [undefined, "", "https://souqak.example.com", "http://192.168.1.4:3000", "https://127.example.com",
-    "http://[2001:db8::1]:3000"]) {
+    "http://[2001:db8::1]:3000", "http://office-pc:3000", "https://office-pc"]) {
     assert.throws(() => testSms({ url }, origin), { code: "SOUQAK_SMS" }, origin);
   }
 });

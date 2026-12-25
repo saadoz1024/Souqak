@@ -7,7 +7,7 @@
 // Push has no company and no sender. Its rows stay "off" in the table.
 import { setTimeout as pause } from "node:timers/promises";
 import type { Query } from "./db.ts";
-import { isLocal, wrongSetting, type Mail, type Sms } from "./integrations.ts";
+import { wrongSetting, type Mail, type Sms } from "./integrations.ts";
 
 /**
  * Why a message did not leave.
@@ -22,10 +22,12 @@ export const notSent = (code: string, outcome: Outcome) =>
   Object.assign(new Error("The message was not sent"), { code, outcome });
 
 /**
- * Whether the app is served from this computer. `origin` is SOUQAK_ORIGIN as typed. Mail and SMS ask this before they
- * use Mailpit: its page shows every message, so in an app that others reach the codes of real people would stand there.
+ * Whether the app is served from this computer. `origin` is SOUQAK_ORIGIN as typed. Mail, SMS and delivery ask this before
+ * they use a test company: Mailpit's page shows every message, so in an app that others reach the codes of real people
+ * would stand there. A name without a dot is not enough here: others in the same network can open http://office-pc:3000.
  */
-export const servedHere = (origin = "") => URL.canParse(origin) && isLocal(new URL(origin));
+export const servedHere = (origin = "") =>
+  URL.canParse(origin) && /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(origin).hostname);
 
 /** An error without an outcome counts as unanswered, because repeating it could send twice. */
 const outcomeOf = (error: unknown): Outcome => {

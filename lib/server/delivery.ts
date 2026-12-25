@@ -7,6 +7,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Query } from "./db.ts";
 import { wrongSetting } from "./integrations.ts";
+import { servedHere } from "./outbox.ts";
 import { failed, refuse, send } from "./route.ts";
 import { ask, type Result } from "./service.ts";
 import { simulatedShippingCompany, type ShippingCompany, type Step } from "./shipping.ts";
@@ -62,17 +63,13 @@ export function trackingNotice({ reference, state, at, eventId }: Readonly<Recor
   return { reference, state: state as TrackingState, at: time.toISOString(), eventId };
 }
 
-// This computer or a neighbour in Compose: a name without a dot, 127.x or [::1].
-const near = /^(?:localhost|\[::1\]|127(?:\.\d{1,3}){3}|[^.:[\]]+)$/;
-const isNear = (address: string) => URL.canParse(address) && near.test(new URL(address).hostname);
-
 export type DeliveryTestSettings = { noticeSecret: string };
 
 /** The simulated company, with notices that a tester signs: the body is a TrackingNotice as JSON, and the
  * header x-souqak-signature is its HMAC-SHA256 in hex. `origin` is where the app is served. */
 export function testDeliveryCompany({ noticeSecret }: DeliveryTestSettings, origin: string | undefined): DeliveryCompany {
   // In a public app its made-up parcels would look real to shoppers and stores.
-  if (!isNear(origin ?? "")) throw wrongSetting("SOUQAK_DELIVERY", "can be test only while SOUQAK_ORIGIN is this computer");
+  if (!servedHere(origin)) throw wrongSetting("SOUQAK_DELIVERY", "can be test only while SOUQAK_ORIGIN is this computer");
   if (noticeSecret.length < 32) throw wrongSetting("SOUQAK_DELIVERY_NOTICE_SECRET", "must have at least 32 characters");
   return Object.freeze({
     ...simulatedShippingCompany,

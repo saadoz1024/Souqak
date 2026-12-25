@@ -142,7 +142,7 @@ test("a test company stops the start of an app that is not on this computer", ()
   for (const env of [mailpit, ...companies]) {
     const setting = Object.keys(env)[0]!;
     assert.doesNotThrow(() => readIntegrations({ ...env, ...here }), setting);
-    for (const origin of ["https://souqak.example", "http://127.invented.example", ""])
+    for (const origin of ["https://souqak.example", "http://127.invented.example", "http://invented-pc:3000", "https://invented-pc", ""])
       refuses({ ...env, SOUQAK_ORIGIN: origin }, [setting]);
     refuses(env, [setting]);
   }

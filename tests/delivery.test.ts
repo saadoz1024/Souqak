@@ -155,9 +155,9 @@ test("the notice address asks the company that the whole app uses, and builds no
 
 test("a public app cannot start with the test company", () => {
   const settings = { noticeSecret: secret };
-  for (const origin of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000", "http://app:3000"]) testDeliveryCompany(settings, origin);
+  for (const origin of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"]) testDeliveryCompany(settings, origin);
   for (const origin of [undefined, "", "https://souqak.example.com", "http://192.168.1.4:3000", "https://127.example.com",
-    "http://[2001:db8::1]:3000"]) {
+    "http://[2001:db8::1]:3000", "http://office-pc:3000", "https://office-pc"]) {
     assert.throws(() => testDeliveryCompany(settings, origin), { code: "SOUQAK_DELIVERY" }, origin);
   }
 });
