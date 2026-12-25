@@ -1,0 +1,35 @@
+/* Terms, privacy, returns and about. No drawing shows them: colours, type sizes and corners are the ones of the approved pages. */
+.page { display: grid; grid-template-columns: 240px minmax(0, 720px); gap: 48px; max-inline-size: 1088px; margin-inline: auto; padding: 48px 40px 64px; }
+.pages { display: grid; gap: 4px; }
+.pages a { display: flex; align-items: center; min-block-size: 44px; padding: 8px 16px; border-radius: 12px; color: #4e5663; line-height: 24px; }
+.pages a:hover { background: var(--button-surface); color: var(--ink); }
+.pages a[aria-current] { background: var(--surface); color: var(--purple); font-weight: 500; }
+.text { min-inline-size: 0; overflow-wrap: anywhere; }
+.draft {
+  inline-size: fit-content;
+  margin-block-end: 16px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #ffeabe;
+  color: #1f242e;
+  font-size: 14px;
+  line-height: 20px;
+}
+.text h1 { color: var(--ink); font-size: 32px; font-weight: 600; line-height: 44px; }
+.intro { margin-block-start: 12px; font-size: 18px; line-height: 30px; }
+.text section { margin-block-start: 24px; padding-block-start: 24px; border-block-start: 1px solid var(--line); }
+.text h2 { margin-block-end: 8px; color: var(--ink); font-size: 20px; font-weight: 500; line-height: 28px; }
+.text section p { color: #4e5663; line-height: 28px; }
+.text p a { color: var(--button-link); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 900px) {
+  .page { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px 16px 40px; }
+  /* The four names stand in two rows of two, so the text begins on the first screen of a phone. */
+  .pages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pages a { padding-inline: 12px; font-size: 14px; line-height: 20px; }
+  .text h1 { font-size: 26px; line-height: 38px; }
+  .intro { font-size: 16px; line-height: 28px; }
+}
+@media (forced-colors: active) {
+  .pages a[aria-current] { outline: 1px solid; }
+  .draft { border: 1px solid; }
+}
