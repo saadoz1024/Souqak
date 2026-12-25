@@ -7,7 +7,7 @@ import { money } from "./supplier-orders.ts";
 
 type Name = { ar: string; en: string };
 /** One language is enough for a name. */
-export const nameOf = ({ ar, en }: Name, lang: Locale) => lang === "ar" ? ar : en;
+export const nameOf = ({ ar, en }: Name, lang: Locale) => lang === "ar" ? ar || en : en || ar;
 
 // ---- Addresses. `store` is always the investor's own business; the store that is looked at stands in the path.
 
