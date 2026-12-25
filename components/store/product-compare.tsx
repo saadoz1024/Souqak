@@ -3,7 +3,7 @@ import { ImageOff, Search } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { searchProducts, type Locale } from "../../lib/catalog";
 import { price } from "../../lib/price";
-import { compareRows, offerOf, productAddress, readCompared, storeOf, type Compared } from "../../lib/product-page";
+import { compareRows, inWords, offerOf, productAddress, readCompared, storeOf, type Compared } from "../../lib/product-page";
 import type { ShopProduct } from "../../lib/shop-basket";
 import { changed, moved } from "./question";
 import css from "./product-compare.module.css";
@@ -57,7 +57,7 @@ export function ProductCompare({ lang, here, products, pictures }: {
   const row = (key: number | string, label: string, cells: React.ReactNode[]) => (
     <tr role="row" key={key}>
       <th role="rowheader" scope="row"><bdi>{label}</bdi></th>
-      {cells.map((cell, at) => <td role="cell" key={at} data-name={all[at]!.product.name[lang]}>{cell === null ? <span className={css.silent}>{t("لم يذكره المتجر", "Not given by the store")}</span> : <bdi>{cell}</bdi>}</td>)}
+      {cells.map((cell, at) => <td role="cell" key={at} data-name={inWords(all[at]!.product.name, lang)}>{cell === null ? <span className={css.silent}>{t("لم يذكره المتجر", "Not given by the store")}</span> : <bdi>{cell}</bdi>}</td>)}
     </tr>
   );
   const rows = compareRows(all, lang);
@@ -85,7 +85,7 @@ export function ProductCompare({ lang, here, products, pictures }: {
                   <li key={slug}>
                     <button type="button" aria-disabled={!!loading || undefined} aria-busy={loading === slug || undefined} onClick={() => void add(slug)}>
                       <Shot picture={pictures[slug] ?? null} size={20} />
-                      <span>{name[lang]}</span>
+                      <span>{inWords(name, lang)}</span>
                       {loading === slug ? <small>{t("جارٍ التحميل…", "Loading…")}</small> : <bdi dir="ltr">{price(priceHalalas)}</bdi>}
                     </button>
                   </li>
@@ -106,7 +106,7 @@ export function ProductCompare({ lang, here, products, pictures }: {
                 <td role="cell" key={slug}>
                   <Shot picture={pictures[slug] ?? null} size={32} />
                   {at > 0 && (
-                    <button type="button" className={css.remove} aria-label={t("أزل من المقارنة: ", "Remove from the comparison: ") + name[lang]} onClick={() => setOthers(now => now.filter(({ product }) => product.slug !== slug))}>
+                    <button type="button" className={css.remove} aria-label={t("أزل من المقارنة: ", "Remove from the comparison: ") + inWords(name, lang)} onClick={() => setOthers(now => now.filter(({ product }) => product.slug !== slug))}>
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
                     </button>
                   )}
@@ -115,7 +115,7 @@ export function ProductCompare({ lang, here, products, pictures }: {
             </tr>
             <tr className={css.names} role="row">
               <th role="columnheader" scope="col">{t("المواصفات الرئيسية", "Key specifications")}</th>
-              {columns.map(({ product: { slug, name } }, at) => <th role="columnheader" scope="col" key={slug}>{at ? <a href={productAddress(slug)}>{name[lang]}</a> : <bdi>{name[lang]}</bdi>}</th>)}
+              {columns.map(({ product: { slug, name } }, at) => <th role="columnheader" scope="col" key={slug}>{at ? <a href={productAddress(slug)}>{inWords(name, lang)}</a> : <bdi>{inWords(name, lang)}</bdi>}</th>)}
             </tr>
           </thead>
           <tbody role="rowgroup">

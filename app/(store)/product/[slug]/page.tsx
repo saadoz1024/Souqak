@@ -5,7 +5,7 @@ import { cache } from "react";
 import { ProductPage } from "../../../../components/store/product-page";
 import { publicSnapshot } from "../../../../lib/dashboard-server";
 import { visibleLabels } from "../../../../lib/labels";
-import { noDetails, type Compared, type Details } from "../../../../lib/product-page";
+import { inWords, noDetails, type Compared, type Details } from "../../../../lib/product-page";
 import { shownPicture } from "../../../../lib/product-picture";
 import { publicProducts } from "../../../../lib/server/catalog-search";
 import { app } from "../../../../lib/server/request";
@@ -43,7 +43,7 @@ const read = cache(async (slug: string): Promise<{ items: ShopProduct[]; found: 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lang = await locale(), found = (await read((await params).slug))?.found;
   const site = lang === "ar" ? "سوقك" : "Souqak";
-  return found ? { title: `${site} | ${found.product.name[lang]}`, description: found.product.description[lang].slice(0, 200) } : { title: site };
+  return found ? { title: `${site} | ${inWords(found.product.name, lang)}`, description: inWords(found.product.description, lang).slice(0, 200) } : { title: site };
 }
 
 export default async function ProductRoute({ params, searchParams }: Props) {

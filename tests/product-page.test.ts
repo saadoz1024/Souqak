@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  basketWords, choiceWords, compareRows, firstPick, heartWords, most, noDetails, offerOf, openValues, percentOff, pick, readCompared, setHeart, sharePlaces,
+  basketWords, choiceWords, compareRows, firstPick, heartWords, inWords, most, named, noDetails, offerOf, openValues, percentOff, pick, readCompared, setHeart, sharePlaces,
   specificationGroups, starFills, storeOf, textBlocks, valuePrices, whyNot, type Details, type HeartProblem,
 } from "../lib/product-page.ts";
 
@@ -142,6 +142,21 @@ test("the texts of a store keep their lines, and nothing it left out is filled i
     { label: "Screen: Size", cells: ["6 in", null, null] }, { label: "Warranty", cells: ["Yes", "No", null] }, { label: "Battery: Size", cells: ["5000", null, null] },
     { label: "Colour", cells: ["Black, White", null, null] }, { label: "Weight", cells: [null, "1 kg", null] }]);
   assert.deepEqual(compareRows([{ details: noDetails }], "en"), []);
+});
+
+test("what a store wrote in one language is shown in both", () => {
+  assert.deepEqual([inWords({ ar: "", en: "Lamp" }, "ar"), inWords({ ar: "مصباح", en: "" }, "en")], ["Lamp", "مصباح"]);
+  assert.deepEqual([inWords({ ar: "مصباح", en: "Lamp" }, "ar"), inWords({ ar: "مصباح", en: "Lamp" }, "en")], ["مصباح", "Lamp"]);
+  assert.equal(inWords({ ar: null, en: "" }, "ar") + inWords({ ar: "", en: null }, "ar"), "", "nothing written stays empty");
+  assert.equal(named({ nameAr: "", nameEn: "Red" }, "ar"), "Red");
+  const line = (groupAr: string, textAr: string) => ({ groupAr, groupEn: "", labelAr: "الحجم", labelEn: "", textAr, textEn: "", yes: null });
+  const specifications = [line("الشاشة", "6 بوصات"), line("البطارية", "5000")];
+  assert.deepEqual(specificationGroups(specifications, "en"), [
+    { name: "الشاشة", lines: [{ label: "الحجم", text: "6 بوصات", yes: null }] }, { name: "البطارية", lines: [{ label: "الحجم", text: "5000", yes: null }] }]);
+  // Two groups without an English name are still two groups.
+  assert.deepEqual(compareRows([{ details: { ...noDetails, specifications } }], "en"), [
+    { label: "الشاشة: الحجم", cells: ["6 بوصات"] }, { label: "البطارية: الحجم", cells: ["5000"] }]);
+  assert.equal(specificationGroups([line("", "6 بوصات")], "ar")[0]!.name, null, "a group without a name is no group");
 });
 
 test("a shared link arrives whole, and only where a page can send one", () => {

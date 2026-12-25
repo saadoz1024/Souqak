@@ -6,7 +6,7 @@ import { keepChoice } from "../../lib/checkout";
 import type { Picked } from "../../lib/option-choice";
 import { price } from "../../lib/price";
 import {
-  basketWords, choiceWords, firstPick, heartWords, most, named, offerOf, openValues, percentOff, pick, productAddress, setHeart, specificationGroups, starFills,
+  basketWords, choiceWords, firstPick, heartWords, inWords, most, named, offerOf, openValues, percentOff, pick, productAddress, setHeart, specificationGroups, starFills,
   storeOf, textBlocks, valuePrices, whyNot, type Details, type HeartProblem,
 } from "../../lib/product-page";
 import type { Basket } from "../../lib/server/shopper-basket";
@@ -44,6 +44,7 @@ export function ProductPage({ lang, product, details, wanted, products, pictures
 }) {
   const t: Words = (ar, en) => lang === "ar" ? ar : en;
   const { slug } = product, id = useId();
+  const title = inWords(product.name, lang);
   const basket = useShopBasket({ lang, products, pictures, visitor, owner, first });
   const [picked, choose] = useState<Picked>(() => firstPick(details, wanted));
   const [asked, ask] = useState(1);
@@ -99,18 +100,18 @@ export function ProductPage({ lang, product, details, wanted, products, pictures
       <main className={css.product}>
         <div className={css.media}>
           <div className={css.gallery}>
-            {pictures[slug] ? <img className={css.photo} src={pictures[slug]!} alt={t("صورة المنتج: ", "Product photo: ") + product.name[lang]} />
+            {pictures[slug] ? <img className={css.photo} src={pictures[slug]!} alt={t("صورة المنتج: ", "Product photo: ") + title} />
               : <p className={css.noPicture}><ImageOff size={64} strokeWidth={1.1} aria-hidden="true" />{t("لا توجد صورة لهذا المنتج بعد", "There is no picture of this product yet")}</p>}
             {off > 0 && <p className={css.discount}>{t(`خصم ${off}%`, `${off}% off`)}</p>}
             <div className={css.tools}>
-              <Heart {...{ t, lang, slug, owner, signIn }} name={product.name[lang]} visitor={visitor} known={visitor === "in" && basket.saved.includes(slug)} />
-              <ProductShare lang={lang} slug={slug} name={product.name[lang]} className={css.round!} />
+              <Heart {...{ t, lang, slug, owner, signIn }} name={title} visitor={visitor} known={visitor === "in" && basket.saved.includes(slug)} />
+              <ProductShare lang={lang} slug={slug} name={title} className={css.round!} />
             </div>
           </div>
         </div>
 
         <section className={css.info} aria-labelledby={id + "name"}>
-          <h1 className={css.title} id={id + "name"}>{product.name[lang]}</h1>
+          <h1 className={css.title} id={id + "name"}>{title}</h1>
           <p className={css.price}>
             {offer.from && <span>{t("من", "From")}</span>}
             <strong><bdi dir="ltr">{price(offer.priceMinor)}</bdi></strong>
@@ -177,7 +178,7 @@ export function ProductPage({ lang, product, details, wanted, products, pictures
 
         <Panel lang={lang} t={t} product={product} details={details} products={products} pictures={pictures} />
       </main>
-      {added && <InBasket t={t} added={added} name={product.name[lang]} picture={pictures[slug] ?? null} close={() => setAdded(null)} />}
+      {added && <InBasket t={t} added={added} name={title} picture={pictures[slug] ?? null} close={() => setAdded(null)} />}
     </>
   );
 }
@@ -261,7 +262,7 @@ function Panel({ lang, t, product, details, products, pictures }: {
   const names: Record<Tab, string> = { about: t("حول", "About"), specifications: t("المواصفات", "Specifications"), warnings: t("تحذيرات", "Warnings"), compare: t("قارن", "Compare") };
   const panel = (tab: Tab, children: React.ReactNode) =>
     <div className={css.view} role="tabpanel" id={id + tab + "-view"} aria-labelledby={id + tab} hidden={open !== tab} tabIndex={0}>{children}</div>;
-  const groups = specificationGroups(details.specifications, lang), about = textBlocks(product.description[lang]);
+  const groups = specificationGroups(details.specifications, lang), about = textBlocks(inWords(product.description, lang));
   return (
     <section className={css.panel} aria-label={t("معلومات المنتج", "Product information")}>
       <div className={css.tabs} role="tablist" aria-label={t("معلومات المنتج", "Product information")} onKeyDown={step}>
@@ -294,8 +295,8 @@ function Panel({ lang, t, product, details, products, pictures }: {
           <div className={css.folds}>
             {details.warnings.map((warning, at) => (
               <details key={at} open={at < 2}>
-                <summary><h2>{lang === "ar" ? warning.titleAr : warning.titleEn}</h2><Icon d="m6.5 9.5 5.5 5.5 5.5-5.5" /></summary>
-                <div className={css.fold}><Text blocks={textBlocks(lang === "ar" ? warning.textAr : warning.textEn)} /></div>
+                <summary><h2>{inWords({ ar: warning.titleAr, en: warning.titleEn }, lang)}</h2><Icon d="m6.5 9.5 5.5 5.5 5.5-5.5" /></summary>
+                <div className={css.fold}><Text blocks={textBlocks(inWords({ ar: warning.textAr, en: warning.textEn }, lang))} /></div>
               </details>
             ))}
           </div>

@@ -28,7 +28,9 @@ export type Details = {
 export const noDetails: Details = { soldOut: false, options: [], combinations: [], specifications: [], warnings: null };
 
 export const productAddress = (slug: string) => "/product/" + slug;
-export const named = (thing: { nameAr: string; nameEn: string }, lang: Locale) => lang === "ar" ? thing.nameAr : thing.nameEn;
+/** A text in the reader's language, or in the only one the store wrote: the server answers "" for a language nobody wrote. */
+export const inWords = (text: { ar: string | null; en: string | null }, lang: Locale) => (lang === "ar" ? text.ar || text.en : text.en || text.ar) ?? "";
+export const named = (thing: { nameAr: string; nameEn: string }, lang: Locale) => inWords({ ar: thing.nameAr, en: thing.nameEn }, lang);
 
 /** The store by its name. Null where the list has only its short label. The basket is the one place that turns that into a name. */
 export const storeOf = (product: ShopProduct, lang: Locale) =>
@@ -198,7 +200,7 @@ export function textBlocks(text: string): ({ text: string } | { list: string[] }
 
 function said({ yes, textAr, textEn }: Specification, lang: Locale): string {
   if (yes !== null) return lang === "ar" ? yes ? "نعم" : "لا" : yes ? "Yes" : "No";
-  return (lang === "ar" ? textAr : textEn) ?? "";
+  return inWords({ ar: textAr, en: textEn }, lang);
 }
 
 type Line = { label: string; text: string; yes: boolean | null };
@@ -206,8 +208,8 @@ type Line = { label: string; text: string; yes: boolean | null };
 export function specificationGroups(lines: Specification[], lang: Locale): { name: string | null; lines: Line[] }[] {
   const groups = new Map<string | null, Line[]>();
   for (const line of lines) {
-    const name = lang === "ar" ? line.groupAr : line.groupEn;
-    groups.set(name, [...groups.get(name) ?? [], { label: lang === "ar" ? line.labelAr : line.labelEn, text: said(line, lang), yes: line.yes }]);
+    const name = inWords({ ar: line.groupAr, en: line.groupEn }, lang) || null;
+    groups.set(name, [...groups.get(name) ?? [], { label: inWords({ ar: line.labelAr, en: line.labelEn }, lang), text: said(line, lang), yes: line.yes }]);
   }
   return [...groups].map(([name, lines]) => ({ name, lines }));
 }
@@ -218,14 +220,15 @@ export type Compared = { product: ShopProduct; details: Details };
  * say, which is not "no". Two stores that use the same words mean the same thing. */
 export function compareRows(products: Pick<Compared, "details">[], lang: Locale): { label: string; cells: (string | null)[] }[] {
   const name = ({ labelAr, labelEn }: Specification) => `${labelAr}|${labelEn}`.toLowerCase();
+  const groupOf = ({ groupAr, groupEn }: Specification) => groupEn || groupAr;
   // "Size" under Screen and "Size" under Battery are two rows, when one product names both.
   const twice = new Set(products.flatMap(({ details: { specifications } }) => specifications.filter((line, at) =>
-    specifications.some((other, n) => n !== at && name(other) === name(line) && other.groupEn !== line.groupEn)).map(name)));
+    specifications.some((other, n) => n !== at && name(other) === name(line) && groupOf(other) !== groupOf(line))).map(name)));
   const rows = new Map<string, { label: string; cells: (string | null)[] }>();
   products.forEach(({ details }, column) => {
     for (const line of details.specifications) {
-      const label = lang === "ar" ? line.labelAr : line.labelEn, group = lang === "ar" ? line.groupAr : line.groupEn;
-      const apart = twice.has(name(line)), key = apart ? `${line.groupEn}|${name(line)}` : name(line);
+      const label = inWords({ ar: line.labelAr, en: line.labelEn }, lang), group = inWords({ ar: line.groupAr, en: line.groupEn }, lang);
+      const apart = twice.has(name(line)), key = apart ? `${groupOf(line)}|${name(line)}` : name(line);
       const row = rows.get(key) ?? { label: apart && group ? `${group}: ${label}` : label, cells: products.map(() => null) };
       rows.set(key, row);
       const cell = row.cells[column];
