@@ -1,9 +1,13 @@
 // The public store pages without a server: addresses, hours, places and following. Run: node --test tests/store-page.test.ts
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import {
   branchesAddress, categoryName, doorWords, hoursWords, inWords, mapPlace, pictureAddress, placeWords, productsQuestion, setFollow,
-  storeAddress, wantedProducts, type Branch,
+  storeAddress, wantedProducts, withOpenPictures, type Branch,
 } from "../lib/store-page.ts";
 
 const query = (text: string) => new URLSearchParams(text);
@@ -134,4 +138,55 @@ test("a lost answer is read again, page by page, and never shown as done", async
   assert.deepEqual(await setFollow("person-1", "store-1", false, gone.send), { followed: false });
   const unknown = server(json(503, { error: "failed" }), new Error("lost"));
   assert.deepEqual(await setFollow("person-1", "store-1", true, unknown.send), { problem: "unconfirmed" });
+});
+
+// ---- What the pages read before they draw, without Next. The database is the function `guest`.
+type Rows = { rows: Record<string, unknown>[] };
+const door = globalThis as unknown as { door: { guest: (sql: string, values: unknown[]) => Promise<Rows>; who: { person: () => Promise<null> } } };
+const stand = (code: string) => ({ shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(code) });
+const parts: Record<string, string> = {
+  "next/headers": "export const cookies = async () => ({ get() {} }), headers = async () => new Headers();",
+  "../../../../lib/server/request": "export const app = async () => globalThis.door;",
+  "../../../../lib/dashboard-server": "export const publicSnapshot = null;",
+  "../../../../lib/visitor": "export const shopVisitor = null;",
+};
+const hooks = registerHooks({
+  resolve: (name, context, next) => parts[name] ? stand(parts[name]) : next(/^\.\.?\//.test(name) && !/\.\w+$/.test(name) ? name + ".ts" : name, context),
+  load: (url, context, next) => !url.endsWith(".tsx") ? next(url, context) : { format: "module", shortCircuit: true, source: ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"),
+    { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText },
+});
+const { read } = await import(new URL("../app/(store)/stores/[store]/open-page.tsx", import.meta.url).href) as typeof import("../app/(store)/stores/[store]/open-page.tsx");
+hooks.deregister();
+
+/** The pictures that the page gets when shoppers can open only the files in `open`. */
+async function pictures(handle: string, open: string[] | Error) {
+  process.env.SOUQAK_PUBLIC_STORES = "1";
+  const store = { handle, name: { ar: "نور", en: "" }, description: null, logoFileId: "f-logo", coverFileId: "f-cover", hours: null, policies: null, categories: [] };
+  door.door = { who: { person: async () => null }, guest: async (sql, values) => {
+    if (sql.includes("souqak.public_store(")) return { rows: [{ answer: { outcome: "ok", store } }] };
+    if (open instanceof Error) throw open;
+    return { rows: (values[0] as string[]).filter(id => open.includes(id)).map(id => ({ id })) };
+  } };
+  const found = await read(handle);
+  assert.ok(typeof found === "object", String(found));
+  return [found.store.logoFileId, found.store.coverFileId];
+}
+
+test("a logo or cover that is still in the virus scan is not given to the page", async () => {
+  assert.deepEqual(await pictures("both-wait", []), [null, null]);
+  assert.deepEqual(await pictures("cover-waits", ["f-logo"]), ["f-logo", null]);
+  assert.deepEqual(await pictures("both-clean", ["f-logo", "f-cover"]), ["f-logo", "f-cover"]);
+});
+
+test("a store whose pictures cannot be asked about is still shown, without them", async () => {
+  assert.deepEqual(await pictures("no-answer", new Error("no connection")), [null, null]);
+});
+
+test("the pictures of all branches are one question, and none without pictures", async () => {
+  const asked: unknown[] = [], guest = async (_: string, values?: unknown[]) => { asked.push(values); return { rows: [{ id: "f-a" }], rowCount: 1 }; };
+  const branches = ["f-a", null, "f-b", "f-a"].map(pictureFileId => ({ ...branch, pictureFileId }));
+  assert.deepEqual((await withOpenPictures(guest, branches, ["pictureFileId"])).map(one => one.pictureFileId), ["f-a", null, null, "f-a"]);
+  assert.deepEqual(asked, [[["f-a", "f-b"]]]);
+  assert.deepEqual(await withOpenPictures(guest, [branch], ["pictureFileId"]), [branch]);
+  assert.equal(asked.length, 1);
 });

@@ -4,7 +4,7 @@ import { StoreBranches } from "../../../../../components/store/store-branches";
 import { readIntegrations, type MapLink } from "../../../../../lib/server/integrations";
 import { app } from "../../../../../lib/server/request";
 import { publicBranches } from "../../../../../lib/server/store-settings";
-import { branchesAddress, inWords, mapPlace, type Branch } from "../../../../../lib/store-page";
+import { branchesAddress, inWords, mapPlace, withOpenPictures, type Branch } from "../../../../../lib/store-page";
 import { around, locale, read, Unavailable } from "../open-page";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export default async function BranchesRoute({ params }: Props) {
   if (found === "missing") notFound();
   if (typeof found === "string" || !shop) return <Unavailable lang={lang} closed={found === "closed"} here={branchesAddress(handle)} />;
 
-  const answer = await publicBranches((await app())!.guest, handle).catch(() => null);
-  const branches = answer?.ok ? answer.value as Branch[] : "failed";
+  const { guest } = (await app())!, answer = await publicBranches(guest, handle).catch(() => null);
+  const branches = answer?.ok ? await withOpenPictures(guest, answer.value as Branch[], ["pictureFileId"]) : "failed";
   return <StoreBranches lang={lang} store={found.store} branches={branches} ways={branches === "failed" ? {} : waysTo(branches)} {...shop} />;
 }

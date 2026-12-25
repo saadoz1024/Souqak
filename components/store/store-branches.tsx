@@ -10,7 +10,7 @@ import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
 import { useShopBasket } from "./shop-basket";
 import css from "./store-branches.module.css";
-import { Glass, Path, Pin, StoreTop, Toast, useToast } from "./store-page";
+import { Glass, Path, Picture, Pin, StoreTop, Toast, useToast } from "./store-page";
 import page from "./store-page.module.css";
 
 /** W035, the branches of one store. The drawing lays one card over a map; without pictures of a map every branch is in the list. */
@@ -77,7 +77,7 @@ function Card({ branch, way, lang, t }: { branch: Branch; way?: string; lang: Lo
   return (
     <li className={css.card} data-testid="branch">
       <div className={css.top}>
-        <span className={css.badge}>{picture ? <img src={picture} alt="" loading="lazy" /> : <Shop size={24} strokeWidth={1.4} aria-hidden="true" />}</span>
+        <span className={css.badge}><Picture src={picture} lazy instead={<Shop size={24} strokeWidth={1.4} aria-hidden="true" />} /></span>
         <div className={css.names}>
           <h3 id={"branch-" + id}>{inWords(branch.name, lang)}</h3>
           {hours && <p>{hours}</p>}

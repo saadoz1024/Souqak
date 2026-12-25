@@ -4,6 +4,7 @@
 import type { Locale } from "./catalog.ts";
 import { forAccount } from "./for-account.ts";
 import { visibleLabels } from "./labels.ts";
+import type { Query } from "./server/db.ts";
 
 export type Words = { ar: string; en: string };
 export type Period = { from: string; to: string };
@@ -55,11 +56,23 @@ export const inWords = (text: { ar: string | null; en: string | null } | null | 
 
 /** The word that the category cards and the search use. A word that has no name yet is shown as it is. */
 export function categoryName(id: string, lang: Locale): string {
-  const known = visibleLabels([{ category: id, store: "" } as Parameters<typeof visibleLabels>[0][number]]).categories[0];
-  return known ? known[lang] : id;
+  return inWords(visibleLabels([{ category: id, store: "" } as Parameters<typeof visibleLabels>[0][number]]).categories[0], lang) || id;
 }
 
 export const pictureAddress = (fileId: string | null | undefined) => fileId ? "/api/files/" + encodeURIComponent(fileId) : null;
+
+/** The same records without the pictures that a shopper cannot open. A store and its branches go out while a picture is still
+ * in the virus scan: the answer names the file, but its address opens for nobody except the store. */
+export async function withOpenPictures<Name extends string, Shown extends Record<Name, string | null>>(
+  guest: Query, records: Shown[], names: readonly Name[]): Promise<Shown[]> {
+  const ids = [...new Set(records.flatMap(record => names.map(name => record[name])).filter(id => id))];
+  if (!ids.length) return records;
+  // Without an answer the page shows no pictures. It is still worth showing.
+  const { rows } = await guest("SELECT id FROM unnest($1::text[]) AS asked(id) WHERE (souqak.open_file(id) ->> 'public')::boolean", [ids])
+    .catch(() => ({ rows: [] as Record<string, unknown>[] }));
+  const open = new Set(rows.map(({ id }) => id));
+  return records.map(record => ({ ...record, ...Object.fromEntries(names.map(name => [name, open.has(record[name]) ? record[name] : null])) }));
+}
 
 // ---------------------------------------------------------------- The address of the page
 

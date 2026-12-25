@@ -7,7 +7,7 @@ import { visibleLabels } from "../../../../lib/labels";
 import { app } from "../../../../lib/server/request";
 import { publicStore } from "../../../../lib/server/store-settings";
 import type { ShopProduct } from "../../../../lib/shop-basket";
-import type { Store } from "../../../../lib/store-page";
+import { withOpenPictures, type Store } from "../../../../lib/store-page";
 import { shopVisitor } from "../../../../lib/visitor";
 
 export const locale = async (): Promise<Locale> => (await cookies()).get("souqak-lang")?.value === "en" ? "en" : "ar";
@@ -22,7 +22,7 @@ export const read = cache(async (handle: string): Promise<{ store: Store } | "mi
     // Asked for the person who reads, so that the answer says whether they follow the store.
     const person = await open.who.person(await headers()).catch(() => null);
     const found = await publicStore(person?.query ?? open.guest, handle);
-    if (found.ok) return { store: found.value as Store };
+    if (found.ok) return { store: (await withOpenPictures(open.guest, [found.value as Store], ["logoFileId", "coverFileId"]))[0]! };
     return found.code === "stores_closed" ? "closed" : found.code === "missing" ? "missing" : "failed";
   } catch {
     return "failed";

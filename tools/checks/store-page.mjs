@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { addSetting, readPage, savePage } from "../../lib/server/store-settings.ts";
+import { addSetting, publishPage, readPage, savePage } from "../../lib/server/store-settings.ts";
 import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
@@ -22,18 +22,22 @@ const good = result => { assert.ok(result.ok, "Test store: " + JSON.stringify(re
 export default async function check({ origin, as, database }) {
   assert.equal(process.env.SOUQAK_PUBLIC_STORES, "1", "start with SOUQAK_PUBLIC_STORES=1: the pages are closed without it");
   if (out) mkdirSync(out, { recursive: true });
-  const handle = await openStore();
+  const files = [randomUUID(), randomUUID()].map(id => "f-" + id), handle = await openStore();
   const browser = await launch(), failures = [], notRun = [], cases = [];
   let passed = 0;
 
   /** The first owner whose store visitors can open gets a page, a branch with a place and hours, and one with neither. */
   async function openStore() {
-    const owners = await as(null, "SELECT user_id, merchant_id, permissions FROM souqak.memberships WHERE permissions @> '{vendor.store.write,vendor.locations.write}' ORDER BY merchant_id", []);
+    const owners = await as(null, "SELECT user_id, merchant_id, permissions FROM souqak.memberships WHERE permissions @> '{vendor.store.write,vendor.store.publish,vendor.locations.write}' ORDER BY merchant_id", []);
     for (const { user_id: accountId, merchant_id: merchantId, permissions } of owners) {
       const who = { personId: accountId, businessId: merchantId };
       const owner = { accountId, merchantId, memberships: [{ userId: accountId, merchantId, active: true, permissions }],
         query: (sql, values) => database.query(who, sql, values), transaction: work => database.transaction(who, work) };
-      good(await savePage(owner, good(await readPage(owner)).revision, { profile: { handle: merchantId, name: { ar: name[0], en: name[1] } } }));
+      // A logo and a cover whose virus scan never ends, unless a case says so.
+      for (const id of files) await as(null, `INSERT INTO souqak.files (id, merchant_id, purpose, name, media_type, bytes, width, height, sha256, storage_key, uploaded_by, upload_key)
+        VALUES ($1,$2,'store-picture','test.png','image/png',68,1,1,$3,$4,$5,$6)`, [id, merchantId, "0".repeat(64), randomUUID(), accountId, randomUUID()]);
+      const saved = good(await savePage(owner, good(await readPage(owner)).revision, { profile: { handle: merchantId, name: { ar: name[0], en: name[1] }, logoFileId: files[0], coverFileId: files[1] } }));
+      good(await publishPage(owner, saved.revision));
       if ((await fetch(`${origin}/stores/${merchantId}`)).status !== 200) continue;
       good(await addSetting(owner, "location", randomUUID(), { nameAr: branch, country: "SA", city: "الرياض", address: "طريق الملك فهد", phone: "+966500000000",
         latitude: 24.71, longitude: 46.67, hours: Object.fromEntries(days.map(day => [day, [{ from: "00:00", to: "00:00" }]])) }));
@@ -42,15 +46,18 @@ export default async function check({ origin, as, database }) {
     }
     assert.fail("no store of the test people can be visited");
   }
-  async function open(lang, width, address) {
+  /** `picture` answers for the files of the store: a picture, or nothing at all. */
+  async function open(lang, width, address, picture) {
     const context = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, reducedMotion: "reduce", ...(width < 500 && { isMobile: true, hasTouch: true }) });
     await context.addCookies([{ name: "souqak-lang", value: lang, url: origin }]);
-    const page = await context.newPage(), errors = [], n = lang === "ar" ? 0 : 1, main = page.locator("main");
+    const page = await context.newPage(), errors = [], asked = [], n = lang === "ar" ? 0 : 1, main = page.locator("main");
+    page.on("request", request => request.url().includes("/api/files/") && asked.push(request.url()));
+    if (picture) await page.route("**/api/files/*", picture);
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", entry => entry.type() === "error" && errors.push(entry.text()));
     const answer = await page.goto(origin + address);
     await settle(page);
-    return { context, page, errors, n, main, status: answer.status() };
+    return { context, page, errors, asked, n, main, status: answer.status() };
   }
   async function healthy({ page, errors, main }, width, id) {
     if (out) await page.screenshot({ path: `${out}/${id}.png`, fullPage: true });
@@ -71,6 +78,26 @@ export default async function check({ origin, as, database }) {
       await at.main.getByRole("link", { name: words.branches[at.n], exact: true }).click();
       await at.page.waitForURL(url => url.pathname === `/stores/${handle}/branches`);
       await at.context.close();
+    });
+    add(`pictures-${lang}-${width}`, async id => {
+      const scan = state => as(null, "UPDATE souqak.files SET scan = $1 WHERE id = ANY ($2)", [state, files]);
+      const letter = [...name[lang === "ar" ? 0 : 1]][0], place = at => at.main.getByRole("heading", { level: 1 }).evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY));
+      const waits = await open(lang, width, "/stores/" + handle);
+      assert.equal(await waits.main.getByText(letter, { exact: true }).count(), 1, "the letter stands for the logo");
+      assert.deepEqual([waits.asked, await waits.main.locator("img[src*='/api/files/']").count()], [[], 0], "nobody asks for a picture in the scan");
+      assert.ok(await place(waits) < 400, "no empty place for a cover that nobody can see");
+      await healthy(waits, width, id + "-waits");
+      await waits.context.close();
+      await scan("clean");
+      try {
+        const shown = await open(lang, width, "/stores/" + handle, route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="1200" height="600" fill="#392265"/></svg>' }));
+        assert.equal(await shown.main.locator("img[src*='/api/files/']").count(), 2);
+        await healthy(shown, width, id + "-shown");
+        const lost = await open(lang, width, "/stores/" + handle, route => route.abort());
+        assert.deepEqual([await lost.main.locator("img[src*='/api/files/']").count(), await lost.main.getByText(letter, { exact: true }).count()], [0, 1], "no broken picture");
+        assert.equal(await place(lost), await place(shown), "a picture that does not come moves nothing");
+        for (const at of [shown, lost]) await at.context.close();
+      } finally { await scan("waiting"); }
     });
     add(`products-${lang}-${width}`, async id => {
       const at = await open(lang, width, "/stores/" + handle), all = at.main.getByRole("link", { name: words.all[at.n], exact: true });

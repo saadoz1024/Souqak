@@ -121,11 +121,11 @@ export function StoreTop({ lang, store, visitor, owner, here, say, hero = true }
       {hero && (cover || about) && (
         <section className={css.hero} data-cover={cover ? "" : undefined} aria-label={t("عن المتجر", "About the store")}>
           {about && <p className={css.about}>{about}</p>}
-          {cover && <img src={cover} alt="" />}
+          {cover && <Picture className={css.cover} src={cover} instead={<span className={css.cover} />} />}
         </section>
       )}
       <section className={css.bar} data-hero={hero && (cover || about) ? "" : undefined} aria-labelledby="store-name">
-        <span className={css.mark}>{logo ? <img src={logo} alt="" /> : <b aria-hidden="true">{name.trim().slice(0, 1)}</b>}</span>
+        <span className={css.mark}><Picture src={logo} instead={<b aria-hidden="true">{[...name.trim()][0]}</b>} /></span>
         <div className={css.text}>
           <h1 id="store-name">{hero ? name : <Link href={storeAddress(store.handle)}>{name}</Link>}</h1>
           <p className={css.facts}>
@@ -146,6 +146,14 @@ export function StoreTop({ lang, store, visitor, owner, here, say, hero = true }
       </section>
     </>
   );
+}
+
+/** A picture, or what stands in its place: there is none, or the browser could not load it. */
+export function Picture({ src, instead, lazy, className }: { src: string | null | undefined; instead: React.ReactNode; lazy?: boolean; className?: string }) {
+  const [lost, lose] = useState<string | null>(null);
+  if (!src || src === lost) return instead;
+  // It may have failed before this code ran, and then the browser tells nobody again.
+  return <img ref={img => { if (img?.complete && !img.naturalWidth) lose(src); }} src={src} alt="" className={className} loading={lazy ? "lazy" : undefined} onError={() => lose(src)} />;
 }
 
 type Cards = (list: PublicProduct[]) => React.ReactNode;
@@ -178,7 +186,7 @@ function Overview({ lang, t, store, arrivals, categoryPictures, cards }: {
             const picture = categoryPictures[id], label = categoryName(id, lang);
             return (
               <li key={id} className={css.cat}>
-                <div className={css["cat-art"]}>{picture ? <img src={picture} alt="" loading="lazy" /> : <ImageOff size={40} strokeWidth={1.2} aria-hidden="true" />}</div>
+                <div className={css["cat-art"]}><Picture src={picture} lazy instead={<ImageOff size={40} strokeWidth={1.2} aria-hidden="true" />} /></div>
                 <h3 id={"cat-" + id}>{label}</h3>
                 <p>{countProducts(productCount, lang)}</p>
                 {store.id && <Link className={css.explore} id={"see-" + id} aria-labelledby={`see-${id} cat-${id}`} href={storeAddress(store.handle, { category: id })}>{t("استكشاف المنتجات", "Explore products")}</Link>}
@@ -292,7 +300,7 @@ function Card({ product, picture, lang, t, saved, full, save, add }: {
   return (
     <li className={css.card} data-testid="product-card">
       <div className={css.art}>
-        <a href={href} tabIndex={-1} aria-hidden="true">{picture ? <img src={picture} alt="" loading="lazy" /> : <ImageOff size={40} strokeWidth={1.2} />}</a>
+        <a href={href} tabIndex={-1} aria-hidden="true"><Picture src={picture} lazy instead={<ImageOff size={40} strokeWidth={1.2} />} /></a>
         {off > 0 && <p className={css.sale}>{t(`خصم ${off}%`, `${off}% off`)}</p>}
         <button type="button" className={css.like} aria-pressed={saved} aria-label={t("أضف إلى المفضلة", "Add to favourites")} aria-describedby={id} onClick={save}>
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /></svg>
