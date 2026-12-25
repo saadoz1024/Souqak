@@ -77,3 +77,7 @@ Nothing. `tests/delivery.mjs` is found by rule, as an embedded test.
 4. Two real connections with the same event at the same moment: a `-native` test. The embedded database has one connection.
 5. `souqak.delivery_events` only grows. Give it a clean-up with the other tidy jobs.
 6. The address has no limit on tries. A wrong signature costs one HMAC over at most 64 KB and never reaches the database. A limit belongs in the proxy.
+
+## Since the review
+
+`SOUQAK_DELIVERY=test` needs a `SOUQAK_ORIGIN` on this computer. `make: testDeliveryCompany` already hands it over.

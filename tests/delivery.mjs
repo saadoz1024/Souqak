@@ -194,7 +194,7 @@ test("delivery notices", async t => {
   await t.test("the whole way in, with a signed request and no session", async () => {
     const id = await bought();
     const [{ number }] = (await act(id, "pack")).parcels;
-    const company = testDeliveryCompany({ noticeSecret: secret });
+    const company = testDeliveryCompany({ noticeSecret: secret }, "http://127.0.0.1:3000");
     const body = JSON.stringify(make(number, "collected"));
     const signature = createHmac("sha256", secret).update(body).digest("hex");
     const post = async (sent, headers) => {

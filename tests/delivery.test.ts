@@ -10,7 +10,7 @@ import { simulatedShippingCompany, type ShippingCompany } from "../lib/server/sh
 import { POST } from "../app/api/delivery/[provider]/notice/route.ts";
 
 const secret = "an-invented-secret-for-tests-only-1234";
-const company = testDeliveryCompany({ noticeSecret: secret });
+const company = testDeliveryCompany({ noticeSecret: secret }, "http://127.0.0.1:3000");
 const notice = { reference: "SIM-000000000000", state: "collected", at: "2026-12-25T09:00:00.000Z", eventId: "e-1" };
 const text = JSON.stringify(notice);
 // Written out here, so that a mistake in the module cannot sign its own mistake.
@@ -60,7 +60,7 @@ test("the test company is the simulated one with notices, and wants a long secre
   assert.match(company.number(), /^SIM-/);
   assert.equal(company.steps, simulatedShippingCompany.steps);
   assert.doesNotMatch(inspect(company), /invented-secret/);
-  assert.throws(() => testDeliveryCompany({ noticeSecret: "short-secret" }), (error: Error & { code: string }) => {
+  assert.throws(() => testDeliveryCompany({ noticeSecret: "short-secret" }, "http://127.0.0.1:3000"), (error: Error & { code: string }) => {
     assert.equal(error.code, "SOUQAK_DELIVERY_NOTICE_SECRET");
     assert.doesNotMatch(inspect(error), /short-secret/);
     return true;
@@ -72,7 +72,8 @@ test("it fits the contract of integrations.ts, as a block with one setting", () 
   const parts = { storage: none, scanner: none, mail: none, sms: {}, payment: {}, delivery: {
     test: { needs: { noticeSecret: "SOUQAK_DELIVERY_NOTICE_SECRET" }, make: testDeliveryCompany,
     } satisfies Block<ShippingCompany, DeliveryTestSettings> } } as unknown as Adapters;
-  const { delivery, states } = readIntegrations({ SOUQAK_DELIVERY: "test", SOUQAK_DELIVERY_NOTICE_SECRET: secret }, parts);
+  const { delivery, states } = readIntegrations({ SOUQAK_ORIGIN: "http://127.0.0.1:3000", SOUQAK_DELIVERY: "test",
+    SOUQAK_DELIVERY_NOTICE_SECRET: secret }, parts);
   assert.deepEqual([delivery.name, "readNotice" in delivery, states.delivery], ["test", true, "test"]);
   assert.throws(() => readIntegrations({ SOUQAK_DELIVERY: "test" }, parts), { code: "SOUQAK_DELIVERY_NOTICE_SECRET" });
   assert.equal(readIntegrations({}, parts).delivery, simulatedShippingCompany);
@@ -128,5 +129,14 @@ test("without a database the address is not there", async () => {
     assert.equal((await POST(request, { params: Promise.resolve({ provider: "test" }) })).status, 404);
   } finally {
     if (before !== undefined) process.env.SOUQAK_DATABASE_URL = before;
+  }
+});
+
+test("a public app cannot start with the test company", () => {
+  const settings = { noticeSecret: secret };
+  for (const origin of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000", "http://app:3000"]) testDeliveryCompany(settings, origin);
+  for (const origin of [undefined, "", "https://souqak.example.com", "http://192.168.1.4:3000", "https://127.example.com",
+    "http://[2001:db8::1]:3000"]) {
+    assert.throws(() => testDeliveryCompany(settings, origin), { code: "SOUQAK_DELIVERY" }, origin);
   }
 });
