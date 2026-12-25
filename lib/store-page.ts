@@ -61,6 +61,13 @@ export function categoryName(id: string, lang: Locale): string {
 
 export const pictureAddress = (fileId: string | null | undefined) => fileId ? "/api/files/" + encodeURIComponent(fileId) : null;
 
+/** The pictures of a product, the main one first: the database names only those that a shopper can open. None, also when it does
+ * not answer: then the page keeps the one picture it has. */
+export async function productPictures(guest: Query, slug: string): Promise<string[]> {
+  const { rows } = await guest("SELECT souqak.product_pictures($1) AS pictures", [slug]).catch(() => ({ rows: [] as Record<string, unknown>[] }));
+  return ((rows[0]?.pictures ?? []) as { id: string }[]).map(({ id }) => pictureAddress(id)!);
+}
+
 /** The same records without the pictures that a shopper cannot open. A store and its branches go out while a picture is still
  * in the virus scan: the answer names the file, but its address opens for nobody except the store. */
 export async function withOpenPictures<Name extends string, Shown extends Record<Name, string | null>>(
