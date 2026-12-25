@@ -235,8 +235,8 @@ export type CompanyLink = Readonly<{ company: Name; linkedAt: string }>;
 
 export type SignInRequest = Readonly<{
   company: Name; subject: string; emailKey: string | null; open: boolean; next: string; device: string; time: number;
-  /** For a new account. */
-  id: string; salt: Buffer; hash: Buffer;
+  /** For a new account. The address is the readable one, and is saved with the account. */
+  id: string; salt: Buffer; hash: Buffer; address: string | null;
   session: string; sessionEnds: number; ticket: string; ticketEnds: number;
 }>;
 
@@ -255,7 +255,7 @@ export function createPostgresOpenIdStore(query: Query): OpenIdStore {
     },
     async signIn(r) {
       const row = await call("openid_sign_in", r.company, r.subject, r.emailKey, r.open, r.id, r.salt, r.hash,
-        r.session, r.sessionEnds, r.ticket, r.ticketEnds, r.next, r.device, r.time);
+        r.session, r.sessionEnds, r.ticket, r.ticketEnds, r.next, r.device, r.time, r.address);
       const outcome = row?.outcome as "done" | "code" | "join" | "closed" | "email";
       return { outcome, ...(row?.person_id ? { accountId: String(row.person_id) } : {}) };
     },
@@ -437,7 +437,7 @@ export function createOpenIdDoor(companies: readonly OpenId[], options: {
           company: company.name, subject: digest(company.name + ":" + subject), emailKey: email ? digest(email) : null,
           open: registration(), next, device: deviceOf(headers), time,
           // No password leads to random bytes. The person can set one with "forgot password".
-          id: randomUUID(), salt: randomBytes(16), hash: randomBytes(64),
+          id: randomUUID(), salt: randomBytes(16), hash: randomBytes(64), address: email || null,
           session: digest(session), sessionEnds: time + limits.sessionMs,
           ticket: digest(ticket), ticketEnds: time + openIdLimits.joinMs,
         });
@@ -477,14 +477,15 @@ export function createOpenIdDoor(companies: readonly OpenId[], options: {
       // The same limits, history and second step as any other sign-in.
       const login = await auth.signIn(found.email, input.password, parts.address(headers), parts.device.read(headers) ?? undefined);
       if (!login.ok) return refused(login);
+      // Before joining, because that sends a mail. While a code is still asked, nobody is signed in.
+      const signedIn = await auth.resolve(login.session);
+      if (signedIn) await parts.keepEmail(signedIn.accountId, found.email);
       const time = clock();
       const outcome = await storeOf(parts.guest).join(digest(found.ticket), digest(login.session), time + securityLimits.codeMs, time);
       if (outcome === "missing") {
         await auth.signOut(login.session);
         return refuse(409, "expired");
       }
-      const signedIn = outcome === "done" ? await auth.resolve(login.session) : null;
-      if (signedIn) await parts.keepEmail(signedIn.accountId, found.email);
       await endEarlier(parts, headers);
       const response = answer({ next: outcome }, 200, { "Set-Cookie": parts.cookie.write(login.session) });
       response.headers.append("Set-Cookie", parts.device.write(login.device));

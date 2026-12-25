@@ -24,10 +24,13 @@ const company = await startSignInCompany({ app: origin, clock });
 after(async () => { await company.close(); await opened.close(); });
 
 const sent = [];
+/** Runs at the moment when the server is about to save the address of a person who signs in. */
+let beforeAddress = async () => {};
 const shop = createAccounts(database, { origin }, {
   security: createAccountSecurity({ database, key: randomBytes(32), clock,
     deliver: (_to, _purpose, code) => { sent.push(code); }, contactInbox: (_to, code) => { sent.push(code); } }),
-  rememberEmail, mail: { ready: async () => true },
+  rememberEmail: async (...step) => { await beforeAddress(); return rememberEmail(...step); },
+  mail: { ready: async () => true },
 });
 const auth = shop.authFor(new Headers());
 const companies = ["google", "apple"].map(name => ({ name, issuer: `${company.url}/${name}`, clientId: testClients[name].id,
@@ -308,6 +311,29 @@ test("every new link is told once, and is not made when it cannot be told", asyn
   assert.deepEqual([await linked(apple.subject, "apple"), (await told(other)).map(notice => notice.step)], [other, await lineOf(other)]);
 });
 
+test("the mail about a new link finds its address, also when the mail worker looks before the server has saved it", async t => {
+  const mails = [];
+  // All that is due. The worker closes a mail without an address for good.
+  const look = async () => {
+    for (let mail; (mail = (await as(null, "SELECT souqak.claim_outbox('{email}') AS mail"))[0].mail);) mails.push(mail);
+  };
+  const to = email => mails.filter(mail => mail.address === email).map(mail => mail.titleEn);
+  await look();
+  beforeAddress = look;
+  t.after(() => { beforeAddress = async () => {}; });
+  await t.test("of a new account", async () => {
+    const person = { subject: fresh(), email: address() };
+    assert.equal(await browser().enter(person), "/basket");
+    await look();
+    assert.deepEqual(to(person.email), ["New way to sign in"]);
+  });
+  await t.test("of an account that nobody had signed in to yet", async () => {
+    const { email } = await joined();
+    await look();
+    assert.deepEqual(to(email), ["New way to sign in"]);
+  });
+});
+
 test("an account without a password gets one from the mailbox, and the other company joins at the same place", async () => {
   const email = address(), google = { subject: fresh(), email }, apple = { subject: fresh(), email }, first = browser(), own = browser();
   assert.equal(await first.enter(google), "/basket");
@@ -326,4 +352,7 @@ test("the app's login reads no table and links nothing by itself", async () => {
     await assert.rejects(database.query(null, `SELECT * FROM auth_private.${table}`), { code: "42501" });
   await assert.rejects(database.query(null, "SELECT auth_private.openid_link('google', $1, 'x')", [digest("x")]), { code: "42501" });
   await assert.rejects(database.query(null, "SELECT auth_private.openid_end('x', NULL)"), { code: "42501" });
+  // Of the two sign-ins only the one that saves the address with the account.
+  assert.deepEqual(await as(null, `SELECT pronargs::int AS given, has_function_privilege('sq_accounts', oid, 'EXECUTE') AS open
+    FROM pg_proc WHERE proname = 'openid_sign_in' ORDER BY pronargs`), [{ given: 14, open: false }, { given: 15, open: true }]);
 });

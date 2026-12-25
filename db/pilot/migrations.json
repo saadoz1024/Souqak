@@ -347,5 +347,9 @@
   [
     "2027-01-10-24-services-times.sql",
     "16a64714932ac043e876ae19e4219a88ddde807f5de4645ad8076abcfa1161ca"
+  ],
+  [
+    "2027-01-10-25-openid-address.sql",
+    "1a4c4bda361d6fdbea64ebe7bc77644930fa97c72b2d64e7d26bcfcf8c3942da"
   ]
 ]
