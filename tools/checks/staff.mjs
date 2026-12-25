@@ -1,12 +1,13 @@
 // The staff page in a real browser, signed in, on real rows: the invented staff of tests/fixtures/staff.mjs.
 //   node tools/app-local.mjs 3170 --dev tools/checks/staff.mjs
 // SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_PART=looks, steps or conflicts runs one part, so that they can run side by side.
+// SOUQAK_ONLY=<pattern> runs only the steps whose name it finds. Some steps go on from the one before.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { launch, settle } from "../frames/gallery.mjs";
 
-const out = process.env.SOUQAK_SHOTS, home = "/vendor/staff?store=test-one", part = process.env.SOUQAK_PART;
+const out = process.env.SOUQAK_SHOTS, home = "/vendor/staff?store=test-one", part = process.env.SOUQAK_PART, only = new RegExp(process.env.SOUQAK_ONLY ?? "");
 
 export default async function check({ origin, people, as }) {
   if (out) mkdirSync(out, { recursive: true });
@@ -14,6 +15,7 @@ export default async function check({ origin, people, as }) {
   await Promise.all(["/vendor/staff", "/sign-in", "/api/account/sign-in", "/api/vendor/team/test-one"].map(path => fetch(origin + path, { redirect: "manual" }).then(answer => answer.text())));
   const browser = await launch(), failures = [], sessions = {};
   const step = async (name, work) => {
+    if (!only.test(name)) return;
     try { await work(); console.log("ok   " + name); }
     catch (error) { failures.push(name); console.log("FAIL " + name + "\n     " + error.message.split("\n").slice(0, 10).join("\n     ")); }
   };
@@ -187,6 +189,98 @@ export default async function check({ origin, people, as }) {
       await page.keyboard.press("Escape");
       assert.match(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), /^More/);
     });
+    await step("what only the owner holds is said by the database, and the page follows it", async () => {
+      const only = names => as(null, `CREATE OR REPLACE FUNCTION team_private.owner_only() RETURNS text[] LANGUAGE sql IMMUTABLE
+        SET search_path = pg_catalog, pg_temp AS $$ SELECT '{${names}}'::text[] $$`);
+      const wallet = async () => {
+        await visit(page);
+        await more(2, "Change permissions");
+        const choices = await page.getByRole("dialog").locator("fieldset", { hasText: "Wallet" }).getByRole("radio").count();
+        await visit(page, home + "&view=permissions");
+        return [choices, await main.getByText("Only the store's owner can withdraw money.").count()];
+      };
+      assert.deepEqual(await wallet(), [2, 1]);
+      await only("");
+      try { assert.deepEqual(await wallet(), [3, 0]); }
+      finally { await only("supplier.money.withdraw,vendor.money.withdraw"); }
+    });
+    await step("several owners on record: the page says that nobody can withdraw, whatever the list is searched for", async () => {
+      const [{ payload: { members } }] = await as(null, "SELECT payload FROM team_private.state WHERE merchant_id='test-one'");
+      const record = all => as(null, "UPDATE team_private.state SET payload=jsonb_set(payload,'{members}',$1::jsonb) WHERE merchant_id='test-one'", [JSON.stringify(all)]);
+      const [, owner] = members.find(([, grant]) => grant.owner);
+      await record([...members, [people.twoStores.accountId, { ...owner, membershipVersion: "second-owner" }]]);
+      try {
+        for (const more of ["", "&search=nobody&role=support"]) {
+          await visit(page, home + "&view=permissions" + more);
+          await main.getByText("several owners on record, so nobody can withdraw money").waitFor();
+          assert.equal(await main.getByText("Only the store's owner").count(), 0);
+        }
+        await sound(page, errors, 1440);
+        if (out) await page.screenshot({ path: `${out}/en-1440-several-owners.png` });
+        const phone = await open("vendor", "ar", 360, home + "&view=permissions");
+        await phone.page.getByText("سُجّل لهذا المتجر أكثر من مالك").waitFor();
+        await sound(phone.page, phone.errors, 360);
+        if (out) await phone.page.screenshot({ path: `${out}/ar-360-several-owners.png` });
+        await phone.close();
+      } finally { await record(members); }
+      await visit(page, home + "&view=permissions");
+      await main.getByText("Only the store's owner can withdraw money.").waitFor();
+    });
+    await step("a right of the owner from before: says why the account stays stopped and what to do, and that works", async () => {
+      const stopped = home + "&status=inactive";
+      await visit(page, stopped);
+      const id = await rows.first().locator("[data-menu]").getAttribute("data-menu"), name = await rows.first().locator("bdi").first().innerText();
+      await as(null, "UPDATE team_private.people SET permissions=permissions || 'vendor.money.withdraw'::text WHERE id=$1", [id]);
+      await visit(page, stopped);
+      await more(0, "Activate the account");
+      await status.getByText("a right that only the store's owner may hold").waitFor();
+      await more(0, "Change permissions");
+      await page.getByRole("dialog").getByRole("button", { name: "Save permissions" }).click();
+      await status.getByText("Permissions saved: " + name).waitFor();
+      // At once: the list of before may still be on the screen.
+      await more(0, "Activate the account");
+      await status.getByText(name + "'s account is active").waitFor();
+      const [now] = await as(null, "SELECT state, permissions FROM team_private.people WHERE id=$1", [id]);
+      assert.deepEqual([now.state, now.permissions.includes("vendor.money.withdraw")], ["active", false]);
+      errors.splice(0, errors.length, ...errors.filter(text => !/400/.test(text)));
+      await visit(page);
+    });
+    await step("the keyboard keeps its place after a change from the menu", async () => {
+      await visit(page, home + "&role=assistant");
+      const button = rows.first().getByRole("button", { name: /^More/ });
+      await more(0, "Stop the account");
+      await rows.first().getByText("Not active").waitFor();
+      const kept = () => button.evaluate(e => e === document.activeElement);
+      assert.ok(await kept(), "still at the same person's menu");
+      await more(0, "Activate the account");
+      await status.getByText("account is active").waitFor();
+      await more(0, "Change permissions");
+      await page.getByRole("dialog").getByRole("button", { name: "Save permissions" }).click();
+      await status.getByText("Permissions saved").waitFor();
+      assert.ok(await kept(), "still there after the permissions window");
+    });
+    await step("a second change at once, before the new list is here: the row shows the first one, and nobody else is blamed", async () => {
+      const assistants = home + "&role=assistant", row = rows.first(), lists = /\/vendor\/staff\?/;
+      await visit(page, assistants);
+      let go;
+      const held = new Promise(done => { go = done; });
+      await page.route(lists, async route => { await held; await route.continue(); });
+      try {
+        await row.getByRole("button", { name: /^Edit/ }).click();
+        await form.getByLabel("Full name").fill("Saved At Once");
+        await form.getByRole("button", { name: "Save changes" }).click();
+        await status.getByText("Saved: Saved At Once").waitFor();
+        await row.getByText("Saved At Once").waitFor();
+        await more(0, "Stop the account");
+        await status.getByText("Saved At Once's account is stopped").waitFor();
+        await row.getByText("Not active").waitFor();
+        await more(0, "Activate the account");
+        await status.getByText("Saved At Once's account is active").waitFor();
+        // Each held request goes on first. `unroute` alone sends it on too, and then `continue` comes too late.
+      } finally { go(); await page.unrouteAll({ behavior: "wait" }); }
+      await visit(page, assistants);
+      assert.match(await row.innerText(), /Saved At Once[\s\S]*Active/);
+    });
     await step("remove asks first, the safe answer keeps", async () => {
       await visit(page);
       await more(1, "Cancel the invitation");
@@ -208,6 +302,7 @@ export default async function check({ origin, people, as }) {
       await more(0, "Activate the account");
       await status.getByText(name + "'s account is active").waitFor();
       await page.waitForFunction(n => document.querySelectorAll("main tbody tr").length === n, count - 1);
+      assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1", "the row is gone, and the keyboard is at the head of the page");
       await visit(page);
     });
     await step("a member from before this page: no name, no email", async () => {
@@ -316,6 +411,21 @@ export default async function check({ origin, people, as }) {
       await status.getByText("Saved: Typed Here").waitFor();
       const { permissions: _, ...now } = await stored(id);
       assert.deepEqual(now, { name: "Typed Here", phone: "+966599999999", role, state: "inactive" });
+    });
+    await step("the form is open while the same person is activated from the menu: nobody else is blamed, the first press saves", async () => {
+      await visit(page);
+      const id = await idOf(5);
+      await rows.nth(5).getByRole("button", { name: /^Edit/ }).click();
+      await form.getByLabel("Full name").fill("Both Here");
+      await rows.nth(5).getByRole("button", { name: /^More/ }).click();
+      await main.getByRole("button", { name: "Activate the account" }).click();
+      await status.getByText("account is active").waitFor();
+      assert.equal(await form.getByLabel("Full name").inputValue(), "Both Here");
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await status.getByText(/Saved: Both Here|Somebody else/).waitFor();
+      assert.match(await status.innerText(), /Saved: Both Here/);
+      const { name, state } = await stored(id);
+      assert.deepEqual([name, state], ["Both Here", "active"]);
     });
     await step("the form: the connection breaks after saving, the second press is not refused", async () => {
       await visit(page);

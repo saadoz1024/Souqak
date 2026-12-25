@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import type { Locale } from "../../lib/catalog";
 import { pageNumbers } from "../../lib/search-results";
-import { areas, differences, keyFor, givable, levelOf, levelsFor, levelWords, mergeRights, readPerson, readPhone, roleWords, saveTeam, showPhone, states, stateWords, teamAddress, teamRefusalWords, teamSizes, withLevel,
+import { areas, differences, keyFor, givable, levelOf, levelsFor, levelWords, mergeRights, readPerson, readPhone, roleWords, saveTeam, showPhone, states, stateWords, teamAddress, teamRefusalWords, teamSizes, withdraw, withLevel,
   type PersonChange, type Role, type TeamAddress, type TeamList, type TeamPerson, type TeamRefusal } from "../../lib/vendor-team";
 import { Choice } from "../choice";
 import { Step } from "./products";
@@ -20,7 +20,7 @@ type Errors = Partial<Record<keyof Form, string>>;
 const never = () => () => {};
 
 /** The people of a store and their permissions. */
-export function Staff({ lang, owner, store, storeName, address, list, now }: {
+export function Staff({ lang, owner, store, storeName, address, list, severalOwners, now }: {
   lang: Locale;
   /** The account that this page was drawn for. */
   owner: string;
@@ -28,6 +28,8 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
   storeName: { ar: string; en: string };
   address: TeamAddress;
   list: TeamList;
+  /** Then the database lets nobody withdraw: `money.withdraw_closed`. */
+  severalOwners: boolean;
   /** The server's time, so that "2 hours ago" is the same in both drawings of the page. */
   now: number;
 }) {
@@ -40,6 +42,9 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
   const [filter, setFilter] = useState(!!address.status);
   const [form, setForm] = useState<Form>(empty), [errors, setErrors] = useState<Errors>({});
   const [editing, setEditing] = useState<TeamPerson | null>(null);
+  /** People as they were just saved here. The list from the server comes a moment later, and a second change on its old
+   *  revision would be refused, as if somebody else had been first. */
+  const [mine, setMine] = useState<TeamPerson[]>([]);
   /** On a phone the form is closed until it is asked for. */
   const [shown, setShown] = useState(false);
   const [saving, setSaving] = useState(false), busy = useRef(false);
@@ -49,7 +54,8 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
   const tried = useRef<ReturnType<typeof keyFor> | null>(null), removal = useRef<HTMLDialogElement>(null), permission = useRef<HTMLDialogElement>(null);
   const formBox = useRef<HTMLFormElement>(null), top = useRef<HTMLHeadingElement>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  const { people, counts, total, page, size, may } = list, pages = Math.max(1, Math.ceil(total / size));
+  const { counts, total, page, size, may, ownerOnly } = list, pages = Math.max(1, Math.ceil(total / size));
+  const people = list.people.map(one => mine.find(({ id, revision }) => id === one.id && Number(revision) > Number(one.revision)) ?? one);
   const view = address.view === "permissions" ? "permissions" : "people";
 
   useEffect(() => {
@@ -116,6 +122,12 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
     }
     busy.current = false;
     setSaving(false);
+    // The row, and the form when it shows the same person, go on from what was just saved here, not from before.
+    const now = saved.refusal ? null : saved.person;
+    if (now) {
+      setMine(old => [now, ...old.filter(({ id }) => id !== now.id)]);
+      setEditing(old => old?.id === now.id ? now : old);
+    }
     // After "stale" and "missing" the list on the screen is old too.
     if (!saved.refusal || ["stale", "missing", "unconfirmed"].includes(saved.refusal)) start(() => router.refresh());
     return saved;
@@ -175,8 +187,11 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
     setMenu(null);
     document.querySelector<HTMLElement>(`[data-menu="${person.id}"] > button`)?.focus();
     const saved = await save({ action, revision: person.revision }, person);
-    if (saved?.refusal) say(saved.refusal);
-    else if (saved) setMessage({ text: action === "renew" ? t(`جُدّدت دعوة ${nameOf(person)}. لم تُرسل أي رسالة.`, `${nameOf(person)}'s invitation is renewed. No message was sent.`) : action === "stop" ? t(`أُوقف حساب ${nameOf(person)}.`, `${nameOf(person)}'s account is stopped.`) : t(`فُعّل حساب ${nameOf(person)}.`, `${nameOf(person)}'s account is active.`) });
+    if (saved?.refusal) return say(saved.refusal);
+    if (!saved) return;
+    // They leave a list of one status, and the button with the keyboard's place goes with them.
+    if (address.status && action !== "renew") top.current?.focus({ preventScroll: true });
+    setMessage({ text: action === "renew" ? t(`جُدّدت دعوة ${nameOf(person)}. لم تُرسل أي رسالة.`, `${nameOf(person)}'s invitation is renewed. No message was sent.`) : action === "stop" ? t(`أُوقف حساب ${nameOf(person)}.`, `${nameOf(person)}'s account is stopped.`) : t(`فُعّل حساب ${nameOf(person)}.`, `${nameOf(person)}'s account is active.`) });
   }
   async function remove(person: TeamPerson) {
     removal.current?.close();
@@ -196,7 +211,7 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
       && !differences({ ...asked, permissions: fresh.permissions }, fresh, lang).length;
     if (saved.refusal === "missing") { permission.current?.close(); return say("missing"); }
     if (saved.refusal && !stored) {
-      if (fresh) { setRights(mergeRights(asked.permissions, rights, givable(fresh.permissions))); setAsked(fresh); }
+      if (fresh) { setRights(mergeRights(asked.permissions, rights, givable(fresh.permissions, ownerOnly), ownerOnly)); setAsked(fresh); }
       return setTrouble([teamRefusalWords(saved.refusal, lang), ...(fresh ? differences(asked, fresh, lang) : [])].join(" · "));
     }
     permission.current?.close();
@@ -205,7 +220,7 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
   function ask(person: TeamPerson, dialog: React.RefObject<HTMLDialogElement | null>) {
     setMenu(null);
     setAsked(person);
-    setRights(givable(person.permissions));
+    setRights(givable(person.permissions, ownerOnly));
     setTrouble("");
     // The keyboard goes back here when the question closes.
     document.querySelector<HTMLElement>(`[data-menu="${person.id}"] > button`)?.focus();
@@ -248,7 +263,9 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
 
       {view === "permissions" ? <section aria-label={t("صلاحيات الأدوار", "Permissions of the roles")}>
         <p className={css.lead}>{t("هذا ما يفتحه كل دور عند إضافة شخص جديد. لتغيير صلاحيات شخص واحد افتح قائمة المزيد بجانب اسمه.", "This is what each role opens for a new person. To change one person's permissions, open the More menu beside their name.")}</p>
-        <p className={css.only}><ShieldCheck size={20} strokeWidth={1.5} aria-hidden="true" />{t("سحب الأموال لمالك المتجر وحده.", "Only the store's owner can withdraw money.")}</p>
+        {ownerOnly.includes(withdraw) && <p className={css.only}><ShieldCheck size={20} strokeWidth={1.5} aria-hidden="true" />{severalOwners
+          ? t("سُجّل لهذا المتجر أكثر من مالك، لذلك لا يمكن لأحد سحب الأموال حتى تحدد سوقك المالك.", "This store has several owners on record, so nobody can withdraw money until Souqak settles who the owner is.")
+          : t("سحب الأموال لمالك المتجر وحده.", "Only the store's owner can withdraw money.")}</p>}
         <ul className={css.roles}>
           {list.roles.map(({ key, permissions }) => (
             <li key={key}><h2>{t(...roleWords[key])}</h2>
@@ -299,9 +316,9 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
                       <td role="cell" data-l={t("الحالة", "Status")}><span className={css.pill + " " + tones[person.expired ? "inactive" : person.status]}>{person.expired ? t("انتهت الدعوة", "Invitation expired") : t(...stateWords[person.status])}</span></td>
                       <td role="cell" data-l={t("آخر تسجيل دخول", "Last sign-in")}><span>{ago(person.lastSignInAt)}</span></td>
                       <td role="cell"><span className={css.acts}>
-                        <button type="button" className={shared.act} disabled={!live || !may.manage || saving || person.owner || person.me} aria-label={t("تعديل: ", "Edit: ") + nameOf(person)} onClick={() => edit(person)}><SquarePen size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+                        <button type="button" className={shared.act} disabled={!live || !may.manage || person.owner || person.me} aria-disabled={saving || undefined} aria-label={t("تعديل: ", "Edit: ") + nameOf(person)} onClick={() => saving || edit(person)}><SquarePen size={18} strokeWidth={1.5} aria-hidden="true" /></button>
                         <span className={css.more} data-menu={person.id}>
-                          <button type="button" className={shared.act} disabled={!live || !(may.manage || may.invite && person.expired) || saving} aria-expanded={menu === person.id} aria-controls={menu === person.id ? "menu-" + person.id : undefined} aria-label={t("المزيد: ", "More: ") + nameOf(person)} onClick={() => setMenu(menu === person.id ? null : person.id)}><EllipsisVertical size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+                          <button type="button" className={shared.act} disabled={!live || !(may.manage || may.invite && person.expired)} aria-disabled={saving || undefined} aria-expanded={menu === person.id} aria-controls={menu === person.id ? "menu-" + person.id : undefined} aria-label={t("المزيد: ", "More: ") + nameOf(person)} onClick={() => saving || setMenu(menu === person.id ? null : person.id)}><EllipsisVertical size={18} strokeWidth={1.5} aria-hidden="true" /></button>
                           {menu === person.id && <span className={css.menu} id={"menu-" + person.id}>
                             {fixed ? <span className={css.why}>{fixed}</span> : <>
                               {may.manage && <button type="button" onClick={() => ask(person, permission)}><KeyRound size={18} strokeWidth={1.5} aria-hidden="true" />{t("تغيير الصلاحيات", "Change permissions")}</button>}
@@ -373,7 +390,7 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
         <div className={css.areas}>
           {areas.map(area => { const level = levelOf(area, rights); return (
             <fieldset key={area.key}><legend>{area[lang]}</legend>
-              {levelsFor(area).map(one => <label key={one}><input type="radio" name={"area-" + area.key} checked={level === one} onChange={() => { setRights(withLevel(area, rights, one)); setTrouble(""); }} /><span>{t(...levelWords[one])}</span></label>)}
+              {levelsFor(area, ownerOnly).map(one => <label key={one}><input type="radio" name={"area-" + area.key} checked={level === one} onChange={() => { setRights(withLevel(area, rights, one, ownerOnly)); setTrouble(""); }} /><span>{t(...levelWords[one])}</span></label>)}
             </fieldset>); })}
         </div>
         {trouble && <p className={css.error} role="alert">{trouble}</p>}

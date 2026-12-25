@@ -6,7 +6,8 @@ import type { Locale } from "../../lib/catalog";
 import type { ListedProduct, Product } from "../../lib/server/products";
 import type { ProductFigures } from "../../lib/server/reports";
 import { can, categoryName, refusalWords, shownStatus, statusWords } from "../../lib/vendor-products";
-import { readOwn, type Read, type ReadyParcel, type ReadyParcels } from "../../lib/waybill";
+import type { WaitingParcel } from "../../lib/server/orders";
+import { readOwn, waitingAddress, type Read, type WaitingParcels } from "../../lib/waybill";
 import { Choice } from "../choice";
 import { changed } from "./question";
 import shared from "./products.module.css";
@@ -16,12 +17,13 @@ const tones = { published: shared.on, draft: shared.off, archived: shared.off, w
 const money = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: minor % 100 ? 2 : 0 });
 
 /** V054: one product beside the list, with "Print waybill". The list behind it stays as it is. */
-export function ProductPanel({ lang, owner, store, storeName, product, picture, rights, open, close, remove }: {
+export function ProductPanel({ lang, owner, store, product, picture, rights, open, close, remove }: {
   lang: Locale;
   /** The account that the page was drawn for. */
   owner: string;
   store: string;
-  storeName: { ar: string; en: string };
+  /** Not read any more: the waybill names the store as the buyer saw it. Goes when `products.tsx` stops giving it (WISHES.md). */
+  storeName?: { ar: string; en: string };
   product: ListedProduct;
   picture: string | null;
   rights: { delete: boolean; orders: boolean; figures: boolean };
@@ -37,7 +39,7 @@ export function ProductPanel({ lang, owner, store, storeName, product, picture, 
   const [days, setDays] = useState("30"), [again, setAgain] = useState(0), [whole, setWhole] = useState(false);
   const [details, setDetails] = useState<Read<{ product: Product | null }> | null>(null);
   const [figures, setFigures] = useState<Read<ProductFigures> | null>(null);
-  const [ready, setReady] = useState<Read<ReadyParcels> | null>(null);
+  const [ready, setReady] = useState<Read<WaitingParcels> | null>(null), [page, setPage] = useState(1);
   const [chosen, setChosen] = useState("");
   const { id } = product, path = `/api/vendor/products/${store}/${id}`;
 
@@ -56,17 +58,24 @@ export function ProductPanel({ lang, owner, store, storeName, product, picture, 
   useRead(true, path, setDetails);
   useRead(rights.figures, `/api/vendor/reports/${store}/products/${id}?days=${days}`, setFigures);
   // Read anew each time it is opened: another person may have shipped one meanwhile.
-  useRead(rights.orders && step === "parcels", `/api/vendor/orders/${store}/ready/${id}`, setReady);
+  useRead(rights.orders && step === "parcels", waitingAddress(store, id, page), setReady);
 
-  function show(next: typeof step) {
+  // Somebody shipped the last ones of this part meanwhile: show the part before.
+  useEffect(() => {
+    if (ready && "value" in ready && !ready.value.parcels.length && ready.value.total) setPage(Math.ceil(ready.value.total / ready.value.size));
+  }, [ready]);
+
+  /** `part`: of the waiting parcels, when there are more than one answer holds. */
+  function show(next: typeof step, part = 1) {
     changed();
     setStep(next);
     setChosen("");
+    setPage(part);
     requestAnimationFrame(() => { box.current?.scrollTo(0, 0); heading.current?.focus(); });
   }
   const name = t(product.nameAr, product.nameEn), state = shownStatus(product);
-  const parcels = ready && "value" in ready ? ready.value.parcels : [];
-  const parcel = parcels.find(({ number }) => number === chosen) ?? (parcels.length === 1 ? parcels[0] : undefined);
+  const waits = ready && "value" in ready ? ready.value : null, parcels = waits?.parcels ?? [], first = waits ? (waits.page - 1) * waits.size : 0;
+  const parcel = parcels.find(({ number }) => number === chosen) ?? (waits?.total === 1 ? parcels[0] : undefined);
   const found = details && "value" in details ? details.value.product : null;
   const words = found ? t(found.descriptionAr, found.descriptionEn).trim() : "", long = words.length > 160;
   /** In place of what could not be read. */
@@ -121,21 +130,29 @@ export function ProductPanel({ lang, owner, store, storeName, product, picture, 
         </> : <>
           <p className={css.lead}><bdi>{name}</bdi></p>
           {!ready ? waiting : "refusal" in ready ? trouble(ready) : <>
-            {parcels.length ? <fieldset className={css.parcels}><legend>{t("لأي طلب؟ هذه الطلبات جاهزة للشحن.", "For which order? These are ready to ship.")}</legend>
-              {parcels.map(one => { const mine = one.lines.filter(({ productId }) => productId === id).reduce((sum, { quantity }) => sum + quantity, 0); return (
+            {parcels.length ? <fieldset className={css.parcels}><legend>{t("لأي طلب؟ هذه الطرود مغلّفة وجاهزة للشحن.", "For which order? These parcels are packed and ready to ship.")}</legend>
+              {parcels.map(one => {
+                const mine = one.lines.filter(({ productId }) => productId === id).reduce((sum, { quantity }) => sum + quantity, 0);
+                // An order can be packed in several parcels. Only the shipment number tells them apart here.
+                const several = parcels.filter(({ orderId }) => orderId === one.orderId).length > 1;
+                return (
                 <label key={one.number}><input type="radio" name="parcel" checked={parcel?.number === one.number} onChange={() => setChosen(one.number)} />
                   <span><b><bdi>{one.order}</bdi></b><span><bdi>{one.to.name}</bdi>{one.to.city && <> · <bdi>{one.to.city}</bdi></>}</span>
-                    <small>{t("الكمية من هذا المنتج: ", "Of this product: ")}<bdi>{mine}</bdi> · <bdi>{new Date(one.placedAt).toLocaleDateString(lang === "ar" ? "ar-u-nu-latn-ca-gregory" : "en-GB", { day: "numeric", month: "long", timeZone: "Asia/Riyadh" })}</bdi></small></span></label>); })}
+                    <small>{t("الكمية من هذا المنتج: ", "Of this product: ")}<bdi>{mine}</bdi> · <bdi>{new Date(one.placedAt).toLocaleDateString(lang === "ar" ? "ar-u-nu-latn-ca-gregory" : "en-GB", { day: "numeric", month: "long", timeZone: "Asia/Riyadh" })}</bdi>{several && <> · <bdi>{one.number}</bdi></>}</small></span></label>); })}
             </fieldset> : <div className={css.none}><Printer size={28} strokeWidth={1.5} aria-hidden="true" /><p>{t("لا يوجد طلب جاهز للشحن لهذا المنتج.", "No order of this product is ready to ship.")}</p>
               <p className={css.quiet}>{t("تظهر البوليصة هنا بعد قبول الطلب وتغليفه.", "The waybill appears here once the order is accepted and packed.")}</p></div>}
-            {ready.value.more && <p className={css.quiet}>{t("لديك طلبات كثيرة قيد التجهيز، وتظهر هنا الأحدث فقط.", "You have many orders in preparation. Only the newest are shown here.")}</p>}
-            {parcel && <section><h3>{t("البوليصة", "The waybill")}</h3><Waybill lang={lang} from={storeName[lang]} parcel={parcel} /></section>}
+            {ready.value.total > ready.value.size && <div className={css.row}>
+              <button type="button" className={css.link} disabled={page === 1} onClick={() => show("parcels", page - 1)}>{t("السابق", "Previous")}</button>
+              <p className={css.quiet} role="status">{t(`${first + 1} - ${first + parcels.length} من ${ready.value.total}، الأقدم أولًا`, `${first + 1} - ${first + parcels.length} of ${ready.value.total}, oldest first`)}</p>
+              <button type="button" className={css.link} disabled={first + parcels.length >= ready.value.total} onClick={() => show("parcels", page + 1)}>{t("التالي", "Next")}</button>
+            </div>}
+            {parcel && <section><h3>{t("البوليصة", "The waybill")}</h3><Waybill lang={lang} parcel={parcel} /></section>}
             {parcels.length > 0 && <footer className={css.answers} data-one="">
               <button type="button" className={css.main} disabled={!parcel} aria-describedby={parcel ? undefined : "print-note"} onClick={() => window.print()}><Printer size={18} strokeWidth={1.5} aria-hidden="true" />{t("طباعة", "Print")}</button>
               {!parcel && <p id="print-note">{t("اختر الطلب أولًا.", "Choose the order first.")}</p>}
             </footer>}
             {/* What the printer gets: the waybill alone, without the page. */}
-            {parcel && createPortal(<div className={css.sheet} aria-hidden="true"><Waybill lang={lang} from={storeName[lang]} parcel={parcel} /></div>, document.body)}
+            {parcel && createPortal(<div className={css.sheet} aria-hidden="true"><Waybill lang={lang} parcel={parcel} /></div>, document.body)}
           </>}
         </>}
       </div>
@@ -143,7 +160,7 @@ export function ProductPanel({ lang, owner, store, storeName, product, picture, 
   );
 }
 
-function Waybill({ lang, from, parcel: { order, number, simulated, to, lines } }: { lang: Locale; from: string; parcel: ReadyParcel }) {
+function Waybill({ lang, parcel: { order, number, simulated, from, to, lines } }: { lang: Locale; parcel: WaitingParcel }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   return (
     <div className={css.bill}>
@@ -151,7 +168,7 @@ function Waybill({ lang, from, parcel: { order, number, simulated, to, lines } }
       <dl>
         <div data-wide=""><dt>{t("رقم الشحنة", "Shipment number")}</dt><dd className={css.number}><bdi>{number}</bdi></dd></div>
         <div data-wide=""><dt>{t("رقم الطلب", "Order number")}</dt><dd><bdi>{order}</bdi></dd></div>
-        <div><dt>{t("من", "From")}</dt><dd><bdi>{from}</bdi></dd></div>
+        <div><dt>{t("من", "From")}</dt><dd><bdi>{t(from.nameAr, from.nameEn)}</bdi></dd></div>
         <div><dt>{t("إلى", "To")}</dt><dd><bdi>{to.name}</bdi>{[to.address, to.district, [to.city, to.postalCode].filter(Boolean).join(" ")].filter(Boolean).map((line, i) => <span key={i}><bdi>{line}</bdi></span>)}</dd></div>
         <div data-wide=""><dt>{t("المحتويات", "Contents")}</dt><dd><ul>{lines.map((line, i) => <li key={i}><bdi>{t(line.nameAr, line.nameEn)}{line.optionAr && ` (${t(line.optionAr, line.optionEn ?? line.optionAr)})`}</bdi> <bdi>× {line.quantity}</bdi></li>)}</ul></dd></div>
       </dl>

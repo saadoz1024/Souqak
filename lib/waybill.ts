@@ -1,20 +1,12 @@
 // The product panel (V054): what it reads, and the parcels whose waybill can be printed.
 import { forAccount } from "./for-account.ts";
+import type { WaitingParcel } from "./server/orders.ts";
 
-export type ReadyParcel = {
-  /** The order's number as people read it. */
-  order: string;
-  placedAt: string;
-  /** The number of the parcel at the shipping company. */
-  number: string;
-  /** No real shipping company has made it. */
-  simulated: boolean;
-  lines: { productId: string; nameAr: string; nameEn: string; optionAr: string | null; optionEn: string | null; quantity: number }[];
-  /** Without a phone number: a store never gets one. */
-  to: { name: string; address: string; district: string; city: string; postalCode: string; country: string };
-};
-/** `more`: the store has more accepted orders than were looked at. */
-export type ReadyParcels = { parcels: ReadyParcel[]; more: boolean };
+export type WaitingParcels = { parcels: WaitingParcel[]; total: number; page: number; size: number };
+
+/** The parcels with this product that are packed and wait for the shipping company, oldest first, as many as one answer holds. */
+export const waitingAddress = (store: string, product: string, page: number) =>
+  `/api/vendor/parcels/${store}?` + new URLSearchParams({ product, size: "50", page: String(page) });
 
 /** What one of our own GET routes answers, or why there is nothing. */
 export type Read<T> = { value: T } | { refusal: "denied" | "signed_out" | "other_account" | "missing" | "failed" };
