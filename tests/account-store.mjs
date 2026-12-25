@@ -20,6 +20,7 @@ const address = () => fresh() + "@example.invalid";
 async function migrated() {
   const db = new PGlite();
   await db.exec(`CREATE ROLE sq_guest; CREATE ROLE sq_member; CREATE ROLE sq_publish;
+    CREATE ROLE sq_worker;
     CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE sq_app NOLOGIN; CREATE ROLE outsider`);
   const migrations = new URL("../db/migrations/", import.meta.url);
   for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort())

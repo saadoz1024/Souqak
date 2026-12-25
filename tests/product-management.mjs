@@ -33,6 +33,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
   await db.exec(`
     CREATE ROLE migrator; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
     CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE sq_app; CREATE ROLE app_login IN ROLE sq_app;
+    CREATE ROLE sq_worker;
     GRANT sq_guest, sq_member, sq_shopper TO sq_app WITH INHERIT TRUE, SET FALSE;
     GRANT sq_publish TO migrator WITH INHERIT FALSE, SET TRUE;
 `);
