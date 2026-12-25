@@ -1,8 +1,9 @@
 // The payment without a browser: one try makes at most one order, and the page never says more than the server.
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
+import { methods } from "../lib/checkout.ts";
 import {
-  clock, couponWords, endTestPayment, endTry, findOrder, isTest, methodWords, methods, nameOrder, noOrderWords, noteAway, paidWith, payWords, pauseBefore, placeOrder,
+  clock, couponWords, endTestPayment, endTry, findOrder, isTest, methodWords, nameOrder, noOrderWords, noteAway, paidWith, payWords, pauseBefore, placeOrder,
   readOrder, startPayment, stateOf, stateWords, stuckWords, sumRows, sumWords, townWords, tryKey, waitWords, wasAway, whyNotPay, type Placed, type Placing, type PayProblem,
 } from "../lib/payment.ts";
 import type { Review } from "../lib/server/checkout-submission.ts";

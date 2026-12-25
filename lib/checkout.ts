@@ -3,15 +3,24 @@ import type { Locale } from "./catalog.ts";
 import { forAccount } from "./for-account.ts";
 import type { Address, AddressFields } from "./server/addresses.ts";
 import type { Review, TickedLine } from "./server/checkout-submission.ts";
-import type { Order } from "./server/orders.ts";
+import type { Order, PaymentMethod } from "./server/orders.ts";
 
 type Send = (address: string, init?: RequestInit) => Promise<Response>;
 type Words = readonly [ar: string, en: string];
 
 export const services = ["standard", "express", "same-day"] as const;
 export type Service = typeof services[number];
+/** In the order of the approved page (W041). */
+export const methods = ["google_pay", "apple_pay", "paypal", "card"] as const satisfies readonly PaymentMethod[];
 /** What the person chose so far. It stays in this tab only, for the way from the basket to the payment. */
-export type Choice = { lines: TickedLine[]; delivery: Service; address: string | null };
+export type Choice = {
+  lines: TickedLine[]; delivery: Service; address: string | null;
+  method: PaymentMethod;
+  /** An address of the book. Null: the bill goes where the order goes. */
+  billing: string | null;
+  /** The code in the sum. Empty: none. */
+  coupon: string;
+};
 
 const place = "souqak.checkout";
 /** It names its account: what one person chose is never asked about for the next one in this tab. */
@@ -29,15 +38,19 @@ export function readChoice(owner: string | null, all: TickedLine[]): Choice {
     lines: lines.length ? lines : all,
     delivery: services.find(service => service === kept?.delivery) ?? "standard",
     address: typeof kept?.address === "string" ? kept.address : null,
+    method: methods.find(method => method === kept?.method) ?? "card",
+    billing: typeof kept?.billing === "string" ? kept.billing : null,
+    coupon: typeof kept?.coupon === "string" ? kept.coupon : "",
   };
 }
 
 const problems = ["open", "empty", "stale", "missing", "cannot_order", "too_many", "signed_out", "other_account", "denied"] as const;
-/** Why there is no review. `order` is the earlier order that is not paid yet. */
-export type Problem = { code: typeof problems[number] | "unavailable"; order?: Order };
+/** Why there is no review. `order` is the earlier order that is not paid yet. short_address: this server needs one, and the chosen address was saved without it. */
+export type Problem = { code: typeof problems[number] | "short_address" | "unavailable"; order?: Order };
 
+export type Reply = { status: number; body: Record<string, unknown> } | null;
 /** `account` is the one that the page was opened for: every read and write here says so. */
-async function call(send: Send, account: string, path: string, input?: unknown): Promise<{ status: number; body: Record<string, unknown> } | null> {
+export async function call(send: Send, account: string, path: string, input?: unknown): Promise<Reply> {
   try {
     const response = await send(path, {
       credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20_000),
@@ -53,14 +66,15 @@ async function call(send: Send, account: string, path: string, input?: unknown):
 }
 
 /** What the chosen lines cost with this delivery. It changes nothing on the server. */
-export async function askReview(account: string, { lines, delivery }: Choice, address: Address | null, send: Send = fetch): Promise<{ review: Review } | { problem: Problem }> {
+export async function askReview(account: string, { lines, delivery, coupon }: Choice, address: Address | null, send: Send = fetch): Promise<{ review: Review } | { problem: Problem }> {
   const answer = await call(send, account, "/api/shopper/checkout", {
-    lines, delivery, ...(address && { address: { id: address.id, revision: address.revision } }),
+    lines, delivery, ...(address && { address: { id: address.id, revision: address.revision } }), ...(coupon && { coupon }),
   });
   const result = answer?.body.result as Partial<Review> | null | undefined;
   // A 200 that is not a review is not our server's answer.
   if (answer?.status === 200 && Array.isArray(result?.lines) && Array.isArray(result.deliveries)) return { review: result as Review };
-  return { problem: { code: problems.find(code => code === answer?.body.error) ?? "unavailable", order: answer?.body.order as Order | undefined } };
+  const { error, fields, order } = (answer?.body ?? {}) as { error?: unknown; fields?: FieldErrors; order?: Order };
+  return { problem: { code: fields?.["address.shortAddress"] ? "short_address" : problems.find(code => code === error) ?? "unavailable", order } };
 }
 
 const books = ["stale", "used", "missing", "full", "invalid", "signed_out", "other_account", "denied"] as const;
@@ -68,7 +82,7 @@ export type BookProblem = typeof books[number] | "unconfirmed" | "failed";
 export type FieldErrors = Record<string, string>;
 export type BookAnswer = { addresses: Address[] } | { problem: BookProblem; fields?: FieldErrors };
 
-function readBook(answer: Awaited<ReturnType<typeof call>>, lost: BookProblem): BookAnswer {
+function readBook(answer: Reply, lost: BookProblem): BookAnswer {
   if (!answer) return { problem: lost };
   const { result, error, fields } = answer.body as { result?: { addresses?: Address[] }; error?: unknown; fields?: FieldErrors };
   if (answer.status === 200 && Array.isArray(result?.addresses)) return { addresses: result.addresses };
@@ -118,14 +132,14 @@ export function whenWords({ daysMin, daysMax, businessDays, orderBefore }: Deliv
   return t(one ? "يوم واحد" : `${days} أيام`, one ? "1 day" : `${days} days`);
 }
 
-/** The first reason why the payment cannot start. The payment itself (W041) is not built yet, so there always is one. */
-export function whyNot(review: Review, address: boolean, lang: Locale): string {
+/** The first reason why the payment cannot start. Null: it can. A code that does not work is taken out on the payment step. */
+export function whyNot(review: Review, address: boolean, lang: Locale): string | null {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   if (!address) return t("أضف عنوانًا أولًا.", "Add an address first.");
   if (review.lines.some(({ availability }) => availability !== "sufficient"))
     return t("لا يمكن طلب بعض المنتجات الآن. عدّل سلتك أولًا.", "Some products cannot be ordered just now. Change your basket first.");
   if (review.shippingMinor === null) return t("اختر نوع شحن آخر.", "Choose another shipping type.");
-  return t("الدفع غير متاح بعد.", "Payment is not available yet.");
+  return review.payment === null ? t("الدفع غير متاح هنا بعد.", "Payment is not available here yet.") : null;
 }
 
 /** Until the owner has chosen the pictures of these states: a plain message, and the page adds a way back. */
@@ -140,6 +154,7 @@ export function problemWords({ code, order }: Problem, lang: Locale): string {
     }
     case "empty": return t("ما اخترته لم يعد في سلتك.", "What you chose is no longer in your basket.");
     case "stale": case "missing": return t("تغيّر العنوان المختار في مكان آخر. راجعه ثم حاول مرة أخرى.", "The chosen address changed elsewhere. Look at it, then try again.");
+    case "short_address": return t("ينقص عنوان الشحن العنوان الوطني المختصر، وشركة التوصيل تحتاج إليه. أضفه إلى العنوان ثم تابع.", "The shipping address has no short National Address, and the delivery company needs it. Add it to the address, then go on.");
     case "cannot_order": return t("لا يستطيع هذا المتجر استقبال طلبك الآن.", "This store cannot take your order now.");
     case "too_many": return t("محاولات كثيرة في وقت قصير. انتظر قليلًا ثم حاول مرة أخرى.", "Too many tries in a short time. Wait a little, then try again.");
     case "signed_out": return t("انتهت جلستك. سجّل الدخول ثم تابع.", "Your session has ended. Sign in, then go on.");

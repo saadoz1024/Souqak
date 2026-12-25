@@ -1,8 +1,7 @@
 // The payment (W041 to W044) as the browser sees it: one try, its calls and what the person reads.
 // A card is never typed or kept here. That happens on the page of the payment company.
 import type { Locale } from "./catalog.ts";
-import { problemWords, regions, whyNot, type Service } from "./checkout.ts";
-import { forAccount } from "./for-account.ts";
+import { call, problemWords, regions, whyNot, type Reply, type Service } from "./checkout.ts";
 import { price } from "./price.ts";
 import type { Address } from "./server/addresses.ts";
 import type { Review, TickedLine } from "./server/checkout-submission.ts";
@@ -10,36 +9,10 @@ import type { Order, PaymentMethod } from "./server/orders.ts";
 
 type Send = (address: string, init?: RequestInit) => Promise<Response>;
 type Words = readonly [ar: string, en: string];
-export type Answer = { status: number; body: Record<string, unknown> } | null;
 
-/** `account` is the one that the page was opened for: every read and write here says so. Null: no answer, or one that is not ours. */
-export async function call(send: Send, account: string, path: string, input?: unknown): Promise<Answer> {
-  try {
-    const response = await send(path, {
-      credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20_000),
-      headers: { ...forAccount(account), ...(input !== undefined && { "Content-Type": "application/json" }) },
-      ...(input !== undefined && { method: "POST", body: JSON.stringify(input) }),
-    });
-    const body = await response.json();
-    return body && typeof body === "object" ? { status: response.status, body } : null;
-  } catch {
-    return null;
-  }
-}
-
-/** In the order of the approved page. */
-export const methods = ["google_pay", "apple_pay", "paypal", "card"] as const satisfies readonly PaymentMethod[];
 // "Bank card" and not "Credit card", because a mada card is a debit card.
 export const methodWords: Record<PaymentMethod, Words> = {
   google_pay: ["جوجل باي", "Google Pay"], apple_pay: ["أبل باي", "Apple Pay"], paypal: ["باي بال", "PayPal"], card: ["بطاقة بنكية", "Bank card"],
-};
-/** What was chosen on the payment step. It stays in this tab together with the rest of the choice. */
-export type PaymentChoice = {
-  method: PaymentMethod;
-  /** An address of the book. Null: the bill goes where the order goes. */
-  billing: string | null;
-  /** The code in the sum. Empty: none. */
-  coupon: string;
 };
 
 // One key for one try. It is kept until its order is known, so that a repeated request never makes a second order.
@@ -67,7 +40,7 @@ export type PayProblem = { code: typeof refusals[number] | "not_placed" | "uncon
 export type Placed = { order: Order } | { problem: PayProblem };
 
 const isOrder = (value: unknown): value is Order => typeof (value as Order | null)?.id === "string" && Array.isArray((value as Order).stores);
-function readPlaced(answer: Answer): Placed {
+function readPlaced(answer: Reply): Placed {
   const { result, error, order, review, field } = answer?.body ?? {};
   if (answer?.status === 200 && isOrder(result)) return { order: result };
   const code = refusals.find(code => code === error);
@@ -199,11 +172,8 @@ export function couponWords(coupon: NonNullable<Review["coupon"]>, lang: Locale)
 }
 
 /** The first reason why this order cannot be made now. Null: it can. */
-export function whyNotPay(review: Review, lang: Locale): string | null {
-  if (review.payment === null) return lang === "ar" ? "الدفع غير متاح هنا بعد." : "Payment is not available here yet.";
-  if (review.review) return null;
-  return review.coupon && review.coupon.outcome !== "ok" ? couponWords(review.coupon, lang) : whyNot(review, true, lang);
-}
+export const whyNotPay = (review: Review, lang: Locale): string | null =>
+  whyNot(review, true, lang) ?? (review.review || !review.coupon ? null : couponWords(review.coupon, lang));
 
 /** Until the order is made nothing is paid, so every one of these may be tried again. */
 export function payWords({ code, order }: PayProblem, lang: Locale): string {

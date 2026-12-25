@@ -1,6 +1,6 @@
 // One order as its shopper sees it (W047, W048): the two things that may be done with a store's part, and the words.
 import type { Locale } from "./catalog.ts";
-import { call, type Answer } from "./payment.ts";
+import { call, type Reply } from "./checkout.ts";
 import type { Order, PartStatus } from "./server/orders.ts";
 
 type Send = (address: string, init?: RequestInit) => Promise<Response>;
@@ -23,7 +23,7 @@ export type PartProblem = typeof refusals[number] | "unconfirmed";
 /** `order` is the order as it is now, when the answer has it. */
 export type PartAnswer = { order: Order | null } | { problem: PartProblem };
 
-function readPart(answer: Answer, order: (result: Record<string, unknown>) => unknown): PartAnswer {
+function readPart(answer: Reply, order: (result: Record<string, unknown>) => unknown): PartAnswer {
   const { result, error } = answer?.body ?? {};
   if (answer?.status === 200 && result && typeof result === "object") return { order: (order(result as Record<string, unknown>) ?? null) as Order | null };
   // Only a refusal of our own server says that nothing was saved.
