@@ -2,7 +2,7 @@
 // The server here is a small stand-in, but every request goes through the rules of the real one (lib/server).
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { validateDetails, validateOptions, validateStock } from "../lib/server/product-options.ts";
@@ -452,8 +452,11 @@ registerHooks({ load(url, context, next) {
   let count = 0;
   const source = loaded.source!.toString().replace(/const \[(step|box|creating|done|errors|open|said|sending), (\w+)\] = useState\(([^()]*)\);/g, (_, name, set, start) => { count++; return `const [${name}, ${set}] = useState(firstOf("${name}", ${start}));`; })
     // The option of step 3 whose values are shown.
-    .replace("[open, setOpen] = useState(null), title", () => { count++; return '[open, setOpen] = useState(firstOf("option", null)), title'; });
-  assert.equal(count, 9, "the first states of the form have other names now");
+    .replace("[open, setOpen] = useState(null), title", () => { count++; return '[open, setOpen] = useState(firstOf("option", null)), title'; })
+    // `atWork` lends the form its own states and effects.
+    .replace('import { useEffect, useLayoutEffect, useRef, useState } from "react";', () => { count++;
+      return 'import * as React from "react"; const { useEffect, useLayoutEffect, useRef, useState } = new Proxy({}, { get: (_, name) => (...given) => (globalThis.lent ?? React)[name](...given) });'; });
+  assert.equal(count, 10, "the first states of the form have other names now");
   return { ...loaded, source };
 } });
 const { ProductForm, ProductGone } = await component("store/product-form");
@@ -684,4 +687,57 @@ test("a supplier's form says traders in every other place too, and a vendor's sa
     assert.ok(theirs.includes(words) && !vendor.includes(words), lang + ": " + words);
     assert.doesNotMatch(theirs, /عميل|عملاء|customer/i);
   }
+});
+
+// ---------------------------------------------------------------- The form at work, without a browser: N3
+
+/** The form's own code: its states stay, its effects run, and its parts are found in what it returns. The parts themselves are not drawn. */
+function atWork(t: TestContext, server: Shop, stored: Stored | null) {
+  const nothing = () => {}, browser = { addEventListener: nothing, requestAnimationFrame: nothing, history: { replaceState: nothing }, document: { documentElement: { dataset: {} } } };
+  Object.assign(globalThis, browser);
+  t.after(() => { for (const name of Object.keys(browser)) Reflect.deleteProperty(globalThis, name); });
+  t.mock.method(globalThis, "fetch", server.send);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const kept: any[] = [];
+  let at = 0, waiting: (() => void)[] = [];
+  const useEffect = (work: () => void, on: unknown[]) => { const n = at++; if (!kept[n] || on.some((one, i) => one !== kept[n][i])) waiting.push(work); kept[n] = on; };
+  const lent = { useEffect, useLayoutEffect: useEffect, useRef: (current: unknown) => kept[at++] ??= { current }, useState: (start: unknown) => {
+    const n = at++;
+    if (!(n in kept)) kept[n] = typeof start === "function" ? start() : start;
+    return [kept[n], (next: unknown) => { kept[n] = typeof next === "function" ? next(kept[n]) : next; }];
+  } };
+  function look(): any {
+    for (;;) {
+      at = 0;
+      Object.assign(globalThis, { lent });
+      const page = ProductForm({ lang: "en", owner: "me", store: "shop", stored, terms, rights: everything }), effects = waiting;
+      Reflect.deleteProperty(globalThis, "lent");
+      if (!effects.length) return page;
+      waiting = [];
+      for (const work of effects) work();
+    }
+  }
+  const all = (one: any): any[] => Array.isArray(one) ? one.flatMap(all) : one?.props ? [one, ...all(one.props.children)] : one == null || typeof one === "boolean" ? [] : [String(one)];
+  const words = (one: any = look()) => all(one).filter(part => typeof part === "string").join("");
+  async function until(what: string, ready: () => boolean) {
+    for (let n = 0; !ready(); n++) { assert.ok(n < 500, "never came: " + what); await new Promise(done => setImmediate(done)); }
+  }
+  return { words, until, part: (name: string) => all(look()).find(one => one.type?.name === name)!.props,
+    press: (name: string) => { const button = all(look()).find(one => one.type === "button" && words(one) === name); assert.ok(button && !button.props["aria-disabled"], "no button " + name); button.props.onClick(); } };
+}
+
+test("pictures from an earlier form wait until they are on the screen, and none is saved unseen", async t => {
+  const server = shop(), saved = "The draft is saved.", line = /uploaded earlier and never saved with a product/;
+  server.now.drafts = [picture(7)];
+  const form = atWork(t, server, null), names = () => form.part("ProductPictures").files.map((one: Picture) => one.name);
+  await form.until("the pictures", () => form.part("ProductPictures").box !== "loading");
+  form.part("Basics").edit({ name: "كوب", description: "كوب من الخزف", price: "120" });
+  form.press("Save as draft");
+  await form.until(saved, () => form.words().includes(saved));
+  assert.deepEqual([server.writes(), names()], [["create"], []], "the person never saw them");
+  form.press("2Images");
+  assert.deepEqual([names(), line.test(form.words())], [["7.png"], true], "now they are here, and the page says where they come from");
+  form.press("Save as draft");
+  await form.until(saved, () => form.words().includes(saved));
+  assert.deepEqual([server.writes(), server.now.pictures.map(one => one.id), line.test(form.words())], [["create", "pictures"], [picture(7).id], false]);
 });
