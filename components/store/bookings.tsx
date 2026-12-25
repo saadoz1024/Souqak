@@ -1,6 +1,6 @@
-// The times that a store asked for, the newest first. A request only waits: the server has no other state, so there is nothing
-// to press here. Confirming and declining belong to the Souqak team.
-import { momentName, sessionNames } from "../../lib/bookings";
+// The times that a store asked for, the newest first, each with what the Souqak team answered. There is nothing to press here:
+// confirming, declining and cancelling belong to that team (staff-bookings.tsx).
+import { momentName, sessionNames, stateNames } from "../../lib/bookings";
 import type { Locale, Text } from "../../lib/catalog";
 import type { Bookings as Found } from "../../lib/server/bookings";
 import { bookingsPage, kindPage, lastPage, providerPage, servicesPage, servicesTitle } from "../../lib/services";
@@ -19,16 +19,18 @@ export function Bookings({ lang, store, found }: { lang: Locale; store: string; 
         text={t("المواعيد التي طلبها متجرك من الموديلات. يؤكدها فريق سوقك أو يعتذر عنها.", "The times your store asked models for. The Souqak team confirms or declines them.")} />
       {items.length ? (
         <ul className={css.list}>
-          {items.map(({ id, provider, startsAt, session, notes, requestedAt }) => (
+          {items.map(({ id, provider, startsAt, session, notes, requestedAt, state, decidedAt, reason }) => (
             <li key={id} className={base.card + " " + css.row}>
               <div>
                 <h2><a href={providerPage(store, "model", provider.id)}><Said text={provider.name} lang={lang} /></a></h2>
                 <p><time dateTime={startsAt}>{momentName(startsAt, lang)}</time></p>
               </div>
-              <span className={css.waiting}>{t("بانتظار الرد", "Waiting for an answer")}</span>
+              <span className={css.state} data-state={state}>{stateNames[state][lang]}</span>
               <dl>
                 <div><dt>{t("نوع الجلسة", "Kind of session")}</dt><dd>{sessionNames[session][lang]}</dd></div>
                 <div><dt>{t("وقت الطلب", "Asked on")}</dt><dd><time dateTime={requestedAt}>{momentName(requestedAt, lang)}</time></dd></div>
+                {decidedAt && <div><dt>{t("وقت الرد", "Answered on")}</dt><dd><time dateTime={decidedAt}>{momentName(decidedAt, lang)}</time></dd></div>}
+                {reason && <div className={css.notes}><dt>{state === "cancelled" ? t("سبب الإلغاء", "Why it was cancelled") : t("سبب الاعتذار", "Why it was declined")}</dt><dd><bdi>{reason}</bdi></dd></div>}
                 {notes && <div className={css.notes}><dt>{t("ملاحظاتك", "Your notes")}</dt><dd><bdi>{notes}</bdi></dd></div>}
               </dl>
             </li>

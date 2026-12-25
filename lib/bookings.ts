@@ -54,6 +54,16 @@ export const sessionNames: Record<Session, Text> = {
 };
 export const longestNote = 1000;
 
+export const states = ["waiting", "confirmed", "declined", "cancelled"] as const;
+export type State = (typeof states)[number];
+export const stateNames: Record<State, Text> = {
+  waiting: { ar: "بانتظار الرد", en: "Waiting for an answer" },
+  confirmed: { ar: "مؤكد", en: "Confirmed" },
+  declined: { ar: "تم الاعتذار عنه", en: "Declined" },
+  cancelled: { ar: "ملغى", en: "Cancelled" },
+};
+export const readState = (value: unknown): State => states.find(one => one === value) ?? "waiting";
+
 export type Asked = { id: string; startsAt: string; session: Session; state: string };
 const model = (store: string, id: string) => `/api/vendor/services/${store}/model/${encodeURIComponent(id)}`;
 export const readTimes = (account: string, store: string, id: string, month: string, send: Send = fetch): Promise<Answer<{ days: Day[] }>> =>
@@ -63,4 +73,35 @@ export async function askFor(account: string, store: string, id: string, wish: {
   const once = () => call<Asked>(send, account, model(store, id) + "/bookings", "POST", wish);
   const answer = await once();
   return answer.ok || answer.code !== "unconfirmed" ? answer : once();
+}
+
+// ---- The answer of Souqak's team
+export type Step = "confirm" | "decline" | "cancel";
+export const longestReason = 500;
+export const staffBookingsPage = (state: State = "waiting", page = 1) => {
+  const query = new URLSearchParams({ ...(state !== "waiting" && { state }), ...(page > 1 && { page: String(page) }) }).toString();
+  return "/staff/bookings" + (query && "?" + query);
+};
+/** The same answer of the same person again is answered with "ok", so after a lost answer it is simply sent once more. */
+export async function answerBooking(account: string, id: string, action: Step, revision: string, reason?: string, send: Send = fetch): Promise<Answer<{ state: State }>> {
+  const once = () => call<{ state: State }>(send, account, "/api/staff/bookings/" + encodeURIComponent(id), "POST", { action, revision, ...(reason !== undefined && { reason }) });
+  const answer = await once();
+  return answer.ok || answer.code !== "unconfirmed" ? answer : once();
+}
+/** Why the answer was not saved, and what to do now. */
+export function answerWords(code: string, lang: Locale): string {
+  const other = ["غيّر شخص آخر من الفريق هذا الطلب قبلك. ما تراه الآن هو آخر حالة له.", "Somebody else of the team changed this request before you. What you see now is its latest state."];
+  const [ar, en] = ({
+    stale: other, closed: other,
+    store_stopped: ["أوقف سوقك هذا المتجر، فلا يمكن تأكيد طلبه حتى يُفتح من جديد. يمكنك الاعتذار عنه.", "Souqak has stopped this store, so its request cannot be confirmed until the store is open again. You can decline it."],
+    expired: ["انتهى وقت هذا الموعد، فلا يمكن تأكيده. اعتذر عنه.", "The time of this request is over, so it cannot be confirmed. Decline it."],
+    own: ["أنت تعمل في هذا المتجر، فيرد على طلبه شخص آخر من الفريق.", "You work for this store, so somebody else of the team answers its request."],
+    invalid: ["لم يُحفظ. اكتب سببًا لا يزيد على 500 حرف.", "Not saved. Write a reason of at most 500 characters."],
+    missing: ["لم يعد هذا الطلب موجودًا.", "This request no longer exists."],
+    denied: ["ليس لحسابك إذن للرد على الحجوزات.", "Your account does not have permission to answer bookings."],
+    signed_out: ["انتهى تسجيل دخولك. ادخل من جديد ثم حاول.", "You are signed out. Sign in again, then try once more."],
+    other_account: ["سُجّل الدخول الآن بحساب آخر في هذا المتصفح. حدّث الصفحة.", "Another account is signed in on this browser now. Reload the page."],
+    unconfirmed: ["لم يصل رد من سوقك، فلا نعرف هل حُفظ. اضغط مرة أخرى، ولن يُحفظ مرتين.", "Souqak did not answer, so we do not know whether it was saved. Press again: it is not saved twice."],
+  } as Record<string, string[]>)[code] ?? ["لم يُحفظ. حاول مرة أخرى بعد قليل.", "Not saved. Try again in a moment."];
+  return lang === "ar" ? ar! : en!;
 }
