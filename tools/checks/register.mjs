@@ -11,6 +11,8 @@ import { launch, openFrame, serve, settle } from "../frames/gallery.mjs";
 const out = process.env.SOUQAK_SHOTS;
 export const sizes = [["ar", 1440], ["en", 1440], ["ar", 390], ["en", 390]];
 export const password = "A long sample password";
+// Carries a network address of its own for every browser, as the proxy does before the real app. Only the check of registering lets the app read it.
+const addressHeader = "x-check-address";
 
 /** The mailbox of this run. The app reads the three settings with its first request for accounts. */
 export async function mailbox() {
@@ -45,7 +47,7 @@ export async function mailbox() {
 export async function kit(origin) {
   if (out) mkdirSync(out, { recursive: true });
   const [gallery, browser] = [await serve(), await launch()], failures = [], wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
-  let ran = 0;
+  let ran = 0, opened = 0;
   return {
     async step(name, work) {
       if (!wanted.test(name)) return;
@@ -53,7 +55,8 @@ export async function kit(origin) {
       const contexts = [];
       /** A browser of its own for every page that a case opens. */
       const open = async (address, lang = "en", width = 1440, first) => {
-        const context = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, reducedMotion: "reduce", ...(width < 500 && { isMobile: true, hasTouch: true }) });
+        opened++;
+        const context = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, reducedMotion: "reduce", extraHTTPHeaders: { [addressHeader]: `10.0.${opened >> 8}.${opened & 255}` }, ...(width < 500 && { isMobile: true, hasTouch: true }) });
         contexts.push(context);
         await context.addCookies([{ name: "souqak-lang", value: lang, url: origin }]);
         context.setDefaultTimeout(10_000);
@@ -130,12 +133,29 @@ export async function together(cases) {
   await Promise.all(Array.from({ length: 4 }, async () => { while (left.length) await left.shift()(); }));
 }
 
-export default async function check({ origin, people }) {
+export default async function check({ origin, people, addPerson }) {
+  // Without it the app cannot tell callers apart: the three mails of one network are not counted, and all cases share the other limits.
+  process.env.SOUQAK_ADDRESS_HEADER = addressHeader;
   const box = await mailbox(), { step, finish } = await kit(origin);
   const rules = (await (await fetch(origin + "/api/account/register")).json()).result;
   assert.deepEqual(rules, { open: true, passwordLength: 12, codeDigits: 8 }, "registering is open for this run");
-  const post = (path, body) => fetch(origin + path, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  // One after the other: each of them needs the newest code of the test people.
+  const [first, second] = [await addPerson("business-first"), await addPerson("business-second")];
 
+  /** What the page says about the whole step, and under one field. */
+  const told = async ({ alert }) => (await alert.innerText()).trim();
+  const under = async ({ page }, id) => (await page.locator(`#${id}-error`).innerText()).trim();
+  const boxes = ({ page }) => page.evaluate(() => [...document.querySelectorAll("main input, main select")].map(e => [e.id, e.value]));
+  const signInLink = ({ page }) => page.locator('main a[href^="/sign-in"]');
+  async function visit({ page }, path) {
+    await page.goto(origin + path, { waitUntil: "networkidle" });
+    await settle(page);
+  }
+  /** Signs in without leaving the page, as another tab of the same browser would. */
+  async function enter({ ask }, { email, password, accountId }) {
+    await ask("/api/account/sign-in", { email, password });
+    assert.equal((await ask("/api/account")).accountId, accountId);
+  }
   const shownCode = page => page.locator("#code ~ span").allInnerTexts();
   /** From the first page to the form of a shopper. */
   async function toDetails({ page, button }, email) {
@@ -236,37 +256,53 @@ export default async function check({ origin, people }) {
     await page.waitForURL(origin + "/search");
   }));
 
-  const businesses = sizes.map(([lang, width]) => () => step(`business ${lang} ${width}`, async open => {
-    const email = `business-${lang}-${width}@example.test`, kind = lang === "ar" ? "vendor" : "supplier";
-    const { page, t, button, title, ask, healthy } = await open("/vendor/register/account?kind=" + kind, lang, width);
-    await title("ابدأ رحلتك كتاجر", "Start your journey as a supplier");
-    await healthy("V003", "V003");
-    await button("استمرار", "Continue").click();
-    await until("what is missing is marked", () => wrong(page), ["email", "fullName", "password", "phone"]);
-    await until("the first of them has the keyboard", () => focused(page), "email");
-    await healthy("V003-missing");
+  const kinds = { vendor: ["تاجر", "a merchant"], supplier: ["مورّد", "a supplier"], factory: ["مصنع", "a factory"], investor: ["مستثمر", "an investor"] };
+  const business = kind => "/vendor/register/account?kind=" + kind;
+  // This page belongs to another part of the plan and may not be there yet.
+  const activity = origin + "/vendor/register/activity";
+  const journey = ({ title }, kind) => title("ابدأ رحلتك ك" + kinds[kind][0], "Start your journey as " + kinds[kind][1]);
+  async function fillBusiness({ page }, email) {
     for (const [id, value] of [["email", email], ["fullName", "Sample Owner"], ["phone", "٠٥٠١٢٣٤٥٦٧"], ["password", password]]) await page.fill("#" + id, value);
-    await button("استمرار", "Continue").click();
-    await title("تأكيد الحساب", "Verify your account");
-    await healthy("V004", "V004");
-    await page.fill("#code", (await box.mail(email)).code);
-    await button("تأكيد واستمرار", "Confirm and continue").click();
-    // The page after it belongs to another part of the plan and may not be there yet.
-    await page.waitForURL(origin + "/vendor/register/activity");
-    const { id, kind: saved, status, steps } = await ask("/api/applications");
-    assert.deepEqual([saved, status, steps.person], [kind, "draft", { fullName: "Sample Owner", phone: "+966501234567", language: lang }]);
+  }
+  /** From the form of a business to the code of its mail. */
+  async function toBusinessCode(one, email) {
+    await fillBusiness(one, email);
+    await one.button("استمرار", "Continue").click();
+    await one.title("تأكيد الحساب", "Verify your account");
+  }
 
-    // Signed in by now: the same page asks only for the application, and another kind changes it.
-    await page.goto(origin + "/vendor/register/account?kind=factory", { waitUntil: "networkidle" });
-    await settle(page);
-    await title("ابدأ رحلتك كمصنع", "Start your journey as a factory");
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main input, main select")].map(e => [e.id, e.value])), [["fullName", "Sample Owner"], ["phone", "501234567"], ["language", lang]]);
-    await page.fill("#phone", "555555555");
-    await button("استمرار", "Continue").click();
-    await page.waitForURL(origin + "/vendor/register/activity");
-    const now = await ask("/api/applications");
-    assert.deepEqual([now.id, now.kind, now.steps.person.phone], [id, "factory", "+966555555555"]);
-  }));
+  // Every kind registers once, and is once what somebody changes to.
+  const businesses = [["vendor", "supplier"], ["supplier", "factory"], ["factory", "investor"], ["investor", "vendor"]].map(([kind, later], at) => {
+    const [lang, width] = sizes[at];
+    return () => step(`business ${kind} ${lang} ${width}`, async open => {
+      const email = `business-${kind}@example.test`, one = await open(business(kind), lang, width), { page, button, ask, healthy } = one;
+      await journey(one, kind);
+      await healthy("V003", "V003");
+      await button("استمرار", "Continue").click();
+      await until("what is missing is marked", () => wrong(page), ["email", "fullName", "password", "phone"]);
+      await until("the first of them has the keyboard", () => focused(page), "email");
+      await healthy("V003-missing");
+      await toBusinessCode(one, email);
+      await healthy("V004", "V004");
+      await page.fill("#code", (await box.mail(email)).code);
+      await button("تأكيد واستمرار", "Confirm and continue").click();
+      await page.waitForURL(activity);
+      const { id, kind: saved, status, steps } = await ask("/api/applications");
+      assert.deepEqual([saved, status, steps.person], [kind, "draft", { fullName: "Sample Owner", phone: "+966501234567", language: lang }]);
+
+      // Signed in by now: the same page asks only for the application, and another kind changes it.
+      await visit(one, business(later));
+      await journey(one, later);
+      assert.deepEqual(await boxes(one), [["fullName", "Sample Owner"], ["phone", "501234567"], ["language", lang]]);
+      const language = lang === "ar" ? "en" : "ar";
+      await page.fill("#phone", "555555555");
+      await page.selectOption("#language", language);
+      await button("استمرار", "Continue").click();
+      await page.waitForURL(activity);
+      const now = await ask("/api/applications");
+      assert.deepEqual([now.id, now.kind, now.status, now.steps.person], [id, later, "draft", { fullName: "Sample Owner", phone: "+966555555555", language }]);
+    });
+  });
 
   await together([...shoppers, ...businesses,
     () => step("an investor takes the email along", async open => {
@@ -365,12 +401,187 @@ export default async function check({ origin, people }) {
       await until("the answer is that of any wrong code", async () => (await alert.innerText()).startsWith("This code is wrong or has ended."), true);
     }),
     () => step("too many mails", async open => {
-      const email = "many@example.test", one = await open("/register"), { button, alert } = one;
-      for (let n = 0; n < 3; n++) assert.equal((await post("/api/account/register", { email, password })).status, 200);
+      const email = "many@example.test", one = await open("/register");
+      for (let n = 0; n < 3; n++) assert.equal((await one.ask("/api/account/register", { email, password })).next, "confirm");
       await toDetails(one, email);
       await fillDetails(one);
+      await one.button("", "Confirm").click();
+      await until("it says how long", async () => /^Too many tries\. Wait \d+ minutes, then try again\.$/.test(await told(one)), true);
+    }),
+    () => step("too many wrong codes", async open => {
+      const email = "guess@example.test", one = await open(business("investor")), { page, button } = one;
+      await toBusinessCode(one, email);
+      const { code } = await box.mail(email), confirm = button("", "Confirm and continue");
+      const send = typed => page.fill("#code", typed).then(() => Promise.all([page.waitForResponse("**/api/account/register/confirm"), confirm.click()]));
+      for (let n = 1; n <= 5; n++) {
+        await send(String((Number(code) + n) % 1e8).padStart(8, "0"));
+        await until("wrong code " + n, () => told(one), "This code is wrong or has ended. Look at the newest mail, or ask for a new code.");
+      }
+      await send(code);
+      await until("the sixth in a minute waits, though it is right", async () => /^Too many tries\. Wait \d+ seconds?, then try again\.$/.test(await told(one)), true);
+      assert.equal((await shownCode(page)).join(""), code, "what was typed is still there");
+    }),
+    () => step("a new mail ends the code before it", async open => {
+      const email = "again@example.test", one = await open(business("factory"), "ar", 390, page => page.clock.install()), { page, button, healthy } = one;
+      const again = button("إعادة إرسال الرمز", ""), confirm = button("تأكيد واستمرار", "");
+      await toBusinessCode(one, email);
+      const old = (await box.mail(email)).code;
+      assert.equal(await again.count(), 0, "the button rests for a minute");
+      await page.clock.fastForward(61_000);
+      await again.click();
+      const { code } = await box.mail(email, 2);
+      await until("then it rests again", () => again.count(), 0);
+      await page.fill("#code", old);
+      await confirm.click();
+      await until("the older code has ended", () => told(one), "هذا الرمز غير صحيح أو انتهت مدته. راجع آخر رسالة وصلتك، أو اطلب رمزًا جديدًا.");
+      await healthy("V004-code-wrong");
+      assert.equal(await again.count(), 0, "and still rests");
+      await page.fill("#code", code);
+      await confirm.click();
+      await page.waitForURL(activity);
+    }),
+    () => step("what is wrong in the form of a shopper", async open => {
+      const one = await open("/register", "ar", 390), { page, button, healthy } = one;
+      await page.fill("#email", "name@example");
+      await button("استمرار", "").click();
+      await until("no whole address", () => under(one, "email"), "اكتب بريدًا إلكترونيًا كاملًا، مثل name@example.com.");
+      await toDetails(one, "fields@example.test");
+      await fillDetails(one);
+      for (const [id, value] of [["password", "قصيرة"], ["birthDate", "1990"], ["birth-month", "2"], ["birth-day", "30"]]) await page.fill("#" + id, value);
+      await button("تأكيد", "").click();
+      await until("both are marked", () => wrong(page), ["birth-day", "birth-month", "birthDate", "password"]);
+      assert.deepEqual([await under(one, "birthDate"), await under(one, "password")], ["اكتب تاريخًا صحيحًا لا يتجاوز اليوم.", "كلمة المرور قصيرة. اكتب 12 حرفًا على الأقل."]);
+      await healthy("W018-wrong");
+      await page.waitForTimeout(500);
+      assert.equal(box.count("fields@example.test"), 0, "nothing is sent");
+    }),
+    () => step("what is wrong in the form of a business", async open => {
+      const email = "wrong@example.test", one = await open(business("supplier"), "en", 390), { page, button, healthy } = one, sent = [];
+      page.on("request", request => { if (request.method() === "POST" && request.url().endsWith("/api/account/register")) sent.push(request.postDataJSON().email); });
+      for (const [id, value] of [["email", "name@example"], ["fullName", "x".repeat(201)], ["phone", "0112345678"], ["password", "too short"]]) await page.fill("#" + id, value);
+      await button("", "Continue").click();
+      await until("all four are marked", () => wrong(page), ["email", "fullName", "password", "phone"]);
+      assert.deepEqual([await under(one, "email"), await under(one, "fullName"), await under(one, "phone"), await under(one, "password"), sent],
+        ["Enter a full email address, such as name@example.com.", "This is too long.", "Enter a Saudi mobile number, such as 50 123 4567.", "This password is too short. Use at least 12 characters.", []]);
+      await healthy("V003-wrong");
+      // The page does not know the longest password. The server refuses it, and that stands at the field too.
+      await fillBusiness(one, email);
+      await page.fill("#password", "x".repeat(257));
+      await button("", "Continue").click();
+      await until("the server marks one", () => wrong(page), ["password"]);
+      await until("and it has the keyboard", () => focused(page), "password");
+      assert.deepEqual([await under(one, "password"), await told(one), sent, box.count(email)], ["This is too long.", "Look at the marked fields.", [email], 0]);
+      await toBusinessCode(one, email);
+    }),
+    () => step("a business without a connection", async open => {
+      const email = "offline@example.test", one = await open(business("vendor"), "ar", 390), { page, button, title } = one;
+      const offline = on => page.context().setOffline(on), confirm = button("تأكيد واستمرار", "");
+      await fillBusiness(one, email);
+      await offline(true);
+      await button("استمرار", "").click();
+      await until("no mail was asked for", () => told(one), "انقطع الاتصال. ما كتبته ما زال هنا، حاول مرة أخرى واستخدم رمز آخر رسالة تصلك.");
+      await offline(false);
+      await button("استمرار", "").click();
+      await title("تأكيد الحساب", "");
+      await page.fill("#code", (await box.mail(email)).code);
+      await offline(true);
+      await confirm.click();
+      await until("nobody knows about the code", () => told(one), "انقطع الاتصال قبل أن نعرف النتيجة. ما كتبته ما زال هنا، حاول مرة أخرى.");
+      await offline(false);
+      await confirm.click();
+      await page.waitForURL(activity);
+    }),
+    () => step("the account is open and the application is not saved", async open => {
+      const email = "unsaved-business@example.test", one = await open(business("supplier"), "ar", 390), { page, button, healthy, ask } = one;
+      await toBusinessCode(one, email);
+      const refuse = route => route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"unavailable"}' });
+      await page.route("**/api/applications", refuse);
+      await page.fill("#code", (await box.mail(email)).code);
+      await button("تأكيد واستمرار", "").click();
+      await journey(one, "supplier");
+      await until("it says so", () => told(one), "لم ينجح ذلك الآن. ما كتبته ما زال هنا، حاول مرة أخرى.");
+      assert.deepEqual(await boxes(one), [["fullName", "Sample Owner"], ["phone", "٠٥٠١٢٣٤٥٦٧"], ["language", "ar"]], "no email and no password a second time");
+      await healthy("V003-unsaved");
+      await page.unroute("**/api/applications", refuse);
+      await button("استمرار", "").click();
+      await page.waitForURL(activity);
+      const { kind, steps } = await ask("/api/applications");
+      assert.deepEqual([kind, steps.person.phone], ["supplier", "+966501234567"]);
+    }),
+    () => step("a business whose address has an account", async open => {
+      const one = await open(business("factory"), "ar", 390), { page, button, healthy, ask } = one;
+      await toBusinessCode(one, first.email);
+      await page.waitForTimeout(700);
+      assert.equal(box.count(first.email), 0, "no mail goes out");
+      assert.equal(await signInLink(one).getAttribute("href"), "/sign-in?next=" + encodeURIComponent(business("factory")));
+      await signInLink(one).click();
+      await page.waitForURL(url => url.pathname === "/sign-in");
+      await page.waitForLoadState("networkidle");
+      await settle(page);
+      await page.fill("#email", first.email);
+      await page.fill("#password", first.password);
+      await page.press("#password", "Enter");
+      await page.waitForURL(origin + business("factory"));
+      await settle(page);
+      await journey(one, "factory");
+      assert.deepEqual((await boxes(one)).map(([id]) => id), ["fullName", "phone", "language"]);
+      await healthy("V003-inside");
+      await page.fill("#fullName", "Sample Owner");
+      await page.fill("#phone", "501234567");
+      await button("استمرار", "").click();
+      await page.waitForURL(activity);
+      const { kind, steps } = await ask("/api/applications");
+      assert.deepEqual([kind, steps.person], ["factory", { fullName: "Sample Owner", phone: "+966501234567", language: "ar" }]);
+    }),
+    () => step("somebody else is signed in by now, or nobody", async open => {
+      const one = await open("/sign-in"), { page, button, ask } = one, ended = "Your session has ended. Sign in, then try again.";
+      await enter(one, people.shopper);
+      await visit(one, business("supplier"));
+      await page.fill("#fullName", "Sample Owner");
+      await page.fill("#phone", "501234567");
+      await enter(one, second);
+      await button("", "Continue").click();
+      await until("nothing is saved for somebody else", () => told(one), "Another account is signed in on this browser now. Nothing was saved.");
+      assert.equal(await ask("/api/applications"), null);
+      await ask("/api/account/sign-out", {});
+      await button("", "Continue").click();
+      await until("the session of a business", () => told(one), ended);
+      assert.deepEqual([await signInLink(one).getAttribute("href"), await page.inputValue("#fullName")], ["/sign-in?next=" + encodeURIComponent(business("supplier")), "Sample Owner"]);
+
+      await enter(one, second);
+      await visit(one, "/register/interests");
+      for (const at of [0, 1, 2]) await page.locator("main label:has(input)").nth(at).click();
+      await ask("/api/account/sign-out", {});
       await button("", "Confirm").click();
-      await until("it says how long", async () => /^Too many tries\. Wait \d+ minutes, then try again\.$/.test((await alert.innerText()).trim()), true);
+      await until("the session of a shopper", () => told(one), ended);
+      assert.equal(await signInLink(one).getAttribute("href"), "/sign-in?next=/register/interests");
+    }),
+    () => step("an application that is there already", async open => {
+      const one = await open("/sign-in"), { page, button, ask } = one;
+      // Staff asked for more: it stays what it is, whatever the address names.
+      await enter(one, people.applicantMore);
+      const asked = await ask("/api/applications");
+      await visit(one, business("factory"));
+      await journey(one, "vendor");
+      assert.deepEqual(await boxes(one), [["fullName", "Test Vendor"], ["phone", "500000000"], ["language", "ar"]]);
+      await page.fill("#phone", "555555555");
+      await button("", "Continue").click();
+      await page.waitForURL(activity);
+      const now = await ask("/api/applications");
+      assert.deepEqual([now.id, now.kind, now.status, now.steps.person.phone], [asked.id, "vendor", "more", "+966555555555"]);
+      // Decided already: the next one is new.
+      for (const [name, status, kind] of [["applicantRefused", "refused", "investor"], ["applicantApproved", "approved", "supplier"]]) {
+        await enter(one, people[name]);
+        const before = await ask("/api/applications");
+        await visit(one, business(kind));
+        await journey(one, kind);
+        await page.fill("#fullName", "Sample Owner");
+        await page.fill("#phone", "501234567");
+        await button("", "Continue").click();
+        await page.waitForURL(activity);
+        const after = await ask("/api/applications");
+        assert.deepEqual([before.status, after.id === before.id, after.kind, after.status], [status, false, kind, "draft"]);
+      }
     }),
     () => step("who may open which page", async open => {
       const { page } = await open("/sign-in");
@@ -415,17 +626,20 @@ export default async function check({ origin, people }) {
     } finally { delete process.env.SOUQAK_NATIONAL_ADDRESS_REQUIRED; }
   });
   await step("no mail can go out", async open => {
-    const one = await open("/register"), { page, button, title, alert } = one;
-    await toDetails(one, "no-mail@example.test");
-    await fillDetails(one);
-    box.takes = false;
-    try {
-      await button("", "Confirm").click();
-      await until("it says so", async () => (await alert.innerText()).startsWith("We cannot send mail right now"), true);
-    } finally { box.takes = true; }
-    assert.deepEqual([await page.inputValue("#fullName"), await page.inputValue("#password")], ["Sample Name", password], "nothing typed is lost");
-    await button("", "Confirm").click();
-    await title("", "Verify your account");
+    const shopper = await open("/register"), seller = await open(business("vendor"));
+    await toDetails(shopper, "no-mail@example.test");
+    await fillDetails(shopper);
+    await fillBusiness(seller, "no-mail-business@example.test");
+    for (const [one, go, name] of [[shopper, "Confirm", "Sample Name"], [seller, "Continue", "Sample Owner"]]) {
+      box.takes = false;
+      try {
+        await one.button("", go).click();
+        await until("it says so", async () => (await told(one)).startsWith("We cannot send mail right now"), true);
+      } finally { box.takes = true; }
+      assert.deepEqual([await one.page.inputValue("#fullName"), await one.page.inputValue("#password")], [name, password], "nothing typed is lost");
+      await one.button("", go).click();
+      await one.title("", "Verify your account");
+    }
   });
   await step("registering is closed", async open => {
     const one = await open("/register"), { button, alert } = one;
