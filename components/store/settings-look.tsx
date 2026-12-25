@@ -34,8 +34,9 @@ export function LookSettings({ lang, account, store, first }: { lang: Locale; ac
     event.preventDefault();
     if (saving.busy) return;
     if (bad) { saving.say("invalid"); return goTo("look-code"); }
-    const answer = await saving.run(() => saveLook(account, store, look));
-    if (answer?.ok && answer.value) { setStored(answer.value); setLook(answer.value); }
+    const answer = await saving.run(() => saveLook(account, store, look)), saved = answer?.ok && answer.value;
+    // What was chosen while this was being saved stays as it is.
+    if (saved) { setStored(saved); setLook(now => now === look ? saved : now); }
   }
   return (
     <form className={shared.page} onSubmit={save} noValidate>

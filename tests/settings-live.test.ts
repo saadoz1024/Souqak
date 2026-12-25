@@ -1,0 +1,105 @@
+// The settings while somebody works in them. A page in memory (happy-dom): no server, no browser, and nothing here says how it looks.
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { Window } from "happy-dom";
+import { act, createElement } from "react";
+import { component } from "./fixtures/draw.ts";
+import type { Consent, Investment, StoreStored } from "../lib/settings.ts";
+
+const page = new Window({ url: "https://souqak.test/vendor/settings", width: 390, height: 844 });
+for (const [name, value] of Object.entries({
+  window: page, document: page.document, location: page.location, IS_REACT_ACT_ENVIRONMENT: true,
+  addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page),
+})) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+const { createRoot } = await import("react-dom/client");
+
+/** Every request waits here until the test answers it. "lost": the connection breaks. Another text: that refusal. */
+let asked: { method: string; address: string; body: any; answer: (result: object | null | string) => Promise<void> }[] = [];
+const moment = () => new Promise(done => setTimeout(done, 5));
+globalThis.fetch = ((address: string, init: RequestInit) => new Promise<Response>((take, lose) => asked.push({
+  method: init.method!, address, body: init.body ? JSON.parse(init.body as string) : undefined,
+  answer: result => act(async () => {
+    if (result === "lost") lose(new TypeError("network"));
+    else take(typeof result === "string" ? Response.json({ error: result }, { status: 409 }) : Response.json({ result }));
+    await moment();
+  }),
+}))) as typeof fetch;
+/** The change that is on its way now. */
+const sent = () => asked.filter(({ method }) => method !== "GET").at(-1) ?? assert.fail("nothing was sent");
+
+let leave = async () => {};
+afterEach(() => leave());
+async function open(file: string, name: string, props: object) {
+  const { [name]: Page } = await component(file), place = document.body.appendChild(document.createElement("div")), root = createRoot(place);
+  leave = async () => { await act(async () => root.unmount()); place.remove(); asked = []; };
+  await act(async () => root.render(createElement(Page, { lang: "en", account: "a1", store: "m1", ...props })));
+}
+
+const box = (id: string) => (document.getElementById(id) ?? assert.fail("no box " + id)) as HTMLInputElement;
+const event = (name: string) => new page.Event(name, { bubbles: true, cancelable: true }) as unknown as Event;
+/** As the keyboard does it. React listens at the box itself, so the text goes in below it. */
+const type = (id: string, text: string) => act(async () => {
+  let kind = Object.getPrototypeOf(box(id));
+  while (!Object.getOwnPropertyDescriptor(kind, "value")) kind = Object.getPrototypeOf(kind);
+  Object.getOwnPropertyDescriptor(kind, "value")!.set!.call(box(id), text);
+  box(id).dispatchEvent(event("input"));
+});
+const press = (node: Element | null) => act(async () => { (node as HTMLElement ?? assert.fail("nothing to press")).click(); });
+const save = (id: string) => act(async () => { box(id).closest("form")!.dispatchEvent(event("submit")); });
+const saysSaved = (id: string) => /Saved/.test(box(id).closest("form")!.querySelector(".said")!.textContent!);
+
+// ---------------------------------------------------------------- What is typed while a save runs
+
+const profile = { name: { en: "Shop" }, handle: "shop", description: null };
+const stored = { page: { revision: "3", page: { profile, home: {} }, live: { revision: "1", page: { profile, home: {} } } }, place: null } as unknown as StoreStored;
+const offer: Investment = { revision: "4", sharePercent: 10, goal: "a", targetMinor: null, takesOffers: false };
+const consent: Consent = { sales: false, growth: false, orders: false, products: false, revision: "0", agreedAt: null };
+const may = { page: true, place: true, publish: true };
+
+test("store details: words typed during a save stay, and the page does not call them saved", async () => {
+  await open("store/settings-store", "StoreSettings", { first: stored, may });
+  await type("store-name", "New shop ");
+  await save("store-name");
+  await type("store-description", "Typed meanwhile");
+  await sent().answer({ ...stored.page, revision: "4", page: { profile: { ...profile, name: { en: "New shop" } }, home: {} } });
+  assert.equal(box("store-description").value, "Typed meanwhile");
+  assert.equal(saysSaved("store-name"), false);
+  await save("store-name");
+  assert.deepEqual([sent().body.revision, sent().body.page.profile.description], ["4", { en: "Typed meanwhile" }]);
+  await sent().answer({ ...stored.page, revision: "5", page: { profile: { ...profile, name: { en: "New shop" }, description: { en: "Typed meanwhile" } }, home: {} } });
+  assert.deepEqual([box("store-name").value, box("store-description").value, saysSaved("store-name")], ["New shop", "Typed meanwhile", true]);
+  await type("store-name", "Newer");
+  assert.equal(saysSaved("store-name"), false);
+});
+
+test("the investment offer: words typed during a save stay", async () => {
+  await open("store/settings", "InvestmentProfile", { offer: { stored: offer }, consent: null, mayConsent: false });
+  await type("offer-share", "20");
+  await save("offer-share");
+  await type("offer-goal", "Typed meanwhile");
+  await sent().answer({ ...offer, revision: "5", sharePercent: 20 });
+  assert.deepEqual([box("offer-share").value, box("offer-goal").value, saysSaved("offer-goal")], ["20", "Typed meanwhile", false]);
+});
+
+test("what investors see: a switch moved during a save stays where it is", async () => {
+  await open("store/settings", "InvestmentProfile", { offer: null, consent, mayConsent: true });
+  await press(box("seen-sales"));
+  await save("seen-sales");
+  await press(box("seen-orders"));
+  await sent().answer({ ...consent, sales: true, revision: "1", agreedAt: "2026-12-25T09:00:00Z" });
+  assert.deepEqual([box("seen-sales").checked, box("seen-orders").checked, saysSaved("seen-orders")], [true, true, false]);
+});
+
+test("appearance: a colour and a size chosen during a save stay, and the code box shows the colour in use", async () => {
+  await open("store/settings-look", "LookSettings", { first: null });
+  await press(document.querySelector("input[name=colour][value='#0d9251']"));
+  await save("look-code");
+  const { look } = sent().body;
+  await type("look-code", "1FD195");
+  await press(document.querySelector("input[name=size][value=large]"));
+  await sent().answer(look);
+  assert.equal(document.querySelector<HTMLInputElement>("input[name=size]:checked")?.value, "large");
+  assert.equal(box("look-code").value, "1FD195");
+  assert.match(box("look-code").parentElement!.querySelector<HTMLElement>(".dot")!.getAttribute("style")!, /1fd195/i);
+  assert.equal(saysSaved("look-code"), false);
+});

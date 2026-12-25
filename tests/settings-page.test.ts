@@ -230,7 +230,7 @@ test("security: after a lost answer the page is read, nothing is guessed", async
 });
 
 test("security is drawn for its three states, without the parts nobody built", async () => {
-  const page = (first: Security) => draw("store/settings-security", "SecuritySettings", { lang: "en", account: "a1", store: "m1", least: 12, first });
+  const page = (first: Security) => draw("store/settings-security", "SecuritySettings", { lang: "en", account: "a1", least: 12, first });
   const off = await page(security), none = await page({ ...security, twoStep: { ...security.twoStep, available: false } });
   const on = await page({ ...security, twoStep: { on: true, since: began, recoveryCodesLeft: 7, available: true } });
   assert.match(off, /Turn on two-step sign-in/);
@@ -240,6 +240,12 @@ test("security is drawn for its three states, without the parts nobody built", a
   assert.match(on, /Recovery codes left: <bdi>7/);
   assert.match(on, /New recovery codes<\/button>/);
   for (const html of [off, none, on]) assert.doesNotMatch(html, /API|report/i);
+});
+
+test("security: the button to the alerts leads to the page of this kind of business, and without a page there is no button", async () => {
+  const page = (more: object) => draw("store/settings-security", "SecuritySettings", { lang: "en", account: "a1", least: 12, first: security, ...more });
+  assert.match(await page({ notices: "/supplier/settings?store=s-1&tab=notifications" }), /href="\/supplier\/settings\?store=s-1&amp;tab=notifications">Alert settings/);
+  assert.doesNotMatch(await page({}), /Alert settings|\/vendor\//);
 });
 
 // ---------------------------------------------------------------- Coupons

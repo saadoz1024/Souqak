@@ -35,7 +35,7 @@ export function Refused({ lang, code, own = {} }: { lang: Locale; code: string; 
   );
 }
 
-/** One change at a time: a second press while the first runs does nothing. While something is typed and not saved, leaving asks first. */
+/** One change at a time: a second press while the first runs does nothing. While something is typed and not saved, leaving asks first and nothing says "Saved". */
 export function useSaving(dirty: boolean) {
   const working = useRef(false);
   const [busy, setBusy] = useState(false), [trouble, setTrouble] = useState(""), [done, setDone] = useState(false);
@@ -58,7 +58,7 @@ export function useSaving(dirty: boolean) {
     else setTrouble(answer.code);
     return answer;
   }
-  return { busy, trouble, done, run, say: (code: string) => { setDone(false); setTrouble(code); } };
+  return { busy, trouble, done: done && !dirty, run, say: (code: string) => { setDone(false); setTrouble(code); } };
 }
 export type Saving = ReturnType<typeof useSaving>;
 
@@ -193,7 +193,8 @@ function Offer({ lang, account, store, first }: { lang: Locale; account: string;
     const read = readInvestment(form);
     if (read.errors) { saving.say("invalid"); return show(read.errors); }
     const answer = await saving.run(() => saveInvestment(account, store, stored, read.body));
-    if (answer?.ok) { setStored(answer.value); setForm(investmentFormOf(answer.value)); setErrors({}); }
+    // What was typed while this was being saved stays as it is.
+    if (answer?.ok) { setStored(answer.value); setForm(now => now === form ? investmentFormOf(answer.value) : now); setErrors({}); }
     else if (answer) show(Object.fromEntries(Object.entries(answer.fields).flatMap(([name, code]) => boxes[name] ? [[boxes[name], code]] : [])));
   }
   const share = Number(form.share);
@@ -248,7 +249,8 @@ function SeenByInvestors({ lang, account, store, first, may }: { lang: Locale; a
   async function save(event: React.FormEvent) {
     event.preventDefault();
     const answer = await saving.run(() => saveConsent(account, store, stored, wanted));
-    if (answer?.ok) { setStored(answer.value); setWanted(answer.value); }
+    // A switch moved while this was being saved stays where it is.
+    if (answer?.ok) { setStored(answer.value); setWanted(now => now === wanted ? answer.value : now); }
   }
   return (
     <form onSubmit={save} style={{ marginBlockStart: 16 }}>

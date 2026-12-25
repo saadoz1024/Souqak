@@ -61,7 +61,8 @@ export function StoreSettings({ lang, account, store, first, may }: {
       fields = saved.fields;
       return saved.refusal ? { ok: false as const, code: saved.refusal, fields: saved.fields } : { ok: true as const, value: saved.stored };
     });
-    if (answer?.ok) { setForm(storeFormOf(answer.value, lang)); setErrors({}); } else if (answer) show(fields);
+    // What was typed while this was being saved stays as it is.
+    if (answer?.ok) { setForm(now => now === form ? storeFormOf(answer.value, lang) : now); setErrors({}); } else if (answer) show(fields);
   }
   async function publish() {
     dialog.current?.close();

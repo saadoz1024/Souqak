@@ -21,5 +21,6 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
   const { lang, member, business, frame } = opened, parts = await accounts().catch(() => null), session = parts?.cookie.read(await headers());
   const security = parts && session ? await parts.security.page(member, session).catch(() => null) : null;
   if (!security?.ok) return frame(<StaffNotice lang={lang} kind={security?.code === "denied" ? "denied" : "failed"} title={title} />);
-  return frame(<SecuritySettings key={member.accountId} lang={lang} account={member.accountId} store={business.id} least={leastPassword()} first={security.value} />);
+  return frame(<SecuritySettings key={member.accountId} lang={lang} account={member.accountId} least={leastPassword()} first={security.value}
+    notices={"/vendor/settings/notifications?store=" + encodeURIComponent(business.id)} />);
 }

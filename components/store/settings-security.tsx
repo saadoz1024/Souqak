@@ -64,7 +64,8 @@ function Ask({ lang, account, least, now, step, names, button, hint, danger, don
 }
 
 type Part = "password" | "two-step" | "codes" | "off" | "sessions" | "history" | "leave";
-export function SecuritySettings({ lang, account, store, least, first }: { lang: Locale; account: string; store: string; least: number; first: Security }) {
+/** `notices`: where this kind of business sets its alerts. Without it there is no button. */
+export function SecuritySettings({ lang, account, least, first, notices }: { lang: Locale; account: string; least: number; first: Security; notices?: string }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const [now, setNow] = useState(first), [open, setOpen] = useState<Part | "">(""), [said, setSaid] = useState(""), [secret, setSecret] = useState<SecurityDone | null>(null), [codes, setCodes] = useState<string[] | null>(null), [copied, setCopied] = useState(false);
   const ending = useSaving(false), person = { lang, account, least, now }, { twoStep, sessions } = now, here = sessions.find(({ current }) => current);
@@ -130,7 +131,7 @@ export function SecuritySettings({ lang, account, store, least, first }: { lang:
         </Card>
         <Card id="history" all={open === "history"} icon={Bell} title={t("تسجيل الدخول والتنبيهات", "Sign-ins and alerts")} sub={t("ما حدث في حسابك مؤخراً، وتنبيهات الأمان", "What happened in your account lately, and security alerts")}>
           <p className={css.state}>{t("تنبيهات الأمان مفعّلة دائماً.", "Security alerts are always on.")}</p>
-          <div className={css.pair}>{toggle("history", t("عرض السجل", "Show the history"))}<a className={`${shared.button} ${shared.small}`} href={"/vendor/settings/notifications?store=" + encodeURIComponent(store)}>{t("إعدادات التنبيهات", "Alert settings")}</a></div>
+          <div className={css.pair}>{toggle("history", t("عرض السجل", "Show the history"))}{notices && <a className={`${shared.button} ${shared.small}`} href={notices}>{t("إعدادات التنبيهات", "Alert settings")}</a>}</div>
           {open === "history" && (now.history.length ? <ul className={css.list}>{now.history.map(({ id, event, device, at }) => <li key={id}><span><b>{events[event]?.[lang] ?? event}</b><small>{device && <>{deviceName(lang, device)}. </>}<bdi>{time(lang, at)}</bdi></small></span></li>)}</ul> : <p className={css.state}>{t("لا شيء بعد.", "Nothing yet.")}</p>)}
         </Card>
         <Card id="leave" icon={LogOut} title={t("الخروج من كل الأجهزة", "Sign out everywhere")} sub={t("يمكنك تسجيل الخروج من جميع الأجهزة", "You can sign out of every device at once")}>
