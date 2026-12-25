@@ -157,14 +157,14 @@ test("one box writes one language, and nothing is copied into the other", () => 
   assert.equal(formOf(shop({ product: { nameAr: "" } }).stored(), "ar").name, "Cup", "the only language there is");
 });
 
-test("until the server takes one language, its answer is said as it is and keeps the words", async () => {
-  const today = validateProduct(nextStep(cup, null, at)!.body!.product);
-  assert.ok("errors" in today);
+test("the server takes a product in one language, and a refused name is said under its box and keeps the words (one language)", async () => {
+  assert.ok(!("errors" in validateProduct(nextStep(cup, null, at)!.body!.product)));
+  const long = { ...cup, name: "ك".repeat(201) }, answer = validateProduct(nextStep(long, null, at)!.body!.product);
+  assert.ok("errors" in answer);
   const server = shop();
-  server.now.refuse = { name: "create", status: 400, body: { error: "invalid", fields: today.errors } };
-  const answer = refused(await saved(server, cup, null));
-  assert.deepEqual([answer.refusal, answer.fields, answer.stored, answer.form.name], ["invalid", { name: "other_language", description: "other_language" }, null, "كوب"]);
-  assert.match(errorWords("name", "other_language", "en"), /one language yet/);
+  server.now.refuse = { name: "create", status: 400, body: { error: "invalid", fields: answer.errors } };
+  const stopped = refused(await saved(server, long, null));
+  assert.deepEqual([stopped.refusal, stopped.fields, stopped.stored, stopped.form.name], ["invalid", { name: "too_long" }, null, long.name]);
 });
 
 test("numbers are read in both ways of writing them, in the unit that was chosen", () => {
@@ -377,11 +377,12 @@ test("every refusal of the server finds its box, its step and its words", () => 
   }
 });
 
-test("a new option is written in one language too", () => {
+test("a new option is written in one language too, and the server takes it (one language)", () => {
   assert.deepEqual(termBody("نوع النسيج", ["كتان", "Silk"], "ar"), { kind: "attribute", forOptions: true, nameAr: "نوع النسيج", values: [{ nameAr: "كتان" }, { nameEn: "Silk" }] });
-  const today = validateTerm(termBody("نوع النسيج", ["كتان"], "ar"));
-  assert.ok("errors" in today);
-  assert.deepEqual(termErrors(today.errors), { name: "other_language", "values.0": "other_language" });
+  assert.ok("fields" in validateTerm(termBody("نوع النسيج", ["كتان"], "ar")));
+  const long = validateTerm(termBody("ن".repeat(201), ["ك".repeat(201)], "ar"));
+  assert.ok("errors" in long);
+  assert.deepEqual(termErrors(long.errors), { name: "too_long", "values.0": "too_long" });
   assert.ok("fields" in validateTerm({ ...termBody("نوع النسيج", [], "ar"), nameEn: "Fabric", values: [{ nameAr: "كتان", nameEn: "Linen" }] }));
   assert.equal(pathName({ nameAr: "ساعات", nameEn: "Watches", path: [{ id: "t", nameAr: "إلكترونيات", nameEn: "" }] }, "en"), "إلكترونيات / Watches");
 });
