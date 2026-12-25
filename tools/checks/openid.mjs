@@ -44,6 +44,9 @@ export default async function check({ origin, people, as }) {
   async function step(name, work) {
     if (!wanted.test(name)) return;
     ran++;
+    // Here no request names its network address, so all of them share the five sign-ins that a person has in a minute.
+    // Every case begins with a new minute, alone or after others. The limit has its own tests.
+    await as(null, "DELETE FROM auth_private.budgets");
     try { await work(); console.log("ok   " + name); } catch (error) {
       failures.push(name);
       console.log(`FAIL ${name}\n     ${error.message.split("\n").slice(0, 14).join("\n     ")}\n     ${error.stack.match(/openid\.mjs:\d+/g)?.join(" ")}`);
