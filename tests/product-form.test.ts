@@ -7,10 +7,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { validateDetails, validateOptions, validateStock } from "../lib/server/product-options.ts";
 import { validateProduct, type Product } from "../lib/server/products.ts";
+import { setMinimum } from "../lib/server/quotes.ts";
 import { validateTerm, type Term } from "../lib/server/taxonomy.ts";
 import { checkForm, countInAll, errorWords, fieldsOf, formOf, hiddenWords, keyOf, languageOf, nextStep, oneLine, pairOf, pathName, pictureError, refusalWords, save,
   shownPrice, stepOf, termBody, termErrors, wholeOf, withOptions, withoutRow, withPrice,
-  type At, type Combination, type Details, type Form, type Picture, type Refusal, type Step, type Stored } from "../lib/product-form.ts";
+  type At, type Combination, type Details, type Form, type Minimum, type Picture, type Refusal, type Step, type Stored } from "../lib/product-form.ts";
 import { component } from "./fixtures/draw.ts";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -32,6 +33,7 @@ function shop(first: { product?: Partial<Product>; details?: Partial<Details>; p
   const now = {
     product: first && product({ nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب من الخزف", descriptionEn: "A cup", ...first.product }) as Product | null,
     details, pictures: first?.pictures ?? [], made: null as { key: string; words: string } | null, approval: false,
+    minimum: { quantity: 1, revision: "0" } as Minimum,
     asked: [] as Asked[], lose: null as { name: string; when: "before" | "after" } | null, refuse: null as { name: string; status: number; body: unknown; always?: boolean } | null,
     /** Runs once before the next request of this name, as somebody who was faster. */
     first: null as { name: string; does: () => void } | null,
@@ -46,7 +48,18 @@ function shop(first: { product?: Partial<Product>; details?: Partial<Details>; p
   const ok = (result: unknown) => [200, { result: structuredClone(result) }] as const, no = (code: string, status = 409) => [status, { error: code }] as const;
   const bad = (errors: unknown) => [400, { error: "invalid", fields: errors }] as const;
 
-  function reply(name: string, address: string, body: any): readonly [number, unknown] {
+  async function reply(name: string, address: string, body: any): Promise<readonly [number, unknown]> {
+    if (name === "minimum") {
+      // Somebody without any right: the real rules look at the numbers first, and stop before the database.
+      const checked = await setMinimum({ accountId: "me", merchantId: "shop", memberships: [] } as never, "p-1", body);
+      if ("errors" in checked) return bad(checked.errors);
+      if (body.quantity !== now.minimum.quantity) {
+        if (body.revision !== now.minimum.revision) return no("stale");
+        now.minimum = { quantity: body.quantity, revision: up(body.revision) };
+      }
+      return ok(now.minimum);
+    }
+    if (name === "read" && address.includes("/minimums/")) return ok(now.minimum);
     if (name === "read") return address.includes("/product-options/") ? ok({ product: now.details, history: [] }) : address.includes("/files/") ? ok({ open: true, limits: {}, files: now.pictures }) : ok({ product: now.product, history: [], historyTotal: 0 });
     if (name === "create") {
       const said = JSON.stringify(body.product);
@@ -105,7 +118,7 @@ function shop(first: { product?: Partial<Product>; details?: Partial<Details>; p
   const send = async (address: string, init: RequestInit) => {
     const body = init.body ? JSON.parse(init.body as string) : null, { method } = init;
     assert.equal((init.headers as Record<string, string>)["X-Souqak-Account"], "me", "every request says for which account the page was drawn");
-    const name: string = method === "GET" ? "read" : method === "DELETE" ? "remove" : method === "PUT" ? "pictures" : body.action ?? "create";
+    const name: string = method === "GET" ? "read" : method === "DELETE" ? "remove" : method === "PUT" ? "pictures" : address.includes("/minimums/") ? "minimum" : body.action ?? "create";
     now.asked.push({ name, address, body });
     const { first, refuse, lose: losing } = now;
     if (first?.name === name) { now.first = null; first.does(); }
@@ -113,7 +126,7 @@ function shop(first: { product?: Partial<Product>; details?: Partial<Details>; p
     const lose = losing?.name === name ? losing.when : null;
     if (lose) now.lose = null;
     if (lose === "before") throw new TypeError("no connection");
-    const [status, said] = reply(name, address, body);
+    const [status, said] = await reply(name, address, body);
     if (lose === "after") throw new TypeError("no connection");
     return Response.json(said, { status });
   };
@@ -373,6 +386,61 @@ test("a new option is written in one language too", () => {
   assert.equal(pathName({ nameAr: "ساعات", nameEn: "Watches", path: [{ id: "t", nameAr: "إلكترونيات", nameEn: "" }] }, "en"), "إلكترونيات / Watches");
 });
 
+const theirs = { supplier: true };
+const withMinimum = (server: Shop): Stored => ({ ...server.stored(), minimum: { ...server.now.minimum } });
+
+test("a supplier's minimum order is saved before traders see the product, and only when it changed", async () => {
+  const server = shop(), made = await saved(server, { ...cup, minimum: "٢٠" }, null, { ...theirs, publish: true });
+  assert.ok(made.ok);
+  assert.deepEqual(server.writes(), ["create", "minimum", "publish"]);
+  const { address, body } = server.now.asked.find(one => one.name === "minimum")!;
+  assert.deepEqual([address, body], ["/api/supplier/quotes/shop/minimums/p-1", { quantity: 20, revision: "0" }]);
+  assert.ok((await saved(server, made.form, made.stored, { ...theirs, publish: true })).ok);
+  assert.deepEqual(server.writes(), [], "nothing is sent twice");
+  const none = await saved(server, { ...made.form, minimum: " " }, made.stored, { ...theirs, publish: true });
+  assert.ok(none.ok);
+  assert.deepEqual([server.writes(), server.now.minimum], [["minimum"], { quantity: 1, revision: "2" }], "an empty box takes it away");
+  assert.deepEqual([20, 1].map(quantity => formOf({ ...server.stored(), minimum: { quantity, revision: "1" } }, "ar").minimum), ["20", ""]);
+});
+
+test("a colleague's minimum order is shown first, and a lost answer is not sent again", async () => {
+  const server = shop({}), had = withMinimum(server), mine = { ...formOf(had, "ar"), minimum: "20" };
+  server.now.first = { name: "minimum", does: () => { server.now.minimum = { quantity: 10, revision: "1" }; } };
+  const answer = refused(await saved(server, mine, had, theirs));
+  assert.deepEqual([answer.refusal, answer.form.minimum, answer.stored!.minimum, server.now.minimum.quantity], ["stale", "20", { quantity: 10, revision: "1" }, 10]);
+  assert.ok((await saved(server, answer.form, answer.stored, theirs)).ok);
+  assert.equal(server.now.minimum.quantity, 20, "after the person saw it, theirs counts");
+  // Somebody who did not touch the box reads the new number and sends nothing back.
+  const old = withMinimum(server);
+  server.now.minimum = { quantity: 7, revision: "9" };
+  server.now.first = { name: "edit", does: () => { server.now.product!.revision = "8"; } };
+  const other = refused(await saved(server, { ...formOf(old, "ar"), name: "كوب كبير" }, old, theirs));
+  assert.deepEqual([other.refusal, other.form.minimum, server.writes()], ["stale", "7", ["edit"]]);
+
+  const next = withMinimum(server);
+  server.now.lose = { name: "minimum", when: "after" };
+  const lost = refused(await saved(server, { ...formOf(next, "ar"), minimum: "30" }, next, theirs));
+  assert.deepEqual([lost.refusal, lost.lost!.name], ["unconfirmed", "minimum"]);
+  assert.ok((await saved(server, lost.form, lost.stored, theirs, lost.lost)).ok);
+  assert.deepEqual([server.writes(), server.now.minimum.quantity], [[], 30], "it came through, so it is not sent again");
+});
+
+test("a vendor's save never asks for a minimum order", async () => {
+  const server = shop({}), had = server.stored();
+  server.now.first = { name: "edit", does: () => { server.now.product!.revision = "8"; } };
+  await saved(server, { ...formOf(had, "ar"), name: "كوب كبير" }, had, { publish: true });
+  assert.ok(server.now.asked.some(one => one.name === "read"));
+  assert.deepEqual(server.now.asked.filter(({ address }) => address.includes("minimum")), []);
+});
+
+test("a wrong minimum order is said at its box", () => {
+  for (const text of ["0", "1.5", "-3", "many", "1000001"]) assert.deepEqual(checkForm({ ...cup, minimum: text }, null), { minimum: "invalid" }, text);
+  for (const text of ["", " ", "1", "1,000,000", "٢٠"]) assert.deepEqual(checkForm({ ...cup, minimum: text }, null), {}, text);
+  const asked = nextStep({ ...cup, minimum: "20" }, shop({}).stored(), { ...at, ...theirs })!;
+  assert.deepEqual([asked.name, fieldsOf(asked, { quantity: "invalid" }), stepOf("minimum")], ["minimum", { minimum: "invalid" }, 3]);
+  assert.match(errorWords("minimum", "invalid", "en"), /from 1 to 1,000,000/);
+});
+
 // ---------------------------------------------------------------- The screen as it is drawn
 
 // A drawing shows the first moment only. For these tests a few of the form's first states can be chosen, on the way from the file.
@@ -402,6 +470,9 @@ const line = (n: number, valueIds: string[], onHand: number): Combination => ({ 
 const withLines = (product: Partial<Product> = {}, more: Partial<Details> = {}) => shop({ product: { originalPriceMinor: 15000, ...product }, pictures: [picture(1), picture(2)],
   details: { options: [{ id: colour }], combinations: [line(1, [red], 3), line(2, [blue], 4)], stock: null, categoryId: "t-c", brandId: "t-b", weightGrams: 250, ...more } }).stored();
 const everything = { publish: true, stock: true, terms: true };
+/** What a supplier's page gives, and a product of theirs. */
+const supplier = { base: "/supplier/products" };
+const withLeast = (quantity: number): Stored => ({ ...withLines(), minimum: { quantity, revision: "2" } });
 function draw(lang: "ar" | "en", stored: Stored | null, now: Record<string, unknown> = {}, more = {}) {
   first = now;
   try { return renderToStaticMarkup(createElement(ProductForm, { lang, owner: "me", store: "shop", stored, terms, rights: everything, ...more })); } finally { first = {}; }
@@ -416,6 +487,7 @@ const moments = (): [string, Stored | null, Record<string, unknown>, object?][] 
   return [1, 2, 3, 4].flatMap(step => [["new " + step, null, { step }], ["stored " + step, specified, { step }], ["wrong " + step, specified, { step, errors: wrong }], ["live " + step, withLines({ status: "published" }), { step }],
     ["no rights " + step, withLines(), { step }, { terms: null, rights: { publish: false, stock: false, terms: false } }]] as [string, Stored | null, Record<string, unknown>, object?][])
     .concat([["pictures", withLines(), { step: 2, box: open }], ["no pictures", null, { step: 2, box: { ...open, open: false } }], ["pictures failed", null, { step: 2, box: "failed" }],
+      ["supplier", withLeast(20), { step: 3 }, supplier], ["wrong supplier", withLeast(20), { step: 3, errors: { minimum: "invalid" } }, supplier],
       ["an option is open", withLines(), { step: 3, option: colour }], ["no answer", withLines(), { step: 3, open: { step: {}, publish: true } }], ["new option", withLines(), { step: 3, creating: true }],
       ["published", withLines(), { step: 4, done: { ...withLines().product, status: "published" } }], ["waiting", withLines(), { step: 4, done: { ...withLines().product, status: "waiting" } }]]);
 };
@@ -485,4 +557,35 @@ test("after publishing the person reads what really happened", () => {
   assert.match(textOf(told("waiting")), /sent to Souqak.*checks it first/);
   assert.doesNotMatch(told("waiting"), /\/product\/cup/, "it is not in the shop yet");
   assert.match(textOf(renderToStaticMarkup(createElement(ProductGone, { lang: "en", store: "shop", why: "archived" }))), /archived, so it cannot be changed/);
+});
+
+test("only a supplier's form has the box for the minimum order", () => {
+  for (const [lang, label] of [["ar", "الحد الأدنى للطلب (اختياري)"], ["en", "Minimum order (optional)"]] as const) {
+    const html = draw(lang, withLeast(20), { step: 3 }, supplier);
+    assert.match(html, /<input id="minimum"[^>]* value="20"/);
+    assert.ok(textOf(html).includes(label));
+    assert.match(draw(lang, null, { step: 3 }, supplier), /<input id="minimum"[^>]* value=""/);
+    const vendor = draw(lang, withLeast(20), { step: 3 });
+    assert.ok(!vendor.includes('id="minimum"') && !textOf(vendor).includes(label), "not in a vendor's form");
+  }
+});
+
+test("a supplier's form leads back to the supplier's list and speaks of traders", () => {
+  const html = draw("en", withLines(), { step: 4, done: { ...withLines().product, status: "published" } }, supplier);
+  assert.doesNotMatch(html, /\/vendor\/products|href="\/product\/|available to customers/);
+  for (const address of ["/supplier/products?store=shop", "/supplier/products/new?store=shop"]) assert.ok(html.includes(`href="${address}"`), address);
+  assert.match(textOf(html), /Traders can see the product now/);
+  assert.match(renderToStaticMarkup(createElement(ProductGone, { lang: "en", store: "shop", why: "missing", ...supplier })), /href="\/supplier\/products\?store=shop"/);
+});
+
+test("the form asks for the weight, and the server gets it in grams", () => {
+  for (const [lang, label, units] of [["ar", "الوزن", ["كجم", "جم"]], ["en", "Weight", ["kg", "g"]]] as const) {
+    const box = /<label for="weight">.*?<\/select>/s.exec(draw(lang, withLines(), { step: 4 }))?.[0] ?? "";
+    assert.match(box, /<input id="weight"[^>]* value="0.25"/);
+    assert.ok(textOf(box).trim().startsWith(label));
+    assert.deepEqual([...box.matchAll(/<option[^>]*>(.*?)<\/option>/g)].map(([, one]) => one), units);
+  }
+  const { stored } = shop({}), had = stored(), step = nextStep({ ...formOf(had, "ar"), sizes: { ...empty.sizes, weight: { text: "1.5", unit: "kg" } } }, had, at)!;
+  assert.deepEqual([step.name, step.body!.fields], ["details", { weightGrams: 1500 }]);
+  assert.ok(!("errors" in validateDetails(step.body!.fields)));
 });

@@ -22,8 +22,8 @@ const lengths: Unit[] = ["cm", "m", "mm"], weights: Unit[] = ["kg", "g"];
 /** So many attributes are drawn at first. */
 const chips = 12;
 const words = (lang: Locale) => (ar: string, en: string) => lang === "ar" ? ar : en;
-const listOf = (store: string) => "/vendor/products?" + new URLSearchParams({ store });
-const formAddress = (store: string, id = "new") => `/vendor/products/${id}?` + new URLSearchParams({ store });
+const listOf = (base: string, store: string) => `${base}?` + new URLSearchParams({ store });
+const formAddress = (base: string, store: string, id = "new") => `${base}/${id}?` + new URLSearchParams({ store });
 const isLive = (stored: Stored | null) => stored?.product.status === "published" || stored?.product.status === "waiting";
 
 /** What every part of the form works with. */
@@ -37,7 +37,7 @@ type Tools = {
 };
 
 /** The vendor's product form in four steps, V057 V058 V061 V059, the window for a new option V062 and the confirmation V060. */
-export function ProductForm({ lang, owner, store, stored: given, terms, rights }: {
+export function ProductForm({ lang, owner, store, stored: given, terms, rights, base = "/vendor/products" }: {
   lang: Locale;
   /** The account that this page was drawn for. */
   owner: string;
@@ -47,6 +47,8 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights }
   /** Null when this person may not see the store's categories and options. */
   terms: Terms | null;
   rights: Rights;
+  /** The address of the list: the vendor's, or the supplier's. */
+  base?: string;
 }) {
   const [stored, setStored] = useState(given);
   const [form, setForm] = useState<Form>(() => formOf(given, lang));
@@ -67,7 +69,7 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights }
   /** The pictures that were read while a save was running: they are put into the form after it. */
   const arrived = useRef<(() => void) | null>(null);
   const root = useRef<HTMLDivElement>(null), alert = useRef<HTMLParagraphElement>(null), confirm = useRef<HTMLDialogElement>(null);
-  const t = words(lang), list = listOf(store), live = isLive(stored), publish = rights.publish ? form.published : live;
+  const t = words(lang), list = listOf(base, store), supplier = base !== "/vendor/products", live = isLive(stored), publish = rights.publish ? form.published : live;
   const leave = () => { dirty.current = false; setOther(true); dispatchEvent(new Event("focus")); };
 
   useEffect(() => {
@@ -132,7 +134,7 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights }
     setSending(which);
     setSaid(null);
     const to = open ? open.publish : wanted;
-    const answer = await save({ account: owner, store, key: key.current, page: lang, may: rights, publish: to }, form, stored, open?.step ?? null);
+    const answer = await save({ account: owner, store, key: key.current, page: lang, may: rights, publish: to, supplier }, form, stored, open?.step ?? null);
     busy.current = false;
     setSending(null);
     // Also after a refusal: a part may be saved, and somebody else may have changed the product.
@@ -142,7 +144,7 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights }
     arrived.current?.();
     arrived.current = null;
     // Loading the page again goes on with this product and does not start another one.
-    if (answer.stored && !stored) history.replaceState(history.state, "", formAddress(store, answer.stored.product.id));
+    if (answer.stored && !stored) history.replaceState(history.state, "", formAddress(base, store, answer.stored.product.id));
     changed();
     if (!answer.ok) {
       if (answer.refusal === "other_account") return leave();
@@ -216,7 +218,7 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights }
                   <Amount {...tools} field="original" label={t("السعر قبل الخصم (اختياري)", "Price before discount (optional)")} hint={t("اتركه فارغًا إذا لم يكن هناك خصم.", "Leave it empty if there is no discount.")} />
                 </div>
               </section>
-              <Stock {...tools} details={stored?.details ?? null} may={rights.stock} />
+              <Stock {...tools} details={stored?.details ?? null} may={rights.stock} supplier={supplier} />
               {(terms || form.hasOptions) && <Options {...tools} attributes={attributes} choose={!!terms} rights={rights} counted={stored?.details.stockPerOption ?? true} tooMany={() => setErrors(now => ({ ...now, options: "too_many" }))} create={() => setCreating(true)} />}
             </div>}
             {step === 4 && <div data-step="4">
@@ -268,14 +270,14 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights }
         <span className={css.big}><CircleCheck size={64} strokeWidth={1.25} aria-hidden="true" /></span>
         {done.status === "waiting" ? <>
           <h2 id="done-title">{t("أُرسل المنتج إلى سوقك", "The product is sent to Souqak")}</h2>
-          <p id="done-text">{t("يراجعه فريق سوقك أولًا، ثم يظهر للعملاء.", "The Souqak team checks it first. After that customers see it.")}</p>
+          <p id="done-text">{supplier ? t("يراجعه فريق سوقك أولًا، ثم يظهر للتجار.", "The Souqak team checks it first. After that traders see it.") : t("يراجعه فريق سوقك أولًا، ثم يظهر للعملاء.", "The Souqak team checks it first. After that customers see it.")}</p>
         </> : <>
           <h2 id="done-title">{t("تم نشر المنتج بنجاح", "Product published successfully")} <span aria-hidden="true">🎉</span></h2>
-          <p id="done-text">{t("المنتج متاح الآن للعملاء في متجرك.", "The product is now available to customers in your store.")}</p>
+          <p id="done-text">{supplier ? t("المنتج متاح الآن للتجار.", "Traders can see the product now.") : t("المنتج متاح الآن للعملاء في متجرك.", "The product is now available to customers in your store.")}</p>
         </>}
-        {done.status === "waiting" ? <a data-safe="" className={css.main} href={list}>{t("العودة إلى المنتجات", "Back to the products")}</a>
+        {done.status === "waiting" || supplier ? <a data-safe="" className={css.main} href={list}>{t("العودة إلى المنتجات", "Back to the products")}</a>
           : <a data-safe="" className={css.main} href={"/product/" + encodeURIComponent(done.slug)}>{t("عرض المنتج", "View product")}</a>}
-        <a className={css.second} href={formAddress(store)}>{t("إضافة منتج آخر", "Add another product")}</a>
+        <a className={css.second} href={formAddress(base, store)}>{t("إضافة منتج آخر", "Add another product")}</a>
       </dialog>}
     </div>
   );
@@ -288,12 +290,12 @@ function nowOf(field: string, form: Form, stored: Stored | null): number | null 
 }
 
 /** A product that cannot be changed: it is gone, it is in the archive, or this person may only look at products. */
-export function ProductGone({ lang, store, why }: { lang: Locale; store: string; why: "missing" | "archived" | "denied" }) {
+export function ProductGone({ lang, store, why, base = "/vendor/products" }: { lang: Locale; store: string; why: "missing" | "archived" | "denied"; base?: string }) {
   const t = words(lang);
   return (
     <div className={shared.page}>
       <div className={shared.head}><h1>{titles.edit[lang]}</h1></div>
-      <div className={shared.notice}><p>{refusalWords(why, lang)}</p><a href={listOf(store)}>{t("افتح قائمة المنتجات", "Open the list of products")}</a></div>
+      <div className={shared.notice}><p>{refusalWords(why, lang)}</p><a href={listOf(base, store)}>{t("افتح قائمة المنتجات", "Open the list of products")}</a></div>
     </div>
   );
 }
@@ -410,7 +412,7 @@ function Amount({ lang, form, edit, wrong, error, field, label, hint }: Tools & 
   );
 }
 
-function Stock({ lang, form, edit, wrong, error, details, may }: Tools & { details: Stored["details"] | null; may: boolean }) {
+function Stock({ lang, form, edit, wrong, error, details, may, supplier }: Tools & { details: Stored["details"] | null; may: boolean; supplier: boolean }) {
   const t = words(lang), sum = countInAll(form), counted = form.hasOptions && form.rows.length > 0 && (details?.stockPerOption ?? true);
   const held = details?.stock?.held ?? 0;
   return (
@@ -424,6 +426,9 @@ function Stock({ lang, form, edit, wrong, error, details, may }: Tools & { detai
             {held > 0 && <p className={css.hint}>{t(`منها ${countPieces(held, lang)} محجوزة لطلبات العملاء.`, `Customers have reserved ${countPieces(held, lang)} of them.`)}</p>}{error("count")}</div>}
         <div className={css.field}><label htmlFor="sku">{t("رمز المنتج SKU (اختياري)", "Product code, SKU (optional)")}</label>
           <input id="sku" className={css.input + " " + css.code} dir="ltr" autoComplete="off" spellCheck={false} maxLength={64} value={form.sku} {...wrong("sku")} onChange={event => edit({ sku: event.target.value }, "sku")} />{error("sku")}</div>
+        {supplier && <div className={css.field}><label htmlFor="minimum">{t("الحد الأدنى للطلب (اختياري)", "Minimum order (optional)")}</label>
+          <input id="minimum" className={css.input} inputMode="numeric" autoComplete="off" maxLength={9} value={form.minimum} {...wrong("minimum", "minimum-hint")} placeholder={t("مثال: 20", "For example: 20")} onChange={event => edit({ minimum: event.target.value }, "minimum")} />
+          <p id="minimum-hint" className={css.hint}>{t("أقل عدد من القطع يمكن للتاجر طلبه. اتركه فارغًا إذا لم يكن هناك حد أدنى.", "The fewest pieces that a trader can order. Leave it empty if there is no minimum.")}</p>{error("minimum")}</div>}
       </div></div>
     </section>
   );

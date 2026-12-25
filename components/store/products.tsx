@@ -7,16 +7,17 @@ import type { Locale } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
 import { pageNumbers } from "../../lib/search-results";
 import type { ListedProduct, ProductList } from "../../lib/server/products";
+import { countPieces } from "../../lib/supplier-orders";
 import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
 import { changed, hold, moved, openQuestion, pause } from "./question";
 import css from "./products.module.css";
 
-const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out! };
+const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out!, low: css.wait! };
 const amount = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: minor % 100 ? 2 : 0 });
 
 /** The vendor's product list, V056, on the stored products. */
-export function Products({ lang, owner, store, storeName, open, address, list, pictures, rights }: {
+export function Products({ lang, owner, store, storeName, open, address, list, pictures, rights, base = "/vendor/products" }: {
   lang: Locale;
   /** The account that this page was drawn for. */
   owner: string;
@@ -28,7 +29,9 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   list: ProductList;
   /** By product. Null where there is no picture. */
   pictures: Record<string, string | null>;
-  rights: { publish: boolean; delete: boolean };
+  rights: { write?: boolean; publish: boolean; delete: boolean };
+  /** The address of this list: the vendor's, or the supplier's. */
+  base?: string;
 }) {
   const router = useRouter();
   const [waiting, start] = useTransition();
@@ -65,6 +68,8 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const { items, counts, total, page, size } = list;
   const rows = items.map(({ id }) => id).join(), drawn = useRef(rows), panel = useRef<HTMLElement>(null), room = useRef<HTMLDivElement>(null);
   const seesStock = counts.outOfStock !== null;
+  // A supplier's list (S009): sold by the piece to traders, from a minimum order on.
+  const wholesale = counts.totalStock !== undefined;
   const pages = Math.max(1, Math.ceil(total / size));
   const picked = items.filter(({ id }) => ticked.has(id));
   const filtered = !!(address.search || address.category || address.status || address.stock);
@@ -95,7 +100,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
     // Through the router: with history.replaceState Next still knew the old address, so Back showed the wrong list
     // and the next save jumped to the top.
     if ((new URLSearchParams(location.search).get("page") ?? "1") !== address.page)
-      router.replace(listAddress(store, address, { page: address.page }), { scroll: false });
+      router.replace(listAddress(store, address, { page: address.page }, base), { scroll: false });
   }, [list, waiting]);
   // Another row may lie under the pointer now: the second press of a double click must not change that one. At once with the
   // new rows: an ordinary effect comes a moment later, and a press gets in between.
@@ -154,11 +159,11 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
       setMessage(now => now.filter(line => line !== noConnection));
       sent.current = next.search;
       // After an await React needs to be told again that this belongs to the transition.
-      start(() => router[replace ? "replace" : "push"](listAddress(store, next, { page: next.page }), { scroll: false }));
+      start(() => router[replace ? "replace" : "push"](listAddress(store, next, { page: next.page }, base), { scroll: false }));
     });
   }
   const toPage = (n: number) => ({
-    href: listAddress(store, address, { page: String(n) }),
+    href: listAddress(store, address, { page: String(n) }, base),
     scroll: false,
     // Not called for a new tab or window.
     onNavigate: (event: { preventDefault: () => void }) => { event.preventDefault(); go({ page: String(n) }); },
@@ -256,17 +261,23 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
     openQuestion(dialog.current!);
   }
 
-  const figures: { key: string; name: FigureName; tone?: string; label: string; value: number }[] = [
+  const figures: { key: string; name: FigureName; tone?: string; label: string; value: number }[] = wholesale ? [
+    ...(counts.outOfStock == null ? [] : [{ key: "out", name: "box" as const, tone: css.rose!, label: t("نفد من المخزون", "Out of stock"), value: counts.outOfStock }]),
+    ...(counts.low == null ? [] : [{ key: "low", name: "box" as const, tone: css.yellow!, label: t("منخفض المخزون", "Low stock"), value: counts.low }]),
+    { key: "all", name: "bag", label: t("إجمالي المنتجات", "Total products"), value: counts.all },
+    ...(counts.totalStock == null ? [] : [{ key: "stock", name: "done" as const, tone: css.green!, label: t("إجمالي المخزون", "Total stock"), value: counts.totalStock }]),
+  ] : [
     ...(counts.outOfStock === null ? [] : [{ key: "out", name: "box" as const, tone: css.rose!, label: t("نفد من المخزون", "Out of stock"), value: counts.outOfStock }]),
     { key: "draft", name: "hidden", tone: css.yellow!, label: t("غير منشور", "Not published"), value: counts.draft + counts.waiting },
     { key: "published", name: "done", tone: css.green!, label: t("منشور", "Published"), value: counts.published },
     { key: "all", name: "bag", label: t("إجمالي المنتجات", "All products"), value: counts.all },
   ];
-  const statuses: Shown[] = ["published", "draft", ...(seesStock ? ["out" as const] : []),
+  const statuses: Shown[] = ["published", "draft", ...(seesStock ? ["out" as const] : []), ...(wholesale && seesStock ? ["low" as const] : []),
     ...(counts.waiting || chosen.status === "waiting" ? ["waiting" as const] : []),
     ...(counts.archived || chosen.status === "archived" ? ["archived" as const] : [])];
+  const hint = wholesale ? t("ابحث بالاسم أو SKU ...", "Search by name or SKU ...") : t("ابحث باسم المنتج", "Search by product name");
+  const priceWord = wholesale ? t("سعر الجملة", "Wholesale price") : t("السعر", "Price"), least = t("الحد الأدنى للطلب", "Minimum order");
   const allTicked = picked.length === items.length;
-  const soon = t("غير متاح بعد", "Not available yet");
   // In a closed store the server allows hiding and nothing else.
   const closed = open ? undefined : "closed-note";
   if (other) return <Notice lang={lang} kind="other" />;
@@ -276,13 +287,11 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
       <div className={css.head}>
         <div>
           <h1 ref={top} tabIndex={-1}>{t("المنتجات", "Products")}</h1>
-          <p><bdi className={css.storeName}>{storeName[lang]}</bdi> · {t("إدارة منتجات متجرك بسهولة", "Manage your store's products easily")}</p>
+          <p><bdi className={css.storeName}>{storeName[lang]}</bdi> · {wholesale ? t("إدارة منتجاتك ومخزونك في مكان واحد", "Manage your products and stock in one place") : t("إدارة منتجات متجرك بسهولة", "Manage your store's products easily")}</p>
         </div>
-        {/* V057 is not built yet. */}
-        <div className={css.add}>
-          <p id="add-note">{soon}</p>
-          <button type="button" disabled aria-describedby="add-note"><SquarePlus size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("إضافة منتج", "Add product")}</span></button>
-        </div>
+        {rights.write && <div className={css.add}>
+          <a href={`${base}/new?` + new URLSearchParams({ store })}><SquarePlus size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("إضافة منتج", "Add product")}</span></a>
+        </div>}
       </div>
 
       {!open && <p className={css.closed} id="closed-note">{t("متجرك مغلق الآن، فلا يظهر أي منتج للعملاء. يمكنك إخفاء منتج، ولا يمكن نشره أو حذفه قبل فتح المتجر. لإعادة فتحه تواصل مع فريق سوقك.", "Your store is closed, so shoppers see no products. You can hide a product, but not publish or delete one until the store is open. To open it again, ask the Souqak team.")}</p>}
@@ -303,13 +312,13 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
           <label className={css.find}>
             <Search size={20} strokeWidth={1.5} aria-hidden="true" />
             <input type="search" value={words} maxLength={200} enterKeyHint="search" onChange={event => type(event.target.value)}
-              aria-label={t("ابحث باسم المنتج", "Search by product name")} placeholder={t("ابحث باسم المنتج", "Search by product name")} />
+              aria-label={hint} placeholder={hint} />
           </label>
           <Pick label={t("الفئة:", "Category:")} value={chosen.category} change={category => go({ category })}
             options={[["", t("الكل", "All")], ...[...new Set([...list.categories, ...(chosen.category ? [chosen.category] : [])])]
               .map(slug => [slug, categoryName(slug, lang)] as const)]} />
-          <Pick label={t("الحالة:", "Status:")} value={chosen.stock === "out" ? "out" : chosen.status}
-            change={value => go(value === "out" ? { status: "", stock: "out" } : { status: value, stock: chosen.stock === "in" ? "in" : "" })}
+          <Pick label={t("الحالة:", "Status:")} value={chosen.stock === "out" || chosen.stock === "low" ? chosen.stock : chosen.status}
+            change={value => go(value === "out" || value === "low" ? { status: "", stock: value } : { status: value, stock: chosen.stock === "in" ? "in" : "" })}
             options={[["", t("الكل", "All")], ...statuses.map(status => [status, word(statusWords[status])] as const)]} />
           {seesStock && (
             <button type="button" className={css.more} aria-expanded={more} aria-controls="more-filters" onClick={() => setMore(!more)}>
@@ -346,25 +355,26 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
               </div>
             </>
           )}
-          <p className={css.note} id="row-note">{t("التعديل والتفاصيل والمزيد: غير متاحة بعد", "Edit, details and more: not available yet")}</p>
+          <p className={css.note} id="row-note">{t("التفاصيل والمزيد: غير متاحة بعد", "Details and more: not available yet")}</p>
         </div>}
 
         {items.length > 0 ? (
           <table className={css.list} role="table" aria-label={t("المنتجات", "Products")}>
             <thead role="rowgroup"><tr role="row">
               <th role="columnheader" scope="col" className={css.cName}>{t("المنتج", "Product")}</th>
-              <th role="columnheader" scope="col" className={css.cPrice}>{t("السعر", "Price")}</th>
+              <th role="columnheader" scope="col" className={css.cPrice}>{priceWord}</th>
               <th role="columnheader" scope="col" className={css.cCategory}>{t("الفئة", "Category")}</th>
               {seesStock && <th role="columnheader" scope="col" className={css.cStock}>{t("المخزون", "Stock")}</th>}
               <th role="columnheader" scope="col" className={css.cStatus}>{t("الحالة", "Status")}</th>
+              {wholesale && <th role="columnheader" scope="col" className={css.cStock}>{least}</th>}
               <th role="columnheader" scope="col">{t("الإجراءات", "Actions")}</th>
             </tr></thead>
             <tbody role="rowgroup">
               {items.map(product => {
-                const { id, number, status, category, priceMinor, stock } = product;
+                const { id, number, status, category, priceMinor, stock, low, sku, minimum } = product;
                 const busy = id in saving;
                 const shown = saving[id] ?? (status === "published" || status === "waiting");
-                const state = shownStatus({ status: saved[id] ?? status, stock });
+                const state = shownStatus({ status: saved[id] ?? status, stock, low });
                 const picture = pictures[id];
                 return (
                   <tr role="row" key={id} aria-busy={busy}>
@@ -377,10 +387,10 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
                         <span className={css.picture}>
                           {picture ? <img src={picture} alt="" width="48" height="48" loading="lazy" /> : <ImageOff size={18} strokeWidth={1.5} aria-hidden="true" />}
                         </span>
-                        <span className={css.name}><span className={css.cutText} title={name(product)}><bdi>{name(product)}</bdi></span><small><bdi>#{number}</bdi></small></span>
+                        <span className={css.name}><span className={css.cutText} title={name(product)}><bdi>{name(product)}</bdi></span><small><bdi>{sku ? "SKU: " + sku : "#" + number}</bdi></small></span>
                       </span>
                     </td>
-                    <td role="cell" className={css.cPrice} data-l={t("السعر", "Price")}><span><bdi>{amount(priceMinor)}</bdi> {t("ر.س", "SAR")}</span></td>
+                    <td role="cell" className={css.cPrice} data-l={priceWord}><span><bdi>{amount(priceMinor)}</bdi> {t("ر.س", "SAR")}</span></td>
                     <td role="cell" className={css.cCategory} data-l={t("الفئة", "Category")}><span className={css.cutText} title={categoryName(category, lang)}>{categoryName(category, lang)}</span></td>
                     {seesStock && (
                       <td role="cell" className={css.cStock} data-l={t("المخزون", "Stock")}>
@@ -388,13 +398,16 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
                       </td>
                     )}
                     <td role="cell" className={css.cStatus} data-l={t("الحالة", "Status")}><span className={css.pill + " " + tones[state]}>{word(statusWords[state])}</span></td>
+                    {/* A minimum of one piece is no minimum. */}
+                    {wholesale && <td role="cell" className={css.cStock} data-l={least}>{minimum && minimum > 1 ? countPieces(minimum, lang) : t("بلا حد أدنى", "No minimum")}</td>}
                     <td role="cell" className={css.end}>
                       <span className={css.acts}>
                         <label className={css.hit}><input type="checkbox" role="switch" checked={shown} aria-label={t("إظهار في المتجر: ", "Show in the store: ") + name(product)}
                           disabled={!rights.publish || status === "archived" || (!open && !shown)} aria-describedby={closed}
                           onChange={event => void save(event.target.checked ? "publish" : "unpublish", [product])} /></label>
                         <span className={css.gap} />
-                        {([[SquarePen, t("تعديل: ", "Edit: ")], [Eye, t("عرض التفاصيل: ", "View details: ")], [EllipsisVertical, t("المزيد: ", "More: ")]] as const).map(([Icon, label]) => (
+                        {rights.write && status !== "archived" && <a className={css.act} href={`${base}/${id}?` + new URLSearchParams({ store })} aria-label={t("تعديل: ", "Edit: ") + name(product)}><SquarePen size={18} strokeWidth={1.5} aria-hidden="true" /></a>}
+                        {([[Eye, t("عرض التفاصيل: ", "View details: ")], [EllipsisVertical, t("المزيد: ", "More: ")]] as const).map(([Icon, label]) => (
                           <button key={label} type="button" className={css.act} disabled aria-describedby="row-note" aria-label={label + name(product)}><Icon size={18} strokeWidth={1.5} aria-hidden="true" /></button>
                         ))}
                       </span>
@@ -435,7 +448,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
           <div className={css.message}>
             <ul>{(message.length ? message : [old === "ended" ? refusalWords("signed_out", lang) : t("قد تكون هذه القائمة قديمة.", "This list may be old.")]).map((line, i) => <li key={i}>{line}</li>)}</ul>
             {old === "unconfirmed" && <button ref={again} type="button" className={css.again} onClick={() => void readAgain(true)}>{t("حدّث القائمة", "Load the list again")}</button>}
-            {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page })) + "&ended=1"}>{t("تسجيل الدخول", "Sign in")}</a>}
+            {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page }, base)) + "&ended=1"}>{t("تسجيل الدخول", "Sign in")}</a>}
             {/* As long as the list is old, the way to read it again stays. */}
             {message.length > 0 && <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { changed(); setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>}
           </div>

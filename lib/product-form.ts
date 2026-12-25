@@ -32,8 +32,11 @@ export type Picture = { id: string; name: string; bytes: number; scan: "waiting"
 export type PictureLimits = { mediaTypes: string[]; maxBytes: number; maxFiles: number; minSide: number };
 /** `open` is false while nobody can upload. */
 export type PictureBox = { open: boolean; limits: PictureLimits; files: Picture[] };
-/** `pictures` is null when they could not be read: then nothing about them is saved. */
-export type Stored = { product: Product; details: Details; pictures: Picture[] | null };
+/** The fewest pieces that a trader can order from a supplier. One piece is no minimum, version "0" was never saved. */
+export type Minimum = { quantity: number; revision: string };
+const noMinimum: Minimum = { quantity: 1, revision: "0" };
+/** `pictures` is null when they could not be read: then nothing about them is saved. Only a supplier's product has a `minimum`. */
+export type Stored = { product: Product; details: Details; pictures: Picture[] | null; minimum?: Minimum };
 
 /** Halalas, millimetres and grams in one of what the person writes. */
 export const units = { cm: 10, m: 1000, mm: 1, kg: 1000, g: 1 } as const;
@@ -51,6 +54,8 @@ export type Form = {
   /** In their order, the first is the main one. */
   pictures: Picture[] | null;
   price: string; original: string; count: string; sku: string;
+  /** Only a supplier's form has a box for it. Empty: no minimum. */
+  minimum: string;
   hasOptions: boolean; options: Option[]; rows: Row[];
   /** Combinations that the store does not sell, by `keyOf`. */
   gone: string[];
@@ -61,7 +66,7 @@ export type Form = {
 export type Rights = { publish: boolean; stock: boolean; terms: boolean };
 export type Errors = Record<string, string>;
 
-export const optionLimit = 3, rowLimit = 100, skuLimit = 64;
+export const optionLimit = 3, rowLimit = 100, skuLimit = 64, minimumLimit = 1_000_000;
 
 const latin = (text: string) => text.trim().replace(/[٠-٩]/g, one => String(one.charCodeAt(0) - 0x660)).replace(/٫/g, ".").replace(/[,٬\s]/g, "");
 /** "0.25" of something with 1000 parts is 250. Null when it is not a whole number of parts. */
@@ -143,6 +148,7 @@ export function countInAll(form: Form): number | null {
   const rows = rowsOf(form);
   return rows.length ? rows.reduce((sum, row) => sum + (wholeOf(row.count, 1) ?? 0), 0) : wholeOf(form.count, 1);
 }
+const minimumOf = ({ minimum }: Form) => minimum.trim() ? wholeOf(minimum, 1) : noMinimum.quantity;
 /** What the shop shows: the lowest price, with the price before the discount only when it is higher. */
 export function shownPrice(form: Form): { price: number; original: number } | null {
   const lines = rowsOf(form).length ? rowsOf(form) : [form];
@@ -173,6 +179,7 @@ export function formOf(stored: Stored | null, page: Locale): Form {
     pictures: stored?.pictures ?? null,
     price: product ? amountText(product.priceMinor) : "", original: product ? discounted(product.priceMinor, product.originalPriceMinor) : "",
     count: details.stock?.onHand == null ? "" : String(details.stock.onHand), sku: details.sku ?? "",
+    minimum: stored?.minimum && stored.minimum.quantity > 1 ? String(stored.minimum.quantity) : "",
     hasOptions: rows.length > 0, options, rows, gone: every(options).map(keyOf).filter(key => !rows.some(row => keyOf(row.valueIds) === key)),
     sizes: { length: size(details.lengthMm, "cm"), width: size(details.widthMm, "cm"), height: size(details.heightMm, "cm"), weight: size(details.weightGrams, "kg") },
     published: true,
@@ -234,8 +241,10 @@ export type At = {
   key: string; page: Locale; may: Rights;
   /** Whether shoppers should see it after this save. */
   publish: boolean;
+  /** Whether the store is a supplier's. Only then the server answers for a minimum order. */
+  supplier?: boolean;
 };
-export type Step = { name: "create" | "unpublish" | "options" | "edit" | "details" | "stock" | "remove" | "pictures" | "publish";
+export type Step = { name: "create" | "unpublish" | "options" | "edit" | "details" | "stock" | "minimum" | "remove" | "pictures" | "publish";
   address: string; method: "POST" | "PUT" | "DELETE"; body?: Record<string, unknown> };
 
 /** The next request that brings the server to what the form says. Null when it has everything. */
@@ -256,6 +265,10 @@ export function nextStep(form: Form, stored: Stored | null, { store, key, page, 
   const count = wholeOf(form.count, 1);
   if (may.stock && details.stock && count !== null && count !== details.stock.onHand)
     return { name: "stock", address: more, method, body: { action: "stock", fields: [{ onHand: count, stockRevision: details.stock.stockRevision }] } as Record<string, unknown> };
+  // Before "publish": traders never see the product without it.
+  const least = minimumOf(form), had = stored.minimum ?? noMinimum;
+  if (least !== null && least !== had.quantity)
+    return { name: "minimum", address: `/api/supplier/quotes/${store}/minimums/${product.id}`, method, body: { quantity: least, revision: had.revision } };
   if (pictures && form.pictures) {
     const extra = pictures.find(({ id }) => !form.pictures!.some(picture => picture.id === id));
     if (extra) return { name: "remove", address: `/api/files/${extra.id}?revision=${extra.revision}`, method: "DELETE" };
@@ -272,7 +285,7 @@ export function nextStep(form: Form, stored: Stored | null, { store, key, page, 
 function facts(form: Form, page: Locale): Record<string, string> {
   const whole = rowsOf(form).length === 0, { specifications: specs, ...rest } = detailsBody(form, page);
   const { options, combinations } = optionsBody(form, noDetails, false);
-  return Object.fromEntries(Object.entries({ ...rest, specs, name: form.name.trim(), description: form.description.trim(),
+  return Object.fromEntries(Object.entries({ ...rest, specs, minimum: minimumOf(form), name: form.name.trim(), description: form.description.trim(),
     price: whole ? minorOf(form.price) : null, original: whole ? shownPrice(form)?.original : null,
     options: [options, combinations], pictures: form.pictures?.map(picture => picture.id) }).map(([name, value]) => [name, JSON.stringify(value ?? null)]));
 }
@@ -294,6 +307,7 @@ export function rebase(form: Form, before: Form, after: Form, page: Locale): For
     specs: pick("specs", form.specs, after.specs), pictures: pick("pictures", form.pictures, after.pictures),
     price: pick("price", form.price, after.price), original: pick("original", form.original, after.original),
     sku: pick("sku", form.sku, after.sku), count: counted(form.count, before.count, after.count),
+    minimum: pick("minimum", form.minimum, after.minimum),
     hasOptions: shape.hasOptions, options: shape.options, gone: shape.gone, rows: shape.rows.map(row => ({ ...row, count: count(row) })),
     sizes: { length: pick("lengthMm", form.sizes.length, after.sizes.length), width: pick("widthMm", form.sizes.width, after.sizes.width),
       height: pick("heightMm", form.sizes.height, after.sizes.height), weight: pick("weightGrams", form.sizes.weight, after.sizes.weight) },
@@ -328,22 +342,25 @@ const known = (code: string, step?: Step): Refusal => refusals.has(code) ? code 
 /** The state is no longer the one the request was made for. It may be our own request that came through after all. */
 const moved: ReadonlySet<string> = new Set(["stale", "stock_changed", "published", "draft", "waiting"]);
 
-export async function readStored(account: string, store: string, id: string, withPictures: boolean, send: Send = fetch): Promise<Answer<Stored>> {
+export async function readStored(account: string, store: string, id: string, withPictures: boolean, supplier: boolean, send: Send = fetch): Promise<Answer<Stored>> {
   const read = <T>(address: string) => call<T>(send, account, address, "GET");
-  const [found, more, files] = await Promise.all([
+  const [found, more, files, least] = await Promise.all([
     read<{ product: Product | null }>(`/api/vendor/products/${store}/${id}`), read<{ product: Details }>(`/api/vendor/product-options/${store}/${id}`),
-    withPictures ? read<PictureBox>(`/api/files/of/${store}/product-picture/${id}`) : null]);
+    withPictures ? read<PictureBox>(`/api/files/of/${store}/product-picture/${id}`) : null,
+    supplier ? read<Minimum>(`/api/supplier/quotes/${store}/minimums/${id}`) : null]);
   if (!found.ok) return found;
   if (!more.ok) return more;
   if (files && !files.ok) return files;
+  if (least && !least.ok) return least;
   if (!found.value.product) return { ok: false, code: "missing", fields: {} };
-  return { ok: true, value: { product: found.value.product, details: more.value.product, pictures: files?.value.files ?? null } };
+  return { ok: true, value: { product: found.value.product, details: more.value.product, pictures: files?.value.files ?? null, ...(least && { minimum: least.value }) } };
 }
 
 /** What is stored after a request that the server confirmed. */
 function applied({ name, address }: Step, form: Form, stored: Stored | null, value: unknown): Stored {
   if (!stored) return { product: value as Product, details: noDetails, pictures: form.pictures && [] };
   if (name === "options" || name === "details" || name === "stock") return { ...stored, details: value as Details };
+  if (name === "minimum") return { ...stored, minimum: value as Minimum };
   if (name === "pictures") return { ...stored, pictures: (value as { files: Picture[] }).files };
   if (name === "remove") return { ...stored, pictures: stored.pictures!.filter(({ id }) => !address.startsWith(`/api/files/${id}?`)) };
   return { ...stored, product: value as Product };
@@ -362,7 +379,7 @@ export async function save(at: At, first: Form, had: Stored | null, lost: Step |
   const adopt = (next: Stored) => { form = rebase(form, formOf(now, page), formOf(next, page), page); now = next; };
   /** Reads everything again. Null: whatever is new there is our own, so the save can go on. */
   async function look(open: Step | null): Promise<Saved | null> {
-    const read = await readStored(account, store, now!.product.id, now!.pictures !== null, send);
+    const read = await readStored(account, store, now!.product.id, now!.pictures !== null, !!at.supplier, send);
     if (!read.ok) return stop(known(read.code), {}, open);
     const before = formOf(now, page), after = formOf(read.value, page), live = isLive(read.value.product);
     const foreign = isForeign(form, before, after, page) || live !== isLive(now!.product) && live !== at.publish;
@@ -403,7 +420,7 @@ export async function save(at: At, first: Form, had: Stored | null, lost: Step |
 // ---------------------------------------------------------------- What is wrong, and where
 
 const boxes: Record<string, string> = { priceMinor: "price", originalPriceMinor: "original", onHand: "count", lengthMm: "length", widthMm: "width",
-  heightMm: "height", weightGrams: "weight", files: "pictures" };
+  heightMm: "height", weightGrams: "weight", quantity: "minimum", files: "pictures" };
 
 /** The server's names for what is wrong become the boxes of this form. */
 export function fieldsOf({ name, body }: Step, errors: Errors): Errors {
@@ -458,6 +475,8 @@ export function checkForm(form: Form, stored: Stored | null): Errors {
     if (details.stock) count("count", form.count, details.stock.onHand);
   }
   words("sku", form.sku, skuLimit, false);
+  const least = minimumOf(form);
+  note("minimum", (least === null || least < 1 || least > minimumLimit) && "invalid");
   const seen = new Set<string>();
   rows.forEach((row, n) => {
     const sku = row.sku.trim().toLowerCase();
@@ -560,6 +579,7 @@ export function errorWords(field: string, code: string, page: Locale, now?: numb
   if (name === "count") return code === "changed" ? t(`أصبحت الكمية ${now ?? 0} بعد عملية بيع. اكتب الكمية الصحيحة.`, `The quantity is ${now ?? 0} now, after a sale. Write the right one.`)
     : code === "below_held" ? t("حجز العملاء أكثر من هذه الكمية.", "Customers have reserved more than this.")
     : code === "required" ? t("اكتب الكمية. اكتب 0 إذا نفدت.", "Write the quantity. Write 0 if there is none left.") : t("اكتب عددًا صحيحًا، مثل 25.", "Write a whole number, such as 25.");
+  if (name === "minimum") return t("اكتب عددًا صحيحًا من 1 إلى 1,000,000، مثل 20.", "Write a whole number from 1 to 1,000,000, such as 20.");
   if (name === "sku") return code === "taken" ? t("هذا الرمز مستخدم. اكتب رمزًا آخر.", "This code is already in use. Write another one.") : t("في الرمز علامات لا يمكن حفظها.", "This code has characters that cannot be saved.");
   if (field.startsWith("specs")) return code === "required" ? t("أكمل هذه المواصفة أو احذفها.", "Complete this specification or remove it.") : t("لم تعد هذه المواصفة متاحة. احذفها.", "This specification is no longer available. Remove it.");
   if (field.startsWith("options")) return code === "too_many" ? t("أقصى عدد 3 خيارات و100 تركيبة.", "At most 3 options and 100 combinations.")
