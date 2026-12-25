@@ -1,0 +1,13 @@
+/* The bookings of a store. Not drawn: it follows the cards of the services. */
+.list { display: grid; gap: 12px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; padding: 16px 24px; }
+.row h2 { font-size: 16px; font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+.row h2 a { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--purple); text-decoration: underline; text-underline-offset: 4px; }
+.waiting { padding: 4px 12px; border: 1px solid #f9dbaf; border-radius: 99px; color: #b54708; background: #fef6ee; font-size: 12px; font-weight: 500; line-height: 18px; }
+.row dl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
+.row dt { color: var(--grey); }
+.row dd { margin: 4px 0 0; font-weight: 500; }
+.notes { flex-basis: 100%; min-inline-size: 0; }
+.notes dd { font-weight: 400; overflow-wrap: anywhere; white-space: pre-line; }
+.zone { margin-block-start: 16px; color: var(--grey); }
+@media (max-width: 760px) { .row { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; } .waiting { justify-self: start; } }
