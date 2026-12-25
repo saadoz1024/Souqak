@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Bookmark, Boxes, ChevronDown, CircleCheck, Circl
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { checkForm, countInAll, createOption, errorWords, formOf, hiddenWords, keyOf, oneLine, optionLimit, pathName, readPictures, refusalWords, save, savedWords, shownPrice, stepOf, termBody, termErrors, termName,
-  withOptions, withoutRow, withPrice, type Errors, type Form, type Option, type Picture, type PictureBox, type Refusal, type Rights, type Size, type SpecLine, type Step, type Stored, type Unit } from "../../lib/product-form";
+  withOptions, withoutRow, withPrice, withRow, type Errors, type Form, type Option, type Picture, type PictureBox, type Refusal, type Rights, type Size, type SpecLine, type Step, type Stored, type Unit } from "../../lib/product-form";
 import type { Product } from "../../lib/server/products";
 import type { Term } from "../../lib/server/taxonomy";
 import { countPieces, money } from "../../lib/supplier-orders";
@@ -29,6 +29,8 @@ const isLive = (stored: Stored | null) => stored?.product.status === "published"
 /** What every part of the form works with. */
 type Tools = {
   lang: Locale; form: Form;
+  /** Traders buy from a supplier, customers from a vendor. */
+  supplier: boolean;
   /** `fields`: the boxes, or whole lists of boxes, whose errors are answered by this change. */
   edit: (change: Partial<Form>, ...fields: string[]) => void;
   /** `hint`: the id of a line that explains the box. */
@@ -62,6 +64,8 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
   // No answer came back: until it is known what was saved, only the very same request may go out again.
   const [open, setOpen] = useState<{ step: Step; publish: boolean } | null>(null);
   const [box, setBox] = useState<PictureBox | "loading" | "failed">("loading");
+  /** Pictures that this person uploaded before and never saved. They wait until step 2 shows them, so that none is saved unseen. */
+  const [older, setOlder] = useState<{ waiting: Picture[]; shown: string[] }>({ waiting: [], shown: [] });
   const [uploading, setUploading] = useState(0);
   const [creating, setCreating] = useState(false);
   const [done, setDone] = useState<Product | null>(null);
@@ -71,6 +75,8 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
   const arrived = useRef<(() => void) | null>(null);
   const root = useRef<HTMLDivElement>(null), alert = useRef<HTMLParagraphElement>(null), confirm = useRef<HTMLDialogElement>(null);
   const t = words(lang), list = listOf(base, store), supplier = base !== "/vendor/products", live = isLive(stored), publish = rights.publish ? form.published : live;
+  // The database refuses every change of what shoppers see without this right. The number in stock and the minimum order have their own.
+  const closed = live && !rights.publish, some = supplier || rights.stock && !!stored?.details.stock;
   const leave = () => { dirty.current = false; setOther(true); dispatchEvent(new Event("focus")); };
 
   useEffect(() => {
@@ -87,6 +93,12 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
     root.current?.closest("main")?.scrollIntoView({ block: "start" });
   }, [step]);
   useEffect(() => { if (done) openQuestion(confirm.current!); }, [done]);
+  useEffect(() => {
+    const { waiting } = older;
+    if (step !== 2 || !waiting.length) return;
+    setForm(now => ({ ...now, pictures: [...now.pictures ?? [], ...waiting.filter(({ id }) => !now.pictures?.some(one => one.id === id))] }));
+    setOlder({ waiting: [], shown: waiting.map(({ id }) => id) });
+  }, [step, older]);
 
   async function load() {
     setBox("loading");
@@ -95,7 +107,8 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
       if (!answer.ok) return answer.code === "other_account" ? leave() : setBox("failed");
       const { files } = answer.value;
       setBox(answer.value);
-      setForm(now => ({ ...now, pictures: files }));
+      setForm(now => ({ ...now, pictures: given ? files : [] }));
+      if (!given) setOlder({ waiting: files, shown: [] });
       // The pictures of a new product become its own only when it is saved.
       setStored(now => now && { ...now, pictures: given ? files : [] });
     };
@@ -120,15 +133,17 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
     setStep(to);
     setReached(now => Math.max(now, to));
   }
+  /** What is wrong in the boxes that this person can change. */
+  const check = () => Object.fromEntries(Object.entries(checkForm(form, stored)).filter(([name]) => !closed || name === "count" || name === "minimum"));
   function next() {
-    const found = Object.fromEntries(Object.entries(checkForm(form, stored)).filter(([name]) => stepOf(name) === step));
+    const found = Object.fromEntries(Object.entries(check()).filter(([name]) => stepOf(name) === step));
     if (Object.keys(found).length) return show(found);
     go(step + 1);
   }
 
   async function send(which: "first" | "main", wanted: boolean) {
     if (busy.current || uploading) return;
-    const found = open ? {} : checkForm(form, stored);
+    const found = open ? {} : check();
     if (Object.keys(found).length) return show(found);
     busy.current = true;
     key.current ??= crypto.randomUUID();
@@ -164,13 +179,13 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
 
   if (other) return <Notice lang={lang} kind="other" title={titles[given ? "edit" : "new"]} />;
   const [Back, On] = lang === "ar" ? [ArrowRight, ArrowLeft] : [ArrowLeft, ArrowRight];
-  const locked = !!open || !!sending, waits = locked || uploading > 0;
+  const locked = !!open || !!sending, waits = locked || uploading > 0 || closed && !some;
   const wrong: Tools["wrong"] = (field, hint) => {
     const by = [hint, errors[field] && "error-" + field].filter(Boolean).join(" ");
     return { ...(errors[field] && { "aria-invalid": true }), ...(by && { "aria-describedby": by }) };
   };
-  const error: Tools["error"] = field => errors[field] && <p id={"error-" + field} className={css.error}>{errorWords(field, errors[field]!, lang, nowOf(field, form, stored))}</p>;
-  const tools: Tools = { lang, form, edit, wrong, error }, title = titles[stored ? "edit" : "new"][lang];
+  const error: Tools["error"] = field => errors[field] && <p id={"error-" + field} className={css.error}>{errorWords(field, errors[field]!, lang, nowOf(field, form, stored), supplier)}</p>;
+  const tools: Tools = { lang, form, supplier, edit, wrong, error }, title = titles[stored ? "edit" : "new"][lang];
   const heading = (n: number, name: string, about: string) => <div className={css.cardHead}><h2 id={"step-title-" + n} tabIndex={-1}>{name}</h2><p>{about}</p></div>;
   const main = live ? t("حفظ التغييرات", "Save changes") : publish ? t("نشر المنتج", "Publish product") : t("حفظ", "Save");
 
@@ -183,6 +198,8 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
             <nav aria-label={t("مسار الصفحة", "Breadcrumb")}><a href={list}>{t("المنتجات", "Products")}</a><span aria-hidden="true">/</span><span aria-current="page">{title}</span></nav>
           </div>
           {stored?.product.refusal && <p className={css.refused}><Info size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("لم يوافق سوقك على هذا المنتج: ", "Souqak did not approve this product: ")}<bdi>{stored.product.refusal}</bdi></span></p>}
+          {closed && <p className={css.tip} id="closed"><Info size={20} strokeWidth={1.5} aria-hidden="true" /><span>{stored!.product.status === "waiting" ? t("يراجع سوقك هذا المنتج الآن، وليست لديك صلاحية النشر، فلا يمكنك تعديله.", "Souqak is checking this product now. You do not have the right to publish, so you cannot change it.")
+            : t("هذا المنتج منشور، وليست لديك صلاحية النشر، فلا يمكنك تعديله.", "This product is published. You do not have the right to publish, so you cannot change it.")} {some ? t("تبقى الحقول المفتوحة في خطوة «السعر والمخزون» متاحة لك.", "The open boxes in the step “Price and stock” are still yours to change.") : t("اطلب التعديل من زميل لديه هذه الصلاحية.", "Ask a colleague who has this right.")}</span></p>}
 
           <ol className={css.steps} aria-label={t("خطوات المنتج", "Steps of the product")}>
             {stepWords.map((name, i) => {
@@ -194,7 +211,7 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
           </ol>
 
           {/* While an answer is missing nothing may be changed: the same request has to go out again. */}
-          <fieldset className={css.fields} disabled={locked}>
+          <fieldset className={css.fields} disabled={locked || closed && !(step === 3 && some)}>
             <legend className="spoken">{t(...stepWords[step - 1]!)}</legend>
             {step === 1 && <div data-step="1">
               <section className={css.card} aria-labelledby="step-title-1">
@@ -205,19 +222,20 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
             </div>}
             {/* It stays while another step is open, so that no upload is lost. */}
             <div data-step="2" hidden={step !== 2}>
-              <ProductPictures lang={lang} owner={owner} store={store} box={box} files={form.pictures} kept={stored?.pictures ?? []} locked={locked} leave={leave} again={() => void load()} busy={setUploading}
-                change={next => edit(now => ({ pictures: next(now.pictures ?? []) }), "pictures")} error={errors.pictures && t("راجع الصور ثم حاول مرة أخرى.", "Look through the images, then try again.")} />
+              {older.shown.some(id => form.pictures?.some(one => one.id === id) && !stored?.pictures?.some(one => one.id === id)) && <p className={css.tip}><Info size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("هنا صور رفعتها من قبل ولم تُحفظ مع أي منتج. احذف ما لا يخص هذا المنتج.", "Some of these images were uploaded earlier and never saved with a product. Remove those that do not belong to this one.")}</span></p>}
+              <ProductPictures lang={lang} owner={owner} store={store} box={box} files={form.pictures} kept={stored?.pictures ?? []} locked={locked || closed} leave={leave} again={() => void load()} busy={setUploading}
+                change={next => edit(now => ({ pictures: next(now.pictures ?? []) }), "pictures")} error={errors.pictures && (errors.pictures === "refused" ? t("لم تجتز إحدى الصور الفحص. احذفها ثم حاول مرة أخرى.", "One of the images did not pass the check. Remove it, then try again.") : t("راجع الصور ثم حاول مرة أخرى.", "Look through the images, then try again."))} />
             </div>
             {step === 3 && <div data-step="3">
-              <section className={css.card} aria-labelledby="step-title-3">
+              <fieldset className={css.fields} role="presentation" disabled={closed}><section className={css.card} aria-labelledby="step-title-3">
                 {heading(3, t("السعر", "Price"), t("حدد سعر البيع", "Set the selling price"))}
                 <div className={css.pair}>
                   <Amount {...tools} field="price" label={t("سعر البيع", "Selling price")} hint={form.hasOptions && t("تتبعه كل تركيبة لم تكتب لها سعرًا آخر.", "Every combination follows it, unless you write another price for it.")} />
                   <Amount {...tools} field="original" label={t("السعر قبل الخصم (اختياري)", "Price before discount (optional)")} hint={t("اتركه فارغًا إذا لم يكن هناك خصم.", "Leave it empty if there is no discount.")} />
                 </div>
-              </section>
-              <Stock {...tools} details={stored?.details ?? null} may={rights.stock} supplier={supplier} />
-              {(terms || form.hasOptions) && <Options {...tools} attributes={attributes} choose={!!terms} rights={rights} counted={stored?.details.stockPerOption ?? true} tooMany={() => setErrors(now => ({ ...now, options: "too_many" }))} create={() => setCreating(true)} />}
+              </section></fieldset>
+              <Stock {...tools} details={stored?.details ?? null} may={rights.stock} closed={closed} />
+              {(terms || form.hasOptions) && <fieldset className={css.fields} role="presentation" disabled={closed}><Options {...tools} attributes={attributes} choose={!!terms} rights={rights} counted={stored?.details.stockPerOption ?? true} tooMany={() => setErrors(now => ({ ...now, options: "too_many" }))} create={() => setCreating(true)} /></fieldset>}
             </div>}
             {step === 4 && <div data-step="4">
               <section className={css.card} aria-labelledby="step-title-4">
@@ -303,7 +321,7 @@ export function ProductGone({ lang, store, why, base = "/vendor/products" }: { l
 /** What a box for words shows in the language that the person writes, on a page of any language. */
 const written = (text: string) => text ? { dir: "auto" } : {};
 
-function Basics({ lang, form, edit, wrong, error, product, terms }: Tools & { product: Product | null; terms: Terms | null }) {
+function Basics({ lang, form, supplier, edit, wrong, error, product, terms }: Tools & { product: Product | null; terms: Terms | null }) {
   const t = words(lang);
   const name = hiddenWords(form.name, { ar: product?.nameAr ?? null, en: product?.nameEn ?? null }, lang);
   const about = hiddenWords(form.description, { ar: product?.descriptionAr ?? null, en: product?.descriptionEn ?? null }, lang);
@@ -326,7 +344,7 @@ function Basics({ lang, form, edit, wrong, error, product, terms }: Tools & { pr
           <textarea id="description" className={css.input} rows={4} maxLength={5000} value={form.description} {...written(form.description)} {...wrong("description", about && "description-stays")} placeholder={t("اكتب وصف المنتج", "Describe the product")}
             onChange={event => edit({ description: oneLine(event.target.value) }, "description")} />
           {about && <p id="description-stays" className={css.hint}>{about.lang === "ar" ? t("الوصف العربي يبقى كما هو.", "The Arabic description stays as it is.") : t("الوصف الإنجليزي يبقى كما هو.", "The English description stays as it is.")}</p>}{error("description")}</div>
-        <div className={css.advice}><span><Info size={16} aria-hidden="true" /></span><div><h3>{t("نصيحة", "Tip")}</h3><p>{t("اكتب وصفًا يوضح فوائد المنتج ليسهل على العميل الشراء.", "Describe what the product is good for, so that it is easy to buy.")}</p></div></div>
+        <div className={css.advice}><span><Info size={16} aria-hidden="true" /></span><div><h3>{t("نصيحة", "Tip")}</h3><p>{supplier ? t("اكتب وصفًا يوضح فوائد المنتج ليسهل على التاجر الشراء.", "Describe what the product is good for, so that it is easy for traders to buy.") : t("اكتب وصفًا يوضح فوائد المنتج ليسهل على العميل الشراء.", "Describe what the product is good for, so that it is easy to buy.")}</p></div></div>
       </div>
       {terms && <div className={css.pair}>
         {select("brandId", t("العلامة التجارية (اختياري)", "Brand (optional)"), terms.brands.map(one => [one.id, termName(one, lang)]))}
@@ -410,7 +428,7 @@ function Amount({ lang, form, edit, wrong, error, field, label, hint }: Tools & 
   );
 }
 
-function Stock({ lang, form, edit, wrong, error, details, may, supplier }: Tools & { details: Stored["details"] | null; may: boolean; supplier: boolean }) {
+function Stock({ lang, form, supplier, edit, wrong, error, details, may, closed }: Tools & { details: Stored["details"] | null; may: boolean; closed: boolean }) {
   const t = words(lang), sum = countInAll(form), counted = form.hasOptions && form.rows.length > 0 && (details?.stockPerOption ?? true);
   const held = details?.stock?.held ?? 0;
   return (
@@ -421,9 +439,9 @@ function Stock({ lang, form, edit, wrong, error, details, may, supplier }: Tools
           <p className={css.hint}>{!may ? t("ليست لديك صلاحية لتغيير الكمية.", "You do not have the right to change the quantity.") : t("مجموع كل التركيبات. اكتب كمية كل تركيبة في الجدول.", "The sum of all combinations. Write the quantity of each one in the table.")}</p></div>
           : <div className={css.field}><label htmlFor="count">{t("الكمية المتاحة", "Available quantity")}</label>
             <input id="count" className={css.input} inputMode="numeric" autoComplete="off" maxLength={9} value={form.count} {...wrong("count")} placeholder={t("مثال: 25", "For example: 25")} onChange={event => edit({ count: event.target.value }, "count")} />
-            {held > 0 && <p className={css.hint}>{t(`منها ${countPieces(held, lang)} محجوزة لطلبات العملاء.`, `Customers have reserved ${countPieces(held, lang)} of them.`)}</p>}{error("count")}</div>}
+            {held > 0 && <p className={css.hint}>{supplier ? t(`منها ${countPieces(held, lang)} محجوزة لطلبات التجار.`, `Traders have reserved ${countPieces(held, lang)} of them.`) : t(`منها ${countPieces(held, lang)} محجوزة لطلبات العملاء.`, `Customers have reserved ${countPieces(held, lang)} of them.`)}</p>}{error("count")}</div>}
         <div className={css.field}><label htmlFor="sku">{t("رمز المنتج SKU (اختياري)", "Product code, SKU (optional)")}</label>
-          <input id="sku" className={css.input + " " + css.code} dir="ltr" autoComplete="off" spellCheck={false} maxLength={64} value={form.sku} {...wrong("sku")} onChange={event => edit({ sku: event.target.value }, "sku")} />{error("sku")}</div>
+          <input id="sku" className={css.input + " " + css.code} dir="ltr" autoComplete="off" spellCheck={false} maxLength={64} value={form.sku} disabled={closed} {...wrong("sku")} onChange={event => edit({ sku: event.target.value }, "sku")} />{error("sku")}</div>
         {supplier && <div className={css.field}><label htmlFor="minimum">{t("الحد الأدنى للطلب (اختياري)", "Minimum order (optional)")}</label>
           <input id="minimum" className={css.input} inputMode="numeric" autoComplete="off" maxLength={9} value={form.minimum} {...wrong("minimum", "minimum-hint")} placeholder={t("مثال: 20", "For example: 20")} onChange={event => edit({ minimum: event.target.value }, "minimum")} />
           <p id="minimum-hint" className={css.hint}>{t("أقل عدد من القطع يمكن للتاجر طلبه. اتركه فارغًا إذا لم يكن هناك حد أدنى.", "The fewest pieces that a trader can order. Leave it empty if there is no minimum.")}</p>{error("minimum")}</div>}
@@ -449,10 +467,13 @@ function Options({ lang, form, edit, wrong, error, attributes, choose, rights, c
   const set = (options: Option[]) => { const next = withOptions(form, options); if (next) edit(next, "options", "rows"); else tooMany(); };
   const tick = (option: Option, id: string, on: boolean) => set(form.options.map(one => one.id !== option.id ? one : { ...one, valueIds: on ? [...one.valueIds, id] : one.valueIds.filter(value => value !== id) }));
   const now = form.options.find(({ id }) => id === open), values = now && [...new Set([...(attributes.find(({ id }) => id === now.id)?.values ?? []).map(({ id }) => id), ...now.valueIds])];
-  const row = (n: number, more: Partial<Form["rows"][number]>, field: string) => edit({ rows: form.rows.map((one, i) => i === n ? { ...one, ...more } : one) }, `rows.${n}.${field}`);
+  const row = (n: number, more: Parameters<typeof withRow>[2], field: string) => edit(withRow(form, n, more), `rows.${n}.${field}`);
+  /** Drawn when a combination has its own price before the discount, and then it stays, also while somebody empties that box. */
+  const discounts = useRef(false);
+  discounts.current ||= form.rows.some(one => one.own.original);
   const away = () => { moved(); title.current?.focus({ preventScroll: true }); };
-  const cell = (n: number, field: "sku" | "price" | "count", label: string, input: React.ReactNode) => <td role="cell" data-l={label}><span className={css.cell}>{input}{error(`rows.${n}.${field}`)}</span></td>;
-  const columns = [t("التركيبة", "Combination"), "SKU", t("السعر", "Price"), ...(counted ? [t("الكمية", "Quantity")] : []), t("إجراءات", "Actions")];
+  const cell = (n: number, field: "sku" | "price" | "original" | "count", label: string, input: React.ReactNode) => <td role="cell" data-l={label}><span className={css.cell}>{input}{error(`rows.${n}.${field}`)}</span></td>;
+  const columns = [t("التركيبة", "Combination"), "SKU", t("السعر", "Price"), ...(discounts.current ? [t("قبل الخصم", "Before discount")] : []), ...(counted ? [t("الكمية", "Quantity")] : []), t("إجراءات", "Actions")];
   return (
     <section className={css.card} aria-labelledby="options-title">
       <div className={css.cardHead} data-line={form.hasOptions ? "" : undefined}>
@@ -484,6 +505,7 @@ function Options({ lang, form, edit, wrong, error, attributes, choose, rights, c
                 <td role="cell" data-l={columns[0]}><span className={css.cell}><span className={css.combination}>{one.valueIds.map(id => known.get(id)?.colour).filter(Boolean).map(colour => <i key={colour} style={{ background: colour! }} />)}<bdi>{name}</bdi></span>{error("rows." + n)}</span></td>
                 {cell(n, "sku", "SKU", <input className={css.code} dir="ltr" autoComplete="off" spellCheck={false} maxLength={64} value={one.sku} aria-label={"SKU: " + name} {...wrong(`rows.${n}.sku`)} onChange={event => row(n, { sku: event.target.value }, "sku")} />)}
                 {cell(n, "price", columns[2]!, <input inputMode="decimal" autoComplete="off" maxLength={14} value={one.price} aria-label={t("السعر بالريال: ", "Price in riyals: ") + name} {...wrong(`rows.${n}.price`)} onChange={event => row(n, { price: event.target.value }, "price")} />)}
+                {discounts.current && cell(n, "original", columns[3]!, <input inputMode="decimal" autoComplete="off" maxLength={14} value={one.original} aria-label={t("السعر قبل الخصم بالريال: ", "Price before discount in riyals: ") + name} {...wrong(`rows.${n}.original`)} onChange={event => row(n, { original: event.target.value }, "original")} />)}
                 {counted && cell(n, "count", t("الكمية", "Quantity"), rights.stock ? <input inputMode="numeric" autoComplete="off" maxLength={9} value={one.count} aria-label={t("الكمية: ", "Quantity: ") + name} {...wrong(`rows.${n}.count`)} onChange={event => row(n, { count: event.target.value }, "count")} /> : <span>{one.count || "-"}</span>)}
                 <td role="cell" data-l={t("إجراءات", "Actions")}><button type="button" className={css.remove} aria-label={t("حذف التركيبة: ", "Remove the combination: ") + name} onClick={() => { edit(withoutRow(form, one), "rows", "options"); away(); }}><Trash2 size={20} strokeWidth={1.5} aria-hidden="true" /></button></td>
               </tr>
@@ -575,7 +597,7 @@ function Measure({ lang, form, edit, wrong, error, size, choices }: Tools & { si
   );
 }
 
-function Visibility({ lang, form, edit, may, live }: Tools & { may: boolean; live: boolean }) {
+function Visibility({ lang, form, supplier, edit, may, live }: Tools & { may: boolean; live: boolean }) {
   const t = words(lang);
   const card = (published: boolean, Icon: typeof Globe, name: string, about: string) => (
     <label className={css.choice}><span className={css.round}><Icon size={20} strokeWidth={1.5} aria-hidden="true" /></span><span><b>{name}</b><small>{about}</small></span>
@@ -583,10 +605,10 @@ function Visibility({ lang, form, edit, may, live }: Tools & { may: boolean; liv
   );
   return (
     <section className={css.card} aria-labelledby="visible-title">
-      <div className={css.cardHead}><h2 id="visible-title">{t("رؤية المنتج", "Product visibility")}</h2><p>{t("حدد حالة ظهور المنتج في متجرك", "Choose whether customers see the product in your store")}</p></div>
+      <div className={css.cardHead}><h2 id="visible-title">{t("رؤية المنتج", "Product visibility")}</h2><p>{supplier ? t("حدد هل يظهر المنتج للتجار", "Choose whether traders see the product") : t("حدد حالة ظهور المنتج في متجرك", "Choose whether customers see the product in your store")}</p></div>
       <div className={css.body}>{may ? <div className={css.choices} role="radiogroup" aria-labelledby="visible-title">
         {card(true, Globe, t("منشور", "Published"), t("يظهر المنتج في متجرك بعد الحفظ", "The product appears in your store after you save"))}
-        {card(false, Bookmark, t("مسودة", "Draft"), live ? t("يختفي المنتج من متجرك بعد الحفظ", "The product leaves your store after you save") : t("يُحفظ كمسودة ولا يظهر للعملاء", "It is saved as a draft, and customers do not see it"))}
+        {card(false, Bookmark, t("مسودة", "Draft"), live ? t("يختفي المنتج من متجرك بعد الحفظ", "The product leaves your store after you save") : supplier ? t("يُحفظ كمسودة ولا يظهر للتجار", "It is saved as a draft, and traders do not see it") : t("يُحفظ كمسودة ولا يظهر للعملاء", "It is saved as a draft, and customers do not see it"))}
       </div> : <p className={css.none}>{live ? t("المنتج منشور. ليست لديك صلاحية لإخفائه.", "The product is published. You do not have the right to hide it.") : t("ليست لديك صلاحية للنشر. احفظ مسودة لينشرها زميلك.", "You do not have the right to publish. Save a draft, so that a colleague can publish it.")}</p>}</div>
     </section>
   );

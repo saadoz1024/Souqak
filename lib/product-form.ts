@@ -48,7 +48,9 @@ const largest = { length: 100_000, width: 100_000, height: 100_000, weight: 1_00
 /** `stored` keeps what this form has no box for: its group, its other language, and "yes" or "no". */
 export type SpecLine = { stored: Specification | null; attributeId: string | null; valueId: string; label: string; text: string };
 export type Option = { id: string; valueIds: string[] };
-export type Row = { valueIds: string[]; sku: string; price: string; original: string; count: string; pictureId: string | null };
+export type Money = "price" | "original";
+/** `own`: written for this combination alone. Otherwise it follows the product's box, see `withPrice`. */
+export type Row = { valueIds: string[]; sku: string; price: string; original: string; count: string; pictureId: string | null; own: Record<Money, boolean> };
 export type Form = {
   name: string; description: string; brandId: string; categoryId: string; specs: SpecLine[];
   /** In their order, the first is the main one. */
@@ -115,6 +117,11 @@ export const pathName = (term: Pick<Term, "nameAr" | "nameEn" | "path">, page: L
 /** The server finds a combination by its values, whatever their order. */
 export const keyOf = (valueIds: string[]) => [...valueIds].sort().join("/");
 const find = <T extends { valueIds: string[] }>(rows: T[], { valueIds }: { valueIds: string[] }) => rows.find(row => keyOf(row.valueIds) === keyOf(valueIds));
+/** The combination that this one grew from, or that grew out of it, after a whole option came or went. */
+const grown = (rows: Row[], { valueIds }: { valueIds: string[] }) => rows.find(row => row.valueIds.every(id => valueIds.includes(id)) || valueIds.every(id => row.valueIds.includes(id)));
+/** Two boxes for money that say the same, such as 25 and 25.00. */
+const same = (a: string, b: string) => a.trim() === b.trim() || minorOf(a) !== null && minorOf(a) === minorOf(b);
+const marked = (row: Omit<Row, "own">, product: Pick<Form, Money>): Row => ({ ...row, own: { price: !same(row.price, product.price), original: !same(row.original, product.original) } });
 const every = (options: Option[]) => options.some(option => option.valueIds.length)
   ? options.filter(option => option.valueIds.length).reduce<string[][]>((lists, { valueIds }) => lists.flatMap(list => valueIds.map(id => [...list, id])), [[]]) : [];
 
@@ -130,17 +137,23 @@ export function withOptions(form: Form, options: Option[]): Form | null {
   const rows = lists.map(valueIds => {
     const old = find(form.rows, { valueIds });
     if (old) return { ...old, valueIds };
-    const like = form.rows.find(row => row.valueIds.every(id => valueIds.includes(id)) || valueIds.every(id => row.valueIds.includes(id)));
-    return { valueIds, sku: "", price: like?.price ?? form.price, original: like?.original ?? form.original, count: "", pictureId: null };
+    const like = grown(form.rows, { valueIds });
+    return { valueIds, sku: "", price: like?.price ?? form.price, original: like?.original ?? form.original, count: "", pictureId: null, own: like?.own ?? { price: false, original: false } };
   });
   return { ...form, options, rows, gone };
 }
 export const withoutRow = (form: Form, row: Row): Form =>
   ({ ...form, rows: form.rows.filter(one => one !== row), gone: [...form.gone, keyOf(row.valueIds)] });
 
-/** The product's price is also the price of every combination that had the same one. */
-export const withPrice = (form: Form, field: "price" | "original", text: string): Form =>
-  ({ ...form, [field]: text, rows: form.rows.map(row => row[field] === form[field] ? { ...row, [field]: text } : row) });
+/** The product's price is also the price of every combination without one of its own. The mark decides and never the text: on
+ * the way to 250 the box says 25 for a moment, and a combination that costs 25 must not go along. */
+export const withPrice = (form: Form, field: Money, text: string): Form =>
+  ({ ...form, [field]: text, rows: form.rows.map(row => row.own[field] ? row : { ...row, [field]: text }) });
+/** What was written in the line of one combination. With the product's price in it the combination follows again. */
+export function withRow(form: Form, n: number, change: Partial<Omit<Row, "own">>): Form {
+  const own = (row: Row, field: Money) => change[field] === undefined ? row.own[field] : !same(change[field], form[field]);
+  return { ...form, rows: form.rows.map((row, i) => i === n ? { ...row, ...change, own: { price: own(row, "price"), original: own(row, "original") } } : row) };
+}
 
 const rowsOf = (form: Form) => form.hasOptions ? form.rows : [];
 /** The number that the store can sell: of all combinations together, or of the product. Null: not written. */
@@ -164,11 +177,16 @@ const noDetails: Details = {
 };
 
 const discounted = (price: number, original: number) => original > price ? amountText(original) : "";
+/** The options of these combinations, and which of their combinations the store does not sell. */
+function shapeOf(ids: string[], rows: Row[]): Pick<Form, "options" | "rows" | "gone"> {
+  const options = ids.map((id, n) => ({ id, valueIds: [...new Set(rows.map(row => row.valueIds[n]!))] }));
+  return { options, rows, gone: every(options).map(keyOf).filter(key => !rows.some(row => keyOf(row.valueIds) === key)) };
+}
 export function formOf(stored: Stored | null, page: Locale): Form {
   const product = stored?.product, details = stored?.details ?? noDetails;
-  const rows = details.combinations.map(({ valueIds, sku, priceMinor, originalPriceMinor, onHand, pictureId }): Row =>
-    ({ valueIds, sku: sku ?? "", price: amountText(priceMinor), original: discounted(priceMinor, originalPriceMinor), count: String(onHand), pictureId }));
-  const options = details.options.map(({ id }, n) => ({ id, valueIds: [...new Set(rows.map(row => row.valueIds[n]!))] }));
+  const price = product ? amountText(product.priceMinor) : "", original = product ? discounted(product.priceMinor, product.originalPriceMinor) : "";
+  const rows = details.combinations.map(({ valueIds, sku, priceMinor, originalPriceMinor, onHand, pictureId }) =>
+    marked({ valueIds, sku: sku ?? "", price: amountText(priceMinor), original: discounted(priceMinor, originalPriceMinor), count: String(onHand), pictureId }, { price, original }));
   const size = (value: number | null, unit: Unit) => ({ text: value === null ? "" : String(value / units[unit]), unit });
   return {
     name: shownIn({ ar: product?.nameAr, en: product?.nameEn }, page),
@@ -177,10 +195,9 @@ export function formOf(stored: Stored | null, page: Locale): Form {
     specs: details.specifications.map(line => ({ stored: line, attributeId: line.attributeId, valueId: line.valueId ?? "",
       label: shownIn({ ar: line.labelAr, en: line.labelEn }, page), text: shownIn({ ar: line.textAr, en: line.textEn }, page) })),
     pictures: stored?.pictures ?? null,
-    price: product ? amountText(product.priceMinor) : "", original: product ? discounted(product.priceMinor, product.originalPriceMinor) : "",
-    count: details.stock?.onHand == null ? "" : String(details.stock.onHand), sku: details.sku ?? "",
+    price, original, count: details.stock?.onHand == null ? "" : String(details.stock.onHand), sku: details.sku ?? "",
     minimum: stored?.minimum && stored.minimum.quantity > 1 ? String(stored.minimum.quantity) : "",
-    hasOptions: rows.length > 0, options, rows, gone: every(options).map(keyOf).filter(key => !rows.some(row => keyOf(row.valueIds) === key)),
+    hasOptions: rows.length > 0, ...shapeOf(details.options.map(({ id }) => id), rows),
     sizes: { length: size(details.lengthMm, "cm"), width: size(details.widthMm, "cm"), height: size(details.heightMm, "cm"), weight: size(details.weightGrams, "kg") },
     published: true,
   };
@@ -290,22 +307,70 @@ function facts(form: Form, page: Locale): Record<string, string> {
     options: [options, combinations], pictures: form.pictures?.map(picture => picture.id) }).map(([name, value]) => [name, JSON.stringify(value ?? null)]));
 }
 
+/** A list that two people changed, one thing after the other: what I added or changed stays, what I took out stays out, and the rest
+ * follows the server. My order counts, unless only theirs is a new one. */
+function joined<T>(own: T[], old: T[], now: T[], key: (one: T) => string, changed: (mine: T, was: T) => boolean, join: (mine: T, was: T | undefined, theirs: T) => T): T[] {
+  const [mine, was, theirs] = [own, old, now].map(list => {
+    const seen = new Map<string, number>(), found = new Map<string, T>();
+    for (const one of list) { const id = key(one), n = (seen.get(id) ?? 0) + 1; seen.set(id, n); found.set(id + "#" + n, one); }
+    return found;
+  }) as [Map<string, T>, Map<string, T>, Map<string, T>];
+  const turned = (list: Map<string, T>) => differ([...list.keys()].filter(id => was.has(id)), [...was.keys()].filter(id => list.has(id)));
+  const order = turned(theirs) && !turned(mine) ? [...theirs.keys(), ...mine.keys()] : [...mine.keys(), ...theirs.keys()];
+  return [...new Set(order)].flatMap(id => {
+    const my = mine.get(id), before = was.get(id), their = theirs.get(id);
+    if (my && their) return [join(my, before, their)];
+    if (my) return !before || changed(my, before) ? [my] : [];
+    return before ? [] : [their!];
+  });
+}
+
+/** The combinations after two people changed them, box by box. When one of the two added or removed a whole option, the new
+ * combinations are that person's, with the prices that the other one wrote. When both did, mine stay. */
+function joinedRows(form: Form, before: Form, after: Form, product: Pick<Form, Money>): Pick<Form, Money | "hasOptions" | "options" | "rows" | "gone"> {
+  const [mine, was, theirs] = [form, before, after].map(one => one.hasOptions ? one.options.map(option => option.id).join("/") : "");
+  const now = after.rows.map(row => marked(row, product));
+  const priced = (row: Row, my?: Row, old?: Row, their?: Row): Row => {
+    const from = (field: Money) => my && their ? old && same(my[field], old[field]) ? their : my : row;
+    const own = (field: Money) => from(field) === my && my.own[field] || !same(from(field)[field], product[field]);
+    return { ...row, price: from("price").price, original: from("original").original, own: { price: own("price"), original: own("original") } };
+  };
+  if (mine === theirs) {
+    const text = (field: "sku" | "count", my: Row, old: Row) => field === "sku" ? my.sku.trim() === old.sku.trim() : wholeOf(my.count, 1) === wholeOf(old.count, 1);
+    const rows = joined(form.rows, before.rows, now, row => keyOf(row.valueIds),
+      (my, old) => !same(my.price, old.price) || !same(my.original, old.original) || !text("sku", my, old) || !text("count", my, old) || my.pictureId !== old.pictureId,
+      (my, old, their) => ({ ...priced(my, my, old, their), sku: old && text("sku", my, old) ? their.sku : my.sku, pictureId: old && my.pictureId === old.pictureId ? their.pictureId : my.pictureId }));
+    return { ...product, hasOptions: true, ...shapeOf(form.options.map(({ id }) => id), rows) };
+  }
+  if (mine === was) return { ...after, ...product, rows: now.map(row => priced(row, grown(form.rows, row), grown(before.rows, row), row)) };
+  if (theirs === was) return { ...form, ...product, rows: form.rows.map(row => priced(row, row, grown(before.rows, row), grown(now, row))) };
+  return form;
+}
+
 /** The person's changes on top of what is stored now. What they did not touch follows the server: a number that a sale made
  * smaller must never be sent back as if somebody had counted it. */
 export function rebase(form: Form, before: Form, after: Form, page: Locale): Form {
-  const mine = facts(form, page), was = facts(before, page);
-  const pick = <T>(part: string, own: T, theirs: T) => mine[part] === was[part] ? theirs : own;
+  const mine = facts(form, page), was = facts(before, page), theirs = facts(after, page);
+  const pick = <T>(part: string, own: T, now: T) => mine[part] === was[part] ? now : own;
+  /** A list that both changed is joined. One that is the same by now is the server's, with its newest versions. */
+  const list = <T>(part: string, own: T, now: T, both: () => T) => mine[part] === theirs[part] ? now : theirs[part] === was[part] ? own : pick(part, both(), now);
+  const line = ({ stored, attributeId, label }: SpecLine) => attributeId ?? JSON.stringify(stored ? { ar: stored.labelAr || null, en: stored.labelEn || null } : pairOf(label, { ar: null, en: null }, page));
+  const rewritten = (one: SpecLine, old: SpecLine) => differ(specBody(one, page), specBody(old, page));
   const counted = (own: string, old: string, now: string) => wholeOf(own, 1) === wholeOf(old, 1) ? now : own;
   const count = (row: Row) => {
     const own = find(form.rows, row), old = find(before.rows, row), now = find(after.rows, row);
     return own && old && now ? counted(own.count, old.count, now.count) : (own ?? now ?? row).count;
   };
-  const shape = pick("options", form, after);
+  const money = (field: Money) => same(form[field], before[field]) ? after[field] : form[field], product = { price: money("price"), original: money("original") };
+  // The product's price and the combinations that follow it come from the same side. What I wrote stays, also after it is saved.
+  const shape = mine.options === was.options ? { ...after, ...product, rows: after.rows.map(row => marked(row, product)) }
+    : theirs.options === was.options || theirs.options === mine.options ? rowsOf(form).length ? form : { ...form, ...product } : joinedRows(form, before, after, product);
   return {
     name: pick("name", form.name, after.name), description: pick("description", form.description, after.description),
     brandId: pick("brandId", form.brandId, after.brandId), categoryId: pick("categoryId", form.categoryId, after.categoryId),
-    specs: pick("specs", form.specs, after.specs), pictures: pick("pictures", form.pictures, after.pictures),
-    price: pick("price", form.price, after.price), original: pick("original", form.original, after.original),
+    specs: list("specs", form.specs, after.specs, () => joined(form.specs, before.specs, after.specs, line, rewritten, (my, old, their) => old && !rewritten(my, old) ? their : { ...my, stored: their.stored })),
+    pictures: list("pictures", form.pictures, after.pictures, () => joined(form.pictures ?? [], before.pictures ?? [], after.pictures ?? [], picture => picture.id, () => false, (_, __, their) => their)),
+    price: shape.price, original: shape.original,
     sku: pick("sku", form.sku, after.sku), count: counted(form.count, before.count, after.count),
     minimum: pick("minimum", form.minimum, after.minimum),
     hasOptions: shape.hasOptions, options: shape.options, gone: shape.gone, rows: shape.rows.map(row => ({ ...row, count: count(row) })),
@@ -389,6 +454,17 @@ export async function save(at: At, first: Form, had: Stored | null, lost: Step |
     return foreign ? stop("stale") : Object.keys(counts).length ? stop("stock_changed", counts) : null;
   }
 
+  /** Why pictures were refused: the virus scan stopped one, or one is gone. A new one is not among the product's own yet, so both
+   * lists are read. False when they could not be read, or the product is gone. */
+  async function lookAtPictures(): Promise<boolean> {
+    const [own, drafts] = await Promise.all([readPictures(account, store, now!.product.id, send), readPictures(account, store, null, send)]);
+    if (!own.ok || !drafts.ok) return false;
+    adopt({ ...now!, pictures: own.value.files });
+    const files = new Map([...drafts.value.files, ...own.value.files].map(file => [file.id, file]));
+    form = { ...form, pictures: (form.pictures ?? []).flatMap(({ id }) => files.get(id) ?? []) };
+    return true;
+  }
+
   // The same key again answers the product that is there. Nothing else has a key, so for that we look.
   let again = lost?.name === "create" ? lost : null;
   if (lost && !again) { const refused = await look(lost); if (refused) return refused; }
@@ -411,6 +487,8 @@ export async function save(at: At, first: Form, had: Stored | null, lost: Step |
       behind ||= ["options", "details", "remove", "pictures"].includes(step.name);
       adopt(applied(step, form, now, answer.value));
     } else if (answer.code === "unconfirmed") return stop("unconfirmed", {}, step);
+    else if (step.name === "pictures" && (answer.code === "invalid" || answer.code === "missing") && await lookAtPictures())
+      return answer.code === "missing" ? stop("pictures") : stop("invalid", fieldsOf(step, answer.fields));
     else if (answer.code === "invalid") return stop("invalid", fieldsOf(step, answer.fields));
     else if (now && moved.has(answer.code)) { const refused = await look(null); if (refused) return refused; }
     else return stop(known(answer.code, step));
@@ -480,7 +558,9 @@ export function checkForm(form: Form, stored: Stored | null): Errors {
   const seen = new Set<string>();
   rows.forEach((row, n) => {
     const sku = row.sku.trim().toLowerCase();
-    note(`rows.${n}.price`, row.price.trim() ? minorOf(row.price) === null && "invalid" : "required");
+    const price = minorOf(row.price), original = minorOf(row.original);
+    note(`rows.${n}.price`, row.price.trim() ? price === null && "invalid" : "required");
+    note(`rows.${n}.original`, row.own.original && row.original.trim() !== "" && (original === null ? "invalid" : price !== null && original < price && "below_price"));
     note(`rows.${n}.sku`, sku !== "" && seen.has(sku) && "taken");
     words(`rows.${n}.sku`, row.sku, skuLimit, false);
     if (details.stockPerOption) count(`rows.${n}.count`, row.count, find(details.combinations, row)?.onHand);
@@ -583,14 +663,14 @@ export function savedWords(status: Product["status"], was: boolean, supplier: bo
     : t("حُفظت المسودة. لا يراها العملاء قبل أن تنشرها.", "The draft is saved. Customers do not see it before you publish it.");
 }
 
-/** What stands under a box. `now` is the number in stock after a sale. */
-export function errorWords(field: string, code: string, page: Locale, now?: number | null): string {
+/** What stands under a box. `now` is the number in stock after a sale. Traders buy from a `supplier`. */
+export function errorWords(field: string, code: string, page: Locale, now?: number | null, supplier = false): string {
   const t = (ar: string, en: string) => page === "ar" ? ar : en, name = field.split(".").at(-1)!;
   if (code === "other_language") return t("لا يقبل النظام اسمًا أو نصًا بلغة واحدة بعد. كتابتك صحيحة، ولم تُحفظ.", "Souqak does not accept words in one language yet. Yours are right, but they are not saved.");
   if (code === "too_long") return name === "sku" ? t("أقصى طول للرمز 64 حرفًا.", "A code has at most 64 characters.")
     : name === "description" ? t("أقصى طول للوصف 5000 حرف.", "A description has at most 5,000 characters.") : t("هذا النص أطول من المسموح.", "This text is too long.");
   if (name === "count") return code === "changed" ? t(`أصبحت الكمية ${now ?? 0} بعد عملية بيع. اكتب الكمية الصحيحة.`, `The quantity is ${now ?? 0} now, after a sale. Write the right one.`)
-    : code === "below_held" ? t("حجز العملاء أكثر من هذه الكمية.", "Customers have reserved more than this.")
+    : code === "below_held" ? supplier ? t("حجز التجار أكثر من هذه الكمية.", "Traders have reserved more than this.") : t("حجز العملاء أكثر من هذه الكمية.", "Customers have reserved more than this.")
     : code === "required" ? t("اكتب الكمية. اكتب 0 إذا نفدت.", "Write the quantity. Write 0 if there is none left.") : t("اكتب عددًا صحيحًا، مثل 25.", "Write a whole number, such as 25.");
   if (name === "minimum") return t("اكتب عددًا صحيحًا من 1 إلى 1,000,000، مثل 20.", "Write a whole number from 1 to 1,000,000, such as 20.");
   if (name === "sku") return code === "taken" ? t("هذا الرمز مستخدم. اكتب رمزًا آخر.", "This code is already in use. Write another one.") : t("في الرمز علامات لا يمكن حفظها.", "This code has characters that cannot be saved.");

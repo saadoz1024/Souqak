@@ -10,7 +10,7 @@ import { validateProduct, type Product } from "../lib/server/products.ts";
 import { setMinimum } from "../lib/server/quotes.ts";
 import { validateTerm, type Term } from "../lib/server/taxonomy.ts";
 import { checkForm, countInAll, errorWords, fieldsOf, formOf, hiddenWords, keyOf, languageOf, nextStep, oneLine, pairOf, pathName, pictureError, refusalWords, save,
-  shownPrice, stepOf, termBody, termErrors, wholeOf, withOptions, withoutRow, withPrice,
+  shownPrice, stepOf, termBody, termErrors, wholeOf, withOptions, withoutRow, withPrice, withRow,
   type At, type Combination, type Details, type Form, type Minimum, type Picture, type Refusal, type Step, type Stored } from "../lib/product-form.ts";
 import { component } from "./fixtures/draw.ts";
 
@@ -32,7 +32,7 @@ function shop(first: { product?: Partial<Product>; details?: Partial<Details>; p
     category: "uncategorized", priceMinor: 12000, originalPriceMinor: 12000, currency: "SAR", revision: "1", ...more });
   const now = {
     product: first && product({ nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب من الخزف", descriptionEn: "A cup", ...first.product }) as Product | null,
-    details, pictures: first?.pictures ?? [], made: null as { key: string; words: string } | null, approval: false,
+    details, pictures: first?.pictures ?? [], drafts: [] as Picture[], made: null as { key: string; words: string } | null, approval: false,
     minimum: { quantity: 1, revision: "0" } as Minimum,
     asked: [] as Asked[], lose: null as { name: string; when: "before" | "after" } | null, refuse: null as { name: string; status: number; body: unknown; always?: boolean } | null,
     /** Runs once before the next request of this name, as somebody who was faster. */
@@ -60,7 +60,7 @@ function shop(first: { product?: Partial<Product>; details?: Partial<Details>; p
       return ok(now.minimum);
     }
     if (name === "read" && address.includes("/minimums/")) return ok(now.minimum);
-    if (name === "read") return address.includes("/product-options/") ? ok({ product: now.details, history: [] }) : address.includes("/files/") ? ok({ open: true, limits: {}, files: now.pictures }) : ok({ product: now.product, history: [], historyTotal: 0 });
+    if (name === "read") return address.includes("/product-options/") ? ok({ product: now.details, history: [] }) : address.includes("/files/") ? ok({ open: true, limits: {}, files: address.endsWith("/product-picture") ? now.drafts : now.pictures }) : ok({ product: now.product, history: [], historyTotal: 0 });
     if (name === "create") {
       const said = JSON.stringify(body.product);
       if (now.made?.key === body.key) return now.made!.words === said ? ok(now.product) : no("used");
@@ -177,7 +177,7 @@ test("numbers are read in both ways of writing them, in the unit that was chosen
 test("options make their combinations and keep what was written", () => {
   let form = options(cup, [colour, [red, blue]]);
   assert.deepEqual(form.rows.map(row => [row.valueIds, row.price, row.count]), [[[red], "120.00", ""], [[blue], "120.00", ""]]);
-  form = { ...form, rows: form.rows.map((row, n) => n ? row : { ...row, price: "150", sku: "R1", count: "4" }) };
+  form = withRow(form, 0, { price: "150", sku: "R1", count: "4" });
   form = withPrice(form, "price", "130");
   assert.deepEqual(form.rows.map(row => row.price), ["150", "130"], "only a row with the product's price follows it");
   const two = options(form, [colour, [red, blue]], [size, [small, large]]);
@@ -599,4 +599,89 @@ test("the form asks for the weight, and the server gets it in grams", () => {
   const { stored } = shop({}), had = stored(), step = nextStep({ ...formOf(had, "ar"), sizes: { ...empty.sizes, weight: { text: "1.5", unit: "kg" } } }, had, at)!;
   assert.deepEqual([step.name, step.body!.fields], ["details", { weightGrams: 1500 }]);
   assert.ok(!("errors" in validateDetails(step.body!.fields)));
+});
+
+// ---------------------------------------------------------------- The early code review: F1, F3, F4, F5, N2
+
+/** Red and blue at these prices, in riyals. */
+const priced = (...prices: number[]) => ({ options: [{ id: colour }], combinations: prices.map((price, n): Combination => ({ ...line(n, [[red, blue][n]!], 3), sku: null, priceMinor: price * 100, originalPriceMinor: price * 100 })), stock: null });
+
+test("a price that is typed key by key never takes a combination with its own price along", () => {
+  const stored = shop({ product: { priceMinor: 2000, originalPriceMinor: 2000 }, details: priced(20, 25) }).stored(), type = (form: Form, field: "price" | "original", ...texts: string[]) => texts.reduce((now, text) => withPrice(now, field, text), form);
+  const prices = (form: Form) => form.rows.map(row => row.price);
+  const up = type(formOf(stored, "ar"), "price", "2", "25", "250");
+  assert.deepEqual(prices(up), ["250", "25"], "on the way to 250 the box says 25");
+  assert.deepEqual(prices(type(up, "price", "25", "2", "20")), ["20", "25"], "and on the way back");
+  assert.deepEqual(prices(type(withRow(up, 1, { price: "250" }), "price", "3")), ["3", "3"], "with the product's price in its box it follows again");
+  const cheap = withRow({ ...up, original: "" }, 1, { original: "30" });
+  assert.deepEqual(type(cheap, "original", "3", "30", "300").rows.map(row => row.original), ["300", "30"], "the same for the price before the discount");
+});
+
+test("a colleague's price, specification and picture are shown after a clash, and the next save keeps them", async () => {
+  // Both languages: the server asks for them until T2.8.
+  const spec = (labelAr: string, textAr: string) => ({ groupAr: null, groupEn: null, attributeId: null, valueId: null, labelAr, labelEn: "Name", textAr, textEn: "Text", yes: null });
+  const server = shop({ product: { priceMinor: 2500, originalPriceMinor: 2500 }, pictures: [picture(1), picture(2)], details: { ...priced(25, 26), specifications: [spec("الخامة", "خزف"), spec("اللمعة", "مطفي")], revision: "4" } });
+  const had = server.stored(), form = withRow(formOf(had, "ar"), 1, { price: "40" });
+  const mine = { ...form, specs: form.specs.map((one, n) => n ? { ...one, text: "لامع" } : one), pictures: [form.pictures![1]!, form.pictures![0]!] };
+  Object.assign(server.now.details, { combinations: server.now.details.combinations.map((one, n) => n ? one : { ...one, priceMinor: 3000, originalPriceMinor: 3000 }), specifications: [spec("الخامة", "زجاج"), spec("اللمعة", "مطفي")], revision: "5" });
+  Object.assign(server.now.product!, { priceMinor: 2600, originalPriceMinor: 2600, revision: "3" });
+  server.now.pictures.push(picture(3));
+  const shown = refused(await saved(server, mine, had));
+  assert.deepEqual([shown.refusal, shown.form.rows.map(row => row.price), shown.form.specs.map(one => one.text), shown.form.pictures!.map(one => one.name)], ["stale", ["30", "40"], ["زجاج", "لامع"], ["2.png", "1.png", "3.png"]]);
+  assert.ok((await saved(server, shown.form, shown.stored)).ok);
+  assert.deepEqual([server.now.details.combinations.map(one => one.priceMinor), server.now.details.specifications.map(one => one.textAr), server.now.pictures.map(one => one.id)],
+    [[3000, 4000], ["زجاج", "لامع"], [2, 1, 3].map(n => picture(n).id)]);
+});
+
+test("a whole option that a colleague adds stays, with the price that I wrote", async () => {
+  const server = shop({ product: { priceMinor: 2500, originalPriceMinor: 2500 }, details: { ...priced(25, 26), revision: "4" } }), had = server.stored(), [one, two] = server.now.details.combinations;
+  Object.assign(server.now.details, { options: [{ id: colour }, { id: size }], combinations: [one!, two!].flatMap(old => [small, large].map(id => ({ ...old, id: old.id + id, valueIds: [...old.valueIds, id] }))), revision: "5" });
+  const shown = refused(await saved(server, withRow(formOf(had, "ar"), 1, { price: "40" }), had));
+  assert.deepEqual([shown.form.options.length, shown.form.rows.map(row => row.price)], [2, ["25", "25", "40", "40"]]);
+});
+
+test("a picture that failed the scan says so after the save, and one that is gone leaves the form", async () => {
+  const server = shop({ pictures: [picture(1)] }), had = server.stored(), form = { ...formOf(had, "ar"), pictures: [picture(1), { ...picture(3), scan: "waiting" as const }] };
+  server.now.drafts = [{ ...picture(3), scan: "refused" }];
+  server.now.refuse = { name: "pictures", status: 400, body: { error: "invalid", fields: { file: "refused" } } };
+  const stopped = refused(await saved(server, form, had));
+  assert.deepEqual([stopped.refusal, stopped.fields, stopped.form.pictures!.map(one => one.scan)], ["invalid", { pictures: "refused" }, ["clean", "refused"]]);
+  server.now.drafts = [];
+  server.now.refuse = { name: "pictures", status: 404, body: { error: "missing" } };
+  const gone = refused(await saved(server, form, had));
+  assert.deepEqual([gone.refusal, gone.form.pictures!.map(one => one.name)], ["pictures", ["1.png"]], "the product is still there");
+  assert.ok((await saved(server, gone.form, gone.stored)).ok, "trying again helps");
+});
+
+test("without the right to publish a published product is closed, and the page says why", () => {
+  const live = withLines({ status: "published" }), counted = shop({ product: { status: "published" }, details: { stock: { onHand: 5, held: 2, stockRevision: "2" } } }).stored(), rights = { publish: false, stock: true, terms: true };
+  const html = draw("en", live, { step: 1 }, { rights });
+  assert.match(textOf(html), /This product is published\. You do not have the right to publish, so you cannot change it\. Ask a colleague/);
+  assert.match(html, /<fieldset class="fields" disabled="">/);
+  assert.match(html, /data-first="" aria-disabled="true"/, "the button stays, greyed");
+  const stock = draw("en", counted, { step: 3 }, { rights });
+  assert.match(textOf(stock), /The open boxes in the step/);
+  assert.match(stock, /<fieldset class="fields"><legend/, "the number in stock needs no right to publish");
+  assert.match(stock, /<fieldset class="fields" role="presentation" disabled=""><section[^>]*aria-labelledby="step-title-3"/);
+  assert.match(stock, /<input id="sku"[^>]* disabled=""/);
+  assert.doesNotMatch(stock, /<input id="count"[^>]* disabled/);
+  assert.doesNotMatch(draw("en", live, { step: 1 }) + draw("en", withLines(), { step: 1 }, { rights }), /id="closed"/, "not with the right, and not for a draft");
+});
+
+test("a combination's own price before the discount can be seen and changed", () => {
+  const own = withLines(), label = "Price before discount in riyals: Red";
+  own.details.combinations[0]!.originalPriceMinor = 18000;
+  assert.ok(draw("en", own, { step: 3 }).includes(label) && !draw("en", withLines(), { step: 3 }).includes(label), "only when one has its own");
+  const form = formOf(own, "ar"), wrong = withRow(form, 0, { original: "100" });
+  assert.deepEqual([checkForm(form, own), checkForm(wrong, own)], [{}, { "rows.0.original": "below_price" }]);
+});
+
+test("a supplier's form says traders in every other place too, and a vendor's says customers", () => {
+  const held = shop({ details: { stock: { onHand: 5, held: 2, stockRevision: "2" } } }).stored();
+  for (const [step, ar, en] of [[1, "ليسهل على التاجر الشراء", "easy for traders to buy"], [3, "محجوزة لطلبات التجار", "Traders have reserved 2 pieces of them"], [3, "حجز التجار أكثر من هذه الكمية", "Traders have reserved more than this"],
+    [4, "حدد هل يظهر المنتج للتجار", "Choose whether traders see the product"], [4, "ولا يظهر للتجار", "and traders do not see it"]] as const) for (const [lang, words] of [["ar", ar], ["en", en]] as const) {
+    const now = { step, errors: { count: "below_held" } }, theirs = textOf(draw(lang, held, now, supplier)), vendor = textOf(draw(lang, held, now));
+    assert.ok(theirs.includes(words) && !vendor.includes(words), lang + ": " + words);
+    assert.doesNotMatch(theirs, /عميل|عملاء|customer/i);
+  }
 });
