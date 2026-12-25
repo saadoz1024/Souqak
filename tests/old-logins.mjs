@@ -113,6 +113,21 @@ test("rights in the database", async t => {
       .filter(name => !called.has(name) && !starts.some(start => name.startsWith(start))), []);
   });
 
+  await t.test("whatever the server code calls, one of our logins may call", async () => {
+    const server = new URL("../lib/server/", import.meta.url);
+    let code = "";
+    for (const name of (await readdir(server, { recursive: true })).filter(name => name.endsWith(".ts")))
+      code += await readFile(new URL(name.replaceAll("\\", "/"), server), "utf8");
+    const called = [...new Set([...code.matchAll(/(?:SELECT|FROM|JOIN) souqak\.(\w+)\(/g)].map(found => found[1]))].sort();
+    // Also what a login may do as a member of an older role.
+    const { rows } = await db.query(`SELECT DISTINCT p.proname AS name FROM pg_proc p, pg_roles r
+      WHERE p.pronamespace = 'souqak'::regnamespace AND r.rolname LIKE 'sq\\_%' AND has_function_privilege(r.oid, p.oid, 'EXECUTE')`);
+    const mayCall = new Set(rows.map(({ name }) => name));
+    assert.ok(called.length > 150, "only " + called.length);
+    // db/pilot makes the first, for the pilot alone. Only a local or a test database gives the second back, see 2027-01-10-03.
+    assert.deepEqual(called.filter(name => !mayCall.has(name)), ["read_synthetic_shopper_orders", "settle_simulated_payment"]);
+  });
+
   await t.test("this check sees a function that was forgotten", async () => {
     await migrate(`CREATE FUNCTION souqak.forgotten() RETURNS int LANGUAGE sql AS 'SELECT 1';
       CREATE FUNCTION souqak.direct() RETURNS int LANGUAGE sql AS 'SELECT 1';

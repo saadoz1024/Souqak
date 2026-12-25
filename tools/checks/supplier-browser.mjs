@@ -10,6 +10,23 @@ import { launch, settle } from "../frames/gallery.mjs";
 export const out = process.env.SOUQAK_SHOTS;
 export const widths = [1440, 1366, 1280, 1024, 768, 390, 360];
 
+/** The controls in `where` that take a press on less than 44 x 44 px, with the size. Runs in the page. It asks the browser what a press hits,
+ * from the middle outwards, because the drawn size says too little: a switch also takes the press around it, and what lies over a control takes its place. */
+export function smallPresses(where) {
+  const before = [document.scrollingElement, ...document.querySelectorAll("*")].map(e => [e, e.scrollLeft, e.scrollTop]);
+  const small = [...document.querySelectorAll(["a", "button", "select", "input", "textarea"].map(kind => where + " " + kind).join())].filter(e => e.checkVisibility()).flatMap(e => {
+    const whole = e.closest("label") ?? e;
+    whole.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    const { left, top, width, height } = whole.getBoundingClientRect(), x = left + width / 2, y = top + height / 2;
+    // In steps of half a pixel. The browser looks at the whole pixel right of and below a point, so towards the left and the top the point stands one further.
+    const reach = (right, down) => { let n = 0; while (n < 88 && whole.contains(document.elementFromPoint(x + right * (n + 0.5) / 2 - (right < 0), y + down * (n + 0.5) / 2 - (down < 0)))) n++; return n / 2; };
+    const wide = reach(-1, 0) + reach(1, 0), high = reach(0, -1) + reach(0, 1);
+    return wide < 44 || high < 44 ? [`${wide} x ${high}: ${e.outerHTML.slice(0, 90)}`] : [];
+  });
+  for (const [e, left, top] of before) if (e.scrollLeft !== left || e.scrollTop !== top) e.scrollTo({ left, top, behavior: "instant" });
+  return small;
+}
+
 export async function openBrowser({ origin, world }) {
   if (out) mkdirSync(out, { recursive: true });
   const browser = await launch(), sessions = new Map();
@@ -50,8 +67,7 @@ export async function openBrowser({ origin, world }) {
     // Where the table became cards, its head is one hidden pixel.
     assert.deepEqual(await page.evaluate(where => [...document.querySelectorAll(where + " thead")].filter(e => e.clientWidth > 1).flatMap(e => [...e.querySelectorAll("th")])
       .filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), where), [], "every heading fits its column");
-    if (width < 1100) assert.deepEqual(await page.evaluate(where => [...document.querySelectorAll(`${where} a, ${where} button, ${where} select, ${where} input, ${where} textarea`)]
-      .filter(e => e.checkVisibility() && (e.closest("label") ?? e).getBoundingClientRect().height < 44).map(e => e.outerHTML.slice(0, 90)), where), [], "at least 44 px");
+    if (width < 1100) assert.deepEqual(await page.evaluate(smallPresses, where), [], "a press lands on at least 44 x 44 px");
     const { violations } = await new AxeBuilder({ page }).include(where).analyze();
     assert.deepEqual(violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
   }

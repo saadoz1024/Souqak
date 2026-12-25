@@ -1,0 +1,12 @@
+/* Reviews by shoppers, for Souqak's team. Values from docs/DESIGN-SYSTEM.md. */
+.said > :not(:empty) { padding: 0 16px; }
+.stars { display: inline-flex; gap: 2px; color: #8d93a2; }
+.stars [data-full] { color: var(--purple); fill: var(--purple); }
+.words, .answer p { overflow-wrap: anywhere; white-space: pre-line; }
+.photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.photos a { display: block; border-radius: 8px; }
+.photos img { display: block; inline-size: 72px; block-size: 72px; border-radius: 8px; background: var(--surface); object-fit: cover; }
+.answer { padding: 12px; border-radius: 12px; background: #f9fafc; }
+.answer small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.reason { padding: 12px; border: 1px solid #eab1bf; border-radius: 12px; color: #b92f55; background: #fdf8f9; overflow-wrap: anywhere; }
+@media (forced-colors: active) { .stars [data-full] { fill: CanvasText; } }
