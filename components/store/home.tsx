@@ -15,6 +15,8 @@ import shop from "./search.module.css";
 
 type Label = { slug: string; ar: string; en: string };
 const picture = (id: string) => `/api/files/${encodeURIComponent(id)}`;
+/** A store writes its own name and its products, in both languages or in one: a missing one is an empty text. T2.8 brings the same function in lib/catalog.ts. */
+const inLanguage = (text: Product["name"], lang: Locale) => text[lang] || text[lang === "ar" ? "en" : "ar"];
 
 /** W001. Every part shows what staff published. A part without anything is left out, never filled with samples. */
 export function Home({ lang, slots, products, pictures, categories, visitor, owner, first, now }: {
@@ -104,13 +106,13 @@ export function Home({ lang, slots, products, pictures, categories, visitor, own
                   <div className={css.cover}>{store.coverFileId && <img src={picture(store.coverFileId)} alt="" loading="lazy" />}</div>
                   <div className={css.about}>
                     {store.logoFileId && <img className={css.logo} src={picture(store.logoFileId)} alt="" loading="lazy" />}
-                    <h3>{store.name[lang]}</h3>
-                    {store.description && <p>{store.description[lang]}</p>}
+                    <h3>{inLanguage(store.name, lang)}</h3>
+                    {store.description && inLanguage(store.description, lang) && <p>{inLanguage(store.description, lang)}</p>}
                     <p className={css.facts}>
                       <span><b>{store.productCount}</b> {t("منتج", store.productCount === 1 ? "product" : "products")}</span>
                       {!!store.rating && <span><b>{store.rating.toFixed(1)}</b> {t("التقييم", "rating")}</span>}
                     </p>
-                    <a className={css.quiet} href={`/stores/${encodeURIComponent(store.handle)}`} aria-label={t(`تصفّح ${store.name.ar}`, `Browse ${store.name.en}`)}>{t("تصفّح المتجر", "Browse the store")}</a>
+                    <a className={css.quiet} href={`/stores/${encodeURIComponent(store.handle)}`} aria-label={t("تصفّح ", "Browse ") + inLanguage(store.name, lang)}>{t("تصفّح المتجر", "Browse the store")}</a>
                   </div>
                 </li>
               ))}
@@ -262,7 +264,7 @@ function Card({ lang, product, picture: image, saved, full, save, add }: {
   lang: Locale; product: HomeProduct; picture?: string | null; saved: boolean; full: boolean; save: () => void; add: () => void;
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  const name = `${product.name[lang]}`, href = `/product/${encodeURIComponent(product.slug)}`;
+  const name = inLanguage(product.name, lang), href = `/product/${encodeURIComponent(product.slug)}`;
   const off = product.originalHalalas > product.priceHalalas
     ? Math.round((1 - product.priceHalalas / product.originalHalalas) * 100) : 0;
   return (

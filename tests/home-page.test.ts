@@ -61,6 +61,20 @@ test("a store shows its own numbers, and no rating while it has none", () => {
   assert.match(draw("en", { stores: [item("S", { store: { ...store, rating: 4.25, productCount: 3 } })] }), /<b>3<\/b> products<.*<b>4\.[23]<\/b> rating</);
 });
 
+test("what a store wrote in one language only is shown on the page of the other one too", () => {
+  const store = { handle: "my-shop", name: { ar: "متجر الورد", en: "" }, description: { ar: "ورد كل يوم", en: "" }, logoFileId: null, coverFileId: null, rating: null, productCount: 1 };
+  const page = (lang: "ar" | "en", mine: typeof store, name: typeof store.name) => draw(lang, { stores: [item("S", { store: mine })], month: [item("M", { products: [{ ...products[1]!, name }] })] });
+  const english = page("en", store, { ar: "كوب", en: "" });
+  assert.match(english, /<h3>متجر الورد<\/h3>/);
+  assert.match(english, /<p>ورد كل يوم<\/p>/);
+  assert.match(english, /aria-label="Browse متجر الورد"/);
+  assert.match(english, /<h3><a href="\/product\/p-1">كوب<\/a><\/h3>/);
+  const arabic = page("ar", { ...store, name: { ar: "", en: "Rose shop" }, description: { ar: "", en: "" } }, { ar: "", en: "Cup" });
+  assert.match(arabic, /<h3>Rose shop<\/h3><p class="facts">/, "no empty line where the store wrote nothing about itself");
+  assert.match(arabic, /aria-label="تصفّح Rose shop"/);
+  assert.match(arabic, /aria-label="أضف إلى السلة: Cup"/);
+});
+
 test("a product that is sold out cannot be added, one with a lower price says how much", () => {
   const html = draw("en", { month: [item("M", { products: [{ ...products[0], soldOut: true }, products[1]] })] });
   assert.ok(html.includes("Sold out") && html.includes("25% off"));
