@@ -643,6 +643,39 @@ test("a whole option that a colleague adds stays, with the price that I wrote", 
   assert.deepEqual([shown.form.options.length, shown.form.rows.map(row => row.price)], [2, ["25", "25", "40", "40"]]);
 });
 
+test("when both change a different whole option, the page says that the colleague's change is not shown and will be lost", async () => {
+  type Chosen = [string, string[]][];
+  const colours: Chosen[number] = [colour, [red, blue]], measures: Chosen[number] = [size, [small, large]], shapes: Chosen[number] = [shape, [round]];
+  const kept = (chosen: Chosen, priceMinor = 12000) => ({ options: chosen.map(([id]) => ({ id })), stock: chosen.length ? null : { onHand: 3, held: 0, stockRevision: "1" },
+    combinations: chosen.length ? chosen.reduce<string[][]>((lists, [, ids]) => lists.flatMap(list => ids.map(id => [...list, id])), [[]]).map((valueIds, n) => ({ ...line(n, valueIds, 3), priceMinor })) : [] });
+  /** My options, the ones we both started with, and the colleague's. */
+  async function clash(mine: Chosen, was: Chosen, theirs: Chosen) {
+    const server = shop({ details: { ...kept(was), revision: "4" } }), had = server.stored(), form = { ...formOf(had, "ar"), name: "كوب كبير" };
+    Object.assign(server.now.details, kept(theirs, 13000), { revision: "5" });
+    server.now.product!.revision = "3";
+    const { refusal, form: after, stored } = refused(await saved(server, mine.length ? options(form, ...mine) : { ...form, hasOptions: false }, had));
+    const told = (lang: "ar" | "en") => textOf(draw(lang, stored, { step: 3, said: { refusal } }));
+    return { server, after, stored, ids: after.hasOptions ? after.options.map(one => one.id) : [], ar: told("ar"), en: told("en") };
+  }
+  const ids = (chosen: Chosen) => chosen.map(([id]) => id);
+  for (const [name, mine, was, theirs] of [["both add one", [colours, shapes], [colours], [colours, measures]], ["I take one out, they add one", [], [colours], [colours, measures]],
+    ["I add one, they take one out", [colours, shapes], [colours], []], ["both take one out", [colours], [colours, measures], [measures]]] as [string, Chosen, Chosen, Chosen][]) {
+    const shown = await clash(mine, was, theirs);
+    assert.deepEqual(shown.ids, ids(mine), name + ": mine stay on the page");
+    assert.match(shown.en, /That change is not shown here, and it will be lost if you save again\./, name);
+    assert.match(shown.ar, /لا يظهر هذا التغيير هنا، وسيُفقد إذا حفظت مرة أخرى\./, name);
+    assert.doesNotMatch(shown.en + shown.ar, /Their changes are here now|تظهر تغييراته هنا الآن/, name);
+    assert.ok((await saved(shown.server, shown.after, shown.stored)).ok, name);
+    assert.deepEqual(shown.server.now.details.options.map(one => one.id), ids(mine), name + ": the next save puts mine in the place of theirs");
+  }
+  for (const [name, mine] of [["only they add one", [colours]], ["both add the same one", [colours, measures]]] as [string, Chosen][]) {
+    const shown = await clash(mine, [colours], [colours, measures]);
+    assert.deepEqual(shown.ids, [colour, size], name + ": theirs is on the page");
+    assert.match(shown.en, /Their changes are here now/, name);
+    assert.doesNotMatch(shown.en, /will be lost/, name);
+  }
+});
+
 test("a picture that failed the scan says so after the save, and one that is gone leaves the form", async () => {
   const server = shop({ pictures: [picture(1)] }), had = server.stored(), form = { ...formOf(had, "ar"), pictures: [picture(1), { ...picture(3), scan: "waiting" as const }] };
   server.now.drafts = [{ ...picture(3), scan: "refused" }];

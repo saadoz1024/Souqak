@@ -325,10 +325,14 @@ function joined<T>(own: T[], old: T[], now: T[], key: (one: T) => string, change
   });
 }
 
+const optionsOf = (form: Form) => form.hasOptions ? form.options.map(option => option.id).join("/") : "";
+/** Whether both people added or removed a whole option, and not the same one. Then `joinedRows` keeps mine, and theirs are not on the page. */
+const optionsApart = (form: Form, before: Form, after: Form) => new Set([form, before, after].map(optionsOf)).size === 3;
+
 /** The combinations after two people changed them, box by box. When one of the two added or removed a whole option, the new
  * combinations are that person's, with the prices that the other one wrote. When both did, mine stay. */
 function joinedRows(form: Form, before: Form, after: Form, product: Pick<Form, Money>): Pick<Form, Money | "hasOptions" | "options" | "rows" | "gone"> {
-  const [mine, was, theirs] = [form, before, after].map(one => one.hasOptions ? one.options.map(option => option.id).join("/") : "");
+  const [mine, was, theirs] = [form, before, after].map(optionsOf);
   const now = after.rows.map(row => marked(row, product));
   const priced = (row: Row, my?: Row, old?: Row, their?: Row): Row => {
     const from = (field: Money) => my && their ? old && same(my[field], old[field]) ? their : my : row;
@@ -400,7 +404,7 @@ function movedCounts(form: Form, before: Form, after: Form): Errors {
 
 // ---------------------------------------------------------------- Saving
 
-export type Refusal = "invalid" | "denied" | "missing" | "stale" | "archived" | "used" | "stock_changed" | "pictures" | "unconfirmed" | "signed_out"
+export type Refusal = "invalid" | "denied" | "missing" | "stale" | "options_apart" | "archived" | "used" | "stock_changed" | "pictures" | "unconfirmed" | "signed_out"
   | "other_account" | "failed";
 const refusals: ReadonlySet<string> = new Set<Refusal>(["denied", "missing", "archived", "used", "unconfirmed", "signed_out", "other_account"]);
 const known = (code: string, step?: Step): Refusal => refusals.has(code) ? code as Refusal : step?.name === "pictures" || step?.name === "remove" ? "pictures" : "failed";
@@ -448,10 +452,10 @@ export async function save(at: At, first: Form, had: Stored | null, lost: Step |
     if (!read.ok) return stop(known(read.code), {}, open);
     const before = formOf(now, page), after = formOf(read.value, page), live = isLive(read.value.product);
     const foreign = isForeign(form, before, after, page) || live !== isLive(now!.product) && live !== at.publish;
-    const counts = movedCounts(form, before, after), { status } = read.value.product;
+    const counts = movedCounts(form, before, after), { status } = read.value.product, apart = optionsApart(form, before, after);
     adopt(read.value);
     if (status === "archived") return stop("archived");
-    return foreign ? stop("stale") : Object.keys(counts).length ? stop("stock_changed", counts) : null;
+    return apart ? stop("options_apart") : foreign ? stop("stale") : Object.keys(counts).length ? stop("stock_changed", counts) : null;
   }
 
   /** Why pictures were refused: the virus scan stopped one, or one is gone. A new one is not among the product's own yet, so both
@@ -636,6 +640,8 @@ export function refusalWords(refusal: Refusal, page: Locale): string {
     case "missing": return t("لم يعد هذا المنتج موجودًا.", "This product no longer exists.");
     case "stale": return t("غيّر شخص آخر هذا المنتج في الوقت نفسه. تظهر تغييراته هنا الآن، وبقي ما كتبته أنت. راجعه ثم احفظ مرة أخرى.",
       "Somebody else changed this product at the same time. Their changes are here now, and yours are kept. Look through it, then save again.");
+    case "options_apart": return t("أضاف شخص آخر خيارًا إلى هذا المنتج أو حذف خيارًا منه في الوقت نفسه. لا يظهر هذا التغيير هنا، وسيُفقد إذا حفظت مرة أخرى. للإبقاء عليه، غادر دون حفظ ثم افتح المنتج من جديد.",
+      "Somebody else added or removed an option of this product at the same time. That change is not shown here, and it will be lost if you save again. To keep it, leave without saving and open the product again.");
     case "archived": return t("هذا المنتج مؤرشف، فلا يمكن تعديله.", "This product is archived, so it cannot be changed.");
     case "used": return t("حُفظ منتج من هذا النموذج من قبل. راجع قائمة منتجاتك.", "A product was already saved from this form. Look at your list of products.");
     case "stock_changed": return t("غيّرت عملية بيع الكمية قبل أن تحفظ. راجع الكمية المحددة ثم احفظ مرة أخرى.",
