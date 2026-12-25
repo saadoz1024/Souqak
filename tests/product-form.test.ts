@@ -450,10 +450,10 @@ registerHooks({ load(url, context, next) {
   const loaded = next(url, context);
   if (!url.endsWith("/components/store/product-form.tsx")) return loaded;
   let count = 0;
-  const source = loaded.source!.toString().replace(/const \[(step|box|creating|done|errors|open|sending), (\w+)\] = useState\(([^()]*)\);/g, (_, name, set, start) => { count++; return `const [${name}, ${set}] = useState(firstOf("${name}", ${start}));`; })
+  const source = loaded.source!.toString().replace(/const \[(step|box|creating|done|errors|open|said|sending), (\w+)\] = useState\(([^()]*)\);/g, (_, name, set, start) => { count++; return `const [${name}, ${set}] = useState(firstOf("${name}", ${start}));`; })
     // The option of step 3 whose values are shown.
     .replace("[open, setOpen] = useState(null), title", () => { count++; return '[open, setOpen] = useState(firstOf("option", null)), title'; });
-  assert.equal(count, 8, "the first states of the form have other names now");
+  assert.equal(count, 9, "the first states of the form have other names now");
   return { ...loaded, source };
 } });
 const { ProductForm, ProductGone } = await component("store/product-form");
@@ -576,6 +576,17 @@ test("a supplier's form leads back to the supplier's list and speaks of traders"
   for (const address of ["/supplier/products?store=shop", "/supplier/products/new?store=shop"]) assert.ok(html.includes(`href="${address}"`), address);
   assert.match(textOf(html), /Traders can see the product now/);
   assert.match(renderToStaticMarkup(createElement(ProductGone, { lang: "en", store: "shop", why: "missing", ...supplier })), /href="\/supplier\/products\?store=shop"/);
+});
+
+test("after an ordinary save a supplier reads about traders, and a vendor about customers", () => {
+  for (const [saved, was, traders, customers] of [["published", true, "The changes are saved, and traders see them now.", "The changes are saved, and customers see them now."],
+    ["waiting", true, "The changes are saved. Souqak checks the product before traders see it.", "The changes are saved. Souqak checks the product before customers see it."],
+    ["draft", true, "The product is saved as a draft, and traders no longer see it.", "The product is saved as a draft, and customers no longer see it."],
+    ["draft", false, "The draft is saved. Traders do not see it before you publish it.", "The draft is saved. Customers do not see it before you publish it."]] as const) {
+    const told = (lang: "ar" | "en", more?: object) => textOf(/<p [^>]*class="said"[^>]*>.*?<\/p>/s.exec(draw(lang, withLines(), { step: 4, said: { refusal: null, saved, was } }, more))![0]).trim();
+    assert.deepEqual([told("en", supplier), told("en")], [traders, customers]);
+    for (const [words, right, wrong] of [[told("ar", supplier), /تجار/, /عملاء/], [told("ar"), /عملاء/, /تجار/]] as const) { assert.match(words, right); assert.doesNotMatch(words, wrong); }
+  }
 });
 
 test("the form asks for the weight, and the server gets it in grams", () => {

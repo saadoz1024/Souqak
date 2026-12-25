@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, Bookmark, Boxes, ChevronDown, CircleCheck, CirclePlus, Eye, Globe, Info, Layers, Package, Plus, SaudiRiyal, Tag, Trash2, Truck, Weight, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { checkForm, countInAll, createOption, errorWords, formOf, hiddenWords, keyOf, oneLine, optionLimit, pathName, readPictures, refusalWords, save, shownPrice, stepOf, termBody, termErrors, termName,
+import { checkForm, countInAll, createOption, errorWords, formOf, hiddenWords, keyOf, oneLine, optionLimit, pathName, readPictures, refusalWords, save, savedWords, shownPrice, stepOf, termBody, termErrors, termName,
   withOptions, withoutRow, withPrice, type Errors, type Form, type Option, type Picture, type PictureBox, type Refusal, type Rights, type Size, type SpecLine, type Step, type Stored, type Unit } from "../../lib/product-form";
 import type { Product } from "../../lib/server/products";
 import type { Term } from "../../lib/server/taxonomy";
@@ -56,7 +56,8 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
   const [step, setStep] = useState(1);
   const [reached, setReached] = useState(1);
   const [errors, setErrors] = useState<Errors>({});
-  const [said, setSaid] = useState<{ text: string; refusal?: Refusal } | null>(null);
+  /** What the last save came to: a refusal, or the product's state now and whether it was in the shop before. */
+  const [said, setSaid] = useState<{ refusal: Refusal } | { refusal: null; saved: Product["status"]; was: boolean } | null>(null);
   const [sending, setSending] = useState<"first" | "main" | null>(null);
   // No answer came back: until it is known what was saved, only the very same request may go out again.
   const [open, setOpen] = useState<{ step: Step; publish: boolean } | null>(null);
@@ -109,7 +110,7 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
   }
   function show(found: Errors, refusal: Refusal = "invalid") {
     setErrors(found);
-    setSaid({ text: refusalWords(refusal, lang), refusal });
+    setSaid({ refusal });
     const to = Math.min(...Object.keys(found).map(stepOf));
     if (Number.isFinite(to)) { setStep(to); setReached(now => Math.max(now, to)); }
     requestAnimationFrame(() => requestAnimationFrame(() => (root.current?.querySelector<HTMLElement>("[data-step]:not([hidden]) :is([aria-invalid=true], [data-wrong])") ?? alert.current)?.focus()));
@@ -150,17 +151,14 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
       if (answer.refusal === "other_account") return leave();
       if (Object.keys(answer.fields).length) return show(answer.fields, answer.refusal);
       setErrors({});
-      setSaid({ text: refusalWords(answer.refusal, lang), refusal: answer.refusal });
+      setSaid({ refusal: answer.refusal });
       return alert.current?.focus();
     }
     dirty.current = false;
     setErrors({});
     const { product } = answer.stored!;
     if (!live && isLive(answer.stored)) return setDone(product);
-    setSaid({ text: product.status === "published" ? t("حُفظت التغييرات، ويراها العملاء الآن.", "The changes are saved, and customers see them now.")
-      : product.status === "waiting" ? t("حُفظت التغييرات. يراجع سوقك المنتج قبل أن يراه العملاء.", "The changes are saved. Souqak checks the product before customers see it.")
-        : live ? t("حُفظ المنتج كمسودة، ولم يعد ظاهرًا للعملاء.", "The product is saved as a draft, and customers no longer see it.")
-          : t("حُفظت المسودة. لا يراها العملاء قبل أن تنشرها.", "The draft is saved. Customers do not see it before you publish it.") });
+    setSaid({ refusal: null, saved: product.status, was: live });
     alert.current?.focus();
   }
 
@@ -234,7 +232,7 @@ export function ProductForm({ lang, owner, store, stored: given, terms, rights, 
           </fieldset>
 
           <div className={css.foot}>
-            <p ref={alert} tabIndex={-1} className={css.said} data-bad={said?.refusal ? "" : undefined} role={said?.refusal ? "alert" : "status"}>{said?.text}
+            <p ref={alert} tabIndex={-1} className={css.said} data-bad={said?.refusal ? "" : undefined} role={said?.refusal ? "alert" : "status"}>{said && (said.refusal ? refusalWords(said.refusal, lang) : savedWords(said.saved, said.was, supplier, lang))}
               {said?.refusal === "signed_out" && <> <a target="_blank" href={"/sign-in?next=" + encodeURIComponent(list) + "&ended=1"}>{t("تسجيل الدخول في نافذة جديدة", "Sign in, in a new window")}</a></>}
               {(said?.refusal === "missing" || said?.refusal === "archived" || said?.refusal === "used") && <> <a href={list}>{t("افتح قائمة المنتجات", "Open the list of products")}</a></>}</p>
             {uploading > 0 && <p className={css.hint}>{t("تتغيّر الصور الآن. يمكنك الحفظ بعد أن تنتهي.", "The images are still changing. You can save when that is done.")}</p>}

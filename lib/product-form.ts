@@ -570,6 +570,19 @@ export function refusalWords(refusal: Refusal, page: Locale): string {
   }
 }
 
+/** After a save that did not bring the product into the shop. `was`: it was there before. Traders buy from a supplier, customers from a vendor. */
+export function savedWords(status: Product["status"], was: boolean, supplier: boolean, page: Locale): string {
+  const t = (ar: string, en: string) => page === "ar" ? ar : en;
+  if (status === "published") return supplier ? t("حُفظت التغييرات، ويراها التجار الآن.", "The changes are saved, and traders see them now.")
+    : t("حُفظت التغييرات، ويراها العملاء الآن.", "The changes are saved, and customers see them now.");
+  if (status === "waiting") return supplier ? t("حُفظت التغييرات. يراجع سوقك المنتج قبل أن يراه التجار.", "The changes are saved. Souqak checks the product before traders see it.")
+    : t("حُفظت التغييرات. يراجع سوقك المنتج قبل أن يراه العملاء.", "The changes are saved. Souqak checks the product before customers see it.");
+  if (was) return supplier ? t("حُفظ المنتج كمسودة، ولم يعد ظاهرًا للتجار.", "The product is saved as a draft, and traders no longer see it.")
+    : t("حُفظ المنتج كمسودة، ولم يعد ظاهرًا للعملاء.", "The product is saved as a draft, and customers no longer see it.");
+  return supplier ? t("حُفظت المسودة. لا يراها التجار قبل أن تنشرها.", "The draft is saved. Traders do not see it before you publish it.")
+    : t("حُفظت المسودة. لا يراها العملاء قبل أن تنشرها.", "The draft is saved. Customers do not see it before you publish it.");
+}
+
 /** What stands under a box. `now` is the number in stock after a sale. */
 export function errorWords(field: string, code: string, page: Locale, now?: number | null): string {
   const t = (ar: string, en: string) => page === "ar" ? ar : en, name = field.split(".").at(-1)!;

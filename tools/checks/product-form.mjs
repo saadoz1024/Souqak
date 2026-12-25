@@ -89,6 +89,7 @@ export default async function check({ origin, people, as }) {
     await page.fill("#price", "120");
     await page.fill("#count", "25");
     await look(3);
+    assert.equal(await page.locator("#minimum").count(), 0, "a vendor has no minimum order");
     await press(page, next);
     await page.fill("#weight", "0.25");
     await look(4);
@@ -125,6 +126,20 @@ export default async function check({ origin, people, as }) {
     await page.reload({ waitUntil: "networkidle" });
     await at(page, 3);
     assert.equal(await page.inputValue("#price"), "77.50");
+    await context.close();
+  });
+
+  // The box is a supplier's, see supplier-products.mjs.
+  step("a vendor sees no minimum order, and no save asks for one", async () => {
+    const id = store + "-product-4", asked = [], { context, page } = await open("vendor", address(id), { before: page => page.on("request", one => one.url().includes("/minimums/") && asked.push(one.url())) });
+    await at(page, 3);
+    await page.locator("#sku").waitFor();
+    assert.equal(await page.locator("#minimum").or(page.getByText("Minimum order")).count(), 0);
+    await page.fill("#price", "41");
+    await press(page, "Save changes");
+    await page.getByText("The changes are saved, and customers see them now.").waitFor();
+    assert.equal((await product(page, id)).priceMinor, 4100);
+    assert.deepEqual(asked, []);
     await context.close();
   });
 
