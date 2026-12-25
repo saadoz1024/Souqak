@@ -179,6 +179,18 @@ test("a refused refund stays refused under its key, and a new key works", async 
   assert.equal((await refund("a:again-1")).state, "succeeded");
 });
 
+test("a company that is silent: every call ends within the 10 seconds of the contract", { timeout: 5_000 }, async t => {
+  const limits = [], after = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", ms => { limits.push(ms); return after(20); });
+  const silent = createServer(() => {});
+  t.after(() => { silent.closeAllConnections(); silent.close(); });
+  const url = `http://127.0.0.1:${await listen(silent)}`;
+  const payment = testPaymentCompany({ url, key, noticeSecret: secret }, "http://127.0.0.1:3000");
+  const calls = [payment.start({}), payment.look("pay_1"), payment.refund({ reference: "pay_1" }), payment.lookRefund("ref_1")];
+  await Promise.all(calls.map(call => assert.rejects(call, { name: "TimeoutError" })));
+  assert.deepEqual(limits, calls.map(() => 10_000));
+});
+
 test("the company answers only with the key, and never sends anything away from this computer", async t => {
   const shop = await start(t);
   const wrong = testPaymentCompany({ url: shop.url, key: "another-key", noticeSecret: secret }, shop.origin);
