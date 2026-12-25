@@ -1,5 +1,3 @@
--- Number of the trial join.
---
 -- The notices of a delivery company: each event once, and a parcel that never moves back. Apply after
 -- fulfilment, under the same owner. The signature is checked before, in lib/server/delivery.ts.
 --

@@ -1,4 +1,4 @@
--- Number of the trial join. Apply after 2027-01-10-01, which gives the role sq_payments the schema, under the same owner.
+-- Payments and refunds. Apply after 2027-01-10-01, which gives the role sq_payments the schema, under the same owner.
 --
 -- Payments through a payment company. The simulated payment stays for tests, as something of its own.
 --

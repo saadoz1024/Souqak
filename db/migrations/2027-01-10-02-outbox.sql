@@ -1,4 +1,4 @@
--- Number of the trial join. It comes after 2027-01-10-01, which gives sq_worker the schema.
+-- Sending mail and SMS from the outbox. Apply after 2027-01-10-01, which gives sq_worker the schema, under the same owner.
 --
 -- The outbox gets a real sender. Until now nothing read souqak.simulated_outbox. The table keeps its name,
 -- because the released app and its tests use it. souqak.notify() stays as it is.

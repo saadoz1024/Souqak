@@ -4,12 +4,13 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { after, test } from "node:test";
+import { createPostgresAccountStore } from "../lib/server/account-store.ts";
 import { guarded, signIn } from "../lib/server/account.ts";
 import { createOpenIdDoor } from "../lib/server/openid.ts";
 import { rememberEmail } from "../lib/server/profile.ts";
 import { createAccounts } from "../lib/server/request.ts";
 import * as http from "../lib/server/security-http.ts";
-import { createAccountSecurity } from "../lib/server/security.ts";
+import { createAccountSecurity, securityLimits } from "../lib/server/security.ts";
 import { appCode } from "../lib/server/two-step.ts";
 import { startSignInCompany, testClients } from "../tools/test-sign-in-company.mjs";
 import { openSecurityDatabase } from "./fixtures/security-database.mjs";
@@ -25,8 +26,8 @@ after(async () => { await company.close(); await opened.close(); });
 const sent = [];
 const shop = createAccounts(database, { origin }, {
   security: createAccountSecurity({ database, key: randomBytes(32), clock,
-    deliver: (_to, _purpose, code) => { sent.push(code); }, contactInbox: () => {} }),
-  rememberEmail,
+    deliver: (_to, _purpose, code) => { sent.push(code); }, contactInbox: (_to, code) => { sent.push(code); } }),
+  rememberEmail, mail: { ready: async () => true },
 });
 const auth = shop.authFor(new Headers());
 const companies = ["google", "apple"].map(name => ({ name, issuer: `${company.url}/${name}`, clientId: testClients[name].id,
@@ -40,6 +41,7 @@ const address = () => fresh() + "@example.invalid";
 const steps = {
   "sign-in": signIn, code: http.finishSignIn, begin: http.beginTwoStep, confirm: http.confirmTwoStep, password: http.changePassword,
   join: (parts, request) => door.join(parts, request), waiting: (parts, request) => door.waiting(parts, request),
+  links: (parts, request) => door.links(parts, request), unlink: (parts, request) => door.unlink(parts, request),
 };
 
 function browser(used = door) {
@@ -65,19 +67,26 @@ function browser(used = door) {
       const response = await own.send("POST", "/api/account/x", steps[step], body);
       return [response.status, await response.json()];
     },
+    async get(step) {
+      const response = await own.send("GET", "/api/account/x", steps[step]);
+      return [response.status, await response.json()];
+    },
     /** From our button to the address that the company sends the browser to. */
-    async ask({ subject, email, verified = "1", next = "/basket" }) {
-      const page = (await own.send("POST", "/x?next=" + next, (parts, request) => used.start(parts, request, "google"))).headers.get("location");
+    async ask({ subject, email, verified = "1", next = "/basket" }, name = "google") {
+      const page = (await own.send("POST", "/x?next=" + next, (parts, request) => used.start(parts, request, name))).headers.get("location");
       const pressed = await fetch(page.replace(/\/authorize.*/, "/decide"), { method: "POST", redirect: "manual",
         body: new URLSearchParams({ ...Object.fromEntries(new URL(page).searchParams), subject, email, verified, answer: "right" }) });
-      assert.equal(pressed.status, 303);
-      return pressed.headers.get("location").slice(origin.length);
+      if (name === "google") return pressed.headers.get("location").slice(origin.length);
+      // Apple's page sends a form, and forward() makes this address of it.
+      const fields = [...(await pressed.text()).matchAll(/name="(state|code)" value="([^"]*)"/g)].map(([, key, value]) => [key, value]);
+      return "/api/account/openid/apple/callback?" + new URLSearchParams(fields);
     },
     async comeBack(path) {
-      const to = (await own.send("GET", path, (parts, request) => used.callback(parts, request, "google"))).headers.get("location");
+      const [, name] = /openid\/(\w+)\/callback/.exec(path);
+      const to = (await own.send("GET", path, (parts, request) => used.callback(parts, request, name))).headers.get("location");
       return new URL(to, origin).searchParams.get("answer") ?? to;
     },
-    enter: async person => own.comeBack(await own.ask(person)),
+    enter: async (person, name) => own.comeBack(await own.ask(person, name)),
   };
   return own;
 }
@@ -88,8 +97,15 @@ async function registered() {
   assert.ok((await auth.confirm(sent.at(-1), known.password)).ok);
   return known;
 }
-const linked = async subject => (await as(null, "SELECT account_id FROM auth_private.openid_links WHERE subject = $1",
-  [digest("google:" + subject)]))[0]?.account_id;
+/** The same with Google joined to the account. */
+async function joined() {
+  const known = await registered(), person = { subject: fresh(), email: known.email }, own = browser();
+  assert.equal(await own.enter(person), "join");
+  assert.equal((await own.post("join", { password: known.password }))[0], 200);
+  return { ...known, person, own, id: await own.who() };
+}
+const linked = async (subject, name = "google") => (await as(null, "SELECT account_id FROM auth_private.openid_links WHERE subject = $1",
+  [digest(name + ":" + subject)]))[0]?.account_id;
 const lines = async id => (await as(null, "SELECT event, detail FROM auth_private.history WHERE account_id = $1 ORDER BY id", [id]))
   .map(line => [line.event, line.detail].filter(Boolean).join(" "));
 
@@ -206,8 +222,108 @@ test("a new password from the mailbox ends the company's way in, a changed one d
   assert.equal(await linked(person.subject), id);
 });
 
+test("a new address ends the company's way in, whoever makes the change", async () => {
+  // Today the server names nobody for it. Its page may name the person later, as every other change does.
+  for (const named of [false, true]) {
+    const { password, person, own, id } = await joined(), target = address();
+    assert.ok((await auth.requestContactChange(own.session, password, target)).ok);
+    const change = createPostgresAccountStore((sql, values) => database.query(named ? { personId: id } : null, sql, values));
+    assert.equal(await change.applyChange(digest(own.session), digest(sent.at(-1)), time), true);
+    assert.equal(await linked(person.subject), undefined);
+    assert.deepEqual((await lines(id)).slice(-2), ["company_unlinked google", "email_changed"]);
+    // The company still says the old address. That is a stranger's by now, and with the new one the password is asked.
+    const later = browser();
+    assert.equal(await later.enter(person), "/basket");
+    assert.notEqual(await later.who(), id);
+    const moved = { subject: fresh(), email: target }, again = browser();
+    assert.equal(await again.enter(moved), "join");
+    assert.deepEqual(await again.post("join", { password }), [200, { result: { next: "done" } }]);
+    assert.equal(await again.who(), id);
+  }
+});
+
+test("the person sees the companies and removes one with the password, which ends every other session", async () => {
+  const stranger = await joined(), { password, person, own, id } = await joined(), other = browser(), done = { result: { next: "done" } };
+  const apple = { subject: fresh(), email: person.email };
+  assert.equal(await own.enter(apple, "apple"), "join");
+  assert.equal((await own.post("join", { password }))[0], 200);
+  assert.equal(await other.enter(person), "/basket");
+  const companies = async () => (await own.get("links"))[1].result.links.map(link => link.company);
+  assert.deepEqual(await companies(), ["apple", "google"]);
+  assert.match((await own.get("links"))[1].result.links[0].linkedAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+
+  const remove = more => own.post("unlink", { company: "google", password, ...more });
+  assert.deepEqual(await remove({ company: "facebook" }), [400, { error: "invalid", fields: { company: "invalid" } }]);
+  assert.deepEqual(await remove({ password: fresh() }), [403, { error: "wrong", field: "password" }]);
+  await assert.rejects(database.query({ personId: id }, "SELECT auth_private.openid_unlink($1, 'google', $2)", [digest(own.session), time]),
+    { code: "42501" }, "not without the password, whoever calls it");
+  assert.deepEqual([await linked(person.subject), await other.who()], [id, id]);
+
+  assert.deepEqual(await remove(), [200, done]);
+  assert.deepEqual([await linked(person.subject), await own.who(), await other.who()], [undefined, id, undefined]);
+  assert.deepEqual([await companies(), await linked(apple.subject, "apple")], [["apple"], id]);
+  assert.deepEqual((await lines(id)).slice(-3), ["password_confirmed company-unlink", "company_unlinked google", "sessions_ended others"]);
+  // A second press removes nothing more, and a session that is new since then stays.
+  assert.equal((await other.post("sign-in", { email: person.email, password }))[0], 200);
+  assert.deepEqual(await remove(), [200, done]);
+  assert.deepEqual([(await lines(id)).at(-1), await other.who()], ["password_confirmed company-unlink", id]);
+  assert.equal(await linked(stranger.person.subject), stranger.id);
+  assert.equal(await browser().enter(person), "join");
+});
+
+test("only the signed-in person sees or removes a company, with the right for it and not without end", async () => {
+  const { password, person, own, id } = await joined(), body = { company: "google", password };
+  for (const step of [() => browser().get("links"), () => browser().post("unlink", body)])
+    assert.deepEqual(await step(), [401, { error: "signed_out" }]);
+  const allow = (name, to) => as(null, "UPDATE souqak.permissions SET name = $2 WHERE name = $1", [name, to]);
+  for (const [right, step] of [["shopper.security.read", () => own.get("links")], ["shopper.session.end", () => own.post("unlink", body)]]) {
+    await allow(right, right + ".closed");
+    try { assert.deepEqual(await step(), [403, { error: "denied" }], right); } finally { await allow(right + ".closed", right); }
+  }
+  for (let n = 0; n < securityLimits.password; n++) assert.equal((await own.post("unlink", { ...body, password: fresh() }))[0], 403);
+  const [status, refused] = await own.post("unlink", body);
+  assert.deepEqual([status, refused.error, refused.retryAfterMs > 0], [429, "too_many", true]);
+  assert.equal(await linked(person.subject), id);
+});
+
+test("every new link is told once, and is not made when it cannot be told", async t => {
+  const told = async id => (await opened.notices(id)).filter(({ kind }) => kind === "account.company.linked");
+  const lineOf = async id => (await as(null, "SELECT id::text FROM auth_private.history WHERE account_id = $1 AND event = 'company_linked'", [id])).map(line => line.id);
+  const own = browser(), person = { subject: fresh(), email: address() };
+  await own.enter(person);
+  const id = await own.who();
+  await browser().enter(person);
+  assert.deepEqual(await told(id), [{ kind: "account.company.linked", subject_id: id, step: (await lineOf(id))[0] }]);
+
+  const { password, id: other, own: again } = await joined(), apple = { subject: fresh(), email: "" };
+  apple.email = (await as(null, "SELECT email FROM souqak.shopper_profiles WHERE account_id = $1", [other]))[0].email;
+  assert.equal(await again.enter(apple, "apple"), "join");
+  const logged = t.mock.method(console, "error", () => {});
+  await opened.breakNotices(other);
+  assert.equal((await again.post("join", { password }))[0], 503);
+  await opened.mendNotices();
+  assert.deepEqual(logged.mock.calls.map(call => call.arguments), [["A route failed:", "23514"]]);
+  assert.deepEqual([await linked(apple.subject, "apple"), (await told(other)).length], [undefined, 1]);
+  assert.equal((await again.post("join", { password }))[0], 200);
+  assert.deepEqual([await linked(apple.subject, "apple"), (await told(other)).map(notice => notice.step)], [other, await lineOf(other)]);
+});
+
+test("an account without a password gets one from the mailbox, and the other company joins at the same place", async () => {
+  const email = address(), google = { subject: fresh(), email }, apple = { subject: fresh(), email }, first = browser(), own = browser();
+  assert.equal(await first.enter(google), "/basket");
+  const id = await first.who();
+  assert.equal(await own.enter(apple, "apple"), "join");
+  assert.deepEqual(await own.get("waiting"), [200, { result: { company: "apple", email, next: "/basket", recovery: true } }]);
+  assert.ok((await auth.requestRecovery(email)).ok);
+  const password = fresh();
+  assert.ok((await auth.reset(sent.at(-1), password)).ok);
+  assert.deepEqual(await own.post("join", { password }), [200, { result: { next: "done" } }]);
+  assert.deepEqual([await own.who(), await linked(apple.subject, "apple"), await linked(google.subject)], [id, id, undefined]);
+});
+
 test("the app's login reads no table and links nothing by itself", async () => {
   for (const table of ["openid_links", "openid_asks", "openid_waiting"])
     await assert.rejects(database.query(null, `SELECT * FROM auth_private.${table}`), { code: "42501" });
   await assert.rejects(database.query(null, "SELECT auth_private.openid_link('google', $1, 'x')", [digest("x")]), { code: "42501" });
+  await assert.rejects(database.query(null, "SELECT auth_private.openid_end('x', NULL)"), { code: "42501" });
 });

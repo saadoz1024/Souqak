@@ -44,6 +44,9 @@ export default async function check({ origin, people, as }) {
   async function step(name, work) {
     if (!wanted.test(name)) return;
     ran++;
+    // Here no request names its network address, so all of them share the five sign-ins that a person has in a minute.
+    // Every case begins with a new minute, alone or after others. The limit has its own tests.
+    await as(null, "DELETE FROM auth_private.budgets");
     try { await work(); console.log("ok   " + name); } catch (error) {
       failures.push(name);
       console.log(`FAIL ${name}\n     ${error.message.split("\n").slice(0, 14).join("\n     ")}\n     ${error.stack.match(/openid\.mjs:\d+/g)?.join(" ")}`);
@@ -178,7 +181,7 @@ export default async function check({ origin, people, as }) {
       assert.equal(await own.enter(name, { subject, email }, { next: "/account" }), "join");
       assert.equal(await own.who(), undefined);
       assert.equal(await linkOf(name, subject), undefined);
-      assert.deepEqual((await own.app("/api/account/openid/join")).json, { result: { company: name, email, next: "/account" } });
+      assert.deepEqual((await own.app("/api/account/openid/join")).json, { result: { company: name, email, next: "/account", recovery: false } });
       assert.deepEqual(await own.post("openid/join", { password: fresh() }), [401, { error: "refused" }]);
       assert.equal(await linkOf(name, subject), undefined);
       assert.deepEqual(await own.post("openid/join", { password }), [200, { result: { next: "done" } }]);
@@ -227,6 +230,22 @@ export default async function check({ origin, people, as }) {
     assert.equal((await later.post("security/code", { code: codes[0] }))[0], 403, "a recovery code works once");
     assert.equal((await later.post("security/code", { code: codes[1] }))[0], 200);
     assert.equal(await later.who(), accountId);
+  });
+  await step("http: the person sees the companies and removes one with the password", async () => {
+    const { email, password, accountId } = people.shopper, person = { subject: fresh(), email }, own = visitor(), other = visitor();
+    const companies = async () => { const { status, json } = await own.app("/api/account/openid/links"); return [status, json.result?.links.map(link => link.company) ?? json.error]; };
+    const remove = typed => own.post("openid/links", { company: "google", password: typed });
+    assert.deepEqual([await companies(), await remove(password)], [[401, "signed_out"], [401, { error: "signed_out" }]]);
+    assert.equal(await own.enter("google", person), "join");
+    assert.deepEqual(await own.post("openid/join", { password }), [200, { result: { next: "done" } }]);
+    assert.equal(await other.enter("google", person), "/basket");
+    assert.ok((await companies())[1].includes("google"));
+    assert.deepEqual(await remove(fresh()), [403, { error: "wrong", field: "password" }]);
+    assert.deepEqual([await linkOf("google", person.subject), await other.who()], [accountId, accountId]);
+    assert.deepEqual(await remove(password), [200, { result: { next: "done" } }]);
+    assert.ok(!(await companies())[1].includes("google"));
+    assert.deepEqual([await linkOf("google", person.subject), await own.who(), await other.who()], [undefined, accountId, undefined]);
+    assert.equal(await other.enter("google", person), "join");
   });
   await step("http: somebody else who is signed in here is signed out for good", async () => {
     const { email, password, accountId } = people.vendor, own = visitor(), person = newcomer();
@@ -355,7 +374,7 @@ export default async function check({ origin, people, as }) {
         const { email, password, accountId } = people[name === "google" ? "vendor" : "shopper"], own = await device(), subject = fresh();
         assert.equal(await own.enter(name, { subject, email }, { next: "/account" }), "join");
         assert.equal(await own.who(), undefined);
-        assert.deepEqual(await own.ask("/openid/join"), [200, { result: { company: name, email, next: "/account" } }]);
+        assert.deepEqual(await own.ask("/openid/join"), [200, { result: { company: name, email, next: "/account", recovery: false } }]);
         assert.deepEqual(await own.ask("/openid/join", { password: fresh() }), [401, { error: "refused" }]);
         assert.equal(await linkOf(name, subject), undefined);
         assert.deepEqual(await own.ask("/openid/join", { password }), [200, { result: { next: "done" } }]);

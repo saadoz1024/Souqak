@@ -1,4 +1,4 @@
--- Number of the trial join. Apply after 2026-12-24-12-shared-files.sql, under the same owner.
+-- The worker gets as many files to scan as it asks for. Apply after 2026-12-24-12-shared-files.sql, under the same owner.
 --
 -- Asked for one file to scan, the function could take several. It looked for them in a subquery (WHERE id IN
 -- (SELECT ... LIMIT most FOR UPDATE SKIP LOCKED)), and PostgreSQL may run such a subquery once for every file it
