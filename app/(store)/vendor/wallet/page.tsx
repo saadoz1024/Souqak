@@ -19,7 +19,7 @@ export default async function VendorWalletPage({ searchParams }: { searchParams:
   for (const [name, value] of Object.entries(await searchParams)) if (typeof value === "string") params.set(name, value);
   const asked = params.get("store") ?? "", address = readWalletAddress(params);
   const open = await openVendorPage({ current: "wallet", title, path: "/vendor/wallet", asked, here: walletAddress("vendor", asked, address, { page: address.page }) });
-  if (open.page) return open.page;
+  if ("page" in open) return open.page;
   const { lang, member, business, frame } = open;
 
   const [overview, wallet, first] = await Promise.all([readOverview(member, { period: address.period }), readWallet(member), listTransactions(member, historyQuestion(address))]);

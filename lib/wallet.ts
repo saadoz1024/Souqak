@@ -3,7 +3,7 @@
 // The money is SIMULATED: lib/server/ledger.ts and lib/server/plans.ts.
 import type { Locale } from "./catalog.ts";
 import { minorOf } from "./supplier-quotes.ts";
-import { call, type Send } from "./vendor-documents.ts";
+import { call, type Answer, type Send } from "./vendor-documents.ts";
 
 export type WalletKind = "vendor" | "supplier";
 export const periods = ["all", "today", "week", "month", "year"] as const;
@@ -119,6 +119,52 @@ export const previewWithdrawal = (account: string, kind: WalletKind, store: stri
 /** The same `key` with the same amount answers the request that was already made: asking again never takes the money twice. */
 export const askWithdrawal = (account: string, kind: WalletKind, store: string, key: string, amountMinor: number, password: string, send: Send = fetch) =>
   call<Withdrawal>(send, account, money(kind, store, "withdrawals"), "POST", { key, amountMinor, password });
+
+/** One request for money. `known`: the requests that stood in the store's list before it. `lost`: it was sent, and nobody knows whether it was made. */
+export type Attempt = { key: string; amountMinor: number; known: string[]; lost: boolean };
+const madeOf = ({ amountMinor, known }: Attempt, withdrawals: readonly Withdrawal[]) =>
+  withdrawals.find(one => one.amountMinor === amountMinor && !known.includes(one.id));
+
+const place = (account: string, kind: WalletKind, store: string) => ["souqak.withdrawal", account, kind, store].join(".");
+function keep(where: string, attempt: Attempt | null) {
+  try {
+    if (attempt) sessionStorage.setItem(where, JSON.stringify(attempt)); else sessionStorage.removeItem(where);
+  } catch { /* Storage is closed: then the key lives as long as the window. */ }
+}
+/** The request still in doubt, also after the window was closed or the page was loaded again. Standing in the list, it was made. */
+export function readLost(account: string, kind: WalletKind, store: string, withdrawals: readonly Withdrawal[]): Attempt | null {
+  let kept: Partial<Attempt> | null = null;
+  try { kept = JSON.parse(sessionStorage.getItem(place(account, kind, store)) ?? "null"); } catch { /* Not ours, or storage is closed. */ }
+  if (typeof kept?.key !== "string" || !Number.isSafeInteger(kept.amountMinor) || !Array.isArray(kept.known)) return null;
+  const attempt = { ...kept, lost: true } as Attempt;
+  return madeOf(attempt, withdrawals) ? null : attempt;
+}
+
+/** While a request is in doubt neither its key nor its amount changes. */
+export const attemptFor = (kept: Attempt | null, amountMinor: number, withdrawals: readonly Withdrawal[]): Attempt =>
+  kept && (kept.lost || kept.amountMinor === amountMinor) ? kept
+    : { key: crypto.randomUUID(), amountMinor, known: withdrawals.map(({ id }) => id), lost: false };
+
+/** Asks for the money once, however often it is called with one attempt. A lost answer is looked up in the store's own list.
+ *  Afterwards `attempt.lost` says whether it is still in doubt. */
+export async function takeOut(account: string, kind: WalletKind, store: string, attempt: Attempt, password: string, send: Send = fetch): Promise<Answer<Withdrawal>> {
+  const where = place(account, kind, store);
+  // Kept before it is sent: the page may be gone before the answer comes.
+  keep(where, attempt);
+  let answer = await askWithdrawal(account, kind, store, attempt.key, attempt.amountMinor, password, send);
+  if (!answer.ok && answer.code === "unconfirmed") {
+    attempt.lost = true;
+    const read = await readWalletNow(account, kind, store, send), made = read.ok && madeOf(attempt, read.value.withdrawals);
+    if (made) answer = { ok: true, value: made };
+  } else if (!answer.ok && (answer.fields.amountMinor || answer.code === "no_destination")) {
+    // The server looks for the key before it looks at the amount and the bank account, so this request was never made.
+    // Every other refusal, such as a wrong password, comes before that and says nothing about an earlier try.
+    attempt.lost = false;
+  }
+  if (answer.ok) attempt.lost = false;
+  if (!attempt.lost) keep(where, null);
+  return answer;
+}
 export const saveDestination = (account: string, kind: WalletKind, store: string, revision: string,
   { label, bankName, lastFour }: Omit<Destination, "revision">, password: string, send: Send = fetch) =>
   call<Destination>(send, account, money(kind, store, "destination"), "POST", { revision, label, bankName, lastFour, password });
@@ -132,7 +178,18 @@ export type PlanPeriod = "month" | "year";
 export type PlanPage = { revision: string; plans: InvestorPlan[]; current: { planId: string; period: PlanPeriod; renewsOn: string | null; endsOn: string | null;
   nextPlanId: string | null; nextPeriod: PlanPeriod | null } | null };
 
-/** The same `key` again never chooses twice. `stop` lets the plan run to its last day. */
-export const changePlan = (account: string, store: string, revision: string, key: string,
-  change: { action: "choose"; planId: string; period: PlanPeriod } | { action: "stop" }, send: Send = fetch) =>
-  call<PlanPage>(send, account, "/api/business/plan/" + store, "POST", { revision, key, ...change });
+export type PlanChange = { action: "choose"; planId: string; period: PlanPeriod } | { action: "stop" };
+
+const planPlace = (store: string) => "/api/business/plan/" + store;
+export const readPlanNow = (account: string, store: string, send: Send = fetch) => call<PlanPage>(send, account, planPlace(store), "GET");
+
+/** `now` is what the page shows from here on. Only the server's yes counts as one: after a lost or a late answer the plan is read again
+ *  (`read_again`), and when that fails too nobody knows (`reload`). `stop` lets the plan run to its last day. */
+export async function changePlan(account: string, store: string, now: PlanPage, change: PlanChange, send: Send = fetch): Promise<{ now: PlanPage; code: string | null }> {
+  // The revision keeps one press from counting twice: the server refuses a second change of the same one.
+  const answer = await call<PlanPage>(send, account, planPlace(store), "POST", { revision: now.revision, key: crypto.randomUUID(), ...change });
+  if (answer.ok) return { now: answer.value, code: null };
+  if (!["unconfirmed", "stale", "unknown_plan", "missing"].includes(answer.code)) return { now, code: answer.code };
+  const read = await readPlanNow(account, store, send);
+  return read.ok ? { now: read.value, code: "read_again" } : { now, code: "reload" };
+}

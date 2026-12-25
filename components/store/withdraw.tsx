@@ -5,7 +5,7 @@ import type { Locale } from "../../lib/catalog";
 import { money } from "../../lib/supplier-orders";
 import { amountText, minorOf } from "../../lib/supplier-quotes";
 import type { Failure } from "../../lib/vendor-documents";
-import { amountError, askWithdrawal, readWalletNow, saveDestination, suggestions, type Wallet, type WalletKind, type Withdrawal, type WithdrawClosed } from "../../lib/wallet";
+import { amountError, attemptFor, readLost, readWalletNow, saveDestination, suggestions, takeOut, type Attempt, type Wallet, type WalletKind, type Withdrawal, type WithdrawClosed } from "../../lib/wallet";
 import { openForm } from "./question";
 import css from "./withdraw.module.css";
 
@@ -30,16 +30,17 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const dialog = useRef<HTMLDialogElement>(null), changed = useRef(false), working = useRef(false);
-  // One key for one amount: the server answers the same request again, so asking twice never takes the money twice.
-  const attempt = useRef<{ key: string; minor: number } | null>(null), known = useRef(new Set(wallet.withdrawals.map(({ id }) => id)));
+  // A request whose answer was lost outlives this window. It opens again with the same key and amount, so the money is never taken twice.
+  const [lost] = useState(() => readLost(account, kind, store, wallet.withdrawals)), attempt = useRef<Attempt | null>(lost);
   const [now, setNow] = useState(wallet), [step, setStep] = useState<"amount" | "account">(wallet.destination ? view : "account");
-  const [typed, setTyped] = useState(""), [password, setPassword] = useState("");
+  const [typed, setTyped] = useState(lost ? amountText(lost.amountMinor) : ""), [password, setPassword] = useState("");
   const [form, setForm] = useState({ label: wallet.destination?.label ?? "", bankName: wallet.destination?.bankName ?? "", lastFour: "" });
   const [errors, setErrors] = useState<Record<string, string>>({}), [trouble, setTrouble] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false), [locked, setLocked] = useState(false), [made, setMade] = useState<Withdrawal | null>(null);
+  const [busy, setBusy] = useState(false), [locked, setLocked] = useState(!!lost), [made, setMade] = useState<Withdrawal | null>(null);
   useEffect(() => { if (dialog.current && !dialog.current.open) openForm(dialog.current); }, []);
 
-  const minor = minorOf(typed), wrong = amountError(typed, now), fee = now.feeMinor;
+  // Of a request in doubt only the server can say whether the balance is enough: it may have been taken already.
+  const minor = minorOf(typed), wrong = locked ? null : amountError(typed, now), fee = now.feeMinor;
   const amountWords = { empty: t("اكتب المبلغ.", "Write an amount."), invalid: t("اكتب مبلغًا مثل 1500 أو 1500.50.", "Write an amount such as 1500 or 1500.50."),
     too_small: t(`يجب أن يزيد المبلغ على الرسوم: ${money(fee, lang)}.`, `The amount must be more than the fee: ${money(fee, lang)}.`),
     too_much: t(`المبلغ أكبر من رصيدك المتاح: ${money(now.availableMinor, lang)}.`, `The amount is above your available balance: ${money(now.availableMinor, lang)}.`) };
@@ -58,7 +59,7 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
         : code === "other_account" ? t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح. أغلق النافذة وحدّث الصفحة.", "Another account is signed in on this browser now. Close the window and reload the page.")
           : code === "stale" ? t("تغيّر الحساب البنكي في مكان آخر. راجعه ثم احفظ مرة أخرى.", "The bank account was changed somewhere else. Look at it, then save again.")
             : code === "no_destination" ? t("أضف حسابًا بنكيًا أولًا.", "Add a bank account first.")
-              : t("تعذّر ذلك الآن، ولم يتغير شيء. حاول مرة أخرى.", "This could not be done just now, and nothing changed. Try again."));
+              : locked ? null : t("تعذّر ذلك الآن، ولم يتغير شيء. حاول مرة أخرى.", "This could not be done just now, and nothing changed. Try again."));
   }
 
   async function run(work: () => Promise<void>) {
@@ -72,16 +73,12 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
 
   const take = () => run(async () => {
     if (wrong || minor === null || !password) return setErrors({ ...(wrong && { amount: amountWords[wrong] }), ...(!password && { password: needPassword }) });
-    if (attempt.current?.minor !== minor) attempt.current = { key: crypto.randomUUID(), minor };
-    const answer = await askWithdrawal(account, kind, store, attempt.current.key, minor, password);
+    const one = attempt.current = attemptFor(attempt.current, minor, now.withdrawals);
+    const answer = await takeOut(account, kind, store, one, password);
+    setLocked(one.lost);
     if (answer.ok) return done(answer.value);
     if (answer.code !== "unconfirmed") return explain(answer);
-    // The answer was lost: the store's own list says whether the request was made. Without it the amount stays, and with it the key.
     changed.current = true;
-    const read = await readWalletNow(account, kind, store), found = read.ok && read.value.withdrawals.find(({ id, amountMinor }) => !known.current.has(id) && amountMinor === minor);
-    if (found) return done(found);
-    setLocked(true);
-    setTrouble(t("انقطع الاتصال ولا نعرف هل وصل طلبك. أكّد مرة أخرى بالمبلغ نفسه: لن يُسحب مرتين.", "The connection broke, and we do not know whether your request arrived. Confirm again with the same amount: it is never taken twice."));
   });
 
   const save = () => run(async () => {
@@ -106,6 +103,8 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
   const sums = (amount: number, cost: number, receive: number) => <dl className={css.sum}><div><dt>{t("المبلغ", "Amount")}</dt><dd><bdi>{money(amount, lang)}</bdi></dd></div>
     <div><dt>{t("الرسوم", "Fee")}</dt><dd><bdi>{money(cost, lang)}</bdi></dd></div><div className={css.total}><dt>{t("يصل إليك", "You receive")}</dt><dd><bdi>{money(receive, lang)}</bdi></dd></div></dl>;
 
+  const notice = trouble ?? (locked && step === "amount" ? t("انقطع الاتصال ولا نعرف هل وصل طلبك. أكّد مرة أخرى بالمبلغ نفسه: لن يُسحب مرتين.", "The connection broke, and we do not know whether your request arrived. Confirm again with the same amount: it is never taken twice.") : null);
+
   return (
     <dialog ref={dialog} className={css.window} aria-labelledby="withdraw-title" onCancel={event => { if (working.current) event.preventDefault(); }} onClose={() => close(changed.current)}>
       <form className={css.sheet} noValidate onSubmit={event => { event.preventDefault(); if (made) dialog.current?.close(); else void (step === "amount" ? take() : save()); }}>
@@ -126,7 +125,7 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
                   {one === now.availableMinor ? t("كل الرصيد", "All of it") : <bdi>{(one / 100).toLocaleString("en-US")}</bdi>}</button>)}</div>
                 {!wrong && minor !== null && sums(minor, fee, minor - fee)}{secret}</>}
         </div>
-        <footer>{trouble && <p className={css.error} role="alert">{trouble}</p>}
+        <footer>{notice && <p className={css.error} role="alert">{notice}</p>}
           <button type="submit" className={css.main} aria-disabled={busy || undefined}>{!made && step === "amount" && <ArrowDownToLine size={18} aria-hidden="true" />}
             {made ? t("تم", "Done") : busy ? t("جارٍ التنفيذ…", "Working…") : step === "account" ? t("حفظ الحساب", "Save the account") : t("تأكيد سحب الرصيد", "Confirm withdrawal")}</button>
           {!made && <button type="button" className={css.second} disabled={busy} onClick={() => { if (step === "account" && now.destination && view === "amount") { setErrors({}); setTrouble(null); setStep("amount"); } else dialog.current?.close(); }}>{t("إلغاء", "Cancel")}</button>}</footer>
