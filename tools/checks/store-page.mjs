@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { decideListing, setListingReview } from "../../lib/server/listings.ts";
-import { changeProduct } from "../../lib/server/products.ts";
+import { changeProduct, createProduct } from "../../lib/server/products.ts";
 import { addSetting, publishPage, readPage, savePage, stepSetting } from "../../lib/server/store-settings.ts";
 import { launch, settle } from "../frames/gallery.mjs";
 import { heights, signIn, tooSmall } from "./reviews.mjs";
@@ -58,16 +58,18 @@ export default async function check({ origin, as, people, database }) {
     await approve(owner);
     return merchantId;
   }
-  /** Souqak's approval is on until the check ends. Five products are hidden, sent and approved: the last one is the newest. */
+  /** Souqak's approval is on until the check ends. Five products of this check are sent and approved: the last one is the newest. */
   async function approve(owner) {
     await as(null, "INSERT INTO souqak.identities (user_id) VALUES ($1)", [judge]);
     await as(null, "INSERT INTO souqak.staff VALUES ($1,true,$2)", [judge, granted]);
     good(await setListingReview(staff, true));
-    for (const { id, name_ar, name_en, revision } of await as(null, `SELECT id, name_ar, name_en, revision::text FROM souqak.products
-      WHERE merchant_id = $1 AND published ORDER BY id LIMIT 5`, [owner.merchantId])) {
-      const hidden = good(await changeProduct(owner, id, "unpublish", revision)), sent = good(await changeProduct(owner, id, "publish", hidden.revision));
-      good(await decideListing(staff, id, sent.revision, "approve"));
-      newest.unshift([name_ar, name_en]);
+    for (const n of [1, 2, 3, 4, 5]) {
+      const both = ["وصول " + n, "Arrival " + n];
+      const { id, revision } = good(await createProduct(owner, { nameAr: both[0], nameEn: both[1], descriptionAr: "وصف", descriptionEn: "Fictional", priceMinor: 1200, currency: "SAR" }, randomUUID()));
+      const sent = good(await changeProduct(owner, id, "publish", revision));
+      // A yes names the pictures that were seen: these products have none.
+      good(await decideListing(staff, id, sent.revision, "approve", undefined, []));
+      newest.unshift(both);
     }
   }
   /** `picture` answers for the files of the store: a picture, or nothing at all. Without `person` a guest reads. */
