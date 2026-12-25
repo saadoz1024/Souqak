@@ -39,7 +39,7 @@ const places: { key: string; icon: MenuIconName; on?: MenuIconName; ar: string; 
   { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
   { key: "staff", icon: "users", ar: "الموظفين واليوزرات", en: "Staff and users", href: "/vendor/staff" },
   { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
-  { key: "buy", icon: "buy", ar: "شراء من متاجر اخرى", en: "Buy from other stores" },
+  { key: "buy", icon: "buy", ar: "شراء من متاجر أخرى", en: "Buy from other stores" },
   { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings" },
 ];
 

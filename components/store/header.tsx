@@ -34,7 +34,7 @@ export function StoreHeader({ lang, categories, category = "", query = "", baske
           <span>{t("عضويتنا", "Membership")}</span>
           <a href="/about">{t("من نحن", "About us")}</a>
           <span>{t("اتصل بنا", "Contact us")}</span>
-          <span>{t("اكواد خصم", "Discount codes")}</span>
+          <span>{t("أكواد خصم", "Discount codes")}</span>
         </nav>
         <button type="button" className="language" lang={next} onClick={changeLanguage}
           aria-label={next === "en" ? "EN English" : "العربية"}>
