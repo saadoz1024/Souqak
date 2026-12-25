@@ -17,22 +17,17 @@ import { ask, createOrderDoor, isOrderId, refuse, type Answer } from "./orders.t
 import type { Person } from "./request.ts";
 import { answer as reply, refuse as refuseRequest } from "./route.ts";
 import { simulatedPaymentOpen } from "./simulated-payment.ts";
+import { paymentsDatabase } from "./worker-db.ts";
 
 /** One statement in its own transaction, as a login of sq_payments. Resolves only after COMMIT. */
 export type PaymentsDatabase = Readonly<{
   query(sql: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
 }>;
 
-/**
- * Null: no payments login is connected, so nobody can pay through a company.
- * AFTER C0: replace by the function of worker-db.ts (T1.2a), which reads SOUQAK_PAYMENTS_DATABASE_URL.
- */
-export const paymentsDatabase = async (): Promise<PaymentsDatabase | null> => null;
-
 /** Opens what one request needs. Null: nobody can pay through a company here. Rejects while a setting is wrong. */
 export type OpenPayments = () => Promise<Readonly<{ payment: Payment; database: PaymentsDatabase }> | null>;
 
-/** For the route files, which take the company from readIntegrations(). */
+/** For the route files, which take the company from readIntegrations(). Null without SOUQAK_PAYMENTS_DATABASE_URL. */
 export async function withPaymentsLogin(payment: Payment | null): ReturnType<OpenPayments> {
   const database = payment && await paymentsDatabase();
   return payment && database ? { payment, database } : null;
