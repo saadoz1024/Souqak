@@ -6,7 +6,6 @@ import type { HeaderData } from "../../../../components/store/dashboard";
 import { Products } from "../../../../components/store/products";
 import { SupplierChoice, SupplierFrame, SupplierNotice } from "../../../../components/store/supplier-frame";
 import type { Locale } from "../../../../lib/catalog";
-import { productPicture } from "../../../../lib/product-picture";
 import { listSupplierProducts } from "../../../../lib/server/products";
 import { openSupplier, supplierHeader } from "../../../../lib/server/supplier-page";
 import { listAddress, readAddress, type ListAddress } from "../../../../lib/vendor-products";
@@ -58,8 +57,9 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
   }
   if (!found.ok) return frame(<SupplierNotice lang={lang} kind={found.code === "denied" ? "denied" : "failed"} title={title} />);
   const may = (right: string) => business.permissions.includes(right), list = found.value;
+  // `pictureId` is the first picture that the virus scan let through. The supplier's own people open it with ?as=, a draft's too.
   return frame(<Products lang={lang} owner={member.accountId} store={business.id} storeName={business.name} open={business.active}
     address={{ ...address, page: String(list.page) }} list={list} base={base}
-    pictures={Object.fromEntries(list.items.map(({ id, slug }) => [id, productPicture(slug)]))}
+    pictures={Object.fromEntries(list.items.map(({ id, pictureId }) => [id, pictureId && `/api/files/${pictureId}?as=${business.id}`]))}
     rights={{ write: may("supplier.catalog.write"), publish: may("supplier.catalog.publish"), delete: may("supplier.catalog.archive") }} />);
 }
