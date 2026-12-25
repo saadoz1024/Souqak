@@ -32,13 +32,13 @@ export const frames = {
   shop: [
     [/^(Membership|عضويتنا)$/, "\"Membership\" is a word: no page"],
     [/^(Contact us|اتصل بنا)$/, "\"Contact us\" is a word: no page"],
-    [/^(Discount codes|اكواد خصم)$/, "\"Discount codes\" is a word: no page"],
+    [/^(Discount codes|أكواد خصم)$/, "\"Discount codes\" is a word: no page"],
     [/^(Notifications are not available yet|الإشعارات غير متاحة بعد)$/, "the bell is off: W009"],
   ],
   vendor: [
-    [/^(Orders|الطلبات|Suppliers|الموردين|Investment|الاستثمار|Factories|المصانع|Digital products|المنتجات الرقمية|Categories and attributes|الفئات والسمات|Customers|العملاء|Wallet|المحفظة|Buy from other stores|شراء من متاجر اخرى|Store settings|إعدادات المتجر)$/,
+    [/^(Orders|الطلبات|Suppliers|الموردين|Investment|الاستثمار|Factories|المصانع|Digital products|المنتجات الرقمية|Categories and attributes|الفئات والسمات|Customers|العملاء|Wallet|المحفظة|Buy from other stores|شراء من متاجر أخرى|Store settings|إعدادات المتجر)$/,
       "in the side menu only Home, My website and Products are links"],
-    [/^(My website|موقعي|Products|المنتجات|Orders|الطلبات|Suppliers|الموردين|Investment|الاستثمار|Factories|المصانع|Digital products|المنتجات الرقمية|Categories and attributes|الفئات والسمات|Customers|العملاء|Wallet|المحفظة|Buy from other stores|شراء من متاجر اخرى|Store settings|إعدادات المتجر)(Locked|مقفلة)$/,
+    [/^(My website|موقعي|Products|المنتجات|Orders|الطلبات|Suppliers|الموردين|Investment|الاستثمار|Factories|المصانع|Digital products|المنتجات الرقمية|Categories and attributes|الفئات والسمات|Customers|العملاء|Wallet|المحفظة|Buy from other stores|شراء من متاجر أخرى|Store settings|إعدادات المتجر)(Locked|مقفلة)$/,
       "before the approval the side menu is locked except Home"],
   ],
 };
