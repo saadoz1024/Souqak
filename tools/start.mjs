@@ -199,6 +199,9 @@ export async function main(args, { docker = callDocker, health = askHealth, say 
     if (unhealthy.text) step("Restarting the virus scanner, which does not answer", "restart", "scanner");
     step("Starting the servers. The first time, the virus scanner takes some minutes",
       "up", "--detach", "--wait", "--wait-timeout", "900", ...servers);
+    // Those of the last start are the old program, which must not meet the new database: a migration can also take
+    // a right back. When it fails, they stay stopped, even after Docker itself restarts.
+    if (known) step("Stopping the app and the worker until the database is ready", "stop", "app", "worker");
     step("Preparing the database", "run", "--rm", "migrate");
     step("Starting the app and the worker", "up", "--detach", "--no-build", "--wait", "--wait-timeout", "180",
       "app", "worker", ...companies);

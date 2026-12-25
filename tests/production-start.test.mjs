@@ -213,6 +213,27 @@ test("neither the app nor the worker starts on a database that could not be prep
   assert.ok(calls.at(-1).endsWith(" run --rm migrate"));
 });
 
+test("a later start stops the old app and worker before it changes the database, and the first one stops nothing", async t => {
+  const local = folder(t);
+  const first = await run(local, ["up"]);
+  assert.ok(!first.calls.some(call => call.includes(" stop ")), first.calls.join("\n"));
+
+  const { calls } = await run(local, ["up"]);
+  const place = end => calls.findIndex(call => call.endsWith(end));
+  const order = [place(" database storage scanner mailbox"), place(" stop app worker"), place(" run --rm migrate"),
+    place(" app worker payment-company sign-in-company")];
+  assert.ok(order[0] > 0, calls.join("\n"));
+  assert.deepEqual(order, order.toSorted((one, other) => one - other), calls.join("\n"));
+  assert.equal(new Set(order).size, 4, calls.join("\n"));
+
+  // While they cannot be stopped nothing changes the database, and after a failed change nothing starts them.
+  for (const end of [" stop app worker", " run --rm migrate"]) {
+    const until = [];
+    await assert.rejects(run(local, ["up"], undefined, { calls: until, fails: call => call.endsWith(end) }), /This step failed: /);
+    assert.ok(until.at(-1).endsWith(end), until.join("\n"));
+  }
+});
+
 test("Compose has every service, and starts again whatever ends by itself", () => {
   assert.deepEqual(services, ["network", "database", "storage", "scanner", "mailbox", "migrate", "app", "worker",
     "payment-company", "sign-in-company"]);
