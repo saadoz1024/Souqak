@@ -13,7 +13,7 @@ type Words = readonly [ar: string, en: string];
 // ---------------------------------------------------------------- One way to read every answer
 
 const refusals = [
-  "stale", "missing", "used", "full", "invalid", "too_many", "too_late", "state", "signed_out", "other_account", "denied", "unavailable",
+  "stale", "missing", "conflict", "used", "full", "invalid", "too_many", "too_late", "state", "signed_out", "other_account", "denied", "unavailable",
 ] as const;
 /** unconfirmed: saved or not, nobody knows. The page reads again and never calls it done. failed: nothing was changed. */
 export type Problem = typeof refusals[number] | "unconfirmed" | "failed";
@@ -21,8 +21,8 @@ export type Refused = { problem: Problem; fields?: FieldErrors; waitMs?: number 
 export type Told<T> = { value: T } | Refused;
 export const refused = <T>(told: Told<T>): told is Refused => "problem" in told;
 
-/** `pick` takes the value out of our server's result, null when it is not there. `lost`: what a missing answer means here. */
-function tell<T>(answer: Reply, pick: (result: Record<string, unknown>) => T | null, lost: "unconfirmed" | "failed"): Told<T> {
+/** Also for lib/returns.ts. `pick` takes the value out of our server's result, null when it is not there. `lost`: what a missing answer means here. */
+export function tell<T>(answer: Reply, pick: (result: Record<string, unknown>) => T | null, lost: "unconfirmed" | "failed"): Told<T> {
   if (!answer) return { problem: lost };
   const { result, error, fields, retryAfterMs } = answer.body;
   const value = answer.status === 200 && result && typeof result === "object" ? pick(result as Record<string, unknown>) : null;
@@ -254,10 +254,12 @@ export const mostAddresses = 20;
 
 // ---------------------------------------------------------------- Words
 
-export type Doing = "profile" | "phone" | "photo" | "order" | "method" | "address";
+/** return: asking for one. decision: every later step of it. */
+export type Doing = "profile" | "phone" | "photo" | "order" | "method" | "address" | "return" | "decision";
 const nothing: Record<Doing, Words> = {
   profile: ["لم يُحفظ شيء.", "Nothing was saved."], phone: ["لم يتغيّر رقمك.", "Your number has not changed."], photo: ["لم تتغيّر الصورة.", "The photo has not changed."],
   order: ["لم يُلغَ الطلب.", "The order was not cancelled."], method: ["لم يتغيّر شيء.", "Nothing has changed."], address: ["لم يتغيّر شيء.", "Nothing has changed."],
+  return: ["لم يُرسل طلب الإرجاع.", "The return was not asked for."], decision: ["لم يتغيّر طلب الإرجاع.", "The return has not changed."],
 };
 
 /** What happened, what is safe and what to do next. Whatever it was about is read again before `stale`, `missing` and `unconfirmed` are said.
@@ -267,15 +269,18 @@ export function problemWords({ problem, waitMs = 0 }: Pick<Refused, "problem" | 
   const same = t(...nothing[doing]);
   if (!read && problem === "unconfirmed") return t("انقطع الاتصال، ولا نعرف إن حُفظ التغيير. حمّل الصفحة من جديد لترى المحفوظ.",
     "The connection broke, and we do not know whether your change was saved. Load the page again to see what is saved.");
-  if (!read && (problem === "stale" || problem === "missing")) return t(`تغيّر هذا في مكان آخر. ${same} حمّل الصفحة من جديد.`,
+  if (!read && (problem === "stale" || problem === "conflict" || problem === "missing" || problem === "state")) return t(`تغيّر هذا في مكان آخر. ${same} حمّل الصفحة من جديد.`,
     `This was changed elsewhere. ${same} Load the page again.`);
   switch (problem) {
     case "invalid": return t("راجع الحقول المحددة.", "Look at the marked fields.");
-    case "stale": return doing === "profile"
+    case "stale": case "conflict": return doing === "profile"
       ? t("تغيّر حسابك في مكان آخر. ما كتبته ما زال هنا، احفظ مرة أخرى.", "Your account was changed elsewhere. What you typed is still here. Save again.")
       : t(`تغيّر هذا في مكان آخر، وهذه حالته الآن. ${same}`, `This was changed elsewhere. This is how it stands now. ${same}`);
     case "missing": return t(`لم يعد هذا موجودًا. ${same}`, `This no longer exists. ${same}`);
-    case "state": case "too_late": return t("أكّد المتجر الطلب قبل قليل، فلم يعد إلغاؤه ممكنًا.", "The store has just confirmed the order, so it can no longer be cancelled.");
+    case "state": case "too_late": if (doing === "return" || doing === "decision") return problem === "too_late"
+      ? t(`انتهت مهلة الإرجاع. ${same}`, `The time to give this back has run out. ${same}`)
+      : t(`سبقت خطوة أخرى هذه الخطوة، وهذه الحالة الآن. ${same}`, `Another step came before this one. This is how it stands now. ${same}`);
+      return t("أكّد المتجر الطلب قبل قليل، فلم يعد إلغاؤه ممكنًا.", "The store has just confirmed the order, so it can no longer be cancelled.");
     case "used": return t("طُلب رمز آخر بعد هذا. اطلب رمزًا جديدًا.", "Another code was asked for after this one. Ask for a new code.");
     case "full": return t(`وصلت إلى الحد الأقصى. ${same}`, `You have reached the most that can be kept. ${same}`);
     case "too_many": {

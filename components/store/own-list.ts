@@ -5,7 +5,7 @@ import { problemWords, refused, type Doing, type Told } from "../../lib/my-accou
 import { goneBy, type Gone } from "./account-frame";
 import { moved } from "./question";
 
-/** A list of the person's own things, as W049 and W050 show it. One change at a time. The list is read again before a refusal is
+/** A list of the person's or the store's own things, as W049, W050 and /vendor/returns show it. One change at a time. The list is read again before a refusal is
  * said, and nothing private stays on the page once the account is another one. */
 export function useOwnList<List, Item>({ first, lang, doing, title, reread }: {
   first: List | null;
@@ -13,8 +13,8 @@ export function useOwnList<List, Item>({ first, lang, doing, title, reread }: {
   doing: Doing;
   /** The id of the heading over the list. It gets the keyboard's place after a refusal. */
   title: string;
-  /** The list as the server has it now. Null when it could not be read. */
-  reread: () => Promise<List | null>;
+  /** The list as the server has it now, after a change of `id` was refused. Null when it could not be read. */
+  reread: (id: string) => Promise<List | null>;
 }) {
   const [list, setList] = useState(first);
   /** The one that the open question is about. */
@@ -35,18 +35,18 @@ export function useOwnList<List, Item>({ first, lang, doing, title, reread }: {
   const lose = (why: Gone) => { setList(null); ask(null); setNote(null); setGone(why); };
   const say = (focus: string, good: boolean, words: string) => { next.current = focus; setNote({ good, words }); };
 
-  /** `focus` and `words`: what gets the keyboard's place and what is said when it is done. */
-  async function change(id: string, act: () => Promise<Told<List>>, focus: string, words: string) {
+  /** `focus` and `words`: what gets the keyboard's place and what is said when it is done. `about`: what a refusal is about. */
+  async function change(id: string, act: () => Promise<Told<List>>, focus: string, words: string, about = doing) {
     if (working.current) return;
     working.current = true; setBusy(id); setNote(null);
     const told = await act();
     const why = refused(told) ? goneBy(told.problem) : null;
-    const now = !refused(told) ? told.value : why ? null : await reread();
+    const now = !refused(told) ? told.value : why ? null : await reread(id);
     // All in one step: the question must be gone before the keyboard gets its new place.
     working.current = false; setBusy(null); ask(null);
     if (why) return lose(why);
     if (now !== null) put(now);
-    if (refused(told)) say(title, false, problemWords(told, doing, lang, now !== null)); else say(focus, true, words);
+    if (refused(told)) say(title, false, problemWords(told, about, lang, now !== null)); else say(focus, true, words);
   }
 
   return { list, asked, ask, note, quiet: () => setNote(null), busy, gone, put, lose, say, change };
