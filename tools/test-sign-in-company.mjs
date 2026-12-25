@@ -5,13 +5,16 @@
 //   node tools/test-sign-in-company.mjs
 //
 //   PORT                              where it listens, then on every address of its container. Without it 127.0.0.1:4100
+//   ADDRESS                           under which browser and app reach it. Without it http://127.0.0.1:<port>. Browsers
+//                                     ignore the port when they compare sites: beside an app on 127.0.0.1 it must be
+//                                     http://localhost:<port> to be another site, as Google and Apple are
 //   SOUQAK_ORIGIN                     the only app that people are sent back to. Without it http://127.0.0.1:3000
 //   SOUQAK_OIDC_GOOGLE_CLIENT_ID, SOUQAK_OIDC_GOOGLE_CLIENT_SECRET, and the same with APPLE
 //                                     the same texts as in the app. A company without both is not there
 //
 // One server plays two companies, and app and browser reach it at the same address:
-//   SOUQAK_OIDC_GOOGLE_ISSUER=http://127.0.0.1:<port>/google   answers with a redirect, signs with RS256
-//   SOUQAK_OIDC_APPLE_ISSUER=http://127.0.0.1:<port>/apple     answers with a POST like Apple, signs with ES256
+//   SOUQAK_OIDC_GOOGLE_ISSUER=<address>/google                 answers with a redirect, signs with RS256
+//   SOUQAK_OIDC_APPLE_ISSUER=<address>/apple                   answers with a POST like Apple, signs with ES256
 //                                                              (Apple itself uses RS256: so both are tried)
 import { createHash, generateKeyPairSync, randomBytes, sign, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
@@ -51,7 +54,7 @@ export const testClients = {
 };
 
 export async function startSignInCompany({
-  port = 0, host = "127.0.0.1", app = "http://127.0.0.1:3000", clients = testClients, clock = Date.now,
+  port = 0, host = "127.0.0.1", address, app = "http://127.0.0.1:3000", clients = testClients, clock = Date.now,
 } = {}) {
   const companies = { google: makeKey("RS256"), apple: makeKey("ES256") };
   const codes = new Map();
@@ -173,7 +176,7 @@ ${[...sent].map(([key, value]) => `<input type="hidden" name="${key}" value="${t
     response.end(json ? JSON.stringify(json) : body);
   });
   await new Promise((resolve, reject) => server.once("error", reject).listen(port, host, resolve));
-  base = `http://127.0.0.1:${server.address().port}`;
+  base = address ?? `http://127.0.0.1:${server.address().port}`;
   return {
     url: base,
     /** New keys, as a real company makes them now and then. */
@@ -189,7 +192,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     return id && secret ? { id, secret } : undefined;
   };
   const company = await startSignInCompany({
-    port: Number(env.PORT || 4100), host: env.PORT ? "0.0.0.0" : "127.0.0.1", app: env.SOUQAK_ORIGIN || undefined,
+    port: Number(env.PORT || 4100), host: env.PORT ? "0.0.0.0" : "127.0.0.1", address: env.ADDRESS || undefined,
+    app: env.SOUQAK_ORIGIN || undefined,
     clients: { google: client("GOOGLE"), apple: client("APPLE") },
   });
   console.log(`TEST sign-in company: ${company.url}`);

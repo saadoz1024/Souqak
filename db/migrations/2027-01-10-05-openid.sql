@@ -91,6 +91,12 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('auth_private.openid:' || p_company || ':' || p_subject, 0));
     SELECT l.account_id INTO found_id FROM auth_private.openid_links l
     WHERE l.company = p_company AND l.subject = p_subject;
+    IF found_id IS NOT NULL THEN
+        -- A recovery ends the links of its account (openid_end_links). Wait for one that runs now, then look again.
+        PERFORM FROM auth_private.accounts a WHERE a.id = found_id FOR SHARE;
+        SELECT l.account_id INTO found_id FROM auth_private.openid_links l
+        WHERE l.company = p_company AND l.subject = p_subject;
+    END IF;
     IF found_id IS NULL THEN
         IF p_email IS NULL THEN
             RETURN QUERY SELECT 'email', NULL::text;
@@ -149,7 +155,9 @@ BEGIN
     END IF;
     SELECT a.id, s.version < 0 INTO owner_id, held FROM auth_private.sessions s
     JOIN auth_private.accounts a ON a.id = s.account_id AND s.version IN (a.version, -1 - a.version)
-    WHERE s.key = p_session AND s.expires_at > p_time AND a.email_key = waiting.email_key AND a.confirm_digest IS NULL;
+    WHERE s.key = p_session AND s.expires_at > p_time AND a.email_key = waiting.email_key AND a.confirm_digest IS NULL
+    -- A recovery that runs now ends this session. Without the lock the link would be made after it, and stay.
+    FOR SHARE OF a;
     IF NOT FOUND THEN
         RETURN 'missing';
     END IF;
