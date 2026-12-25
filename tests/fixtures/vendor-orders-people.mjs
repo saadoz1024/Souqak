@@ -19,6 +19,9 @@ const homes = {
   noura: { firstName: "نورة", lastName: "السالم", region: "riyadh", city: "الرياض", district: "العليا", fullAddress: "شارع الأمثلة 12" },
   ahmad: { firstName: "أَحْمَد", lastName: "المنصور", region: "makkah", city: "جدة", district: "الروضة", fullAddress: "شارع البحر 4" },
   sam: { firstName: "Sam", lastName: "Example", region: "eastern", city: "Dammam", district: null, fullAddress: "Example street 7" },
+  // Not in the plan: a name with a word that no line can hold, and an address of many lines.
+  long: { firstName: "عبدالرحمن بن عبدالعزيز بن محمد بن إبراهيم", lastName: "Wolfeschlegelsteinhausenbergerdorffwelchevoralternwarengewissenhaft", region: "makkah",
+    city: "مدينة الملك عبدالله الاقتصادية", district: "حي الشاطئ الشمالي الغربي", fullAddress: "خلف المركز التجاري الكبير، المدخل الثالث من جهة البحر، الدور الثاني عشر، ".repeat(3).trim() },
 };
 /** The last one made stands on top of the list. */
 export const plan = ["completed", "completed", "cancelled", "shipped", "shipped", "ready_to_ship", "being_prepared", "being_prepared", "new", "new", "new", "new"];
@@ -87,7 +90,7 @@ export async function addVendorOrders({ as, addPerson, database }) {
     good(await confirmReceived({ accountId: buyer, query: (sql, values) => database.query({ personId: buyer }, sql, values) }, id, { merchantId: "ven-one", revision: (await read(id)).revision }));
     return id;
   }
-  const orders = [], names = Object.keys(homes);
+  const orders = [], names = ["noura", "ahmad", "sam"];
   for (const [n, stage] of plan.entries()) orders.push({ stage, id: await at(stage, { to: names[n % 3], lines: { "ven-cup": n % 3 + 1, ...(n % 2 && { "ven-lamp": 2 }) } }) });
   /** Bought and never paid: no store may see it. */
   const unpaid = await order({ paid: false });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { VendorOrders } from "../../../../components/store/vendor-orders";
+import { isOpen } from "../../../../lib/server/access-switches";
 import { readSellerOrder, type Answer } from "../../../../lib/server/fulfilment";
 import { searchStoreOrders } from "../../../../lib/server/store-orders";
 import { listAddress, readAddress, type OrderDetails } from "../../../../lib/vendor-orders";
@@ -44,7 +45,8 @@ async function Content({ searchParams }: { searchParams: Search }) {
 
   const read = address.order ? await readSellerOrder(member, "vendor", address.order) as Answer<OrderDetails> : null;
   const may = (right: string) => business.permissions.includes(right);
+  // The file names customers, so the server refuses it until its owner opens such lists. Until then there is no button for it.
   return frame(<VendorOrders lang={lang} owner={member.accountId} store={business.id} storeName={business.name} address={address} list={found.value}
     order={read?.ok ? read.value : null} unread={!read || read.ok ? null : read.code === "missing" ? "missing" : "failed"}
-    rights={{ accept: may("vendor.order.accept"), ship: may("vendor.order.ship"), export: may("vendor.order.export") }} />);
+    rights={{ accept: may("vendor.order.accept"), ship: may("vendor.order.ship"), export: may("vendor.order.export") && isOpen("customers") }} />);
 }

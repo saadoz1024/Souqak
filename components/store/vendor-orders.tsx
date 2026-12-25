@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import type { StoreOrderPage } from "../../lib/server/store-orders";
 import { beforeDiscount, countOf, day, destination, exportOrders, listAddress, money, periods, periodWords, readAddress, refusalWords, stages, stageWords, tabOf, tabs,
-  type OrderAddress, type OrderDetails, type Rights } from "../../lib/vendor-orders";
+  type OrderAddress, type OrderDetails, type Rights, type Tab } from "../../lib/vendor-orders";
 import { Notice } from "./products";
+import { pause } from "./question";
 import { Pager, useList } from "./supplier-list";
 import { VendorOrder, type ShownOrder } from "./vendor-order";
 import { OrderFigures, StagePill } from "./vendor-order-parts";
@@ -37,7 +38,7 @@ export function VendorOrders({ lang, owner, store, storeName, address, list, ord
   const [fresh, setFresh] = useState<Readonly<Record<string, OrderDetails>>>({});
   // Closed at once, before the address follows.
   const [shut, setShut] = useState("");
-  const taking = useRef(false), pushed = useRef(false), dirty = useRef(false);
+  const taking = useRef(false), pushed = useRef(false), dirty = useRef(false), pressed = useRef({ tab: "", at: -Infinity });
   const top = useRef<HTMLHeadingElement>(null), opener = useRef("");
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { total, page, size } = list;
@@ -65,6 +66,12 @@ export function VendorOrders({ lang, owner, store, storeName, address, list, ord
     if (dirty.current) { dirty.current = false; refresh(); }
   }, [address.order]);
 
+  /** The pressed tab shows all again. The second press of a double click must not take the choice back at once. */
+  function pick(one: Tab) {
+    const before = pressed.current, at = performance.now();
+    pressed.current = { tab: one, at };
+    if (before.tab !== one || at - before.at >= pause) go({ stage: chosen.stage === one ? "" : one });
+  }
   function open(id: string) {
     if (wanted) return;
     opener.current = id;
@@ -139,10 +146,10 @@ export function VendorOrders({ lang, owner, store, storeName, address, list, ord
       </form>
 
       <section ref={panel} className={waiting ? shared.panel + " " + shared.waiting : shared.panel} aria-label={t("قائمة الطلبات", "Order list")} aria-busy={waiting}>
-        {/* One choice stands behind these and the list above, so the two never say different things. A second press shows all again. */}
+        {/* One choice stands behind these and the list above, so the two never say different things. */}
         <div className={css.tabs} role="group" aria-label={t("حالة الطلبات", "Order status")}>
           {tabs.map(one => (
-            <button key={one} type="button" data-tab={one} aria-pressed={tab === one} onClick={() => go({ stage: chosen.stage === one ? "" : one })}>
+            <button key={one} type="button" data-tab={one} aria-pressed={tab === one} onClick={() => pick(one)}>
               <span>{t(...stageWords[one])}</span><bdi className={css.count}>{countOf(list.counts, one).toLocaleString("en-US")}</bdi></button>
           ))}
         </div>
