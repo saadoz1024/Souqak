@@ -3,7 +3,7 @@ import { CircleCheck, Clock, Eye, MailX, SquarePen, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Locale } from "../../lib/catalog";
-import { acceptInvitation, firstPage, invitationAddress, invitationWords, over, type Accepted, type Invitation } from "../../lib/invitation";
+import { acceptInvitation, firstPage, invitationAddress, invitationView, invitationWords, over, type Answered, type Invitation } from "../../lib/invitation";
 import { signOut } from "../../lib/sign-in";
 import { areas, levelOf, roleWords } from "../../lib/vendor-team";
 import css from "./invitation.module.css";
@@ -21,20 +21,19 @@ export function InvitationPage({ lang, asked, kind, who, invitations = [] }: {
   invitations?: Invitation[];
 }) {
   const router = useRouter(), live = useSyncExternalStore(never, () => true, () => false);
-  const [busy, setBusy] = useState(false), [answer, setAnswer] = useState<Accepted | null>(null), [stuck, setStuck] = useState(false);
+  const [busy, setBusy] = useState(false), [answer, setAnswer] = useState<Answered | null>(null), [stuck, setStuck] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en, next = lang === "ar" ? "en" : "ar";
-  const one = invitations.length === 1 ? invitations[0]! : null;
-  const done = answer && !answer.refusal ? answer : null, refused = answer?.refusal && over.has(answer.refusal) ? answer.refusal : null;
-  const ended = refused ?? (one?.expired ? "expired" : null);
+  const view = invitationView(kind, invitations, answer);
   const signInAddress = "/sign-in?next=" + encodeURIComponent(invitationAddress(asked));
-  useEffect(() => { if (done || refused) title.current?.focus(); }, [done, refused]);
+  // The answer takes the place of the invitation, so the keyboard goes to its title.
+  useEffect(() => { if (answer && (!answer.refusal || over.has(answer.refusal))) title.current?.focus(); }, [answer]);
 
   async function accept() {
-    if (busy || !one || !who) return;
+    if (busy || view.at !== "open" || !who) return;
     setBusy(true);
     setAnswer(null);
-    setAnswer(await acceptInvitation(who.account, one.id));
+    setAnswer({ ...await acceptInvitation(who.account, view.one.id), to: view.one });
     setBusy(false);
   }
   async function leave() {
@@ -50,26 +49,27 @@ export function InvitationPage({ lang, asked, kind, who, invitations = [] }: {
   const home = <a className={css.second} href="/">{t("العودة إلى الصفحة الرئيسية", "Back to the home page")}</a>;
 
   function content() {
-    if (kind === "closed") return <>{head(MailX, t("الدعوات غير متاحة بعد", "Invitations are not available yet"), t("هذه الصفحة غير متاحة هنا بعد.", "This page is not available here yet."))}{home}</>;
-    if (kind === "failed") return <>{head(MailX, t("تعذّر تحميل الدعوة", "The invitation could not be loaded"), t("تعذّر تحميل هذه الصفحة الآن. الدعوة لم تتغير.", "This page could not be loaded just now. The invitation has not changed."))}
+    if (view.at === "closed") return <>{head(MailX, t("الدعوات غير متاحة بعد", "Invitations are not available yet"), t("هذه الصفحة غير متاحة هنا بعد.", "This page is not available here yet."))}{home}</>;
+    if (view.at === "failed") return <>{head(MailX, t("تعذّر تحميل الدعوة", "The invitation could not be loaded"), t("تعذّر تحميل هذه الصفحة الآن. الدعوة لم تتغير.", "This page could not be loaded just now. The invitation has not changed."))}
       <a className={css.main} href={invitationAddress(asked)}>{t("حاول مرة أخرى", "Try again")}</a></>;
-    if (kind === "none") return <>{head(MailX, t("لا توجد دعوة لهذا الحساب", "There is no invitation for this account"),
+    if (view.at === "none") return <>{head(MailX, t("لا توجد دعوة لهذا الحساب", "There is no invitation for this account"),
       t("ربما أُرسلت الدعوة إلى بريد آخر، أو انتهت، أو ألغاها المتجر، أو قبلتها من قبل.", "It may be for another email, it may have ended, the store may have cancelled it, or you may have accepted it already."))}
       <button type="button" className={css.main} disabled={!live} onClick={() => void leave()}>{t("الدخول بحساب آخر", "Use another account")}</button>
       <p className={css.note}><Clock size={18} strokeWidth={1.5} aria-hidden="true" /><span>{t("إذا انتهت الدعوة فاطلب من المتجر تجديدها.", "If the invitation has ended, ask the store to renew it.")}</span></p></>;
-    if (!one) return <>{head(Store, t("دعواتك", "Your invitations"), t("اختر الدعوة التي تريد فتحها.", "Choose the invitation that you want to open."))}
+    if (view.at === "choose") return <>{head(Store, t("دعواتك", "Your invitations"), t("اختر الدعوة التي تريد فتحها.", "Choose the invitation that you want to open."))}
       <ul className={css.choices}>{invitations.map(({ id, store, role, expired }) => <li key={id}><a href={invitationAddress(id)}><bdi>{store.name}</bdi><small>{expired ? t("انتهت", "Ended") : t(...roleWords[role])}</small></a></li>)}</ul></>;
-    if (done) {
-      const page = done.status === "active" ? firstPage(done.store, one.permissions) : null;
-      return <>{head(CircleCheck, <>{t("انضممت إلى ", "You joined ")}<bdi>{one.store.name}</bdi></>, done.status === "inactive"
+    if (view.at === "joined") {
+      const { one, status } = view, page = status === "active" ? firstPage(view.store, one.permissions) : null;
+      return <>{head(CircleCheck, <>{t("انضممت إلى ", "You joined ")}<bdi>{one.store.name}</bdi></>, status === "inactive"
         ? t("لم يفعّل المتجر حسابك بعد. يمكنك فتح لوحة المتجر عندما يفعّله.", "The store has not activated your account yet. You can open its dashboard once it does.")
         : page ? t("يمكنك فتح لوحة المتجر الآن.", "You can open the store's dashboard now.")
           : t("صفحات دورك لم تُفتح في سوقك بعد.", "The pages for your job role are not open on Souqak yet."))}
         {page ? <a className={css.main} href={page}>{t("فتح لوحة المتجر", "Open the store's dashboard")}</a> : home}</>;
     }
-    if (ended) return <>{head(MailX, ended === "expired" ? t("انتهت هذه الدعوة", "This invitation has ended") : ended === "taken" ? t("أنت في هذا المتجر من قبل", "You are already in this store") : t("هذه الدعوة لم تعد متاحة", "This invitation is no longer available"),
-      invitationWords(ended, lang))}{home}</>;
+    if (view.at === "ended") return <>{head(MailX, view.why === "expired" ? t("انتهت هذه الدعوة", "This invitation has ended") : view.why === "taken" ? t("أنت في هذا المتجر من قبل", "You are already in this store") : t("هذه الدعوة لم تعد متاحة", "This invitation is no longer available"),
+      invitationWords(view.why, lang))}{home}</>;
 
+    const { one } = view;
     const rights = areas.map(area => ({ area, level: levelOf(area, one.permissions) })).filter(({ level }) => level !== "none")
       .sort((a, b) => Number(b.level === "change") - Number(a.level === "change"));
     return <>
@@ -103,7 +103,7 @@ export function InvitationPage({ lang, asked, kind, who, invitations = [] }: {
         <div className={css.card}>
           {content()}
           {who && <p className={css.who}>{who.email && <>{t("دخلت بحساب ", "Signed in as ")}<bdi>{who.email}</bdi>. </>}
-            {kind !== "none" && !done && <button type="button" disabled={!live} onClick={() => void leave()}>{t("هذا ليس حسابك؟", "Not you?")}</button>}</p>}
+            {view.at !== "none" && view.at !== "joined" && <button type="button" disabled={!live} onClick={() => void leave()}>{t("هذا ليس حسابك؟", "Not you?")}</button>}</p>}
           <div role="alert">{stuck && <p className={css.error}>{t("لم يتأكد تسجيل الخروج. حاول مرة أخرى.", "Signing out could not be confirmed. Try again.")}</p>}</div>
         </div>
       </main>

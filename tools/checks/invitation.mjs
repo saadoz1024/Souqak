@@ -43,6 +43,8 @@ export default async function check({ origin, people, as }) {
   const nameStore = (id, name) => as(null, "UPDATE souqak.stores SET label=$2 WHERE id=$1", [id, name]);
   const link = person => "/invitation?id=" + person.id;
   const accept = main => main.getByRole("button", { name: "Accept the invitation" });
+  /** The button for the other language reads the page again and keeps what the person did here. */
+  const switchTo = (page, name) => page.getByRole("button", { name, exact: true }).click();
 
   async function sound({ page, errors }, width) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
@@ -150,7 +152,10 @@ export default async function check({ origin, people, as }) {
       await team("/" + person.id, { action: "remove", revision: person.revision });
       await accept(shown.main).click();
       await shown.main.getByRole("heading", { name: "This invitation is no longer available" }).waitFor();
-      await shot(shown.page, "missing"); await sound(shown, 1440); await shown.close();
+      await shot(shown.page, "missing"); await sound(shown, 1440);
+      await switchTo(shown.page, "العربية");
+      await shown.main.getByRole("heading", { name: "هذه الدعوة لم تعد متاحة" }).waitFor();
+      await shown.close();
     });
     await step("another account signs in in a second tab", async () => {
       await clear(); person = await invite();
@@ -170,6 +175,13 @@ export default async function check({ origin, people, as }) {
       await accept(main).dblclick();
       await main.getByRole("heading", { name: "You joined Test Store One" }).waitFor();
       await shot(page, "joined"); await sound(shown, 1440);
+      // The page is read again, and the accepted invitation is no longer in the list.
+      await switchTo(page, "العربية");
+      await main.getByRole("heading", { name: "انضممت إلى Test Store One" }).waitFor();
+      await main.getByRole("link", { name: "فتح لوحة المتجر" }).waitFor();
+      await shot(page, "joined-again"); await sound(shown, 1440);
+      await switchTo(page, "English");
+      await main.getByRole("heading", { name: "You joined Test Store One" }).waitFor();
       const [{ permissions }] = await as(null, "SELECT permissions FROM souqak.memberships WHERE user_id=$1 AND merchant_id='test-one' AND active", [people.shopper.accountId]);
       assert.ok(permissions.includes("vendor.order.accept"));
       await main.getByRole("link", { name: "Open the store's dashboard" }).click();
@@ -204,7 +216,15 @@ export default async function check({ origin, people, as }) {
       await main.locator(`ul a[href$="${person.id}"]`).click();
       await accept(main).click();
       await main.getByText("The store has not activated your account yet").waitFor();
-      await shot(shown.page, "stopped"); await shown.close();
+      await shot(shown.page, "stopped");
+      await switchTo(shown.page, "العربية");
+      await main.getByText("لم يفعّل المتجر حسابك بعد").waitFor();
+      // The answer belongs to the account that gave it, not to the next one in this browser.
+      await shown.page.context().addCookies(sessions.twoStores.filter(one => one.name !== "souqak-lang"));
+      await switchTo(shown.page, "English");
+      await main.getByRole("heading", { name: "There is no invitation for this account" }).waitFor();
+      assert.doesNotMatch(await main.innerText(), /Test Store One|You joined/);
+      await shown.close();
     });
     await step("could not be loaded, and an app without a database", async () => {
       globalThis.souqakDatabase = Promise.resolve({ ...real, query: (who, sql, ...rest) => { if (sql.includes("own_invitations")) throw Error("Test"); return real.query(who, sql, ...rest); } });
