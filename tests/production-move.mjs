@@ -1,10 +1,17 @@
 // A5: another database, storage and mail server are settings only. One system starts on its first set of servers,
 // then only its env files change, and the same image works on a second set while the first one is stopped.
 // Needs Docker, so it is run by hand:   node --test --test-reporter=spec tests/production-move.mjs
+// Only on the joined app: it needs tools/migrate.mjs and lib/server/.
 //
-// It starts one image build, then at most 9 containers: network, database, storage, mailbox, app and worker, and the
-// second database, storage and mailbox. NOT the virus scanner, which alone needs 3 to 4 GiB, and no test company:
-// nobody uploads or pays here. It makes a system of its own (ports 3500 to 3507 and 3511) and removes only that one.
+// It starts one image build, then at most 10 containers: network, database, storage, mailbox, app and worker, a scanner
+// that finds nothing, and the second database, storage and mailbox. NOT the real virus scanner, which alone needs 3 to
+// 4 GiB, and no test company: nobody pays here. It makes a system of its own (ports 3500 to 3507 and 3511) and removes
+// only that one, with its image. Docker's build cache stays.
+// Killed halfway, it leaves things behind, and the next run refuses to start. These remove them:
+//   docker rm --force --volumes $(docker ps --all --quiet --filter name=souqak-system-movetest)
+//   docker volume rm $(docker volume ls --quiet --filter label=com.docker.compose.project=souqak-system-movetest)
+//   docker network rm souqak-system-movetest_default
+//   docker image rm souqak-system-movetest-app       and delete the folder deploy/production/local/movetest
 //
 // Expected, besides the measured memory of every container:
 //   changed: SOUQAK_DATABASE_URL SOUQAK_PAYMENTS_DATABASE_URL SOUQAK_S3_ENDPOINT SOUQAK_S3_BUCKET SOUQAK_S3_KEY
@@ -15,9 +22,11 @@
 //   ✔ back on the first set: its data is still there, and nothing of the second
 //   tests 4, pass 4, fail 0, skipped 0
 // Control: A5_KEEP=SOUQAK_SMTP_URL before the command leaves that one address as it was, like an address written into
-// the code. Then the third test must be red. The same goes for SOUQAK_S3_ENDPOINT and SOUQAK_DATABASE_URL.
+// the code. Then the third test must be red. The same must happen with every other changed setting. The logins of the
+// owner, the worker and the payments stop the second test already.
 //
-// Not covered, see T5.3: a database with TLS, a real S3 or mail company, moving the data, backup and restore.
+// Not covered, see T5.3: the real virus scanner, a database with TLS, a real S3 or mail company, moving the data,
+// backup and restore.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -34,6 +43,7 @@ const folder = `${root}deploy/production/local/${name}`;
 const app = "http://127.0.0.1:3500";
 const mailboxes = { first: "http://127.0.0.1:3505", second: "http://127.0.0.1:3511" };
 const second = service => `${project}-second-${service}`;
+const scanner = `${project}-test-scanner`;
 const secret = () => randomBytes(32).toString("hex");
 
 // Progress goes to the screen: held back, more than 1 MB of it (a slow download) would stop the command.
@@ -61,9 +71,10 @@ const healthy = () => until("/api/health with 200", async () => (await fetch(`${
 async function post(path, body) {
   const response = await fetch(app + path, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(30_000),
     headers: { Origin: app, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return { status: response.status, result: (await response.json().catch(() => null))?.result };
+  return { status: response.status, result: (await response.json().catch(() => null))?.result,
+    cookie: response.headers.getSetCookie().map(one => one.split(";")[0]).join("; ") };
 }
-const signIn = async ({ email, password }) => (await post("/api/account/sign-in", { email, password })).status;
+const signIn = ({ email, password }) => post("/api/account/sign-in", { email, password });
 
 const mailsTo = async (mailbox, { email }) =>
   (await (await fetch(`${mailbox}/api/v1/search?${new URLSearchParams({ query: `to:${email}` })}`)).json()).messages;
@@ -82,19 +93,44 @@ async function newPerson(mailbox) {
   assert.ok(code, "The mail holds no code of 8 digits");
   const confirmed = await post("/api/account/register/confirm", { code, password: person.password, ticket: result.ticket });
   assert.ok(confirmed.status < 300, `Confirming answered ${confirmed.status}`);
-  assert.ok(await signIn(person) < 300, "The new person cannot sign in");
-  return person;
+  const { status: entered, cookie } = await signIn(person);
+  assert.ok(entered < 300 && cookie, "The new person cannot sign in");
+  return { ...person, cookie };
 }
 
-/** Writes (with `content`) and reads a file with the settings and the code of the running app. */
-const file = (key, ...content) => compose("exec", "-T", "app", "node", "--input-type=module", "--eval", `
+/** One pixel. */
+const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQqYgCAAGKAOcEpPhFAAAAAElFTkSuQmCC", "base64");
+
+/** Stores it through the app, as somebody who applies for a store does. */
+async function upload({ cookie }) {
+  const response = await fetch(`${app}/api/files/mine/application-picture`, { method: "POST", signal: AbortSignal.timeout(30_000),
+    headers: { Origin: app, Cookie: cookie, "X-Upload-Key": randomUUID(), "X-File-Name": "move.png" }, body: picture });
+  const { result, error } = await response.json();
+  assert.equal(response.status, 201, `The upload answered ${response.status} ${error ?? ""}`);
+  return result.id;
+}
+const open = ({ cookie }, id) => fetch(`${app}/api/files/${id}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(30_000) });
+
+/** The app gives a file only after the worker has read it from the storage too, for the scanner. */
+async function assertPicture(person, id) {
+  const response = await until("the picture", async () => {
+    const answer = await open(person, id);
+    return answer.ok && answer;
+  });
+  assert.ok(Buffer.from(await response.arrayBuffer()).equals(picture), "Another picture came back");
+}
+
+/** Runs code of the app in its container, with the settings that it has there. */
+const inside = code => compose("exec", "-T", "app", "node", "--input-type=module", "--eval", code);
+const paymentsLogin = () => inside(`
+  import { paymentsDatabase } from "./lib/server/worker-db.ts";
+  const { rows } = await (await paymentsDatabase()).query("SELECT session_user AS login");
+  console.log(rows[0].login);
+  process.exit();`);
+const sendSms = () => inside(`
   import { readIntegrations } from "./lib/server/integrations.ts";
-  // The app gives no storage without a scanner. Nobody asks this one.
-  const { store } = readIntegrations({ ...process.env, SOUQAK_CLAMAV: "scanner:3310" }).files;
-  const [, key, content] = process.argv;
-  if (content) await store.put(key, Buffer.from(content));
-  const found = await store.get(key);
-  console.log(found ? await new Response(found.stream).text() : "nothing");`, key, ...content);
+  await readIntegrations(process.env).sms.send("+966500000000", "A test");`);
+const smsIn = async mailbox => (await mailsTo(mailbox, { email: "966500000000@sms.souqak.invalid" })).length;
 
 /** Gives settings that a file has another value, and returns their names. */
 function change(name, values) {
@@ -108,7 +144,7 @@ function change(name, values) {
   return Object.keys(values);
 }
 
-const people = {}, keys = { first: randomUUID(), second: randomUUID() }, firstFiles = {};
+const people = {}, pictures = {}, firstFiles = {};
 let mine = false, image;
 
 before(() => {
@@ -117,24 +153,35 @@ before(() => {
   if (existsSync(folder) || old) throw new Error(`An earlier ${project} is still here. Look at it first.`);
   mine = true;
   writeSettings(folder, name, 3500);
-  change("app.env", { SOUQAK_CLAMAV: "" });
+  change("app.env", { SOUQAK_CLAMAV: "test-scanner:3310" });
 });
 after(() => {
   if (!mine) return;
-  const left = ["database", "storage", "mailbox"].map(second).filter(one => docker("ps", "--all", "--quiet", "--filter", `name=${one}`));
+  const left = [...["database", "storage", "mailbox"].map(second), scanner]
+    .filter(one => docker("ps", "--all", "--quiet", "--filter", `name=${one}`));
   if (left.length) docker("rm", "--force", "--volumes", ...left);
   compose("down", "--volumes");
+  if (docker("image", "ls", "--quiet", `${project}-app`)) docker("image", "rm", `${project}-app`);
   rmSync(folder, { recursive: true, force: true });
 });
 
 test("the first set works", async () => {
   compose("build", "app");
   compose("up", "--detach", "--wait", "--wait-timeout", "300", "database", "storage", "mailbox");
+  // The app takes no files without a scanner. This one finds nothing, in the words of ClamAV.
+  docker("run", "--detach", "--name", scanner, "--network", `${project}_default`, "--network-alias", "test-scanner",
+    "--entrypoint", "node", `${project}-app`, "--eval", `require("node:net").createServer(socket => socket
+      .on("data", part => { if (part.subarray(-4).equals(Buffer.alloc(4))) socket.end("stream: OK\\0"); })
+      .on("error", () => {})).listen(3310)`);
   compose("run", "--rm", "migrate");
   compose("up", "--detach", "--no-build", "--wait", "--wait-timeout", "180", "app", "worker");
   await healthy();
   people.first = await newPerson(mailboxes.first);
-  assert.equal(file(keys.first, "first"), "first");
+  pictures.first = await upload(people.first);
+  await assertPicture(people.first, pictures.first);
+  assert.equal(paymentsLogin(), "souqak_payments");
+  sendSms();
+  assert.equal(await smsIn(mailboxes.first), 1);
   image = look(containers("app")[0], ".Image");
 });
 
@@ -191,12 +238,16 @@ test("only the env files change", async () => {
 test("everything works on the second set while the first one is stopped", async () => {
   for (const container of containers("database", "storage", "mailbox")) assert.equal(look(container, ".State.Running"), "false");
   await healthy();
-  const refused = await signIn(people.first);
-  assert.ok(refused >= 400 && refused < 500, `The person of the first database got ${refused}`);
+  assert.equal((await signIn(people.first)).status, 401, "The second database knows the first person");
   people.second = await newPerson(mailboxes.second);
-  assert.equal(file(keys.second, "second"), "second");
-  assert.equal(file(keys.first), "nothing");
-  assert.ok(docker("exec", second("storage"), "ls", "/data/second").includes(keys.second), "The file is not in the second storage");
+  pictures.second = await upload(people.second);
+  await assertPicture(people.second, pictures.second);
+  assert.equal(docker("exec", second("storage"), "ls", "/data/second").split("\n").filter(Boolean).length, 1,
+    "The second storage must hold this one file");
+  assert.equal((await open(people.second, pictures.first)).status, 404);
+  assert.equal(paymentsLogin(), "second_payments");
+  sendSms();
+  assert.equal(await smsIn(mailboxes.second), 1, "The SMS is not in the second mailbox");
   assert.notEqual(docker("exec", second("database"), "psql", "-U", "postgres", "-d", "souqak", "-Atc",
     "SELECT count(*) FROM pg_stat_activity WHERE usename = 'second_worker'"), "0", "The worker is not on the second database");
   assert.equal(look(containers("worker")[0], ".RestartCount"), "0");
@@ -210,10 +261,12 @@ test("back on the first set: its data is still there, and nothing of the second"
   compose("up", "--detach", "--wait", "--wait-timeout", "300", "database", "storage", "mailbox");
   compose("up", "--detach", "--no-build", "--wait", "--wait-timeout", "180", "app", "worker");
   await healthy();
-  assert.ok(await signIn(people.first) < 300, "The first person is gone");
-  const refused = await signIn(people.second);
-  assert.ok(refused >= 400 && refused < 500, `The person of the second database got ${refused}`);
-  assert.equal(file(keys.first), "first");
-  assert.equal(file(keys.second), "nothing");
+  const first = await signIn(people.first);
+  assert.ok(first.status < 300, "The first person is gone");
+  assert.equal((await signIn(people.second)).status, 401, "The first database knows the second person");
+  await assertPicture(first, pictures.first);
+  assert.equal((await open(first, pictures.second)).status, 404);
+  assert.equal(paymentsLogin(), "souqak_payments");
+  assert.equal(await smsIn(mailboxes.first), 1, "The SMS of the second set is in the first mailbox");
   assert.deepEqual(await mailsTo(mailboxes.first, people.second), []);
 });
