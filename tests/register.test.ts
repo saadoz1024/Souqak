@@ -387,7 +387,7 @@ async function accountPage(query: Record<string, string>, application: any, read
     finally { globalThis.fetch = fetch; delete (globalThis as { location?: unknown }).location; }
     return { ...application, next };
   };
-  return { html, press };
+  return { html, press, props: opened.props };
 }
 
 test("opened without a kind in its address, the page goes on with an open application as what it is", async () => {
@@ -406,6 +406,17 @@ test("a kind in the address counts more than an older start, and a first applica
   const first = await accountPage({}, null);
   assert.ok(first.html.includes("Start your journey as a merchant"));
   assert.equal((await first.press()).kind, "vendor");
+});
+
+test("once staff asked for more, the page speaks of the application's own kind, whatever the address names", async () => {
+  for (const [kind, words] of [["vendor", "a merchant"], ["supplier", "a supplier"], ["factory", "a factory"], ["investor", "an investor"]]) for (const named of kinds) {
+    const { html, press, props } = await accountPage({ kind: named }, { ...draft, kind, status: "more", steps: { person } });
+    assert.ok(html.includes("Start your journey as " + words) && html.includes(`start your ${words!.split(" ")[1]} application`), `${kind}, named ${named}`);
+    const kept = await press();
+    assert.deepEqual([kept.kind, kept.next], [kind, "/vendor/register/activity"], named);
+    // Signing in again names no kind either: another account keeps what its own application is.
+    assert.ok(business("en", { ...props, owner: null }).includes('href="/sign-in?next=%2Fvendor%2Fregister%2Faccount"'), named);
+  }
 });
 
 test("an application that the staff have leads to the page of its own kind, whatever the address names", async () => {

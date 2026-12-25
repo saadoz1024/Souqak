@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: await locale() === "en" ? "Souqak | Business account" : "سوقك | حساب النشاط التجاري" };
 }
 
-/** V003 and V004. The page before it says in the address what the person registers as. Without that, an open application stays what it is. */
+/** V003 and V004. The page before it says in the address what the person registers as. Without that, or once staff asked for more, an open application stays what it is. */
 export default async function BusinessAccountPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { kind: asked } = await searchParams, named = kinds.find(one => one === asked);
   const lang = await locale(), sent = await headers();
@@ -31,5 +31,6 @@ export default async function BusinessAccountPage({ searchParams }: { searchPara
   if (started?.status === "submitted") redirect(statusPage(started.kind));
   const open = started?.status === "draft" || started?.status === "more" ? started : null;
   const known = (open?.steps.person as Applicant | undefined) ?? (about ? { fullName: about.fullName ?? "", phone: about.phone ?? "", ...(about.language && { language: about.language }) } : {});
-  return <BusinessAccount lang={lang} rules={rules} kind={named ?? open?.kind ?? "vendor"} chosen={!!named} owner={person.accountId} known={known} />;
+  const wanted = open?.status === "more" ? undefined : named;
+  return <BusinessAccount lang={lang} rules={rules} kind={wanted ?? open?.kind ?? "vendor"} chosen={!!wanted} owner={person.accountId} known={known} />;
 }
