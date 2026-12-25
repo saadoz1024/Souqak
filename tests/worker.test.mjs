@@ -12,6 +12,11 @@ const standIns = {
   "worker-db.ts": `
     const login = setting => process.env[setting] ? { async query(sql) {
       if (process.env[setting] === "wrong") throw Error("Database login is not allowed");
+      // As a login that is let in while the database behind it says nothing. worker-db.ts gives up after 20 seconds.
+      if (process.env[setting] === "asleep") {
+        console.log("LOGIN");
+        await new Promise(resolve => setTimeout(resolve, 20_000));
+      }
       if (sql === "SELECT 1") return { rows: [{}], rowCount: 1 };
       console.log("ASKED", sql);
       // As a connection that is open and says nothing.
@@ -75,6 +80,11 @@ test("the worker process", { concurrency: true, timeout: 30_000 }, async t => {
         { code: 0, signal: null, errors: "The worker stopped in the middle of: expire unpaid orders\n" });
       assert.doesNotMatch(out, /finished/);
       assert.ok(seconds < 10, `It took ${seconds.toFixed(1)} seconds, and Cloud Run waits 10`);
+    }),
+    t.test("asked to stop before the database has let it in, it ends at once", async t => {
+      const { code, signal, out, errors, seconds } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "asleep" }, "LOGIN");
+      assert.ok(seconds < 10, `It took ${seconds.toFixed(1)} seconds, and Cloud Run waits 10`);
+      assert.deepEqual({ code, signal, out, errors }, { code: 0, signal: null, out: "LOGIN\n", errors: "" });
     }),
     t.test("ends by itself when a job hangs, with a code that starts it again", async t => {
       const { code, signal, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "silent", HURRY: "yes" });

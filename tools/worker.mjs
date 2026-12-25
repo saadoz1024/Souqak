@@ -13,7 +13,12 @@ import { lookUpPayments, sendRefunds } from "../lib/server/payments.ts";
 import { paymentsDatabase, workerDatabase } from "../lib/server/worker-db.ts";
 
 const stopping = new AbortController();
-for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => stopping.abort());
+let started = false;
+for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => {
+  stopping.abort();
+  // Nothing is claimed yet, and a database that is silent would hold up the start for longer than 10 seconds.
+  if (!started) process.exit();
+});
 
 try {
   const integrations = readIntegrations(process.env);
@@ -25,6 +30,7 @@ try {
     createOutbox, lookUpPayments, sendRefunds,
   });
   console.log(`The worker runs: ${jobs.map(job => job.name).join(", ")}.${off.length ? ` Not connected: ${off.join(", ")}.` : ""}`);
+  started = true;
   if (await runJobs(jobs, stopping.signal)) console.log("The worker has finished its work and ends.");
   // Nobody asked it to end: a job hangs.
   if (!stopping.signal.aborted) process.exitCode = 1;
