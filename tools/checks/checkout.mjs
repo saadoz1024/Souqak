@@ -51,6 +51,8 @@ export default async function check({ origin, people, as }) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
     if (width < 500) assert.deepEqual(await page.evaluate(() => [...(document.querySelector("dialog[open]") ?? document.querySelector("main")).querySelectorAll("button,label:has(input),a,select,input:not(.spoken)")].filter(e => e.checkVisibility())
       .map(e => [e.textContent.trim().slice(0, 20) || e.getAttribute("aria-label") || e.name, (e.closest("label") ?? e).getBoundingClientRect()]).filter(([, b]) => b.width < 43.5 || b.height < 43.5).map(([n, b]) => `${n} ${Math.round(b.width)}x${Math.round(b.height)}`)), [], "44 px to touch");
+    // While the page is read again Next takes the title away for up to 0.3 s and puts it back.
+    await page.waitForFunction(() => document.title);
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id + ": " + v.nodes[0].target), []);
     assert.deepEqual(errors, []);
   }

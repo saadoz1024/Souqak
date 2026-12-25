@@ -49,6 +49,8 @@ export default async function check({ origin, people, as }) {
   async function sound({ page, errors }, width) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
     if (width < 500) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("a, button")].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 44).map(e => e.outerHTML.slice(0, 90))), [], "at least 44 px");
+    // While the page is read again Next takes the title away for up to 0.3 s and puts it back.
+    await page.waitForFunction(() => document.title);
     const { violations } = await new AxeBuilder({ page }).analyze();
     assert.deepEqual(violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
     assert.deepEqual(errors, []);

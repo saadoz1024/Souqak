@@ -56,6 +56,8 @@ export default async function check({ origin, people, as }) {
   }
   async function healthy(page) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
+    // While the page is read again Next takes the title away for up to 0.3 s and puts it back.
+    await page.waitForFunction(() => document.title);
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id + ": " + v.nodes[0].target), []);
   }
   const focus = page => page.evaluate(() => dispatchEvent(new Event("focus")));
