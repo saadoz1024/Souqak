@@ -35,11 +35,12 @@ export const usual: Limits = { graceMs: 8_000, roundMs: 300_000, longestPauseMs:
 
 // Never the text of an error: it can quote an address, a key or what a person typed. The name says who failed, such
 // as StorageError, and the code says why, a word or a number. Only the number of a DOMException, such as 23 for a time
-// limit, says nothing.
+// limit, says nothing. A cause without a code says its name, such as TimeoutError.
 const why = (error: unknown) => {
   const { name, cause } = (error ?? {}) as { name?: unknown; cause?: unknown };
   const says = (word: unknown) => typeof word === "string" || typeof word === "number";
-  const code = [error, cause].map(one => one instanceof DOMException ? null : (one as { code?: unknown } | null)?.code).find(says);
+  const codes = [error, cause].map(one => one instanceof DOMException ? null : (one as { code?: unknown } | null)?.code);
+  const code = [...codes, (cause as { name?: unknown } | null | undefined)?.name].find(says);
   return [name, code].filter(says).join(" ") || "no code";
 };
 

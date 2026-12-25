@@ -205,7 +205,8 @@ test("the log names the work and a code, never what an error says", limit, async
     [new TypeError(secret, { cause: Object.assign(new Error(secret), { code: 503 }) }), "TypeError 503"],
     // The number of these, 23, says nothing.
     [new DOMException(secret, "TimeoutError"), "TimeoutError"],
-    [new TypeError(secret, { cause: new DOMException(secret, "TimeoutError") }), "TypeError"],
+    [new TypeError(secret, { cause: new DOMException(secret, "TimeoutError") }), "TypeError TimeoutError"],
+    [Object.assign(new Error(secret, { cause: new DOMException(secret, "TimeoutError") }), { code: 401 }), "Error 401"],
     [secret, "no code"], [null, "no code"], [undefined, "no code"],
   ];
   const expected = errors.map(([, code]) => `The worker could not look: ${code}`);
