@@ -1,0 +1,42 @@
+/* The settings of a supplier and a factory, from the drawings supplier-3 and factory-4. Cards, fields and buttons: settings.module.css. */
+/* The button stands at the top as drawn, and after the fields for the keyboard and on a phone. */
+.form { display: grid; grid-template: "head bar" auto "said said" auto "cards cards" auto / minmax(0, 1fr) auto; column-gap: 16px; }
+.form > :first-child { grid-area: head; }
+.cards { display: grid; grid-area: cards; gap: 16px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.bar { grid-area: bar; }
+.bar > div { flex-direction: row-reverse; margin-block-start: 0; }
+.said { grid-area: said; }
+.form .said p { margin-block-end: 16px; }
+.visible { margin-block-start: 16px; }
+
+/* What was added to a list */
+.words { min-inline-size: 0; }
+.words > .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; }
+.chips li { display: inline-flex; align-items: center; max-inline-size: 100%; min-block-size: 32px; padding-inline-start: 14px; border: 1px solid var(--line); border-radius: 16px; background: #f6f8fa; font-size: 12px; line-height: 18px; }
+.chips bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.chips button { display: grid; flex: none; place-items: center; inline-size: 32px; block-size: 32px; padding: 0; border: 0; border-radius: 50%; color: var(--grey); background: none; cursor: pointer; }
+.chips button:hover { color: var(--ink); background: var(--line); }
+.add { flex: none; margin-inline-end: 4px; }
+
+/* The owner's yes */
+.state { display: grid; gap: 4px; }
+.state b { font-weight: 500; }
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-block-start: 16px; }
+
+/* Tabs: the drawing has them in the side menu, which belongs to the dashboard's frame. */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 16px; }
+.tabs a { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 16px; border: 1px solid var(--line); border-radius: 12px; color: #1f242e; background: #fff; font-size: 14px; font-weight: 500; line-height: 20px; }
+.tabs a:hover { border-color: var(--purple); }
+.tabs a[aria-current] { border-color: var(--purple); color: var(--purple); background: #f6f2fa; }
+
+@media (max-width: 1099px) {
+  .chips li { min-block-size: 44px; border-radius: 22px; }
+  .chips button { inline-size: 44px; block-size: 44px; }
+}
+@media (max-width: 759px) {
+  .form { grid-template: "head" auto "cards" auto "bar" auto "said" auto / minmax(0, 1fr); }
+  .bar > div { flex-direction: row; margin-block-start: 16px; }
+  .form .said p { margin-block: 12px 0; }
+  .act > button { inline-size: 100%; }
+  .tabs a { flex: 1; justify-content: center; padding-inline: 8px; white-space: nowrap; }
+}
