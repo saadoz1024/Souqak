@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import type { Locale } from "../../lib/catalog";
 import { forAccount } from "../../lib/for-account";
-import { day, money } from "../../lib/supplier-orders";
-import { chartLines, compareDays, lastMonths, lineKinds, lineStates, monthName, movedToday, periods, riyadhDay, sizes, statementHref, walletAddress,
+import { day } from "../../lib/supplier-orders";
+import { amount, chartLines, compareDays, lastMonths, lineKinds, lineStates, monthName, movedToday, periods, riyadhDay, sizes, statementHref, walletAddress,
   type History, type Line, type LineKind, type LineState, type Overview, type Period, type Wallet, type WalletAddress, type WalletKind } from "../../lib/wallet";
 import { closedWords, daysWords, Withdraw } from "./withdraw";
 import css from "./wallet.module.css";
@@ -43,24 +43,24 @@ export function WalletPage({ lang, kind, account, store, address, overview, hist
           <div className={css.top}><span className={css.round} data-tone="green"><Banknote size={20} aria-hidden="true" /></span><h2>{t("إجمالي الأرباح", "Total earnings")}</h2>
             <span className={css.pick}><select aria-label={t("فترة الأرباح", "Period of the earnings")} value={address.period} onChange={event => go({ period: event.target.value as Period, page: address.page })}>
               {periods.map(period => <option key={period} value={period}>{say(periodWords[period])}</option>)}</select><ChevronDown size={14} aria-hidden="true" /></span></div>
-          <p className={css.figure}><bdi>{money(overview.earnedMinor, lang)}</bdi></p>
+          <p className={css.figure}><bdi>{amount(overview.earnedMinor, lang)}</bdi></p>
           <p className={css.trend}>{overview.changePercent !== null && <Change lang={lang} percent={overview.changePercent} after={t("عن الفترة السابقة", "against the period before")} />}
-            <span>{t("اليوم", "Today")} <bdi>{money(overview.earnedTodayMinor, lang)}</bdi></span></p>
+            <span>{t("اليوم", "Today")} <bdi>{amount(overview.earnedTodayMinor, lang)}</bdi></span></p>
         </li>
         <li className={css.card}>
           <div className={css.top}><span className={css.round} data-tone="blue"><Timer size={20} aria-hidden="true" /></span><h2>{t("قيد التحويل", "In transfer")}</h2></div>
-          <p className={css.figure}><bdi>{money(overview.inTransferMinor, lang)}</bdi></p>
-          {today !== null && <p className={css.trend}><span>{t("طُلب اليوم", "Asked for today")} <bdi>{money(today, lang)}</bdi></span></p>}
+          <p className={css.figure}><bdi>{amount(overview.inTransferMinor, lang)}</bdi></p>
+          {today !== null && <p className={css.trend}><span>{t("طُلب اليوم", "Asked for today")} <bdi>{amount(today, lang)}</bdi></span></p>}
         </li>
         <li className={css.card + " " + css.balance}>
           <WalletIcon className={css.mark} size={120} strokeWidth={1} aria-hidden="true" />
           <div className={css.top}><span className={css.round}><WalletIcon size={20} aria-hidden="true" /></span><h2>{t("رصيدك المتاح", "Your available balance")}</h2>
             {!closed && enough && <button type="button" onClick={() => setOpen("amount")}><ArrowDownToLine size={18} aria-hidden="true" />{t("سحب الرصيد", "Withdraw balance")}</button>}</div>
-          <p className={css.figure}><bdi>{money(wallet.availableMinor, lang)}</bdi></p>
+          <p className={css.figure}><bdi>{amount(wallet.availableMinor, lang)}</bdi></p>
           <p className={css.trend}><span>{t("آخر تحديث: اليوم", "Last updated: today")} <bdi>{time}</bdi></span></p>
         </li>
       </ul>
-      <p className={css.way}>{overview.onTheWayMinor !== 0 && <b>{t("في الطريق إليك", "On its way to you")}: <bdi>{money(overview.onTheWayMinor, lang)}</bdi>. </b>}
+      <p className={css.way}>{overview.onTheWayMinor !== 0 && <b>{t("في الطريق إليك", "On its way to you")}: <bdi>{amount(overview.onTheWayMinor, lang)}</bdi>. </b>}
         {wallet.releaseDays ? t(`تصبح أرباح الطلب متاحة بعد ${daysWords(wallet.releaseDays, lang)} من استلام المشتري له.`, `An order's earnings become available ${daysWords(wallet.releaseDays, lang)} after the buyer receives it.`)
           : t("تصبح أرباح الطلب متاحة حين يستلمه المشتري.", "An order's earnings become available when the buyer receives it.")}
         {closed ? " " + closed : !enough && " " + t("لا يوجد الآن ما يكفي للسحب.", "There is not enough to take out right now.")}</p>
@@ -145,11 +145,11 @@ function Earnings({ lang, overview: { last30, previous30 } }: { lang: Locale; ov
   const x = (n: number) => n / Math.max(1, last30.length - 1) * 100, y = (minor: number) => (high - minor) / (high - low) * 100;
   const points = amounts.map((minor, n) => `${x(n)},${y(minor)}`).join(" "), chosen = last30[at];
   const short = (minor: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(minor / 100);
-  const words = chosen ? `${day(chosen.day + "T12:00:00Z", lang)}: ${money(chosen.amountMinor, lang)}` : "";
+  const words = chosen ? `${day(chosen.day + "T12:00:00Z", lang)}: ${amount(chosen.amountMinor, lang)}` : "";
   return (
     <section className={css.card + " " + css.chart} aria-labelledby="chart-title">
       <div className={css.chartHead}><h2 id="chart-title">{t("الأرباح خلال آخر 30 يومًا", "Earnings over the last 30 days")}</h2>
-        <p><b><bdi>{money(sum, lang)}</bdi></b> {percent !== null && <Change lang={lang} percent={percent} after={t("عن الـ 30 يومًا السابقة", "against the 30 days before")} />}</p></div>
+        <p><b><bdi>{amount(sum, lang)}</bdi></b> {percent !== null && <Change lang={lang} percent={percent} after={t("عن الـ 30 يومًا السابقة", "against the 30 days before")} />}</p></div>
       {!chosen || amounts.every(minor => !minor) ? <p className={css.empty}>{t("لا أرباح في آخر 30 يومًا.", "No earnings in the last 30 days.")}</p> : <>
         <output className={css.chosen}><bdi>{words}</bdi></output>
         <div className={css.plot} dir="ltr">
@@ -192,7 +192,7 @@ function Transactions({ lang, kind, store, address, history, now, go, waiting }:
         <tbody>{history.lines.map(line => <tr key={line.id}>
           <td>{say(kindWords[line.kind])}</td>
           <td data-label={t("الرقم", "Number")}>{kind === "supplier" && line.orderId ? <Link href={`/supplier/orders?store=${store}&order=${encodeURIComponent(line.orderId)}`}><bdi dir="ltr">{number(line)}</bdi></Link> : <bdi dir="ltr">{number(line)}</bdi>}</td>
-          <td data-label={t("المبلغ", "Amount")}><b className={line.amountMinor < 0 ? css.minus : undefined}><bdi dir="ltr">{money(line.amountMinor, "en").replace("SAR", t("ر.س", "SAR"))}</bdi></b></td>
+          <td data-label={t("المبلغ", "Amount")}><b className={line.amountMinor < 0 ? css.minus : undefined}><bdi>{amount(line.amountMinor, lang)}</bdi></b></td>
           <td data-label={t("التاريخ", "Date")}>{day(line.at, lang)}</td>
           <td data-label={t("الحالة", "Status")}><span className={css.state} data-state={line.state}>{say(stateWords[line.state])}</span></td></tr>)}</tbody></table></div>
         : <p className={css.empty}>{filtered ? t("لا معاملات بهذا الاختيار.", "No transactions match this choice.") : t("لا معاملات بعد. تظهر هنا أرباح طلباتك وعمليات السحب.", "No transactions yet. Your order earnings and withdrawals will appear here.")}

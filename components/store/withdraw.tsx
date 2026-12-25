@@ -1,11 +1,11 @@
 "use client";
-import { ArrowDownToLine, CircleCheck, Landmark, X } from "lucide-react";
+import { ArrowDownToLine, CircleCheck, CircleX, Landmark, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { money } from "../../lib/supplier-orders";
+import { day, money } from "../../lib/supplier-orders";
 import { amountText, minorOf } from "../../lib/supplier-quotes";
 import type { Failure } from "../../lib/vendor-documents";
-import { amountError, attemptFor, readLost, readWalletNow, saveDestination, settleLost, suggestions, takeOut, type Attempt, type Wallet, type WalletKind, type Withdrawal, type WithdrawClosed } from "../../lib/wallet";
+import { amountError, attemptFor, changedFigures, newerThan, readLost, readWalletNow, saveDestination, settleLost, suggestions, takeOut, type Attempt, type Preview, type Wallet, type WalletKind, type Withdrawal, type WithdrawClosed } from "../../lib/wallet";
 import { openForm } from "./question";
 import css from "./withdraw.module.css";
 
@@ -24,6 +24,37 @@ export function closedWords(reason: WithdrawClosed, lang: Locale): string {
         : t("لا يوجد مالك مسجّل لهذا المتجر، فالسحب مغلق.", "No owner is on record for this store, so withdrawing is closed.");
 }
 
+/** What the server says about the request: the same key can also answer with one that was paid or cancelled in the meantime. */
+export function madeWords({ state, amountMinor }: Pick<Withdrawal, "state" | "amountMinor">, lang: Locale): [title: string, text: string] {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  return state === "paid" ? [t("اكتمل هذا السحب", "This withdrawal is complete"), t("حالته الآن: تم الدفع. تجده في المعاملات.", "It has already been paid. You find it in the transactions.")]
+    : state === "cancelled" ? [t("أُلغي هذا السحب", "This withdrawal was cancelled"), t(`عاد المبلغ إلى رصيدك: ${money(amountMinor, lang)}. تجده في المعاملات.`, `The amount is back in your balance: ${money(amountMinor, lang)}. You find it in the transactions.`)]
+      : [t("وصلنا طلب السحب", "Your withdrawal request is in"), t("حالته الآن: قيد التحويل. تتابعه في المعاملات.", "It is in transfer now. Follow it in the transactions.")];
+}
+
+const clockOf = (at: number | string) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" });
+
+/** What stood in the window was old, so this press took nothing. `newer`: a withdrawal the window had not shown. `doubt`: an earlier press may have taken the money already. */
+export function changedWords({ newer, fee, doubt }: { newer: Pick<Withdrawal, "amountMinor" | "requestedAt"> | null; fee: boolean; doubt: boolean }, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  if (newer) {
+    const which = `${money(newer.amountMinor, lang)}${lang === "ar" ? "،" : ","} ${day(newer.requestedAt, lang)}${lang === "ar" ? "،" : ","} ${clockOf(newer.requestedAt)}`;
+    return t(`لم يُسحب شيء الآن. في قائمتك سحب أحدث لم يكن ظاهرًا هنا: ${which}. اكتب مبلغًا فقط إذا أردت سحبًا آخر.`, `Nothing was taken now. Your list has a newer withdrawal that was not shown here: ${which}. Write an amount only if you want another withdrawal.`);
+  }
+  return doubt ? t("تغيّرت الرسوم. راجع ما يصل إليك ثم أكّد مرة أخرى: لن يُسحب طلبك مرتين.", "The fee has changed. Look at what you receive, then confirm again: your request is never taken twice.")
+    : fee ? t("تغيّرت الرسوم، ولم يُسحب شيء. راجع ما يصل إليك ثم أكّد مرة أخرى.", "The fee has changed, and nothing was taken. Look at what you receive, then confirm again.")
+      : t("تغيّر رصيدك، ولم يُسحب شيء. راجعه ثم أكّد مرة أخرى.", "Your balance has changed, and nothing was taken. Look at it, then confirm again.");
+}
+
+/** After "Start a new request". `clock`: until then the request may still arrive. `alike`: the list has a new withdrawal of the same amount, maybe another device's. */
+export function againWords(alike: boolean, clock: string | null, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  return clock && alike ? t(`في قائمتك سحب بالمبلغ نفسه، وقد يكون من جهاز آخر. للتأكد أكّد المبلغ نفسه الآن: لن يُسحب طلبك مرتين. ويمكنك بدء طلب جديد بعد الساعة ${clock}.`, `A withdrawal of the same amount is in your list, but it may come from another device. To be sure, confirm the same amount now: your request is never taken twice. You can start a new one after ${clock}.`)
+    : clock ? t(`قد يكون طلبك في الطريق. يمكنك بدء طلب جديد بعد الساعة ${clock}، أو أكّد المبلغ نفسه الآن: لن يُسحب مرتين.`, `Your request may still be on its way. You can start a new one after ${clock}, or confirm the same amount now: it is never taken twice.`)
+      : alike ? t("في قائمتك سحب بالمبلغ نفسه، ولا طلب آخر لك في الطريق. اكتب مبلغًا فقط إذا أردت سحبًا آخر.", "A withdrawal of the same amount is in your list, and nothing else of yours is on its way. Write an amount only if you want another withdrawal.")
+        : t("لم يصل طلبك السابق، ولم يُسحب شيء. اكتب مبلغًا جديدًا.", "Your earlier request never arrived, and nothing was taken. Write a new amount.");
+}
+
 /** V019 and S013. Nothing is taken before the server says yes. `close(true)`: something changed, so the page reads itself again. */
 export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
   lang: Locale; kind: WalletKind; account: string; store: string; wallet: Wallet; view: "amount" | "account"; close: (changed: boolean) => void;
@@ -37,10 +68,13 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
   const [form, setForm] = useState({ label: wallet.destination?.label ?? "", bankName: wallet.destination?.bankName ?? "", lastFour: "" });
   const [errors, setErrors] = useState<Record<string, string>>({}), [trouble, setTrouble] = useState<string | null>(null);
   const [busy, setBusy] = useState(false), [locked, setLocked] = useState(!!lost), [made, setMade] = useState<Withdrawal | null>(null);
+  // The server's own figures for one amount, once they differed from what stood here.
+  const [figures, setFigures] = useState<Preview | null>(null);
   useEffect(() => { if (dialog.current && !dialog.current.open) openForm(dialog.current); }, []);
 
   // Of a request in doubt only the server can say whether the balance is enough: it may have been taken already.
   const minor = minorOf(typed), wrong = locked ? null : amountError(typed, now), fee = now.feeMinor;
+  const seen = figures?.amountMinor === minor ? figures : { feeMinor: fee, receiveMinor: (minor ?? 0) - fee };
   const amountWords = { empty: t("اكتب المبلغ.", "Write an amount."), invalid: t("اكتب مبلغًا مثل 1500 أو 1500.50.", "Write an amount such as 1500 or 1500.50."),
     too_small: t(`يجب أن يزيد المبلغ على الرسوم: ${money(fee, lang)}.`, `The amount must be more than the fee: ${money(fee, lang)}.`),
     too_much: t(`المبلغ أكبر من رصيدك المتاح: ${money(now.availableMinor, lang)}.`, `The amount is above your available balance: ${money(now.availableMinor, lang)}.`) };
@@ -74,30 +108,44 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
   const take = () => run(async () => {
     if (wrong || minor === null || !password) return setErrors({ ...(wrong && { amount: amountWords[wrong] }), ...(!password && { password: needPassword }) });
     const one = attempt.current = attemptFor(attempt.current, minor, now.withdrawals);
+    // The owner confirms the server's figures. Of a request in doubt a refusal says nothing here: its money may be taken already.
+    const changes = await changedFigures(account, kind, store, one, { ...seen, availableMinor: now.availableMinor });
+    if (!changes.ok && !one.lost) return changes.fields.amountMinor ? lookAgain(one) : explain(changes);
+    if (changes.ok && changes.value) { setFigures(changes.value); return lookAgain(one); }
     const answer = await takeOut(account, kind, store, one, password);
     setLocked(one.lost);
     if (answer.ok) return done(answer.value);
+    if (answer.code === "stale" || answer.fields.amountMinor) return lookAgain(one);
     if (answer.code !== "unconfirmed") return explain(answer);
     changed.current = true;
   });
 
-  // Nothing moves here: the server says whether the request in doubt was made. Only its clear no lets go of the key.
+  // The whole wallet is read again, never a part of it: balance, fee and the newest withdrawal must be of the same moment, because the next request names what stood here.
+  async function lookAgain(one: Attempt) {
+    // Only a request in doubt keeps its key. Otherwise the next confirmation is a new request.
+    if (!one.lost) attempt.current = null;
+    const read = await readWalletNow(account, kind, store);
+    if (!read.ok) return explain(read);
+    const newer = one.lost ? null : newerThan(one, read.value);
+    changed.current = true;
+    setNow(read.value);
+    if (newer) setTyped("");
+    setTrouble(changedWords({ newer, fee: read.value.feeMinor !== now.feeMinor, doubt: one.lost }, lang));
+  }
+
+  // Nothing moves here. The key is let go only when the request can no longer arrive.
   const startAgain = () => run(async () => {
     const one = attempt.current, answer = one && await settleLost(account, kind, store, one);
     if (!answer) return;
     if (!answer.ok) return answer.code === "unconfirmed" ? setTrouble(t("تعذّر السؤال عن طلبك الآن. حاول مرة أخرى.", "We could not ask about your request just now. Try again.")) : explain(answer);
-    const { wallet: read, made: found, waitUntil } = answer.value;
+    const { wallet: read, alike, waitUntil } = answer.value;
     changed.current = true;
     setNow(read);
-    if (waitUntil) {
-      const clock = new Date(waitUntil).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" });
-      return setTrouble(t(`قد يكون طلبك في الطريق. يمكنك بدء طلب جديد بعد الساعة ${clock}، أو أكّد المبلغ نفسه الآن: لن يُسحب مرتين.`, `Your request may still be on its way. You can start a new one after ${clock}, or confirm the same amount now: it is never taken twice.`));
-    }
+    setTrouble(againWords(!!alike, waitUntil ? clockOf(waitUntil) : null, lang));
+    if (waitUntil) return;
     setLocked(false);
-    if (found) return done(found);
     attempt.current = null;
     setTyped("");
-    setTrouble(t("لم يصل طلبك السابق، ولم يُسحب شيء. اكتب مبلغًا جديدًا.", "Your earlier request never arrived, and nothing was taken. Write a new amount."));
   });
 
   const save = () => run(async () => {
@@ -131,8 +179,8 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
           <p>{t("أموال تجريبية: لا يصل أي مبلغ إلى بنك بعد.", "Trial money: nothing reaches a bank yet.")}</p></div>
           <button type="button" className={css.x} aria-label={t("إغلاق", "Close")} disabled={busy} onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button></header>
         <div className={css.body}>
-          {made ? <div className={css.done} role="status"><CircleCheck size={40} aria-hidden="true" /><h3>{t("وصلنا طلب السحب", "Your withdrawal request is in")}</h3>
-            <p>{t("حالته الآن: قيد التحويل. تتابعه في المعاملات.", "It is in transfer now. Follow it in the transactions.")}</p>{sums(made.amountMinor, made.feeMinor, made.receiveMinor)}</div>
+          {made ? <div className={css.done} data-state={made.state} role="status">{made.state === "cancelled" ? <CircleX size={40} aria-hidden="true" /> : <CircleCheck size={40} aria-hidden="true" />}
+            <h3>{madeWords(made, lang)[0]}</h3><p>{madeWords(made, lang)[1]}</p>{made.state !== "cancelled" && sums(made.amountMinor, made.feeMinor, made.receiveMinor)}</div>
             : step === "account" ? <>{saved}
               {field("label", t("اسم صاحب الحساب أو اسم تعرفه به", "Account holder, or a name you know it by"), form.label, label => setForm({ ...form, label }), { maxLength: 60, autoComplete: "off" })}
               {field("bankName", t("اسم البنك", "Name of the bank"), form.bankName, bankName => setForm({ ...form, bankName }), { maxLength: 80, autoComplete: "off" })}
@@ -142,7 +190,7 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
                 {field("amount", t("المبلغ بالريال", "Amount in riyals"), typed, setTyped, { inputMode: "decimal", autoComplete: "off", readOnly: locked || busy, dir: "ltr" })}
                 <div className={css.chips} role="group" aria-label={t("مبالغ مقترحة", "Suggested amounts")}>{suggestions(now).map(one => <button type="button" key={one} disabled={locked || busy} aria-pressed={minor === one} onClick={() => { setTyped(amountText(one)); setErrors({}); }}>
                   {one === now.availableMinor ? t("كل الرصيد", "All of it") : <bdi>{(one / 100).toLocaleString("en-US")}</bdi>}</button>)}</div>
-                {!wrong && minor !== null && sums(minor, fee, minor - fee)}{secret}</>}
+                {!wrong && minor !== null && sums(minor, seen.feeMinor, seen.receiveMinor)}{secret}</>}
         </div>
         <footer>{notice && <p className={css.error} role="alert">{notice}</p>}
           <button type="submit" className={css.main} aria-disabled={busy || undefined}>{!made && step === "amount" && <ArrowDownToLine size={18} aria-hidden="true" />}

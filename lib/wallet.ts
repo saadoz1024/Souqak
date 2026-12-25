@@ -2,6 +2,7 @@
 // stands in the address, what the server answers and what the pages ask of it. Amounts are whole halalas.
 // The money is SIMULATED: lib/server/ledger.ts and lib/server/plans.ts.
 import type { Locale } from "./catalog.ts";
+import { money as written } from "./supplier-orders.ts";
 import { minorOf } from "./supplier-quotes.ts";
 import { call, type Answer, type Send } from "./vendor-documents.ts";
 
@@ -66,6 +67,10 @@ export function lastMonths(now: number): string[] {
   return Array.from({ length: 12 }, (_, back) => new Date(Date.UTC(year, month - 1 - back, 1)).toISOString().slice(0, 7));
 }
 
+/** An amount on the wallet's page, which can be less than nothing. In Arabic a browser draws a bare minus behind the number. Set apart
+ * (U+2066 to U+2069) the two stay together, and the currency stands on the same side as for every other amount. */
+export const amount = (minor: number, lang: Locale) => lang === "ar" ? written(minor, lang).replace(/-[\d.,]+/, "\u2066$&\u2069") : written(minor, lang);
+
 export const monthName = (month: string, lang: Locale) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
   { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(month + "-01"));
 
@@ -116,15 +121,29 @@ export const readWalletNow = (account: string, kind: WalletKind, store: string, 
 /** Amount, fee and what arrives, as the server works them out. Nothing moves. */
 export const previewWithdrawal = (account: string, kind: WalletKind, store: string, amountMinor: number, send: Send = fetch) =>
   call<Preview>(send, account, money(kind, store, "withdrawals?amount=" + amountMinor), "GET");
-/** The same `key` with the same amount answers the request that was already made: asking again never takes the money twice. */
-export const askWithdrawal = (account: string, kind: WalletKind, store: string, key: string, amountMinor: number, password: string, send: Send = fetch) =>
-  call<Withdrawal>(send, account, money(kind, store, "withdrawals"), "POST", { key, amountMinor, password });
+/** Asked right before money moves. `null`: the server still works with the figures the person sees. Otherwise its own figures. Nothing moves.
+ *  For a request in doubt the balance does not count: its own money may be missing from it already. */
+export async function changedFigures(account: string, kind: WalletKind, store: string, { amountMinor, lost }: Pick<Attempt, "amountMinor" | "lost">,
+  seen: Pick<Preview, "feeMinor" | "receiveMinor" | "availableMinor">, send: Send = fetch): Promise<Answer<Preview | null>> {
+  const answer = await previewWithdrawal(account, kind, store, amountMinor, send);
+  return answer.ok && answer.value.feeMinor === seen.feeMinor && answer.value.receiveMinor === seen.receiveMinor && (lost || answer.value.availableMinor === seen.availableMinor)
+    ? { ok: true, value: null } : answer;
+}
+/** The same `key` with the same amount answers the request that was already made: asking again never takes the money twice.
+ *  `seen` is the newest withdrawal the person had before them. When the store has a newer one, such as from a second tab, the server takes nothing and says `stale`. */
+export const askWithdrawal = (account: string, kind: WalletKind, store: string, { key, amountMinor, known }: Pick<Attempt, "key" | "amountMinor" | "known">, password: string, send: Send = fetch) =>
+  call<Withdrawal>(send, account, money(kind, store, "withdrawals"), "POST", { key, amountMinor, password, seen: known[0] ?? null });
 
-/** One request for money. `known`: the requests that stood in the store's list before it. `lost`: it was sent, and nobody knows whether it was made.
+/** One request for money. `known`: the requests that stood in the store's list before it, the newest first. They stay what they were when it is sent again:
+ *  with a newer one it could take the money a second time. `lost`: it was sent, and nobody knows whether it was made.
  *  `sentAt`: when it was sent the last time. */
 export type Attempt = { key: string; amountMinor: number; known: string[]; lost: boolean; sentAt: number };
-const madeOf = ({ amountMinor, known }: Attempt, withdrawals: readonly Withdrawal[]) =>
+/** A new withdrawal of the same amount. It can come from another device too, so it never proves that this request was made: only its key does. */
+const alikeOf = ({ amountMinor, known }: Attempt, withdrawals: readonly Withdrawal[]) =>
   withdrawals.find(one => one.amountMinor === amountMinor && !known.includes(one.id));
+
+/** The store's newest withdrawal, when it was not in the list the person had before them. */
+export const newerThan = ({ known }: Pick<Attempt, "known">, { withdrawals: [newest] }: Pick<Wallet, "withdrawals">) => newest && !known.includes(newest.id) ? newest : null;
 
 const place = (account: string, kind: WalletKind, store: string) => ["souqak.withdrawal", account, kind, store].join(".");
 function keep(where: string, attempt: Attempt | null) {
@@ -132,13 +151,17 @@ function keep(where: string, attempt: Attempt | null) {
     if (attempt) sessionStorage.setItem(where, JSON.stringify(attempt)); else sessionStorage.removeItem(where);
   } catch { /* Storage is closed: then the key lives as long as the window. */ }
 }
-/** The request still in doubt, also after the window was closed or the page was loaded again. Standing in the list, it was made. */
+/** For this long after it was sent a request may still arrive. The browser itself gives up after 20 seconds. */
+const onItsWay = 10 * 60_000;
+
+/** The request still in doubt, also after the window was closed or the page was loaded again. It ends by itself only when the request can no
+ *  longer arrive and the list has a withdrawal of its amount: whether that one is this request or another device's, nothing more will come. */
 export function readLost(account: string, kind: WalletKind, store: string, withdrawals: readonly Withdrawal[]): Attempt | null {
   let kept: Partial<Attempt> | null = null;
   try { kept = JSON.parse(sessionStorage.getItem(place(account, kind, store)) ?? "null"); } catch { /* Not ours, or storage is closed. */ }
   if (typeof kept?.key !== "string" || !Number.isSafeInteger(kept.amountMinor) || !Array.isArray(kept.known)) return null;
   const attempt = { ...kept, sentAt: kept.sentAt ?? Date.now(), lost: true } as Attempt;
-  return madeOf(attempt, withdrawals) ? null : attempt;
+  return alikeOf(attempt, withdrawals) && Date.now() >= attempt.sentAt + onItsWay ? null : attempt;
 }
 
 /** While a request is in doubt neither its key nor its amount changes. */
@@ -146,38 +169,37 @@ export const attemptFor = (kept: Attempt | null, amountMinor: number, withdrawal
   kept && (kept.lost || kept.amountMinor === amountMinor) ? kept
     : { key: crypto.randomUUID(), amountMinor, known: withdrawals.map(({ id }) => id), lost: false, sentAt: 0 };
 
-/** Asks for the money once, however often it is called with one attempt. A lost answer is looked up in the store's own list.
- *  Afterwards `attempt.lost` says whether it is still in doubt. */
+/** Asks for the money once, however often it is called with one attempt. After a lost answer the same request is sent once more: by its key the
+ *  server answers the one it made, or makes it now. Afterwards `attempt.lost` says whether it is still in doubt. */
 export async function takeOut(account: string, kind: WalletKind, store: string, attempt: Attempt, password: string, send: Send = fetch): Promise<Answer<Withdrawal>> {
   const where = place(account, kind, store);
-  // Kept before it is sent: the page may be gone before the answer comes.
-  attempt.sentAt = Date.now();
-  keep(where, attempt);
-  let answer = await askWithdrawal(account, kind, store, attempt.key, attempt.amountMinor, password, send);
+  const ask = () => {
+    // Kept before it is sent: the page may be gone before the answer comes.
+    attempt.sentAt = Date.now();
+    keep(where, attempt);
+    return askWithdrawal(account, kind, store, attempt, password, send);
+  };
+  let answer = await ask();
   if (!answer.ok && answer.code === "unconfirmed") {
     attempt.lost = true;
-    const read = await readWalletNow(account, kind, store, send), made = read.ok && madeOf(attempt, read.value.withdrawals);
-    if (made) answer = { ok: true, value: made };
-  } else if (!answer.ok && (answer.fields.amountMinor || answer.code === "no_destination")) {
-    // The server looks for the key before it looks at the amount and the bank account, so this request was never made.
-    // Every other refusal, such as a wrong password, comes before that and says nothing about an earlier try.
-    attempt.lost = false;
+    answer = await ask();
   }
-  if (answer.ok) attempt.lost = false;
+  // The server looks for the key before it looks at the list, the amount and the bank account, so a request refused for those was never made.
+  // After `stale` this one can never be made any more, also when an earlier try is still on its way: the store keeps its newer withdrawal.
+  // Every other refusal, such as a wrong password, comes before that and says nothing about an earlier try.
+  if (answer.ok || answer.fields.amountMinor || answer.code === "no_destination" || answer.code === "stale") attempt.lost = false;
   if (!attempt.lost) keep(where, null);
   return answer;
 }
-/** For this long after it was sent a request may still arrive. The browser itself gives up after 20 seconds. */
-const onItsWay = 10 * 60_000;
 
-/** Asks the server whether a request in doubt was made. Its list holds every new withdrawal of the store, so a request that is missing there long after
- *  it was sent was never made, and a new one may begin. Before that it stays in doubt until `waitUntil`. Nothing moves. */
-export async function settleLost(account: string, kind: WalletKind, store: string, attempt: Attempt, send: Send = fetch): Promise<Answer<{ wallet: Wallet; made: Withdrawal | null; waitUntil: number | null }>> {
+/** Reads the store's list for somebody who wants to start again. Long after the request was sent it can no longer arrive: then a new one may begin, and
+ *  `alike` is a withdrawal of its amount, from this request or from another device. Before that it stays in doubt until `waitUntil`. Nothing moves. */
+export async function settleLost(account: string, kind: WalletKind, store: string, attempt: Attempt, send: Send = fetch): Promise<Answer<{ wallet: Wallet; alike: Withdrawal | null; waitUntil: number | null }>> {
   const arrivesUntil = attempt.sentAt + onItsWay, over = Date.now() >= arrivesUntil, read = await readWalletNow(account, kind, store, send);
   if (!read.ok) return read;
-  const made = madeOf(attempt, read.value.withdrawals) ?? null, settled = !!made || over;
-  if (settled) { attempt.lost = false; keep(place(account, kind, store), null); }
-  return { ok: true, value: { wallet: read.value, made, waitUntil: settled ? null : arrivesUntil } };
+  const alike = alikeOf(attempt, read.value.withdrawals) ?? null;
+  if (over) { attempt.lost = false; keep(place(account, kind, store), null); }
+  return { ok: true, value: { wallet: read.value, alike, waitUntil: over ? null : arrivesUntil } };
 }
 export const saveDestination = (account: string, kind: WalletKind, store: string, revision: string,
   { label, bankName, lastFour }: Omit<Destination, "revision">, password: string, send: Send = fetch) =>
