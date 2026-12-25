@@ -56,7 +56,7 @@ test("pieces as they are typed", () => {
 
 test("where the parcels go", () => {
   const to: Destination = { country: "SA", name: "Test Person", firstName: "Test", lastName: "Person", region: "eastern", city: "الدمام", district: "الشاطئ", building: "19-A",
-    buildingType: "apartment", postalCode: "32411", fullAddress: "شارع الخليج\nبجانب البحر" };
+    buildingType: "apartment", postalCode: "32411", shortAddress: null, fullAddress: "شارع الخليج\nبجانب البحر" };
   assert.equal(place(to, "ar"), "الدمام، المنطقة الشرقية");
   assert.equal(place({ city: "Riyadh", region: "riyadh" }, "en"), "Riyadh", "a city with the name of its region stands there once");
   assert.deepEqual(addressLines(to, "ar"), ["شارع الخليج\nبجانب البحر", "شقة 19-A · الشاطئ", "الدمام، المنطقة الشرقية 32411"]);

@@ -8,11 +8,11 @@ import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.t
 // Every outcome a function may name. route.ts gives each its status.
 const outcomes = new Set([
   "denied", "own", "beyond", "missing", "stale", "closed", "taken", "last", "reused", "unavailable", "unconfirmed",
-  "uploads_closed", "not_ready", "last_owner", "expired", "undecided",
+  "uploads_closed", "not_ready", "last_owner", "expired", "undecided", "too_many", "store_stopped",
 ] as const);
 export type Failure = typeof outcomes extends Set<infer Code> ? Code : never;
 
-export type FieldError = "required" | "invalid" | "too_long" | "too_large" | "taken" | "not_supported";
+export type FieldError = "required" | "invalid" | "too_long" | "too_large" | "taken" | "not_supported" | "too_many" | "duplicate";
 export type Errors = Record<string, FieldError>;
 
 export type Result<T> =

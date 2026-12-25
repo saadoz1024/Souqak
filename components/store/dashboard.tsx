@@ -26,24 +26,38 @@ export type HeaderData = {
 
 /** The vendor's menu. A place without an address has no real page yet. */
 const places: { key: string; icon: MenuIconName; on?: MenuIconName; ar: string; en: string; href?: string }[] = [
-  { key: "home", icon: "home", on: "homeOn", ar: "الرئيسية", en: "Home", href: "/vendor/start" },
+  { key: "home", icon: "home", on: "homeOn", ar: "الرئيسية", en: "Home", href: "/vendor/home" },
   { key: "site", icon: "web", ar: "موقعي", en: "My website", href: "/vendor/site" },
-  { key: "orders", icon: "box", ar: "الطلبات", en: "Orders" },
+  { key: "orders", icon: "box", ar: "الطلبات", en: "Orders", href: "/vendor/orders" },
   { key: "products", icon: "bag", on: "bagOn", ar: "المنتجات", en: "Products", href: "/vendor/products" },
-  { key: "suppliers", icon: "users", ar: "الموردين", en: "Suppliers" },
-  { key: "investment", icon: "invest", ar: "الاستثمار", en: "Investment" },
+  { key: "suppliers", icon: "users", ar: "الموردين", en: "Suppliers", href: "/vendor/suppliers" },
+  { key: "investment", icon: "invest", ar: "الاستثمار", en: "Investment", href: "/vendor/investment" },
   { key: "factories", icon: "factory", ar: "المصانع", en: "Factories" },
   { key: "services", icon: "services", ar: "الخدمات", en: "Services" },
   { key: "digital", icon: "box", ar: "المنتجات الرقمية", en: "Digital products" },
   { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
-  { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
+  { key: "customers", icon: "users", ar: "العملاء", en: "Customers", href: "/vendor/customers" },
+  { key: "messages", icon: "chat", ar: "الدردشات", en: "Chats", href: "/vendor/conversations" },
   { key: "staff", icon: "users", ar: "الموظفين واليوزرات", en: "Staff and users", href: "/vendor/staff" },
-  { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
+  { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet", href: "/vendor/wallet" },
   { key: "buy", icon: "buy", ar: "شراء من متاجر أخرى", en: "Buy from other stores" },
-  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings" },
+  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings", href: "/vendor/settings" },
 ];
 
 /** The approved frame of the dashboard pages: the shop header, the side menu and the page beside it. */
+/** The settings have a menu of their own, as drawn in V048. Its first row leads back. */
+const settingsPlaces: typeof places = [
+  { key: "back", icon: "arrow", ar: "العودة للوحة التحكم", en: "Back to dashboard", href: "/vendor/start" },
+  { key: "settings/store", icon: "store", ar: "بيانات المتجر", en: "Store details", href: "/vendor/settings/store" },
+  { key: "settings/plan", icon: "wallet", ar: "الباقات والدفع", en: "Plans and payment", href: "/vendor/plan" },
+  { key: "settings/investment", icon: "invest", ar: "الملف الاستثماري", en: "Investment profile", href: "/vendor/settings/investment" },
+  { key: "settings/shipping", icon: "box", ar: "الشحن", en: "Shipping", href: "/vendor/settings/shipping" },
+  { key: "settings/notifications", icon: "info", ar: "الإشعارات", en: "Notifications", href: "/vendor/settings/notifications" },
+  { key: "settings/security", icon: "lock", ar: "الأمان", en: "Security", href: "/vendor/settings/security" },
+  { key: "settings/appearance", icon: "shapes", ar: "تخصيص المظهر", en: "Appearance", href: "/vendor/settings/appearance" },
+];
+const rowsOf = (current: string) => current.startsWith("settings/") ? settingsPlaces : places;
+
 export function Dashboard({ lang, current, header, locked = false, phoneMenu = false, children }: {
   lang: Locale; current: string; header: HeaderData; children: React.ReactNode;
   /** Souqak has not approved the vendor yet. Every place but Home belongs to a store, and there is none. */
@@ -79,11 +93,11 @@ export function Dashboard({ lang, current, header, locked = false, phoneMenu = f
           {phoneMenu && <button type="button" className={css.toggle} aria-expanded={open} aria-controls="side-menu" onClick={() => setOpen(!open)}>
             <MenuIcon name="list" /><span>{t("قائمة المتجر", "Store menu")}</span><MenuIcon name="down" />
           </button>}
-          <div className={css.title}><p id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
+          <div className={css.title}><p id="side-title">{rowsOf(current) === places ? t("لوحة التحكم", "Dashboard") : t("إعدادات المتجر", "Store settings")}</p>
             <p className={css.soon}>{locked ? t("تُفتح بعد أن توافق سوقك على مستنداتك", "Opens after Souqak approves your documents") : t("الصفحات الأخرى غير متاحة بعد", "The other pages are not available yet")}</p></div>
           <div className={css.menu} id="side-menu">
             <ul>
-              {places.map(({ key, icon, on, ar, en, href }) => {
+              {rowsOf(current).map(({ key, icon, on, ar, en, href }) => {
                 const now = key === current, shut = locked && key !== "home";
                 const inside = <><MenuIcon name={now && on ? on : icon} /><span>{t(ar, en)}</span>{shut && <><span className="spoken">{t("مقفلة", "Locked")}</span><MenuIcon name="lock" size={16} className={css.lock} /></>}</>;
                 return (
@@ -104,7 +118,7 @@ export function Dashboard({ lang, current, header, locked = false, phoneMenu = f
             )}
           </div>
         </nav>
-        <main className={css.content}>{other ? <Notice lang={lang} kind="other" title={places.find(({ key }) => key === current)} /> : children}</main>
+        <main className={css.content}>{other ? <Notice lang={lang} kind="other" title={[...places, ...settingsPlaces].find(({ key }) => key === current)} /> : children}</main>
       </div>
     </>
   );

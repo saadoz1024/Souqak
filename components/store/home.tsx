@@ -2,7 +2,7 @@
 import { ImageOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Locale, Product } from "../../lib/catalog";
+import { inLanguage, type Locale, type Product } from "../../lib/catalog";
 import { drawnCategories, firstProducts, shelves, targetHref, timeLeft, type HomeItem, type HomeProduct, type HomeSlots } from "../../lib/home";
 import { price } from "../../lib/price";
 import type { Basket } from "../../lib/server/shopper-basket";
@@ -16,7 +16,6 @@ import shop from "./search.module.css";
 type Label = { slug: string; ar: string; en: string };
 const picture = (id: string) => `/api/files/${encodeURIComponent(id)}`;
 /** A store writes its own name and its products, in both languages or in one: a missing one is an empty text. T2.8 brings the same function in lib/catalog.ts. */
-const inLanguage = (text: Product["name"], lang: Locale) => text[lang] || text[lang === "ar" ? "en" : "ar"];
 
 /** W001. Every part shows what staff published. A part without anything is left out, never filled with samples. */
 export function Home({ lang, slots, products, pictures, categories, visitor, owner, first, now }: {

@@ -38,6 +38,10 @@ const exceptions = {
   "sq_payments: EXECUTE function souqak.next_payment_to_look_up(text)": "a payment nobody told us the end of",
   "sq_payments: EXECUTE function souqak.next_refund(text)": "the next refund to send",
   "sq_payments: EXECUTE function souqak.settle_refund(text,text,text)": "the company says how a refund ended",
+  // The cards a shopper kept. sq_app must never get one of these three either.
+  "sq_payments: EXECUTE function souqak.keep_payment_method(text,text,text,text,text,text)": "the company gave a token for a card the shopper keeps",
+  "sq_payments: EXECUTE function souqak.next_method_to_forget(text)": "the next removed card that the company must forget",
+  "sq_payments: EXECUTE function souqak.method_forgotten(text,text)": "the company forgot it",
 };
 
 // Taken away on purpose. Each needs its reason.

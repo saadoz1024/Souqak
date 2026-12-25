@@ -34,11 +34,13 @@ export type AddressFields = {
   /** Of the Saudi National Address, as ABCD1234. Null: the person gave none. */
   shortAddress: string | null;
 };
-export type Address = AddressFields & { id: string; revision: string; isDefault: boolean };
+export type Address = AddressFields & { id: string; revision: string; isDefault: boolean;
+  /** The name of the address, such as "Office". */
+  label?: string | null };
 
 const texts = { firstName: 100, lastName: 100, city: 100, district: 100, building: 40, fullAddress: 500 } as const;
 const optional: ReadonlySet<string> = new Set(["district", "building"]);
-const known = [...Object.keys(texts), "country", "region", "buildingType", "postalCode", "phone", "shortAddress", "isDefault"];
+const known = [...Object.keys(texts), "country", "region", "buildingType", "postalCode", "phone", "shortAddress", "isDefault", "label"];
 
 /** Whether every address needs its short address. A page asks this too, so that the form can say it. */
 export const shortAddressRequired = (env: Record<string, string | undefined> = process.env) =>
@@ -48,7 +50,7 @@ const oneOf = (list: readonly string[], value: unknown) => typeof value === "str
 
 /** Without `shortAddress` in the input the fields have none either, and a change keeps the saved one. */
 export function validateAddress(input: unknown, shortNeeded = shortAddressRequired()):
-  { fields: Record<string, string | null>; isDefault: boolean | undefined } | { errors: Errors } {
+  { fields: Record<string, string | null>; isDefault: boolean | undefined; label?: string | null } | { errors: Errors } {
   const given = record(input);
   if (!given) return { errors: { address: "invalid" } };
   const errors: [string, FieldError][] = unexpected(given, known);
@@ -76,8 +78,12 @@ export function validateAddress(input: unknown, shortNeeded = shortAddressRequir
   if (empty ? shortNeeded : !code) errors.push(["shortAddress", empty ? "required" : "invalid"]);
   else if (short !== undefined) fields.shortAddress = code;
   if (isDefault !== undefined && typeof isDefault !== "boolean") errors.push(["isDefault", "invalid"]);
+  // Left out, an address keeps the name it has. An empty one takes the name away.
+  const named = given.label === undefined || given.label === null ? null : text(given.label, 40, false);
+  if (named && "error" in named && named.error !== "required") errors.push(["label", named.error]);
 
-  return errors.length ? { errors: Object.fromEntries(errors) } : { fields, isDefault: isDefault as boolean | undefined };
+  return errors.length ? { errors: Object.fromEntries(errors) } : { fields, isDefault: isDefault as boolean | undefined,
+    ...(given.label !== undefined && { label: named && "value" in named ? named.value : null }) };
 }
 
 /** The default first, then the newest. */
@@ -97,6 +103,8 @@ export async function addAddress({ accountId, query }: Shopper, key: unknown, in
   const checked = validateAddress(input);
   if ("errors" in checked) return invalid(checked.errors);
   if (!shopperPermits(accountId, permission)) return refuse("denied");
+  if (checked.label !== undefined) return call(query, "SELECT souqak.add_named_address($1::uuid,$2::jsonb,$3::boolean,$4::text) AS answer",
+    [key, JSON.stringify(checked.fields), checked.isDefault ?? false, checked.label], book);
   return call(query, "SELECT souqak.add_address($1::uuid,$2::jsonb,$3::boolean) AS answer",
     [key, JSON.stringify(checked.fields), checked.isDefault ?? false], book);
 }
@@ -110,13 +118,17 @@ export async function changeAddress({ accountId, query }: Shopper, id: unknown, 
   if (!isRevision(revision)) return invalid({ revision: wrong(revision) });
   let fields: string | null = null;
   let isDefault: boolean | null = null;
+  let label: string | null | undefined;
   if (action === "edit") {
     const checked = validateAddress(input);
     if ("errors" in checked) return invalid(checked.errors);
     fields = JSON.stringify(checked.fields);
     isDefault = checked.isDefault ?? null;
+    label = checked.label;
   } else if (input !== undefined) return invalid({ address: "not_supported" });
   if (!shopperPermits(accountId, permission)) return refuse("denied");
+  if (label !== undefined) return call(query, "SELECT souqak.edit_named_address($1::uuid,$2::bigint,$3::jsonb,$4::boolean,$5::text) AS answer",
+    [id, revision, fields, isDefault, label], book);
   return call(query, "SELECT souqak.change_address($1::uuid,$2::bigint,$3,$4::jsonb,$5::boolean) AS answer",
     [id, revision, action, fields, isDefault], book);
 }

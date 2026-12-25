@@ -10,7 +10,7 @@ import { component } from "./fixtures/draw.ts";
 const { Basket } = await component("store/basket-page");
 const item = (slug: string, more: Partial<BasketItem> = {}): BasketItem => ({
   slug, productId: slug, merchantId: "m1", nameAr: "كوب " + slug, nameEn: "Cup " + slug, storeName: "cup", storeAr: "Cup shop", storeEn: "Cup shop", image: null,
-  priceMinor: 10000, originalPriceMinor: 12500, quantity: 1, saved: false, availability: "sufficient", ...more,
+  priceMinor: 10000, originalPriceMinor: 12500, quantity: 1, saved: false, availability: "sufficient", storeVerified: false, storeLogo: null, ...more,
 });
 const gone = { nameAr: null, nameEn: null, storeName: null, storeAr: null, storeEn: null, priceMinor: null, originalPriceMinor: null, availability: "unavailable" } as const;
 const stored = (items: BasketItem[]): Stored => {
@@ -124,4 +124,9 @@ test("the word beside a number fits it", () => {
 test("the payment is off when nothing can go on, and says why", () => {
   assert.match(draw("en", stored([item("a", { availability: "out-of-stock" })])), /class="confirm" disabled=""[^>]*aria-describedby="why-next".*Choose at least one product/s);
   assert.match(draw("en", null, { visitor: "closed" }), /class="confirm" disabled=""[^>]*aria-describedby="why-next".*not available here yet/s);
+});
+
+test("an option that is named in one language only shows that name in both", () => {
+  for (const [optionAr, optionEn, ar, en] of [["أحمر", "Red", "أحمر", "Red"], ["أحمر", "", "أحمر", "أحمر"], ["", "Red", "Red", "Red"], ["", "", null, null], [null, null, null, null]] as const)
+    assert.deepEqual((["ar", "en"] as const).map(lang => storedLines({ items: [item("a", { optionId: "v-1", optionAr, optionEn })] } as Stored, lang)[0]!.option), [ar, en]);
 });

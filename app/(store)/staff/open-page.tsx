@@ -27,7 +27,7 @@ export async function openStaffPage(place: PlaceKey | "start", here: string, bod
   if (!staff) notFound();
   const lang = await staffLanguage();
   return (
-    <StaffFrame lang={lang} here={here}>
+    <StaffFrame lang={lang} here={here} granted={staff.granted}>
       <div className={list.page}>
         <StaffHead lang={lang} place={place} />
         {place === "start" || mayOpen(staff.granted, place) ? <Suspense key={here} fallback={<Loading lang={lang} />}><Body read={body} staff={staff} lang={lang} /></Suspense>

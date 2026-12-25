@@ -13,7 +13,7 @@ import { changed } from "./question";
 import shared from "./products.module.css";
 import css from "./product-panel.module.css";
 
-const tones = { published: shared.on, draft: shared.off, archived: shared.off, waiting: shared.wait, out: shared.out };
+const tones = { published: shared.on, draft: shared.off, archived: shared.off, waiting: shared.wait, out: shared.out, low: shared.wait };
 const money = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: minor % 100 ? 2 : 0 });
 
 /** V054: one product beside the list, with "Print waybill". The list behind it stays as it is. */
@@ -169,7 +169,7 @@ function Waybill({ lang, parcel: { order, number, simulated, from, to, lines } }
         <div data-wide=""><dt>{t("رقم الشحنة", "Shipment number")}</dt><dd className={css.number}><bdi>{number}</bdi></dd></div>
         <div data-wide=""><dt>{t("رقم الطلب", "Order number")}</dt><dd><bdi>{order}</bdi></dd></div>
         <div><dt>{t("من", "From")}</dt><dd><bdi>{t(from.nameAr, from.nameEn)}</bdi></dd></div>
-        <div><dt>{t("إلى", "To")}</dt><dd><bdi>{to.name}</bdi>{[to.address, to.district, [to.city, to.postalCode].filter(Boolean).join(" ")].filter(Boolean).map((line, i) => <span key={i}><bdi>{line}</bdi></span>)}</dd></div>
+        <div><dt>{t("إلى", "To")}</dt><dd><bdi>{to.name}</bdi>{[to.address, to.district, [to.city, to.postalCode].filter(Boolean).join(" "), to.shortAddress].filter(Boolean).map((line, i) => <span key={i}><bdi>{line}</bdi></span>)}</dd></div>
         <div data-wide=""><dt>{t("المحتويات", "Contents")}</dt><dd><ul>{lines.map((line, i) => <li key={i}><bdi>{t(line.nameAr, line.nameEn)}{line.optionAr && ` (${t(line.optionAr, line.optionEn ?? line.optionAr)})`}</bdi> <bdi>× {line.quantity}</bdi></li>)}</ul></dd></div>
       </dl>
     </div>

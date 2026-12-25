@@ -4,20 +4,23 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { signOut } from "../../lib/sign-in";
+import { inWords, mayOpen, placeKeys, staffPlaces, staffStart } from "../../lib/staff-pages";
 import { AccountButton } from "./account";
 import { MenuIcon } from "./dashboard-icons";
 import frame from "./dashboard.module.css";
 import css from "./staff-applications.module.css";
+import { PlaceIcon } from "./staff-parts";
 
-/** The frame of the team's pages: their own header without the shop's search and basket, and a menu with one place. Below 1100
- * the button of the other dashboards opens the menu, which also holds logging out. */
-export function StaffFrame({ lang, here, children }: { lang: Locale; here: string; children: React.ReactNode }) {
+/** The frame of the team's pages: their own header without the shop's search and basket, and a menu of the places that `granted` opens.
+ * Below 1100 the button of the other dashboards opens the menu, which also holds logging out. */
+export function StaffFrame({ lang, here, granted, children }: { lang: Locale; here: string; granted: readonly string[]; children: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  const next = lang === "ar" ? "en" : "ar";
+  const next = lang === "ar" ? "en" : "ar", at = here.split("?")[0]!;
+  const places = [{ key: "start" as const, ...staffStart }, ...placeKeys.filter(key => mayOpen(granted, key)).map(key => ({ key, ...staffPlaces[key] }))];
 
   function changeLanguage() {
     document.cookie = `souqak-lang=${next}; Path=/; SameSite=Lax; Max-Age=31536000`;
@@ -56,9 +59,11 @@ export function StaffFrame({ lang, here, children }: { lang: Locale; here: strin
           </button>
           <div className={frame.title}><p id="side-title">{t("فريق سوقك", "Souqak team")}</p></div>
           <div className={frame.menu} id="side-menu">
-            <ul><li><a className={frame.place + " " + frame.now} href="/staff/applications" aria-current={here.startsWith("/staff/applications/") ? "true" : "page"}>
-              <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M1.5 9.7 1.9 4.4C2 3.3 2.9 2.75 4 2.75h12c1.1 0 2 .55 2.1 1.65l.4 5.3c.1 1.8-2.6 1.8-3.5.4-1 1.4-2.6 1.4-3.5.1-.6.6-2.4.6-3 0-.9 1.3-2.5 1.3-3.5-.1-.9 1.4-3.6 1.4-3.5-.4Z" /><path d="M2.6 10.5v6c0 1.3.8 2 2 2h10.8c1.2 0 2-.7 2-2v-6M7.6 14.8c1.4 1 3.4 1 4.8 0" /></svg>
-              <span>{t("طلبات المتاجر", "Store applications")}</span></a></li></ul>
+            <ul>{places.map(({ key, href, name }) => {
+              // "true": a page below this place, such as one application.
+              const now = at === href ? "page" : key !== "start" && at.startsWith(href + "/") ? "true" : undefined;
+              return <li key={key}><a className={frame.place + (now ? " " + frame.now : "")} href={href} aria-current={now}><PlaceIcon place={key} now={!!now} /><span>{inWords(name, lang)}</span></a></li>;
+            })}</ul>
             <div className={frame.end}>
               <p role="alert">{failed && t("تعذّر تسجيل الخروج. حاول مرة أخرى.", "Logging out did not work. Try again.")}</p>
               <button type="button" className={frame.leave} aria-disabled={busy || undefined} onClick={leave}>

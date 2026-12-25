@@ -149,6 +149,7 @@ export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.review.write",
   "shopper.review.vote",
   "shopper.invitation.own",
+  "shopper.payment-method.own",
 ]);
 
 // Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
@@ -168,6 +169,9 @@ export const staffActions: ReadonlySet<string> = new Set<string>([
   "staff.review.hide",
   "staff.money.read",
   "staff.money.manage",
+  "staff.provider.write",
+  "staff.provider.check",
+  "staff.booking.decide",
 ]);
 
 function validId(id: unknown): boolean {

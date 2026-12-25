@@ -35,9 +35,9 @@ test("address book", async t => {
 
   await t.test("the first address becomes the default, and the book shows every field of the form", async () => {
     const first = await add();
-    assert.deepEqual(first, { ...saved, id: first.id, revision: "1", isDefault: true });
+    assert.deepEqual(first, { ...saved, label: null, id: first.id, revision: "1", isDefault: true });
     const second = await add(office);
-    assert.deepEqual(second, { ...saved, buildingType: "office", building: null, district: null, city: "Jeddah",
+    assert.deepEqual(second, { ...saved, label: null, buildingType: "office", building: null, district: null, city: "Jeddah",
       region: "makkah", id: second.id, revision: "1", isDefault: false });
     const third = await add();
     assert.deepEqual((await book()).map(address => address.id), [first.id, third.id, second.id], "default, then newest");

@@ -45,7 +45,7 @@ test("the page finds the same mistakes in the conditions as the server, and the 
     const raw = { freeFromMinor: given.freeFrom === "abc" ? "abc" : number(given.freeFrom, 100), maxGrams: number(given.kilos, 1000), daysFrom: number(given.daysFrom), daysTo: number(given.daysTo) };
     const said = await server("shipping", raw);
     if ("errors" in found) assert.deepEqual(Object.keys(found.errors).sort(), Object.keys("errors" in said ? said.errors! : {}).sort(), JSON.stringify(given));
-    else assert.deepEqual(await server("shipping", found.value), { value: found.value }, JSON.stringify(given));
+    else assert.deepEqual(await server("shipping", found.value), { value: { enabled: true, pricing: "zone", flatMinor: null, ...found.value } }, JSON.stringify(given));
   }
 });
 

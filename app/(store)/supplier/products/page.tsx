@@ -61,5 +61,5 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
   return frame(<Products lang={lang} owner={member.accountId} store={business.id} storeName={business.name} open={business.active}
     address={{ ...address, page: String(list.page) }} list={list} base={base}
     pictures={Object.fromEntries(list.items.map(({ id, pictureId }) => [id, pictureId && `/api/files/${pictureId}?as=${business.id}`]))}
-    rights={{ write: may("supplier.catalog.write"), publish: may("supplier.catalog.publish"), delete: may("supplier.catalog.archive") }} />);
+    rights={{ write: may("supplier.catalog.write"), publish: may("supplier.catalog.publish"), delete: may("supplier.catalog.archive"), orders: false, figures: false }} />);
 }

@@ -156,7 +156,7 @@ export function VendorDocuments({ lang, account, application, own }: { lang: Loc
     update(now => ({ ...now, kept: files, drafts: [] }));
     const sent = await sendApplication(account, application.id, saved.value.revision);
     if (!sent.ok) return sent;
-    window.location.assign(page);
+    window.location.assign(own ?? "/vendor/register/sent");
     // The next page says that it was sent. Until it comes the button stays busy.
     return new Promise(() => {});
   });

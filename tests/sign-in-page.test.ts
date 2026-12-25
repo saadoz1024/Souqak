@@ -8,6 +8,7 @@ import { component } from "./fixtures/draw.ts";
 
 const { SignIn } = await component("store/sign-in");
 const { AccountButton } = await component("store/account");
+const { AccountMenu } = await component("store/account-menu");
 const draw = (part: unknown, props: object) => renderToStaticMarkup(createElement(part as never, props));
 const page = (lang: "ar" | "en", more = {}) => draw(SignIn, { lang, next: "/", open: true, ...more });
 const arabic = /[\u0600-\u06ff]/;
@@ -80,8 +81,9 @@ test("after signing in only pages of this app open", () => {
 test("the header offers to sign in, or to sign out, or says that accounts are closed", () => {
   const button = (visitor: string, lang = "en") => draw(AccountButton, { lang, visitor, here: "/search?q=a&page=2" });
   assert.match(button("out"), /^<a [^>]*href="\/sign-in\?next=%2Fsearch%3Fq%3Da%26page%3D2" aria-label="Sign in"/);
-  assert.ok(button("in").includes("Sign out") && button("in").includes('aria-expanded="false"') && !button("in").includes("/sign-in"));
-  assert.ok(button("in", "ar").includes("تسجيل الخروج"));
+  const menu = (lang: string) => draw(AccountMenu, { lang, owner: null, close: () => {} });
+  assert.ok(menu("en").includes("Sign out") && button("in").includes('aria-expanded="false"') && !button("in").includes("/sign-in"));
+  assert.ok(menu("ar").includes("تسجيل الخروج"));
   assert.match(button("closed"), /disabled=""/);
   assert.doesNotMatch(button("in") + button("out") + button("closed"), /MISSING-|[\u0600-\u06ff]/);
 });

@@ -169,6 +169,9 @@ export const rightWords: Record<string, Pair> = {
   "staff.dispute.assign": ["توزيع النزاعات على الفريق", "Assign disputes"],
   "staff.money.read": ["قراءة قوائم المال", "Read the money lists"],
   "staff.money.manage": ["إغلاق طلبات السحب وتسجيل إعادة المبالغ وطلبها من شركة الدفع", "Close withdrawals, record money given back and ask the payment company to send it back"],
+  "staff.provider.write": ["إضافة مقدمي الخدمات وتعديل بياناتهم وأوقاتهم", "Add and edit service providers and their times"],
+  "staff.provider.check": ["مراجعة مقدمي الخدمات قبل عرضهم", "Check service providers before they are listed"],
+  "staff.booking.decide": ["تأكيد طلبات الحجز ورفضها وإلغاؤها", "Confirm, decline and cancel booking requests"],
   "staff.rights.manage": ["منح صلاحيات الفريق وسحبها", "Give and withdraw the team's rights"],
 };
 export const rightText = (right: string, lang: Locale) => rightWords[right] ? inWords(rightWords[right], lang) : right;
@@ -179,6 +182,7 @@ export const rightGroups: { name: Pair; rights: string[] }[] = [
   { name: ["الدعم", "Support"], rights: ["staff.support.read", "staff.support.answer", "staff.support.assign"] },
   { name: ["النزاعات", "Disputes"], rights: ["staff.dispute.read", "staff.dispute.decide", "staff.dispute.assign"] },
   { name: ["المال", "Money"], rights: ["staff.money.read", "staff.money.manage"] },
+  { name: ["الخدمات والحجوزات", "Services and bookings"], rights: ["staff.provider.write", "staff.provider.check", "staff.booking.decide"] },
   { name: ["المحتوى والفريق", "Content and team"], rights: ["staff.content.write", "staff.rights.manage"] },
 ];
 /** The right that opens the list this one works on, if it is another one: without it the server keeps the list closed. */

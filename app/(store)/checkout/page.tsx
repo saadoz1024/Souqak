@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Checkout } from "../../../components/store/checkout";
 import { publicSnapshot } from "../../../lib/dashboard-server";
 import { visibleLabels } from "../../../lib/labels";
-import { listAddresses } from "../../../lib/server/addresses";
+import { listAddresses, shortAddressRequired } from "../../../lib/server/addresses";
 import { payable, pieces, storedLines } from "../../../lib/shop-basket";
 import { shopVisitor } from "../../../lib/visitor";
 
@@ -31,7 +31,7 @@ export default async function CheckoutPage(asked: Asked) {
   if (visitor === "out") redirect("/sign-in?next=" + encodeURIComponent(step === "payment" ? "/checkout?step=payment" : "/checkout"));
   const book = person && await listAddresses(person).catch(() => null);
   const lines = basket && storedLines(basket, lang);
-  return <Checkout lang={lang} step={step} categories={categories} visitor={visitor} owner={person?.accountId ?? null} count={lines && pieces(lines)}
+  return <Checkout lang={lang} shortAddress={shortAddressRequired() ? "required" : "optional"} step={step} categories={categories} visitor={visitor} owner={person?.accountId ?? null} count={lines && pieces(lines)}
     all={(lines ?? []).filter(payable).map(({ slug, optionId }) => ({ slug, optionId }))}
     book={book?.ok ? book.value.addresses : null} />;
 }

@@ -45,7 +45,9 @@ export type ProductList = {
   size: number;
   /** The whole store, whatever was searched for. `all` leaves out archived products, and
    * `outOfStock` is null when the person may not see stock. */
-  counts: { all: number; published: number; waiting: number; draft: number; archived: number; outOfStock: number | null };
+  counts: { all: number; published: number; waiting: number; draft: number; archived: number; outOfStock: number | null;
+    /** Only in a supplier's list, and null like `outOfStock`. */
+    low?: number | null; totalStock?: number | null };
   /** The categories in use, for the choice on the screen. */
   categories: string[];
 };
@@ -105,7 +107,7 @@ const listFields: Readonly<Record<string, (value: string) => FieldError | null>>
   search: value => unprintable.test(value) ? "invalid" : value.length > 200 ? "too_long" : null,
   category: value => isId(value) ? null : "invalid",
   status: oneOf("published", "waiting", "draft", "archived"),
-  stock: oneOf("in", "out"),
+  stock: oneOf("in", "out", "low"),
   page: value => /^[1-9][0-9]{0,5}$/.test(value) ? null : "invalid",
   size: value => /^([1-9][0-9]?|100)$/.test(value) ? null : "invalid",
 };
@@ -222,17 +224,23 @@ export async function createProduct(actor: Actor, input: unknown, key: unknown):
 
 /** One page of the store's products, for the vendor's list. `input` is the search part of an address:
  * search, category, status, stock ("in" or "out"), page (from 1) and size (up to 100, else 10). */
-export async function listProducts(actor: Actor, input: unknown = {}): Promise<Result<ProductList>> {
+export async function listProducts(actor: Actor, input: unknown = {},
+  source: "list_products" | "list_supplier_products" = "list_products"): Promise<Result<ProductList>> {
   const checked = validateList(input);
   if ("errors" in checked) return invalid(checked.errors);
+  // Only a supplier's list knows "low".
+  if (checked.filter.stock === "low" && source === "list_products") return invalid({ stock: "invalid" });
   if (!may(actor, "read")) return refuse("denied");
   const { search = null, category = null, status = null, stock = null, page = "1", size = "10" } =
     checked.filter as Partial<Record<string, string>>;
-  return call(actor, "SELECT souqak.list_products($1,$2,$3,$4,$5::integer,$6::integer) AS answer",
+  return call(actor, `SELECT souqak.${source}($1,$2,$3,$4,$5::integer,$6::integer) AS answer`,
     [search, category, status, stock, page, size],
     ({ store, items, total, counts, categories }) =>
       ({ store, items, total, page: Number(page), size: Number(size), counts, categories }) as ProductList);
 }
+
+/** The same for a supplier (S009): with the SKU, the minimum order, what is low and the total stock. `stock` may also be "low". */
+export const listSupplierProducts = (actor: Actor, input: unknown = {}) => listProducts(actor, input, "list_supplier_products");
 
 /** `product` is null for a deleted draft. `history` has the newest 100 lines of `historyTotal`. */
 export async function readProduct(actor: Actor, id: unknown):

@@ -21,7 +21,7 @@ const places: Place[] = [
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes" },
   { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages" },
   { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
-  { key: "settings", icon: "gear", ar: "إعدادات المصنع", en: "Factory settings" },
+  { key: "settings", icon: "gear", ar: "إعدادات المصنع", en: "Factory settings", href: "/factory/settings" },
 ];
 
 /** `store` keeps the menu in the same store, for a person with several. */

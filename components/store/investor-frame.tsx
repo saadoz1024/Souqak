@@ -21,8 +21,8 @@ const places: Place[] = [
   { key: "stores", icon: Store, ar: "استكشف المتاجر", en: "Explore stores", href: "/investor/stores" },
   { key: "compare", icon: GitCompareArrows, ar: "مقارنة المتاجر", en: "Compare stores", href: "/investor/compare" },
   { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages", href: "/investor/conversations" },
-  { key: "plan", icon: Layers, ar: "الباقة", en: "Plan" },
-  { key: "settings", icon: "gear", ar: "الإعدادات", en: "Settings" },
+  { key: "plan", icon: Layers, ar: "الباقة", en: "Plan", href: "/investor/plan" },
+  { key: "settings", icon: "gear", ar: "الإعدادات", en: "Settings", href: "/investor/settings" },
 ];
 
 /** `store` keeps the menu in the same store, for a person with several. */

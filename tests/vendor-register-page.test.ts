@@ -37,7 +37,7 @@ test("the documents panel works from the page it stands on, and without one it i
       assert.deepEqual(here.all("a").filter(({ props }) => !props.download).map(({ props }) => props.href), own ? [] : part === VendorDocuments ? ["/vendor/start", chooseAgainPage] : ["/vendor/start"], `${page}: ${press}`);
       assert.equal((await show(part, { ...given, lang: "ar" })).text().includes(words), !own);
       await here.act(() => here.button(press).props.onClick());
-      assert.deepEqual(went, [page], press);
+      assert.deepEqual(went, [!own && part === VendorDocuments ? "/vendor/register/sent" : page], press);
     }
     browser(server);
     assert.equal((await show(VendorDocuments, { ...papers, application: { ...papers.application, reason: "Blurred scan" } })).all("a").some(({ props }) => props.href === chooseAgainPage), false, "staff asked for more, so the kind stays");

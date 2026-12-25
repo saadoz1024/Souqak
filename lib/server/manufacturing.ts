@@ -13,14 +13,14 @@ export type Label = { ar: string; en: string };
 
 /** What the supplier wants made. Null means not filled in. Nothing is calculated from speed. */
 export type Specification = {
-  category: Label | null;
-  productType: Label | null;
+  category: Partial<Label> | null;
+  productType: Partial<Label> | null;
   sku: string | null;
   quantity: number | null;
-  color: Label | null;
+  color: Partial<Label> | null;
   sizes: string | null;
-  print: Label | null;
-  fabric: Label | null;
+  print: Partial<Label> | null;
+  fabric: Partial<Label> | null;
   notes: string | null;
   speed: "economy" | "normal" | "fast" | null;
   packaging: "none" | "custom" | "basic" | null;
@@ -41,7 +41,7 @@ export type Batch = {
   plannedOn: string;
   /** `line` is the factory's own and is left out for the supplier. */
   steps: {
-    number: number; name: Label; line?: string | null;
+    number: number; name: Partial<Label>; line?: string | null;
     startsOn: string; endsOn: string; startedAt: string | null; finishedAt: string | null;
   }[];
   handed: number | null;
@@ -178,7 +178,11 @@ const record = (fields: Fields, required: readonly string[] = []): Check => (val
 const slug = matching(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const uuid = matching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
 const file = matching(/^f-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
-const label = record({ ar: text(120), en: text(120) }, ["ar", "en"]);
+/** One language is enough: people write a word in the language they use. */
+const label: Check = (value, path, fail) => {
+  const clean = record({ ar: text(120), en: text(120) })(value, path, fail) as Record<string, unknown> | undefined;
+  return clean && !Object.keys(clean).length ? fail(path, "required") : clean;
+};
 const units = whole(1, 10_000_000);
 const notes = text(2000, true);
 

@@ -7,6 +7,7 @@
 //    Only a success sells the pieces.
 // When an answer is lost, readAttempt finds the order by its key. The same key never makes a second one.
 import { shopperPermits } from "../membership.ts";
+import { shortAddressRequired } from "./addresses.ts";
 import { integrations } from "./integrations.ts";
 import {
   ask, createOrderDoor, isOrderId, listOrders, readOrder, refuse,
@@ -108,6 +109,8 @@ function readChoice(input: Record<string, unknown>, placing: boolean):
     if (typeof input.review !== "string" || !/^[0-9a-f]{64}$/.test(input.review)) errors.set("review", wrong(input.review));
   }
 
+  // It goes along with every choice, so that an address from before the setting is found too.
+  if (shortAddressRequired()) choice.shortAddressRequired = true;
   return errors.size ? { errors: Object.fromEntries(errors) } : { choice };
 }
 
