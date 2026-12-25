@@ -206,8 +206,8 @@ export function VendorOrder({ lang, owner, store, order, rights, here, close, to
           {alert}
           {!parcels && <p className={drawer.small} role="status">{t("جارٍ تحميل التفاصيل…", "Loading the details…")}</p>}
           {stage === "shipped" && !said && <p className={drawer.small}>{t("يكتمل الطلب عندما يؤكد العميل وصوله.", "The order is complete when the customer confirms that it arrived.")}</p>}
-          {noCompany && <p className={drawer.small}>{t("لا توجد شركة شحن مرتبطة بعد.", "No delivery company is connected yet.")}</p>}
-          {parcels?.some(({ simulated }) => simulated) && <p className={drawer.small}>{t("الشحن تجريبي: لا تستلم أي شركة شحن الطرود بعد.", "Shipping is a trial: no shipping company collects the parcels yet.")}</p>}
+          {noCompany && <p className={drawer.small}>{t("لا توجد شركة شحن مرتبطة بعد. يمكنك شحن هذا الطلب بعد أن يربط سوقك شركة شحن.", "No delivery company is connected yet. You can ship this order once Souqak has connected one.")}</p>}
+          {parcels?.some(({ simulated }) => simulated) && <p className={drawer.small}>{t("الشحن تجريبي: لا تستلم أي شركة شحن الطرود بعد.", "Shipping is a trial: no delivery company collects the parcels yet.")}</p>}
           {parcels && open && !steps.length && !noCompany && <p className={drawer.small}>{t("ليست لديك صلاحية لتغيير حالة الطلب.", "You do not have the right to change this order.")}</p>}
           {first && <button ref={main} type="button" className={drawer.main} data-step={first} aria-disabled={off} onClick={() => void move(first)}>{sending === first ? t("جارٍ الحفظ…", "Saving…") : t(...stepWords[first])}</button>}
           {(declines || others.length > 0 || divides) && (

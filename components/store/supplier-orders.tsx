@@ -328,8 +328,8 @@ function Details({ lang, owner, store, order, notes, rights, here, close, took, 
         <footer className={css.foot}>
           {alert}
           {order.stage === "shipped" && !said && <p className={css.small}>{t("يكتمل الطلب عندما يؤكد التاجر وصوله.", "The order is complete when the trader confirms that it arrived.")}</p>}
-          {noCompany && <p className={css.small}>{t("لا توجد شركة شحن مرتبطة بعد.", "No delivery company is connected yet.")}</p>}
-          {order.parcels.some(({ simulated }) => simulated) && <p className={css.small}>{t("الشحن تجريبي: لا تستلم أي شركة شحن الطرود بعد.", "Shipping is a trial: no shipping company collects the parcels yet.")}</p>}
+          {noCompany && <p className={css.small}>{t("لا توجد شركة شحن مرتبطة بعد. يمكنك شحن هذا الطلب بعد أن يربط سوقك شركة شحن.", "No delivery company is connected yet. You can ship this order once Souqak has connected one.")}</p>}
+          {order.parcels.some(({ simulated }) => simulated) && <p className={css.small}>{t("الشحن تجريبي: لا تستلم أي شركة شحن الطرود بعد.", "Shipping is a trial: no delivery company collects the parcels yet.")}</p>}
           {open && !steps.length && !noCompany && <p className={css.small}>{t("ليست لديك صلاحية لتغيير حالة الطلب.", "You do not have the right to change this order.")}</p>}
           {steps.length > 0 && (
             <div className={css.buttons}>

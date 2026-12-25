@@ -573,6 +573,19 @@ export default async function check({ origin, people, as, database }) {
     await context.close();
   });
 
+  // An odd number of tabs in two columns: the last one takes its whole row, so no empty field stands beside it.
+  await Promise.all([["ar", 390], ["en", 390], ["ar", 360], ["en", 360]].map(([lang, width]) => step(`last tab ${lang} ${width}`, async () => {
+    const context = await device(null, lang, width), { page } = await open(context, "/product/airpods"), list = page.getByRole("tablist");
+    await list.evaluate(box => box.scrollIntoView({ block: "center" }));
+    await shot(page, `product-tabs-${width}-${lang}`, false);
+    const [count, row, last] = await list.evaluate(box => {
+      const all = [...box.querySelectorAll('[role="tab"]')].map(one => one.getBoundingClientRect());
+      return [all.length, Math.max(all[0].right, all[1].right) - Math.min(all[0].left, all[1].left), all.at(-1).width];
+    });
+    assert.ok(count % 2 === 0 || Math.abs(row - last) <= 1, `the last of ${count} tabs is ${last} px wide, its row ${row} px`);
+    await context.close();
+  })));
+
   await browser.close();
   gallery.close();
   if (!ran) throw Error("No case has such a name: " + wanted);
