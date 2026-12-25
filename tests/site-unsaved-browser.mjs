@@ -123,6 +123,26 @@ export default async function check({ origin, people, as }) {
       assert.equal(await text(store), "بعد الخروج", "the open page itself lost nothing");
       step("another person on the same computer, and signing out");
     },
+    async late() {
+      // The preview may be ready just when the question opens. Here it always is: its load event waits for the question. That event
+      // reaches the document, never the window.
+      const store = "test-late-preview", context = await start(store), one = await open(context, store);
+      await type(one, "قبل السؤال");
+      await one.page.close();
+      const page = await context.newPage();
+      await page.addInitScript(() => document.addEventListener("load", event => {
+        const frame = event.target, html = document.documentElement;
+        if (frame.id !== "preview-frame" || (window.together = "hold" in html.dataset)) return;
+        event.stopImmediatePropagation();
+        new MutationObserver((_, watch) => { watch.disconnect(); frame.dispatchEvent(new Event("load")); }).observe(html, { attributeFilter: ["data-hold"] });
+      }, true));
+      const two = await open(context, store, page);
+      assert.ok(await page.evaluate(() => window.together), "the preview was ready in the first moment of the question");
+      await answer(two, "أكمل عملي");
+      await free(two);
+      await type(two, "بعد السؤال");
+      step("a preview that is ready just when the question opens: it takes presses afterwards");
+    },
     async refused() {
       // Chrome with storage switched off throws at the first touch.
       const store = "test-no-storage", context = await start(store, { lang: "en", init: () => { Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } }); } }), one = await open(context, store);
