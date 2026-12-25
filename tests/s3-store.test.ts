@@ -5,6 +5,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import { inspect } from "node:util";
+import type { FileStore } from "../lib/server/file-store.ts";
+import { within } from "../lib/server/integrations.ts";
 import { createS3Store, signed } from "../lib/server/s3-store.ts";
 
 const key = "11111111-2222-4333-8444-555555555555";
@@ -226,6 +228,45 @@ test("a slow reader is not cut off, and one who leaves ends the request", async 
   });
   await (await open.get(key))!.stream.cancel();
   await left;
+});
+
+test("one who leaves a download that broke off hears nothing of it", async t => {
+  const { store } = await storage(t, (_, response) => {
+    response.writeHead(200, { "Content-Length": 10 }).write("half");
+    setTimeout(() => response.destroy(), 20);
+  });
+  const { stream } = (await store.get(key))!;
+  await new Promise(resolve => setTimeout(resolve, 200));
+  await stream.cancel();
+});
+
+/** A fetch that has lost its signal, with an answer that never ends. `left`: whether somebody ended it. */
+function deaf(t: TestContext, status = 200) {
+  const answer = { left: false };
+  const body = new ReadableStream({ cancel() { answer.left = true; } });
+  t.mock.method(globalThis, "fetch", async () =>
+    new Response(body, { status, headers: { ETag: '"invented"', "Content-Length": "10" } }));
+  const store = createS3Store({ endpoint: "https://s3.example", bucket: "files", ...login }, { callMs: 100, silenceMs: 100 });
+  return { answer, store };
+}
+
+for (const [name, status, call] of [
+  ["a put", 200, store => store.put(key, Buffer.from("a"))],
+  ["a delete", 200, store => store.delete(key)],
+  ["a refused get", 403, store => store.get(key)],
+  ["the content of a get", 200, async store => text((await store.get(key))!.stream)],
+] as [string, number, (store: FileStore) => Promise<unknown>][]) {
+  test(`${name} ends in time, also when fetch has lost its signal`, async t => {
+    const { answer, store } = deaf(t, status);
+    await assert.rejects(within(2_000, () => call(store)), quietly(/^The storage did not answer: TimeoutError$/));
+    if (name === "the content of a get") assert.equal(answer.left, true, "the connection is not left open");
+  });
+}
+
+test("one who leaves ends the request, also when fetch has lost its signal", async t => {
+  const { answer, store } = deaf(t);
+  await (await store.get(key))!.stream.cancel();
+  assert.equal(answer.left, true);
 });
 
 test("a key that is not ours never reaches the storage", async t => {

@@ -7,7 +7,7 @@
 // The bucket must be private and must exist already.
 import { createHash, createHmac } from "node:crypto";
 import type { FileStore } from "./file-store.ts";
-import { isLocal, readAddress, wrongSetting, type StorageSettings } from "./integrations.ts";
+import { isLocal, readAddress, within, wrongSetting, type StorageSettings } from "./integrations.ts";
 
 const contentKey = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
@@ -67,6 +67,7 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
     const headers = signed({ region, key: login, secret }, method, url,
       content ? { "content-type": "application/octet-stream" } : {}, content ?? new Uint8Array(), new Date());
     // Without "identity" something on the way may pack the content, and its length would be wrong.
+    // "manual" also keeps the signal: with "error" fetch loses it (see within).
     return fetch(url, { method, headers: { ...headers, "accept-encoding": "identity" }, signal,
       body: content as BodyInit | undefined, redirect: "manual", cache: "no-store" });
   }
@@ -76,21 +77,24 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
   /** Also for a server at a wrong address, which may say 200 to everything. */
   const refused = (response: Response, code: string) =>
     failure(response.ok ? "does not answer like S3" : "refused", `${response.status} ${code}`.trim());
+  /** A whole call: the limit counts until the answer is read. */
+  async function ask(method: string, url: URL, content?: Uint8Array) {
+    try {
+      return await within(callMs, async signal => {
+        const response = await call(method, url, signal, content);
+        return { response, code: await problem(response) };
+      });
+    } catch (error) {
+      throw unanswered(error);
+    }
+  }
   /** S3 says 200 with an ETag when it kept something, and when it gives it back. */
   const kept = (response: Response) => response.status === 200 && response.headers.has("etag");
 
   return Object.freeze({
     // S3 shows new content only when all of it arrived. Amazon also compares it with the signed SHA-256.
     async put(key: string, content: Uint8Array) {
-      const url = place(key);
-      let response: Response;
-      let code = "";
-      try {
-        response = await call("PUT", url, AbortSignal.timeout(callMs), content);
-        code = await problem(response);
-      } catch (error) {
-        throw unanswered(error);
-      }
+      const { response, code } = await ask("PUT", place(key), content);
       if (!kept(response)) throw refused(response, code);
     },
 
@@ -101,13 +105,14 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
       /** Only the waiting for the storage counts, not a slow person who downloads. */
       async function wait<T>(limit: number, work: () => Promise<T>): Promise<T> {
         const start = performance.now();
-        const clock = setTimeout(() => stop.abort(new DOMException("Too slow", "TimeoutError")), Math.min(limit, left));
         try {
-          return await work();
+          return await within(Math.min(limit, left), signal => {
+            signal.addEventListener("abort", () => stop.abort(signal.reason));
+            return work();
+          });
         } catch (error) {
           throw (error as Error).name === "StorageError" ? error : unanswered(error);
         } finally {
-          clearTimeout(clock);
           left -= performance.now() - start;
         }
       }
@@ -128,6 +133,8 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
       }
       const bytes = Number(length);
       const reader = response.body.getReader();
+      /** Ends the request, also when fetch does not hear the signal. */
+      const leave = () => reader.cancel().catch(() => {});
       let read = 0;
       const stream = new ReadableStream<Uint8Array>({
         pull: controller => wait(silenceMs, async () => {
@@ -137,22 +144,17 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
             controller.enqueue(value);
           } else if (read === bytes) controller.close();
           else throw failure("broke off", `${read} of ${bytes} bytes`);
+        }).catch(error => {
+          void leave();
+          throw error;
         }),
-        cancel: () => stop.abort(),
+        cancel: leave,
       });
       return { bytes, stream };
     },
 
     async delete(key: string) {
-      const url = place(key);
-      let response: Response;
-      let code = "";
-      try {
-        response = await call("DELETE", url, AbortSignal.timeout(callMs));
-        code = await problem(response);
-      } catch (error) {
-        throw unanswered(error);
-      }
+      const { response, code } = await ask("DELETE", place(key));
       // Amazon answers 204 for content that is gone already, Google 404.
       if (response.status !== 204 && !(response.status === 404 && code === "NoSuchKey")) throw refused(response, code);
     },
