@@ -41,7 +41,7 @@ test("reading is not withdrawing, and nobody asks the database without a right",
   for (const result of [await ledger.readOverview(nobody), await ledger.listTransactions(nobody),
     await ledger.readWallet(nobody), await ledger.previewWithdrawal(reader, 5),
     await ledger.saveDestination(reader, confirm, { ...bank, revision: "0", password: "p" }),
-    await ledger.requestWithdrawal(reader, confirm, { key, amountMinor: 5, password: "p" }),
+    await ledger.requestWithdrawal(reader, confirm, { key, amountMinor: 5, password: "p", seen: null }),
     await readPlan(reader), await ledger.checkLedger({ granted: [], query: silent }),
     await ledger.closeRequest({ granted: ["staff.money.read"], query: silent }, { id: key, revision: "1", state: "paid" })]) {
     assert.deepEqual(result, { ok: false, code: "denied" });
@@ -57,9 +57,12 @@ test("wrong input gets an answer for each field before anything is asked", async
   assert.deepEqual(await errors(ledger.listTransactions(all, { size: "51", page: "0", month: "2026-13" })),
     { size: "invalid", page: "invalid", month: "invalid" });
   assert.deepEqual(await errors(ledger.requestWithdrawal(all, confirm, { key: "x", amountMinor: 0 })),
-    { key: "invalid", amountMinor: "invalid" });
-  assert.deepEqual(await errors(ledger.requestWithdrawal(all, confirm, { key, amountMinor: 5 })), { password: "required" });
-  assert.deepEqual(await errors(ledger.requestWithdrawal(all, confirm, { key, amountMinor: 5, iban: "x" })),
+    { key: "invalid", amountMinor: "invalid", seen: "required" });
+  for (const seen of ["", "x", 5, [], "00000000-0000-4000-A000-000000000000", { id: key }]) {
+    assert.deepEqual(await errors(ledger.requestWithdrawal(all, confirm, { key, amountMinor: 5, password: "p", seen })), { seen: "invalid" });
+  }
+  assert.deepEqual(await errors(ledger.requestWithdrawal(all, confirm, { key, amountMinor: 5, seen: null })), { password: "required" });
+  assert.deepEqual(await errors(ledger.requestWithdrawal(all, confirm, { key, amountMinor: 5, seen: null, iban: "x" })),
     { body: "not_supported" });
   assert.deepEqual(await errors(changePlan(all, { action: "choose", revision: "0", key })),
     { planId: "invalid", period: "invalid" });

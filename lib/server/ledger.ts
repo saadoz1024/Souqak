@@ -261,18 +261,21 @@ export async function saveDestination(actor: Actor, confirm: Confirm, input: Rec
     answer => answer.destination as Destination));
 }
 
-/** `key` is a UUID that the page makes once for its form, so that a double click asks once. */
+/** `key` is a UUID that the page makes once for its form, so that a double click asks once. `seen` is the id of the newest
+ *  withdrawal in the wallet that the page shows, null when it shows none. When there is a newer one the answer is `stale` and
+ *  nothing is taken: the page reads the wallet again and asks with a new key. */
 export async function requestWithdrawal(actor: Actor, confirm: Confirm, input: Record<string, unknown>) {
-  const extra = unknownKeys(input, ["key", "amountMinor", "password"]);
+  const extra = unknownKeys(input, ["key", "amountMinor", "password", "seen"]);
   if (extra) return extra;
-  const { key, amountMinor } = input;
+  const { key, amountMinor, seen } = input;
   const errors: Record<string, FieldError> = {};
   if (typeof key !== "string" || !uuid.test(key)) errors.key = key === undefined ? "required" : "invalid";
   if (!isAmount(amountMinor)) errors.amountMinor = amountMinor === undefined ? "required" : "invalid";
+  if (seen !== null && (typeof seen !== "string" || !uuid.test(seen))) errors.seen = seen === undefined ? "required" : "invalid";
   if (Object.keys(errors).length) return invalid(errors);
   if (!may(actor, "withdraw")) return refuse("denied");
   return confirmed(confirm, input.password, query => call(query,
-    "SELECT souqak.money_withdraw($1::uuid,$2::bigint) AS answer", [key, amountMinor], answer => answer.withdrawal));
+    "SELECT souqak.money_withdraw($1::uuid,$2::bigint,$3::uuid) AS answer", [key, amountMinor, seen], answer => answer.withdrawal));
 }
 
 // ------------------------------------------------------------------------------------------------ Staff

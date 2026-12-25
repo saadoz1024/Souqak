@@ -189,8 +189,9 @@ test("money", async t => {
   });
 
   const destination = { revision: "0", label: "Main account", bankName: "Example Bank", lastFour: "4821", password: "right" };
-  const withdraw = (amountMinor, key = randomUUID(), who = shopA) =>
-    ledger.requestWithdrawal(who, confirm(who), { key, amountMinor, password: "right" });
+  /** Each request comes from a page that was just loaded. The pages that show an old balance are in tests/money-routes.mjs. */
+  const withdraw = async (amountMinor, key = randomUUID(), who = shopA) => ledger.requestWithdrawal(who, confirm(who),
+    { key, amountMinor, password: "right", seen: (await ledger.readWallet(who)).value?.withdrawals[0]?.id ?? null });
 
   await t.test("the bank account keeps four characters, and a full number is never written", async () => {
     const iban = "SA44 2000 0001 2345 6789 1234";

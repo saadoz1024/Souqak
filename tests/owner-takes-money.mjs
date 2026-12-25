@@ -44,7 +44,8 @@ test("only the owner takes money out", async t => {
   const wallet = who => ({
     account: (revision = "0") => saveDestination(who, confirm(who), { ...bank, revision }),
     preview: () => previewWithdrawal(who, "100"),
-    withdraw: () => requestWithdrawal(who, confirm(who), { key: randomUUID(), amountMinor: 100, password: "x" }),
+    withdraw: async () => requestWithdrawal(who, confirm(who), { key: randomUUID(), amountMinor: 100, password: "x",
+      seen: (await readWallet(who)).value?.withdrawals[0]?.id ?? null }),
   });
 
   await t.test("the page learns the closed rights from the server, and no role has one", async () => {
