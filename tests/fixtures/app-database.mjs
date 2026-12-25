@@ -29,7 +29,7 @@ export async function prepare({ exec, query, password }, a, b) {
   await exec(`
     CREATE ROLE sq_guest NOLOGIN; CREATE ROLE sq_publish NOLOGIN;
     CREATE ROLE sq_member NOLOGIN; CREATE ROLE sq_shopper NOLOGIN;
-    CREATE ROLE sq_accounts NOLOGIN;
+    CREATE ROLE sq_worker; CREATE ROLE sq_payments; CREATE ROLE sq_accounts NOLOGIN;
     CREATE ROLE sq_owner NOLOGIN;
     GRANT sq_publish TO sq_owner WITH INHERIT FALSE, SET TRUE;
     -- PostgreSQL makes whoever creates a role a member of it, without its rights.

@@ -97,7 +97,7 @@ async function seed() {
   }
   const { rows: [version] } = await admin.query("SELECT current_setting('server_version_num')::int / 10000 AS major");
   if (version.major !== 17) throw Error("PostgreSQL 17 is required.");
-  await admin.query("CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN");
+  await admin.query("CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper; CREATE ROLE sq_worker; CREATE ROLE sq_payments; CREATE ROLE sq_accounts NOLOGIN");
   const migrations = new URL("../db/migrations/", import.meta.url);
   for (const file of readdirSync(migrations).filter(name => name.endsWith(".sql")).sort()) {
     await admin.query(readFileSync(new URL(file, migrations), "utf8"));
