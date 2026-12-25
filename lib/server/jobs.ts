@@ -101,17 +101,19 @@ const batch = 10;
 export function scanFiles(query: Query, { store, scanner }: FileServices): Job {
   return { name: "scan files", pauseMs: 3 * second, work: async () => {
     const { rows } = await query("SELECT souqak.next_file_scans($1) AS keys", [1]);
-    const [key] = rows[0]!.keys as string[];
-    if (!key) return 0;
-    try {
-      const content = await store.get(key);
-      // Nothing is there when it was replaced or deleted since.
-      if (content) await query("SELECT souqak.set_scan_result($1,$2)", [key, await scanner.scan(content.stream)]);
-    } catch (error) {
-      // It keeps waiting, and the next one may well work. The name says whether the storage or the scanner failed.
-      console.error("A file could not be scanned:", (error as Error | undefined)?.name);
+    const keys = rows[0]!.keys as string[];
+    // Every one that came: what is claimed and left out waits 10 minutes.
+    for (const key of keys) {
+      try {
+        const content = await store.get(key);
+        // Nothing is there when it was replaced or deleted since.
+        if (content) await query("SELECT souqak.set_scan_result($1,$2)", [key, await scanner.scan(content.stream)]);
+      } catch (error) {
+        // It keeps waiting, and the next one may well work. The name says whether the storage or the scanner failed.
+        console.error("A file could not be scanned:", (error as Error | undefined)?.name);
+      }
     }
-    return 1;
+    return keys.length;
   } };
 }
 

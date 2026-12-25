@@ -197,6 +197,15 @@ test("a worker claims only the file it scans, so after a stop the next worker ha
   assert.equal(toScan.length, 7);
 });
 
+test("when more files come than were asked for, each is scanned", limit, async () => {
+  const { toScan, scanned, query } = database(5);
+  const { store } = storage();
+  const generous: Query = async (sql, values) => query(sql, sql.includes("next_file_scans") ? [5] : values);
+  assert.equal(await scanFiles(generous, { store, scanner: { scan: async () => "clean" } }).work(never), 5);
+  assert.deepEqual(scanned, ["key-0 clean", "key-1 clean", "key-2 clean", "key-3 clean", "key-4 clean"]);
+  assert.equal(toScan.length, 0);
+});
+
 test("a file that cannot be scanned keeps waiting and does not hold up the next one", limit, async t => {
   const lines = listen(t);
   const { scanned, query } = database(4);
