@@ -231,3 +231,83 @@ export async function publishStore({ account, store }: Pick<StoreAt, "account" |
   const now = await call<StorePage>(send, account, place(store), "GET");
   return !now.ok ? sent : waiting(now.value) ? { ok: false, code: "unsaved", fields: {} } : now;
 }
+
+// ---------------------------------------------------------------- Which notices reach a person, and when
+
+export const channels = ["email", "sms", "push"] as const;
+export type Channel = "on" | typeof channels[number];
+export type NoticeKind = { kind: string; area: string; topic: string; titleAr: string; titleEn: string; important: boolean; /** What nobody can switch off. */ fixed: Channel[] } & Record<Channel, boolean>;
+/** They belong to the person, so they are the same in every store. */
+export type Notices = { revision: string; quiet: boolean; quietFrom: string; quietTo: string; kinds: NoticeKind[] };
+export type NoticesForm = Pick<Notices, "quiet" | "quietFrom" | "quietTo"> & { choices: Record<string, Record<Channel, boolean>> };
+
+/** The rows of the approved V035, in its order. The server has more kinds, such as low stock: they are not drawn and stay as they are. */
+export const drawnNotices = {
+  customers: ["vendor.return.new", "vendor.review.new", "vendor.message.new"],
+  payments: ["vendor.payment.received", "vendor.payment.failed", "vendor.payout.sent"],
+  orders: ["vendor.order.new", "vendor.order.confirmed", "vendor.order.shipped", "vendor.order.delivered"],
+} as const;
+export const drawnChannels = ["vendor.order.new", "vendor.order.confirmed", "vendor.order.shipped", "vendor.payment.received", "vendor.message.new"] as const;
+
+export const noticesFormOf = ({ quiet, quietFrom, quietTo, kinds }: Notices): NoticesForm => ({
+  quiet, quietFrom, quietTo, choices: Object.fromEntries(kinds.map(({ kind, on, email, sms, push }) => [kind, { on, email, sms, push }])),
+});
+
+type NoticeChanges = Partial<Pick<Notices, "quiet" | "quietFrom" | "quietTo">> & { choices?: Record<string, Partial<Record<Channel, boolean>>> };
+/** Only what the person changed. What is locked is never sent, because the server refuses the whole change for it. */
+export function noticeChanges(stored: Notices, form: NoticesForm): NoticeChanges {
+  const choices = Object.fromEntries(stored.kinds.flatMap(row => {
+    const now = form.choices[row.kind], changed = now ? (["on", ...channels] as const).filter(name => !row.fixed.includes(name) && now[name] !== row[name]) : [];
+    return changed.length ? [[row.kind, Object.fromEntries(changed.map(name => [name, now![name]]))]] : [];
+  }));
+  return {
+    ...(form.quiet !== stored.quiet && { quiet: form.quiet }), ...(form.quietFrom !== stored.quietFrom && { quietFrom: form.quietFrom }),
+    ...(form.quietTo !== stored.quietTo && { quietTo: form.quietTo }), ...(Object.keys(choices).length && { choices }),
+  };
+}
+/** The box with the mistake: both times are needed, and they are different. */
+export const quietError = ({ quietFrom, quietTo }: NoticesForm): "" | "from" | "to" | "same" => !quietFrom ? "from" : !quietTo ? "to" : quietFrom === quietTo ? "same" : "";
+
+export async function saveNotices(account: string, stored: Notices, form: NoticesForm, send: Send = fetch): Promise<Answer<Notices>> {
+  const address = "/api/notifications/settings";
+  return settle(await call<Notices>(send, account, address, "POST", { revision: stored.revision, ...noticeChanges(stored, form) }),
+    () => call<Notices>(send, account, address, "GET"), stored.revision, now => !Object.keys(noticeChanges(now, form)).length);
+}
+
+// ---------------------------------------------------------------- The security of a person's account
+
+export type Session = { id: string; /** Such as chrome/windows. */ device: string | null; current: boolean; startedAt: string; usedAt: string };
+export type Security = {
+  passwordChangedAt: string | null; twoStep: { on: boolean; since: string | null; recoveryCodesLeft: number; available: boolean };
+  sessions: Session[]; history: { id: string; event: string; detail: string | null; device: string | null; at: string }[];
+};
+export type SecurityStep = "password" | "sessions" | "two-step" | "two-step/confirm" | "two-step/off" | "two-step/recovery-codes";
+/** `secret` and `recoveryCodes` are answered once. They are shown and kept nowhere. */
+export type SecurityDone = { next: "done" | "sign-in"; secret?: string; link?: string; recoveryCodes?: string[] };
+
+/** The server names the wrong box, and how long to wait, beside its code. Here both are among the fields: `{ code: "wrong" }`, `{ minutes: "5" }`. */
+async function askSecurity<T>(send: Send, account: string, step: SecurityStep | "", body?: Record<string, string>): Promise<Answer<T>> {
+  let more: { field?: string; retryAfterMs?: number } = {};
+  const answer = await call<T>(async (address, init) => {
+    const response = await send(address, init);
+    more = await response.clone().json().catch(() => null) ?? {};
+    return response;
+  }, account, "/api/account/security" + (step && "/" + step), body ? "POST" : "GET", body);
+  return answer.ok ? answer : { ...answer, fields: { ...answer.fields, ...(more.field && { [more.field]: answer.code }), ...(more.retryAfterMs && { minutes: String(Math.ceil(more.retryAfterMs / 60_000)) }) } };
+}
+export const readSecurity = (account: string, send: Send = fetch) => askSecurity<Security>(send, account, "");
+
+/** After a lost answer the page is read again, so that nobody hears "done" or "not done" by guessing. */
+export async function changeSecurity(account: string, step: SecurityStep, body: Record<string, string>, before: Security, send: Send = fetch): Promise<Answer<SecurityDone>> {
+  const sent = await askSecurity<SecurityDone>(send, account, step, body);
+  if (sent.ok || sent.code !== "unconfirmed") return sent;
+  const read = await readSecurity(account, send);
+  // Both end the session that this page still holds. The new one was in the lost answer.
+  if (!read.ok) return read.code === "signed_out" && (step === "password" || body.end === "all") ? { ok: true, value: { next: "sign-in" } } : sent;
+  const { passwordChangedAt, twoStep, sessions } = read.value;
+  // Nobody can see whether the recovery codes were renewed, so that stays open.
+  if (step === "two-step/recovery-codes") return sent;
+  const done = step === "password" ? passwordChangedAt !== before.passwordChangedAt : step === "two-step/confirm" ? twoStep.on : step === "two-step/off" ? !twoStep.on
+    : step === "sessions" && (body.end === "others" ? sessions.every(({ current }) => current) : !sessions.some(({ id }) => id === body.end));
+  return done ? { ok: true, value: { next: "done" } } : { ok: false, code: "unsaved", fields: {} };
+}

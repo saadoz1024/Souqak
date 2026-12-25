@@ -90,7 +90,7 @@ export const about = (id: string, error?: string, hint = false) => ({
   id, "aria-invalid": error ? true : undefined, "aria-describedby": [error && id + "-error", hint && id + "-hint"].filter(Boolean).join(" ") || undefined,
 });
 
-export function SwitchRow({ id, label, hint, on, change, off }: { id: string; label: string; hint?: string; on: boolean; change: (on: boolean) => void; off?: boolean }) {
+export function SwitchRow({ id, label, hint, on, change, off }: { id: string; label: React.ReactNode; hint?: string; on: boolean; change: (on: boolean) => void; off?: boolean }) {
   return (
     <div className={css.row}>
       <label htmlFor={id}><b>{label}</b>{hint && <span className={css.hint} id={id + "-hint"}>{hint}</span>}</label>

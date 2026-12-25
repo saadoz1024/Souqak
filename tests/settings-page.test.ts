@@ -1,10 +1,21 @@
-// The settings pages: what they check before sending, and what they say after a lost answer. No server and no browser.
+// The settings pages: what they check before sending, what they say after a lost answer, and what they draw. No server and no browser.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { component } from "./fixtures/draw.ts";
 import {
-  checkStore, colourOf, listed, minorOf, onWhite, publishStore, readable, readInvestment, rewrite, riyals, saveConsent, saveInvestment, saveLook,
-  saveStore, storeFormOf, waiting, type Consent, type Investment, type Location, type StoreStored,
+  changeSecurity, checkStore, colourOf, drawnNotices, listed, minorOf, noticesFormOf, onWhite, publishStore, quietError, readable, readInvestment, rewrite, riyals, saveConsent, saveInvestment, saveLook,
+  saveNotices, saveStore, storeFormOf, waiting, type Consent, type Investment, type Location, type NoticeKind, type Notices, type Security, type StoreStored,
 } from "../lib/settings.ts";
+
+/** A page as the server draws it. A class that its styles do not have would show as "MISSING-". */
+async function draw(file: string, name: string, props: object): Promise<string> {
+  const html = renderToStaticMarkup(createElement((await component(file))[name], props));
+  assert.doesNotMatch(html, /MISSING-/);
+  return html;
+}
+const box = (html: string, id: string) => html.match(new RegExp(`<(?:input|select|textarea)[^>]* id="${id}"[^>]*>`))?.[0] ?? assert.fail("no box " + id);
 
 type Call = { method: string; address: string; body: any };
 /** Answers in order. A string: that refusal. "lost": the connection broke. */
@@ -133,4 +144,89 @@ test("the page says what customers do not see yet", async () => {
   assert.equal(waiting({ ...stored.page, page: { profile, home: { a: 2 } } }), "website");
   const published = await publishStore(at, { ...stored.page, page: { profile, home: { a: 2 } } }, server({ live: "3" }).send);
   assert.equal(published.ok && waiting(published.value), "");
+});
+
+// ---------------------------------------------------------------- Notifications
+
+const kind = (name: string, more: Partial<NoticeKind> = {}): NoticeKind =>
+  ({ kind: name, area: "vendor", topic: "orders", titleAr: "", titleEn: "", important: false, fixed: [], on: true, email: false, sms: false, push: true, ...more });
+const notices: Notices = { revision: "4", quiet: false, quietFrom: "22:00", quietTo: "07:00", kinds: [
+  ...Object.values(drawnNotices).flat().map(name => kind(name, name.includes(".pay") ? { fixed: ["on"], important: name.endsWith("received") } : {})), kind("vendor.stock.low"),
+] };
+
+test("notices: only what was changed is sent, and what is locked never", async () => {
+  const form = noticesFormOf(notices), { calls, send } = server({ ...notices, revision: "5" });
+  form.choices["vendor.order.new"]!.email = true;
+  form.choices["vendor.payout.sent"]!.on = false;
+  const answer = await saveNotices("a1", notices, { ...form, quietTo: "08:30" }, send);
+  assert.equal(answer.ok, true);
+  assert.deepEqual(calls, [{ method: "POST", address: "/api/notifications/settings", body: { revision: "4", quietTo: "08:30", choices: { "vendor.order.new": { email: true } } } }]);
+});
+
+test("notices: the quiet hours need two different times", () => {
+  const form = noticesFormOf(notices);
+  assert.deepEqual([form, { ...form, quietFrom: "" }, { ...form, quietTo: "" }, { ...form, quietTo: "22:00" }].map(quietError), ["", "from", "to", "same"]);
+});
+
+test("notices: after a lost answer a change counts only when all of it is stored", async () => {
+  const form = { ...noticesFormOf(notices), quiet: true, quietFrom: "23:00" };
+  const after = async (now: Notices) => { const answer = await saveNotices("a1", notices, form, server("lost", now).send); return answer.ok ? "ok" : answer.code; };
+  assert.equal(await after(notices), "unsaved");
+  assert.equal(await after({ ...notices, revision: "5", quiet: true }), "stale");
+  assert.equal(await after({ ...notices, revision: "5", quiet: true, quietFrom: "23:00" }), "ok");
+});
+
+test("notices are drawn in their cards: payments locked, a switched off alert has no channels", async () => {
+  const kinds = notices.kinds.map(one => one.kind === "vendor.order.shipped" ? { ...one, on: false } : one);
+  const html = await draw("store/settings-notices", "NoticeSettings", { lang: "en", account: "a1", first: { ...notices, kinds } });
+  assert.match(box(html, "vendor.payment.received"), /disabled/);
+  assert.doesNotMatch(box(html, "vendor.order.new"), /disabled/);
+  assert.doesNotMatch(html, /vendor\.stock\.low/);
+  assert.match(html, /aria-label="Order shipped: Email" disabled/);
+  assert.match(html, /aria-label="New order: Email"\/?>/);
+  assert.match(html, /New payment received <span class="badge">Important/);
+  assert.match(html, /These alerts are not sent yet/);
+  assert.match(html, /These channels do not send anything yet/);
+});
+
+// ---------------------------------------------------------------- Security
+
+const began = "2026-12-01T09:00:00Z";
+const security: Security = { passwordChangedAt: began, twoStep: { on: false, since: null, recoveryCodesLeft: 0, available: true }, history: [{ id: "h1", event: "signed_in", detail: null, device: "chrome/windows", at: began }],
+  sessions: [{ id: "s2", device: "safari/ios", current: false, startedAt: began, usedAt: began }, { id: "s1", device: "chrome/windows", current: true, startedAt: began, usedAt: began }] };
+
+test("security: the wrong box and the time to wait are named", async () => {
+  const refusing = (status: number, body: object) => async () => Response.json(body, { status });
+  const input = { password: "old", newPassword: "new" };
+  assert.deepEqual(await changeSecurity("a1", "password", input, security, refusing(403, { error: "wrong", field: "password" })), { ok: false, code: "wrong", fields: { password: "wrong" } });
+  assert.deepEqual(await changeSecurity("a1", "password", input, security, refusing(429, { error: "too_many", retryAfterMs: 61_000 })), { ok: false, code: "too_many", fields: { minutes: "2" } });
+});
+
+test("security: after a lost answer the page is read, nothing is guessed", async () => {
+  type Step = Parameters<typeof changeSecurity>[1];
+  const after = async (step: Step, body: Record<string, string>, now: object | string) => { const answer = await changeSecurity("a1", step, body, security, server("lost", now).send); return answer.ok ? answer.value.next : answer.code; };
+  const on = { ...security, twoStep: { ...security.twoStep, on: true } }, alone = { ...security, sessions: security.sessions.slice(1) };
+  assert.equal(await after("password", {}, security), "unsaved");
+  assert.equal(await after("password", {}, { ...security, passwordChangedAt: "2026-12-25T09:00:00Z" }), "done");
+  assert.equal(await after("password", {}, "signed_out"), "sign-in");
+  assert.equal(await after("sessions", { end: "all" }, "signed_out"), "sign-in");
+  assert.equal(await after("sessions", { end: "s2" }, "signed_out"), "unconfirmed");
+  assert.equal(await after("sessions", { end: "s2" }, alone), "done");
+  assert.equal(await after("sessions", { end: "others" }, security), "unsaved");
+  assert.equal(await after("two-step/confirm", { code: "1" }, on), "done");
+  assert.equal(await after("two-step/off", {}, on), "unsaved");
+  assert.equal(await after("two-step/recovery-codes", {}, on), "unconfirmed");
+});
+
+test("security is drawn for its three states, without the parts nobody built", async () => {
+  const page = (first: Security) => draw("store/settings-security", "SecuritySettings", { lang: "en", account: "a1", store: "m1", least: 12, first });
+  const off = await page(security), none = await page({ ...security, twoStep: { ...security.twoStep, available: false } });
+  const on = await page({ ...security, twoStep: { on: true, since: began, recoveryCodesLeft: 7, available: true } });
+  assert.match(off, /Turn on two-step sign-in/);
+  assert.match(off, /This device: <bdi>Chrome on Windows/);
+  assert.match(none, /Not available at the moment/);
+  assert.doesNotMatch(none, /Turn on two-step sign-in<\/button>/);
+  assert.match(on, /Recovery codes left: <bdi>7/);
+  assert.match(on, /New recovery codes<\/button>/);
+  for (const html of [off, none, on]) assert.doesNotMatch(html, /API|report/i);
 });
