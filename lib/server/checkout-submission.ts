@@ -1,18 +1,21 @@
-// From the basket to one order, and its SIMULATED payment. Server only.
+// From the basket to one order. Server only.
 //
 // 1. reviewCheckout shows lines, prices and charges, with a fingerprint of all of it in `review`.
 // 2. placeOrder sends that fingerprint back with a key the page made for this attempt. The database
 //    checks everything again, holds the stock and starts the payment, all together or not at all.
-// 3. payOrder ends the payment. Only a success sells the pieces.
+// 3. payOrder ends the SIMULATED payment. With a payment company, payments.ts starts and ends it.
+//    Only a success sells the pieces.
 // When an answer is lost, readAttempt finds the order by its key. The same key never makes a second one.
 import { shopperPermits } from "../membership.ts";
+import { integrations } from "./integrations.ts";
 import {
   ask, createOrderDoor, isOrderId, listOrders, readOrder, refuse,
-  type Amounts, type Answer, type Line, type Order,
+  type Amounts, type Answer, type Line, type Order, type Refusal,
 } from "./orders.ts";
 import {
   isKey, isRevision, record, text, unexpected, wrong, type Errors, type FieldError,
 } from "./own-records.ts";
+import { withPaymentsLogin } from "./payments.ts";
 import { app, type Person } from "./request.ts";
 import { simulatedPayment, simulatedPaymentOpen } from "./simulated-payment.ts";
 
@@ -22,8 +25,9 @@ type Unknown<T> = { [K in keyof T]: T[K] | null };
 export type Review = Unknown<Amounts> & {
   currency: "SAR";
   delivery: string | null;
-  /** Null: nobody can pay here. Say so and keep the button off, placing and paying are refused. */
-  payment: "simulated" | null;
+  /** The name of the payment company, or "simulated". Null: nobody can pay here. Say so and keep the button off,
+   * placing and paying are refused. */
+  payment: string | null;
   /** The fingerprint to send back. Null while this cannot be bought: see availability, coupon and shippingMinor. */
   review: string | null;
   /** Any outcome but ok says why the code does not work. below_minimum also carries the amounts. */
@@ -145,35 +149,63 @@ export async function payOrder(person: Person, id: unknown, input: Record<string
   return ask(person.query, "SELECT souqak.settle_simulated_payment($1,$2) AS answer", [id, result], "order");
 }
 
-const withPayment = (review: Review, open: boolean): Review => ({ ...review, payment: open ? "simulated" : null });
+/** Who takes the payment on this server, see Review.payment. */
+type Payer = () => Promise<string | null>;
 
-/** One handler for each route under app/api/shopper. `open`: whether somebody can pay on this server. */
-export function createShopperOrders(resolve: (headers: Headers) => Promise<Person | null>, origin: string, open = false) {
+/** The connected company. Null also without the payments login: then its payment could neither start nor end. */
+const paymentCompany: Payer = async () => (await withPaymentsLogin(integrations().payment))?.payment.name ?? null;
+
+/**
+ * An order as its owner sees it. The database writes "simulated" on every new one, and the company only when the payment
+ * starts. Before that the company is named here, or the page would show the simulated payment instead of going there.
+ * A wrong payment setting never stops anybody from reading an order.
+ */
+export async function shownOrder(order: Order, payer: Payer = paymentCompany): Promise<Order> {
+  if (order.status !== "awaiting_payment" || order.payment.provider !== "simulated") return order;
+  const provider = await payer().catch(() => null) ?? "simulated";
+  return { ...order, payment: { ...order.payment, provider } };
+}
+
+/** One handler for each route under app/api/shopper. */
+export function createShopperOrders(resolve: (headers: Headers) => Promise<Person | null>, origin: string,
+  payer: Payer = async () => null) {
   const enter = createOrderDoor(resolve, origin);
-  // Before anything is saved: an order that nobody can pay would only hold stock.
-  const paying = (work: (person: Person, input: Record<string, unknown>) => Promise<Answer<Order>>) =>
-    async (person: Person, input: Record<string, unknown>) => {
-      if (!mayBuy(person)) return refuse("denied");
-      if (!open) return refuse("payment_closed");
-      const result = await work(person, input);
-      return !result.ok && result.review ? { ...result, review: withPayment(result.review, open) } : result;
-    };
+  const withPayer = async (review: Review): Promise<Review> => ({ ...review, payment: await payer() });
+  const refused = async ({ order, review, ...rest }: Refusal): Promise<Refusal> => ({
+    ...rest, ...(order && { order: await shownOrder(order, payer) }), ...(review && { review: await withPayer(review) }),
+  });
+  const shown = async (answer: Answer<Order>): Promise<Answer<Order>> =>
+    answer.ok ? { ok: true, value: await shownOrder(answer.value, payer) } : refused(answer);
   return {
     review: (request: Request) => enter(request, "POST", async (person, input) => {
       const result = await reviewCheckout(person, input);
-      return result.ok ? { ok: true, value: withPayment(result.value, open) } : result;
+      return result.ok ? { ok: true, value: await withPayer(result.value) } : refused(result);
     }),
-    attempt: (request: Request, key: string) => enter(request, "GET", person => readAttempt(person, key)),
-    place: (request: Request) => enter(request, "POST", paying(placeOrder)),
-    list: (request: Request) => enter(request, "GET", listOrders),
-    read: (request: Request, id: string) => enter(request, "GET", person => readOrder(person, id)),
-    pay: (request: Request, id: string) => enter(request, "POST", paying((person, input) => payOrder(person, id, input))),
+    attempt: (request: Request, key: string) => enter(request, "GET", async person => shown(await readAttempt(person, key))),
+    place: (request: Request) => enter(request, "POST", async (person, input) => {
+      if (!mayBuy(person)) return refuse("denied");
+      // Before anything is saved: an order that nobody can pay would only hold stock.
+      if (!await payer()) return refuse("payment_closed");
+      return shown(await placeOrder(person, input));
+    }),
+    list: (request: Request) => enter(request, "GET", async (person, input) => {
+      const result = await listOrders(person, input);
+      if (!result.ok) return result;
+      const orders = await Promise.all(result.value.orders.map(order => shownOrder(order, payer)));
+      return { ok: true, value: { ...result.value, orders } };
+    }),
+    read: (request: Request, id: string) => enter(request, "GET", async person => shown(await readOrder(person, id))),
+    // Here the shopper says how it ended, so it is closed beside a company.
+    pay: (request: Request, id: string) => enter(request, "POST", async (person, input) => {
+      if (!mayBuy(person)) return refuse("denied");
+      return await payer() === "simulated" ? payOrder(person, id, input) : refuse("payment_closed");
+    }),
   };
 }
 
 /** For the route files. Null without a database: they answer 404. */
 export async function shopperOrders() {
   const site = await app();
-  return site && createShopperOrders(headers => site.who.person(headers), site.origin,
-    simulatedPaymentOpen(site.origin, process.env));
+  return site && createShopperOrders(headers => site.who.person(headers), site.origin, async () =>
+    await paymentCompany() ?? (simulatedPaymentOpen(site.origin, process.env) ? "simulated" : null));
 }

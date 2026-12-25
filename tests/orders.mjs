@@ -452,7 +452,7 @@ test("orders", async t => {
     await fresh();
     const origin = "http://127.0.0.1:3000";
     const routesOf = person => createShopperOrders(async () =>
-      ({ accountId: person.id, query: (sql, values) => db.query({ personId: person.id }, sql, values) }), origin, true);
+      ({ accountId: person.id, query: (sql, values) => db.query({ personId: person.id }, sql, values) }), origin, async () => "simulated");
     const send = async (work, body, search = "") => {
       const response = await work(new Request(origin + "/api/shopper/orders" + search, { method: body ? "POST" : "GET",
         headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json" }, body: body && JSON.stringify(body) }));

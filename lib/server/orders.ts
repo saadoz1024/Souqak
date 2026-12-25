@@ -57,7 +57,8 @@ export type Order = Amounts & {
   billTo: ShipTo;
   couponCode: string | null;
   payment: {
-    provider: "simulated";
+    /** The payment company, "simulated", or "none" when there was nothing to pay. See also shownOrder. */
+    provider: string;
     method: PaymentMethod;
     status: "processing" | "succeeded" | "failed" | "abandoned" | "expired";
   };

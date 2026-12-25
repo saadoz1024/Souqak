@@ -1,8 +1,11 @@
 // Payments through a company on embedded PostgreSQL. Run with: node --test tests/payments.mjs
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { test } from "node:test";
-import { lookUpPayments, sendRefunds, startPayment, testPaymentCompany } from "../lib/server/payments.ts";
+import { createShopperOrders } from "../lib/server/checkout-submission.ts";
+import { createPaymentNotices, createPaymentStart, lookUpPayments, sendRefunds, startPayment, testPaymentCompany } from "../lib/server/payments.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { createTestPaymentCompany } from "../tools/test-payment-company.mjs";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
@@ -385,6 +388,63 @@ test("payments through a company", async t => {
     assert.equal((await pays("payment_started($1,'second','x','y')", id)).outcome, "missing");
     assert.equal((await pays("payment_started($1,'test','x','y')", id)).outcome, "conflict");
     assert.equal(await settle(reference, "c-2", "abandoned", 700, "SAR"), "ok");
+  });
+
+  await t.test("from the basket to paid through the routes: the order names the company, and only its notice pays", async t => {
+    t.mock.method(console, "log", () => {});
+    const [key, secret] = ["example-key", "example-secret"];
+    const database = { query: async (sql, values) => ({ rows: await admin(sql, values, "payments_login") }) };
+    const person = { accountId: a.id, query: (sql, values) => db.query({ personId: a.id }, sql, values) };
+    // In place of the app: only the address for notices.
+    const app = createServer(async (request, response) => {
+      const body = Buffer.concat(await request.toArray());
+      const answer = await notice(new Request(origin + request.url, { method: "POST", headers: request.headers, body }), "test");
+      response.writeHead(answer.status).end(await answer.text());
+    });
+    await once(app.listen(0, "127.0.0.1"), "listening");
+    const company = createTestPaymentCompany({ key, secret, pauses: [] });
+    t.after(() => { app.close(); return company.close(); });
+    const origin = `http://127.0.0.1:${app.address().port}`;
+    const payment = testPaymentCompany({ url: `http://127.0.0.1:${await company.listen()}`, key, noticeSecret: secret }, origin);
+    const open = async () => ({ payment, database });
+    const notice = createPaymentNotices(open);
+    const start = createPaymentStart(async () => person, origin, open);
+    const routes = createShopperOrders(async () => person, origin, async () => payment.name);
+    const send = async (work, body) => {
+      const response = await work(new Request(origin + "/api/shopper/orders", { method: body ? "POST" : "GET",
+        headers: { host: new URL(origin).host, origin, "content-type": "application/json" }, body: body && JSON.stringify(body) }));
+      return [response.status, await response.json()];
+    };
+
+    await admin("UPDATE inventory.stock SET on_hand=7+held, revision=revision+1");
+    const { revision } = await basket.read(a.session);
+    const selection = await basket.select(a.session, "shop-a-cup");
+    await basket.write(a.session, revision, { type: "quantity", slug: "shop-a-cup", quantity: 1, selection });
+    const choice = { delivery: "express", method: "card", address };
+    const [, { result: review }] = await send(routes.review, choice);
+    assert.equal(review.payment, "test");
+    const wanted = { ...choice, key: randomUUID(), review: review.review };
+    const [placed, { result: made }] = await send(routes.place, wanted);
+    assert.deepEqual([placed, made?.status], [200, "awaiting_payment"]);
+    const { id } = made;
+    const stored = async () => (await one("SELECT provider FROM souqak.shopper_order_payments WHERE order_id=$1", [id])).provider;
+    assert.equal(await stored(), "simulated", "the database does not know the company yet");
+    const [, { result: read }] = await send(request => routes.read(request, id));
+    const [, { result: attempt }] = await send(request => routes.attempt(request, wanted.key));
+    const [, { result: list }] = await send(routes.list);
+    const [again, { order: earlier }] = await send(routes.place, { ...wanted, key: randomUUID() });
+    assert.equal(again, 409);
+    // The page sends the person to the company only when the order does not say "simulated".
+    assert.deepEqual([made, read, attempt, list.orders.find(order => order.id === id), earlier].map(order => order.payment.provider),
+      Array(5).fill("test"));
+    assert.deepEqual(await send(request => routes.pay(request, id), { result: "succeeded" }), [503, { error: "payment_closed" }]);
+
+    const [opened, { result: { url } }] = await send(request => start(request, id), {});
+    assert.deepEqual([opened, await stored(), await status(id)], [200, "test", "awaiting_payment"]);
+    await fetch(url, { method: "POST", redirect: "manual", body: new URLSearchParams({ action: "paid" }) });
+    await company.quiet();
+    const [, { result: paid }] = await send(request => routes.read(request, id));
+    assert.deepEqual([paid.status, paid.payment.provider, paid.payment.status], ["new", "test", "succeeded"]);
   });
 
   await t.test("the whole way with the test company: paid, found, cancelled, refused, asked again, back", async t => {

@@ -6,8 +6,8 @@ import { GET as attemptRoute } from "../app/api/shopper/checkout/[key]/route.ts"
 import { GET as listRoute, POST as placeRoute } from "../app/api/shopper/orders/route.ts";
 import { GET as readRoute } from "../app/api/shopper/orders/[id]/route.ts";
 import { POST as payRoute } from "../app/api/shopper/orders/[id]/payment/route.ts";
-import { createShopperOrders, placeOrder, reviewCheckout } from "../lib/server/checkout-submission.ts";
-import { listOrders, listStoreOrders, readStoreOrder } from "../lib/server/orders.ts";
+import { createShopperOrders, placeOrder, reviewCheckout, shownOrder } from "../lib/server/checkout-submission.ts";
+import { listOrders, listStoreOrders, readStoreOrder, type Order } from "../lib/server/orders.ts";
 import { simulatedPaymentOpen } from "../lib/server/simulated-payment.ts";
 import type { Member, Person } from "../lib/server/request.ts";
 
@@ -32,7 +32,7 @@ function shopper(answer: unknown, accountId = "person-a") {
     },
     transaction: () => { throw Error("Not used"); },
   };
-  return { person, calls, routes: createShopperOrders(async () => person, origin, true),
+  return { person, calls, routes: createShopperOrders(async () => person, origin, async () => "simulated"),
     closed: createShopperOrders(async () => person, origin) };
 }
 
@@ -115,6 +115,60 @@ test("nobody orders or pays where the payment is closed, and the review says so 
     [origin, { ...on, SOUQAK_PREVIEW_MODE: "hostinger" }], ["https://www.example.com", on], ["https://localhost", on],
     ["http://localhost.example.com", on], ["http://10.0.0.5:3000", on]] as const)
     assert.equal(simulatedPaymentOpen(address, env), false, address);
+});
+
+test("the real addresses take an order where a company or the simulated payment is open", async t => {
+  t.mock.method(console, "error", () => {});
+  // As the database gives them: a new order says "simulated", whoever takes the payment here.
+  const waiting = { id, status: "awaiting_payment", payment: { provider: "simulated" } };
+  const paid = { ...waiting, status: "new" };
+  const { person, calls } = shopper({ outcome: "ok", order: waiting, review: { totalMinor: 5 }, page: { orders: [waiting, paid] } });
+  const shared = globalThis as Record<string, unknown>;
+  const [database, before] = [{}, { ...process.env }];
+  const company = { SOUQAK_PAYMENT: "test", SOUQAK_PAYMENT_URL: "http://127.0.0.1:4010",
+    SOUQAK_PAYMENT_KEY: "invented", SOUQAK_PAYMENT_NOTICE_SECRET: "invented" };
+  const login = "postgres://invented@127.0.0.1/invented?sslmode=disable";
+  const [open, simulated] = [{ ...company, SOUQAK_PAYMENTS_DATABASE_URL: login }, { SOUQAK_SIMULATED_PAYMENT: "1" }];
+  const closed = [503, { error: "payment_closed" }];
+  const unavailable = [503, { error: "unavailable" }];
+  try {
+    for (const [name, settings, payer] of [
+      ["nothing", {}, null], ["simulated", simulated, "simulated"], ["a company without the payments login", company, null],
+      ["a company", open, "test"], ["a company beside the simulated payment", { ...open, ...simulated }, "test"],
+      ["a wrong address of the payments login", { ...open, SOUQAK_PAYMENTS_DATABASE_URL: `${login}&host=invented` }, undefined],
+    ] as const) {
+      for (const setting of Object.keys(process.env)) if (setting.startsWith("SOUQAK_")) delete process.env[setting];
+      Object.assign(process.env, { SOUQAK_DATABASE_URL: "invented", SOUQAK_ORIGIN: origin }, settings);
+      for (const kept of ["souqakIntegrations", "souqakServerDatabases"]) delete shared[kept];
+      shared.souqakDatabase = Promise.resolve(database);
+      shared.souqakAccounts = { database, accounts: { origin, who: { person: async () => person } } };
+      calls.length = 0;
+      const shown = { ...waiting, payment: { provider: payer ?? "simulated" } };
+
+      assert.deepEqual(await said(await placeRoute(request(input))),
+        payer ? [200, { result: shown }] : payer === null ? closed : unavailable, name);
+      assert.deepEqual(calls.map(({ sql }) => /souqak\.(\w+)/.exec(sql)![1]), payer ? ["place_order"] : [], name);
+      assert.deepEqual(await said(await reviewRoute(request({}))),
+        payer === undefined ? unavailable : [200, { result: { totalMinor: 5, payment: payer } }], name);
+      // The page of the simulated payment says how it ended. Beside a company nobody may.
+      const params = Promise.resolve({ id });
+      assert.deepEqual(await said(await payRoute(request({ result: "succeeded" }), { params })),
+        payer === "simulated" ? [200, { result: waiting }] : payer === undefined ? unavailable : closed, name);
+      assert.deepEqual(await said(await readRoute(get(), { params })), [200, { result: shown }], name);
+      assert.deepEqual(await said(await attemptRoute(get(), { params: Promise.resolve({ key }) })), [200, { result: shown }], name);
+      assert.deepEqual(await said(await listRoute(get())), [200, { result: { orders: [shown, paid] } }], name);
+      assert.deepEqual(await shownOrder(waiting as Order), payer === "test" ? shown : waiting, "for a page that reads without the routes");
+    }
+    // The earlier order that a refusal carries.
+    const earlier = createShopperOrders(async () => shopper({ outcome: "open", order: waiting }).person, origin, async () => "test");
+    const refusal = [409, { error: "open", order: { ...waiting, payment: { provider: "test" } } }];
+    assert.deepEqual(await said(await earlier.place(request(input))), refusal);
+    assert.deepEqual(await said(await earlier.review(request({}))), refusal);
+  } finally {
+    for (const setting of Object.keys(process.env)) if (!(setting in before)) delete process.env[setting];
+    Object.assign(process.env, before);
+    for (const name of ["souqakIntegrations", "souqakDatabase", "souqakAccounts", "souqakServerDatabases"]) delete shared[name];
+  }
 });
 
 test("a lost answer is unconfirmed, never a success and never sent again", async t => {
