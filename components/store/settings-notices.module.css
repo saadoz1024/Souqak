@@ -27,7 +27,7 @@
   .table, .table tbody, .table tr, .table th, .table td { display: block; }
   .table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .table tr { padding-block: 10px; border-block-end: 1px solid var(--line); }
-  .table tr th, .table tr td { padding: 0; border: 0; text-align: start; }
+  .table tr th, .table tr th:first-child, .table tr td { padding: 0; border: 0; text-align: start; }
   .check { justify-content: flex-start; }
   .check span { display: inline; }
 }

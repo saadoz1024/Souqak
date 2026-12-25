@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { png } from "../../tests/file-samples.ts";
 import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
@@ -59,6 +60,12 @@ export async function start({ origin, people, paths }) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
     assert.deepEqual(await page.evaluate(() => [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.src)), [], "no broken picture");
     if (width < 500) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main a, main button, nav[aria-labelledby] button")].filter(e => e.checkVisibility() && (e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5)).map(e => e.textContent)), [], "at least 44 px");
+    // Where the press lands counts, not what is drawn: a switch is drawn 38 x 20.
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main [role=switch]")].filter(e => {
+      e.scrollIntoView({ block: "center" });
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return [[-1, -1], [1, -1], [-1, 1], [1, 1]].some(([across, down]) => document.elementFromPoint(x + width / 2 + across * 21.5, y + height / 2 + down * 21.5) !== e);
+    }).map(e => e.id)), [], "every switch takes the press on 44 x 44 px");
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main *")].filter(e => e.childElementCount === 0 && e.textContent.trim() && !e.closest(".spoken,[aria-hidden=true]") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map(e => e.textContent)), [], "no cut words");
     const { violations } = await new AxeBuilder({ page }).include("main").include("nav[aria-labelledby]").analyze();
     assert.deepEqual(violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 120)), []);
@@ -107,6 +114,9 @@ export async function lose(page, address) {
     await route.abort();
   });
 }
+/** The lines with a hint, and how far each stands below what is above it. */
+export const apart = async (place, count) => assert.deepEqual(await place.locator('p[class*="_info_"]').evaluateAll(all =>
+  all.map(e => Math.round(e.getBoundingClientRect().top - e.previousElementSibling.getBoundingClientRect().bottom))), Array(count).fill(24), "24 px above every hint line");
 export const focused = (page, id) => page.waitForFunction(id => document.activeElement?.id === id, id);
 
 const base = "/vendor/settings", pages = {
@@ -114,14 +124,32 @@ const base = "/vendor/settings", pages = {
   store: ["إعدادات المتجر", "Store settings"], notifications: ["الإشعارات", "Notifications"], security: ["الأمان", "Security"],
 };
 const to = name => base + (name && "/" + name), at = name => to(name) + "?store=" + mine;
-/** A picture of one dot. */
-const dot = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+/** A picture of one dot, drawn here: a picture is never kept as text. */
+const dot = png(1, 1);
+const links = main => main.getByRole("link").evaluateAll(all => all.map(one => one.pathname));
+/** What else is measured on a page as it stands. */
+const looks = {
+  // This person has every right of a vendor, but not "business.plan.manage", so the plan is not offered.
+  "": async ({ main }) => assert.deepEqual(await links(main), [to("investment"), "/vendor/products", "/vendor/documents", to("shipping"), to("appearance"), to("store"), to("notifications"), to("security")]),
+  investment: ({ main }) => apart(main, 2),
+  notifications: async ({ page, main }) => {
+    await apart(main, 3);
+    // On a phone an alert's name stands above its boxes, on the same edge.
+    if (page.viewportSize().width < 760) assert.deepEqual([...new Set(await main.locator("tbody tr").evaluateAll(rows => rows.map(row => {
+      const name = document.createRange(), side = document.documentElement.dir === "rtl" ? "right" : "left";
+      name.selectNodeContents(row.querySelector("th"));
+      return Math.round(name.getBoundingClientRect()[side] - row.querySelector("input").getBoundingClientRect()[side]);
+    })))], [0], "the name and its boxes begin on one edge");
+  },
+};
 const saved = ["تم الحفظ", "Saved"], saveWords = ["حفظ التغييرات", "Save changes"];
 
 export default async function check({ origin, people, as }) {
   const kit = await start({ origin, people, paths: Object.keys(pages).map(to) });
   for (const lang of ["ar", "en"]) {
-    for (const width of widths) for (const [name, title] of Object.entries(pages)) kit.drawn("settings" + (name && "-" + name), "vendor", at(name), title, lang, width);
+    for (const width of widths) for (const [name, title] of Object.entries(pages)) kit.drawn("settings" + (name && "-" + name), "vendor", at(name), title, lang, width, looks[name]);
+    // Somebody who may only look at products is not offered a page that would refuse.
+    for (const width of [1440, 390]) kit.drawn("settings-few", "twoStores", to("") + "?store=" + readOnly, pages[""], lang, width, async ({ main }) => assert.deepEqual(await links(main), ["/vendor/products", to("notifications"), to("security")]));
     kit.denied("settings-investment", to("investment"), lang);
 
     for (const width of [1440, 390]) {
@@ -269,6 +297,8 @@ export default async function check({ origin, people, as }) {
           await save.click();
           await status(saved[n]);
           await page.reload();
+          // The next round types at once. Before the page is ready that would be lost.
+          await settle(page);
           assert.deepEqual([await page.inputValue("#quiet-to"), await page.locator("#quiet-on").isChecked()], [end, quiet], "it is stored");
         }
       }));

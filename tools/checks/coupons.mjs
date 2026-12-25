@@ -2,7 +2,7 @@
 //   node tools/app-local.mjs 3150 tools/checks/coupons.mjs          (after a build, or with --dev)
 // SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_STEPS=<pattern> runs only the cases with such a name: "-ar-" and "-en-" are the two halves.
 import assert from "node:assert/strict";
-import { focused, lose, mine, start, widths } from "./settings.mjs";
+import { apart, focused, lose, mine, start, widths } from "./settings.mjs";
 
 const path = "/vendor/coupons", title = ["الكوبونات", "Coupons"];
 const states = { draft: ["مسودة", "Draft"], running: ["فعّال", "Running"], stopped: ["متوقف", "Stopped"] };
@@ -98,6 +98,17 @@ export default async function check({ origin, people, as }) {
       await alert(["غيّر شخص آخر هذا الكوبون قبل حفظك", "Somebody changed this coupon before you saved"][n]);
       assert.equal(await page.inputValue("#coupon-name"), "اسم مختلق آخر");
       assert.equal((await stored(code))[0].name, "كوبون مختلق " + code, "nothing was saved over the other change");
+    }));
+
+    // A coupon with terms that this form does not have says so in a line of its own.
+    for (const width of [1440, 390]) kit.alone(`coupons-terms-${lang}-${width}`, () => kit.visit("vendor", `${path}?store=${mine}`, lang, width, async ({ page, errors, main, n }) => {
+      await as(null, "UPDATE souqak.coupons SET minimum_minor=5000 WHERE merchant_id=$1 AND code='MADEUP-DRAFT'", [mine]);
+      await page.reload();
+      await main.getByRole("button", { name: ["تعديل ", "Edit "][n] + "MADEUP-DRAFT", exact: true }).click();
+      await page.getByRole("dialog").waitFor();
+      await apart(page.getByRole("dialog"), 1);
+      await kit.shot(page, `coupons-terms-${lang}-${width}`);
+      await kit.healthy(page, errors, width);
     }));
   }
   await kit.finish();
