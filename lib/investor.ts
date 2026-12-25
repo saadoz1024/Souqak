@@ -2,7 +2,7 @@
 // A store shows a figure only when it agreed, so a figure may be missing. It then says why and is never shown as zero.
 import type { Locale } from "./catalog.ts";
 import { forAccount } from "./for-account.ts";
-import type { Access, Enquiry, Measure, StoreList } from "./server/investor.ts";
+import type { Access, Enquiry, Measure, StoreList, StoreView } from "./server/investor.ts";
 import { money } from "./supplier-orders.ts";
 
 type Name = { ar: string; en: string };
@@ -50,6 +50,8 @@ export const storeAddress = (store: string, target: string, days: Period = "30")
   withStore("/investor/stores/" + target, store, days === "30" ? {} : { days });
 /** The chat with the owner of a store. `chat` comes from the server and is no number anybody can guess. */
 export const chatAddress = (store: string, chat: string) => withStore("/investor/conversations", store, { about: "investment", id: chat });
+
+export const messagesAddress = (store: string) => withStore("/investor/conversations", store);
 
 export const mostStores = 4;
 /** The stores in `stores=a,b`: each once, at most four, and only what can be the id of a store. */
@@ -101,6 +103,41 @@ export function leftOutWords(weeks: number | undefined, lang: Locale): string {
     : weeks <= 10 ? `دون ${weeks} أسابيع كانت طلباتها قليلة` : `دون ${weeks} أسبوعاً كانت طلباتها قليلة`;
 }
 
+// ---- The chart of weeks. The server gives every store the same whole weeks, so a week has the same place in each list.
+
+type Week = StoreView["weeks"][number];
+
+/** The runs of weeks that have a figure, as places in the list. A missing week ends a run, so no line is drawn over it. */
+export function runs(values: readonly (number | null)[]): number[][] {
+  const found: number[][] = [];
+  values.forEach((value, i) => {
+    if (value === null) return;
+    if (i && values[i - 1] !== null) found.at(-1)!.push(i); else found.push([i]);
+  });
+  return found;
+}
+
+/** The amounts that get a line across the chart: from zero to a round one that holds the highest. In halalas, like the server's. */
+export function amountLines(highest: number): number[] {
+  const most = Math.max(highest / 100, 4), power = 10 ** Math.floor(Math.log10(most / 4));
+  const step = [1, 2, 2.5, 5, 10].map(part => part * power).find(part => part * 4 >= most)!;
+  return Array.from({ length: Math.ceil(most / step) + 1 }, (_, i) => i * step * 100);
+}
+
+export const shortMoney = (minor: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(minor / 100);
+export const shortDay = (at: string, lang: Locale) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
+  { day: "numeric", month: "short", timeZone: "Asia/Riyadh" }).format(new Date(at));
+
+/** How many weeks have no revenue, and why. Empty when every week has one. */
+export function gapWords(weeks: readonly Pick<Week, "salesMinor">[], lang: Locale): string {
+  const missing = weeks.filter(week => week.salesMinor.value === null), count = missing.length;
+  if (!count) return "";
+  const why = [...new Set(missing.map(week => reasonWords(week.salesMinor.reason, lang)))].join(lang === "ar" ? "، " : ", ");
+  if (count === weeks.length) return why;
+  if (lang === "en") return (count === 1 ? "1 week has no figure: " : count + " weeks have no figure: ") + why;
+  return (count === 1 ? "أسبوع واحد بلا رقم: " : count === 2 ? "أسبوعان بلا رقم: " : count <= 10 ? count + " أسابيع بلا رقم: " : count + " أسبوعاً بلا رقم: ") + why;
+}
+
 /** What a store or the plan keeps closed, for the line on its card. */
 export const nothingOpen = (access: Access) => Object.values(access).every(state => state !== "open");
 export const anythingLocked = (access: Access) => Object.values(access).includes("locked");
@@ -132,7 +169,8 @@ async function ask<T>(send: Send, account: string, address: string, body: object
         : { cache: "no-store", headers: forAccount(account) }),
     });
     const answer = await response.json().catch(() => null) as { result?: unknown; error?: unknown } | null;
-    if (response.ok) return good(answer?.result) ? answer.result : lost;
+    const result = answer?.result;
+    if (response.ok) return good(result) ? result : lost;
     const code = known.find(name => name === answer?.error);
     // Without an answer of ours, as from a proxy (502, 504), nobody knows whether it was saved.
     return code ?? (response.status >= 500 && !answer?.error ? lost : "failed");

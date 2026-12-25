@@ -25,8 +25,8 @@ export async function readQuery(searchParams: Query): Promise<URLSearchParams> {
 /** `path`: the page without anything chosen. `to`: with everything chosen, for one of the person's businesses. */
 export async function openInvestorPage({ current, title, path, to, asked, right }: {
   current: string; title: Words; path: string; to: (store: string) => string; asked: string; right: string;
-}): Promise<{ page: React.ReactNode } | { page?: undefined; lang: Locale; member: Member; business: Business;
-  frame: (content: React.ReactNode) => React.ReactNode; notice: (kind: NoticeKind) => React.ReactNode }> {
+}): Promise<{ page: React.ReactElement } | { page?: undefined; lang: Locale; member: Member; business: Business;
+  frame: (content: React.ReactNode) => React.ReactElement; notice: (kind: NoticeKind) => React.ReactElement }> {
   const [lang, sent] = [await locale(), await headers()], here = to(asked);
   const door = await openInvestor(sent, asked, right);
   if (door.kind === "signed_out") {

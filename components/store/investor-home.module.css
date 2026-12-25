@@ -1,0 +1,38 @@
+/* I001. The page is products.module.css; cards, figures, tables, the chart and the window are investor-store.module.css. */
+.actions ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+.actions a { display: flex; align-items: center; gap: 12px; block-size: 100%; min-block-size: 64px; padding: 12px 16px; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
+.actions a:hover { border-color: var(--purple); }
+.actions svg { flex: none; color: var(--purple); }
+.actions b, .actions small { display: block; }
+.actions b { font-weight: 500; }
+.actions small, .under { color: var(--grey); font-size: 12px; line-height: 16px; }
+.under { display: block; }
+.does { display: flex; align-items: center; gap: 12px; }
+.all { margin-block-start: 12px; }
+.one { margin-block-end: 8px; font-weight: 500; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 24px; padding-block: 12px; border-block-end: 1px solid var(--soft-line); }
+.rows li:last-child { border-block-end: 0; }
+.rows li[aria-busy] { opacity: 0.6; }
+.rows li > div { flex: 1 1 280px; min-inline-size: 0; overflow-wrap: anywhere; }
+.rows b { font-weight: 500; }
+.rows p { color: var(--grey); }
+.rows .words { display: -webkit-box; overflow: hidden; color: inherit; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rows .aside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.state { padding: 2px 10px; border-radius: 999px; color: #1f242e; background: #f1f3f7; font-size: 12px; line-height: 20px; }
+.back { min-block-size: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; color: inherit; background: #fff; font: inherit; cursor: pointer; }
+.question { inline-size: min(480px, calc(100% - 32px)); }
+.question h2 { font-size: 18px; font-weight: 600; line-height: 28px; overflow-wrap: anywhere; }
+.question p { margin-block: 8px 20px; color: var(--grey); }
+
+/* On a phone each store is a card: nothing to press lies beyond the edge. The table's head stays for a screen reader. */
+@media (max-width: 760px) {
+  .list table { display: block; min-inline-size: 0; }
+  .list :is(tbody, tr, th, td) { display: block; }
+  .list thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .list tr { padding-block: 12px; border-block-end: 1px solid var(--soft-line); }
+  .list tr:last-child { border-block-end: 0; }
+  .list tbody :is(th, td) { padding: 4px 0; border: 0; }
+  .list td[data-name] { display: flex; justify-content: space-between; gap: 16px; }
+  .list td[data-name]::before { content: attr(data-name); color: var(--grey); }
+}

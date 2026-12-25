@@ -2,9 +2,9 @@
 import { GitCompareArrows, MapPin, MessageCircle, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { chatAddress, compareAddress, enquiryWords, figure, homeAddress, interests, interestWords, nameOf, periods, periodWords, readStoresAddress, reasonWords,
-  refusalWords, refused, sendEnquiry, storeAddress, storesAddress, type Interest, type Period, type Refusal } from "../../lib/investor";
-import type { Enquiry, StoreView } from "../../lib/server/investor";
+import { amountLines, chatAddress, compareAddress, enquiryWords, figure, gapWords, homeAddress, interests, interestWords, nameOf, periods, periodWords, readStoresAddress, reasonWords,
+  refusalWords, refused, runs, sendEnquiry, shortDay, shortMoney, storeAddress, storesAddress, type Interest, type Kind, type Period, type Refusal } from "../../lib/investor";
+import type { Enquiry, Measure, StoreView } from "../../lib/server/investor";
 import { day } from "../../lib/supplier-orders";
 import { InvestorNotice } from "./investor-frame";
 import { Fact, Favourite } from "./investor-stores";
@@ -25,14 +25,10 @@ export function InvestorStore({ lang, account, store, view, days, canCompare, ca
   const [draft, setDraft] = useState<Draft>(empty);
   useEffect(() => { if (sent) answer.current?.focus(); }, [sent]);
   if (other) return <InvestorNotice lang={lang} kind="other" title={view.name} />;
-  const missing = (reason: Parameters<typeof reasonWords>[0]) => <span className={css.why}>{reasonWords(reason, lang)}</span>;
-  const cell = (measure: Parameters<typeof figure>[0], kind: Parameters<typeof figure>[1]) => {
-    const value = figure(measure, kind, lang);
-    return value === null ? missing(measure.reason) : <bdi dir={kind === "money" ? undefined : "ltr"}>{value}</bdi>;
-  };
+  const cell = (measure: Measure, kind: Kind) => <Figure lang={lang} measure={measure} kind={kind} />;
 
   return (
-    <div className={shared.page}>
+    <div className={shared.page + " " + css.touch}>
       <nav className={css.way} aria-label={t("مسار الصفحة", "Breadcrumb")}><ol>
         <li><a href={homeAddress(store)}>{t("الرئيسية", "Home")}</a></li>
         <li><a href={storesAddress(store, readStoresAddress(new URLSearchParams()))}>{t("استكشف المتاجر", "Explore stores")}</a></li>
@@ -65,14 +61,14 @@ export function InvestorStore({ lang, account, store, view, days, canCompare, ca
         <Fact lang={lang} name={t("معدل إعادة الشراء", "Repurchase rate")} measure={view.repurchasePercent} kind="rate" />
       </dl></section>
       <section className={css.card} aria-labelledby="weeks-title"><h2 id="weeks-title">{t("الإيرادات أسبوعاً بأسبوع", "Revenue by week")}</h2>
-        {/* The drawn chart goes here, above its own table. */}
+        <WeeksChart lang={lang} stores={[{ id: view.store, name, weeks: view.weeks }]} />
         <div className={css.wide} tabIndex={0} role="group" aria-labelledby="weeks-title"><table>
           <thead><tr>{[t("الأسبوع", "Week"), t("الإيرادات", "Revenue"), t("نمو المبيعات", "Sales growth"), t("الطلبات", "Orders")].map(head => <th key={head} scope="col">{head}</th>)}</tr></thead>
           <tbody>{view.weeks.map(week => <tr key={week.from}><th scope="row">{t(`من ${day(week.from, lang)}`, `From ${day(week.from, lang)}`)}</th>
             <td>{cell(week.salesMinor, "money")}</td><td>{cell(week.salesGrowthPercent, "growth")}</td><td>{cell(week.orders, "count")}</td></tr>)}</tbody></table></div>
       </section>
       <section className={css.card} aria-labelledby="best-title"><h2 id="best-title">{t("أفضل المنتجات مبيعاً", "Best selling products")}</h2>
-        {!view.products.value ? <p>{missing(view.products.reason)}</p> : !view.products.value.length ? <p>{t("لا يوجد منتج بعدد كافٍ من الطلبات في هذه الفترة.", "No product had enough orders in this period.")}</p>
+        {!view.products.value ? <p className={css.why}>{reasonWords(view.products.reason, lang)}</p> : !view.products.value.length ? <p>{t("لا يوجد منتج بعدد كافٍ من الطلبات في هذه الفترة.", "No product had enough orders in this period.")}</p>
           : <div className={css.wide} tabIndex={0} role="group" aria-labelledby="best-title"><table>
             <thead><tr>{[t("المنتج", "Product"), t("نمو المبيعات", "Sales growth"), t("الإيرادات", "Revenue"), t("المباع", "Sold")].map(head => <th key={head} scope="col">{head}</th>)}</tr></thead>
             <tbody>{view.products.value.map(product => <tr key={product.productId}><th scope="row"><bdi>{nameOf({ ar: product.nameAr, en: product.nameEn }, lang)}</bdi></th>
@@ -80,6 +76,66 @@ export function InvestorStore({ lang, account, store, view, days, canCompare, ca
       </section>
       {writing && <LetterWindow {...{ lang, account, store, name, draft, setDraft }} target={view.store} close={() => setWriting(false)} gone={() => setOther(true)}
         done={found => { setDraft(empty()); setWriting(false); setSent(found); }} />}
+    </div>
+  );
+}
+
+/** A figure in a table or beside a name, or in plain words why there is none. */
+export function Figure({ lang, measure, kind }: { lang: Locale; measure: Measure; kind: Kind }) {
+  const value = figure(measure, kind, lang);
+  return value === null ? <span className={css.why}>{reasonWords(measure.reason, lang)}</span> : <bdi dir={kind === "money" ? undefined : "ltr"}>{value}</bdi>;
+}
+
+/** What stands for a store in the chart and beside its name. The shape tells it apart without the colour. */
+export const Mark = ({ place }: { place: number }) => <i className={css.tone + " " + css.mark} data-place={place} aria-hidden="true" />;
+
+export type ChartStore = { id: string; name: string; weeks: StoreView["weeks"] };
+/** The revenue of one to four stores, week by week, from left to right in both languages as drawn. A week without a figure breaks the line, and
+ * the words below say why. `table`: with the same figures as a table, for a page that has none of its own. */
+export function WeeksChart({ lang, stores, table = false }: { lang: Locale; stores: ChartStore[]; table?: boolean }) {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const weeks = stores[0]!.weeks, last = weeks.length - 1, [chosen, choose] = useState(last), at = Math.min(chosen, last);
+  const amounts = stores.map(store => store.weeks.map(week => week.salesMinor.value));
+  const gaps = stores.map(store => ({ ...store, words: gapWords(store.weeks, lang) })).filter(({ words }) => words);
+  const why = gaps.length > 0 && <ul className={css.gaps}>{gaps.map(({ id, name, words }) => <li key={id}>{stores.length > 1 && <><bdi>{name}</bdi>: </>}{words}</li>)}</ul>;
+  const known = amounts.flat().filter(amount => amount !== null);
+  if (!known.length) return why;
+  if (!last) return <p className={css.gaps}>{t("تُحسب الأرقام بأسابيع كاملة، والأسبوع الواحد رقم واحد لا يُرسم خطاً. اختر 30 أو 90 يوماً لترى الرسم.",
+    "Figures are counted in whole weeks, and a single week is one figure and no line. Choose 30 or 90 days to see the chart.")}</p>;
+
+  const lines = amountLines(Math.max(...known)), top = lines.at(-1)!, across = (week: number) => week / last * 100, up = (amount: number) => amount / top * 100;
+  const weekWords = (week: number) => t("الأسبوع من ", "Week from ") + day(weeks[week]!.from, lang);
+  const said = (store: ChartStore, week: number) => figure(store.weeks[week]!.salesMinor, "money", lang) ?? reasonWords(store.weeks[week]!.salesMinor.reason, lang);
+  const point = (event: React.PointerEvent<HTMLElement>) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    choose(Math.max(0, Math.min(last, Math.round((event.clientX - left) / width * last))));
+  };
+  return (
+    <div className={css.chart}>
+      <div><p className={css.week}>{weekWords(at)}</p>
+        <ul className={css.names}>{stores.map((store, i) => <li key={store.id}>{stores.length > 1 && <><Mark place={i} /><bdi>{store.name}</bdi></>}
+          <b><Figure lang={lang} measure={store.weeks[at]!.salesMinor} kind="money" /></b></li>)}</ul></div>
+      <div dir="ltr">
+        <div className={css.field} aria-hidden="true" onPointerMove={point} onPointerDown={point}>
+          {lines.map(amount => <span key={amount} className={css.line} style={{ bottom: up(amount) + "%" }}><small>{shortMoney(amount)}</small></span>)}
+          <span className={css.now} style={{ left: across(at) + "%" }} />
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">{amounts.map((one, i) => runs(one).map(run => <polyline key={i + " " + run[0]} className={css.tone} data-place={i}
+            points={run.map(week => across(week) + "," + (100 - up(one[week]!))).join(" ")} vectorEffect="non-scaling-stroke" />))}</svg>
+          {amounts.map((one, i) => one.map((amount, week) => amount !== null && <span key={i + " " + week} className={css.dot} data-now={week === at || undefined}
+            style={{ left: across(week) + "%", bottom: up(amount) + "%" }}><Mark place={i} /></span>))}
+        </div>
+        {/* Of 13 weeks every fourth has its day below, or they would not fit on a phone. */}
+        <div className={css.days} aria-hidden="true">{weeks.map((week, i) => i % (last > 6 ? 4 : 1) === 0 && <small key={week.from} dir="auto"
+          style={{ left: across(i) + "%", translate: -across(i) + "%" }}>{shortDay(week.from, lang)}</small>)}</div>
+        <input type="range" className={css.slide} min={0} max={last} value={at} onChange={event => choose(Number(event.target.value))} aria-label={t("اختر أسبوعاً في الرسم", "Choose a week in the chart")}
+          aria-valuetext={weekWords(at) + ": " + stores.map(store => (stores.length > 1 ? store.name + " " : "") + said(store, at)).join(t("، ", ", "))} />
+      </div>
+      {why}
+      {table && <details className={css.figures}><summary>{t("الأرقام نفسها في جدول", "The same figures as a table")}</summary>
+        <div className={css.wide} tabIndex={0} role="group" aria-label={t("الإيرادات أسبوعاً بأسبوع", "Revenue by week")}><table>
+          <thead><tr><th scope="col">{t("الأسبوع", "Week")}</th>{stores.map(({ id, name }) => <th key={id} scope="col"><bdi>{name}</bdi></th>)}</tr></thead>
+          <tbody>{weeks.map((week, i) => <tr key={week.from}><th scope="row">{t("من ", "From ") + day(week.from, lang)}</th>
+            {stores.map(store => <td key={store.id}><Figure lang={lang} measure={store.weeks[i]!.salesMinor} kind="money" /></td>)}</tr>)}</tbody></table></div></details>}
     </div>
   );
 }

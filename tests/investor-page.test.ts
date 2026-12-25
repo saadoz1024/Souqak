@@ -1,8 +1,8 @@
 // What the investor's pages work out for themselves (lib/investor.ts): addresses, words for a missing figure, and calls whose answer got lost.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canWithdraw, compareAddress, enquiryWords, exportComparison, figure, findStores, leftOutWords, nameOf, readChosen, readPeriod, readStoresAddress,
-  reasonWords, refusalWords, refused, sendEnquiry, setWatched, storeAddress, storesAddress, storesQuestion, withdraw, type Letter } from "../lib/investor.ts";
+import { amountLines, canWithdraw, compareAddress, enquiryWords, exportComparison, figure, findStores, gapWords, leftOutWords, nameOf, readChosen, readPeriod, readStoresAddress,
+  reasonWords, refusalWords, refused, runs, sendEnquiry, setWatched, shortDay, shortMoney, storeAddress, storesAddress, storesQuestion, withdraw, type Letter } from "../lib/investor.ts";
 
 const letter: Letter = { key: "00000000-0000-4000-8000-000000000001", store: "test-store", interest: "partnership", amount: "100000", goal: "A second branch", message: "An invented question" };
 const enquiry = { id: "e1", state: "new", revision: "1" };
@@ -89,6 +89,34 @@ test("the server's refusals are told in words, each in its own", async () => {
   for (const lang of ["ar", "en"] as const) assert.equal(new Set([...codes, "unconfirmed", "failed"].map(code => refusalWords(code as "failed", lang))).size, codes.length + 2);
   assert.equal(refused("denied"), true);
   assert.equal(refused(enquiry), false);
+});
+
+test("the chart draws no line over a missing week, and a zero is a week with a figure", () => {
+  assert.deepEqual(runs([5, 0, null, 7, null, null, 1, 2]), [[0, 1], [3], [6, 7]]);
+  assert.deepEqual([runs([null, null]), runs([]), runs([3])], [[], [], [[0]]]);
+});
+
+test("the chart's lines are round amounts from zero that hold the highest week", () => {
+  // In halalas: 100 is one riyal.
+  assert.deepEqual(amountLines(0), [0, 100, 200, 300, 400]);
+  assert.deepEqual(amountLines(1_234_500), [0, 500_000, 1_000_000, 1_500_000]);
+  assert.deepEqual(amountLines(10_000), [0, 2_500, 5_000, 7_500, 10_000]);
+  for (let riyals = 1; riyals < 5_000_000; riyals = riyals * 3 + 1) {
+    const lines = amountLines(riyals * 100);
+    assert.ok(lines.at(-1)! >= riyals * 100 && lines.length >= 3 && lines.length <= 5, riyals + " riyals: " + lines);
+    assert.equal(new Set(lines.map(shortMoney)).size, lines.length, "two lines read the same: " + lines.map(shortMoney));
+  }
+  assert.deepEqual([shortMoney(1_250_000), shortMoney(0), shortDay("2026-12-06", "en"), shortDay("2026-12-06", "ar")], ["12.5K", "0", "6 Dec", "6 ديسمبر"]);
+});
+
+test("a week without revenue says why, and how many there are", () => {
+  const weeks = (...reasons: (string | null)[]) => reasons.map(reason => ({ salesMinor: reason ? { value: null, reason: reason as "closed" } : { value: 100 } }));
+  assert.equal(gapWords(weeks(null, null), "en"), "");
+  assert.equal(gapWords(weeks("closed", "closed"), "en"), "Not shared by the store");
+  assert.equal(gapWords(weeks(null, "too_few_orders"), "en"), "1 week has no figure: Too few orders");
+  assert.equal(gapWords(weeks("no_data", "too_few_orders", "no_data", null), "en"), "3 weeks have no figure: No data, Too few orders");
+  const counted = [1, 2, 3, 11].map(count => gapWords(weeks(null, ...Array(count).fill("no_data")), "ar").split(":")[0]);
+  assert.deepEqual(counted, ["أسبوع واحد بلا رقم", "أسبوعان بلا رقم", "3 أسابيع بلا رقم", "11 أسبوعاً بلا رقم"]);
 });
 
 test("only an open enquiry can be taken back", () => {

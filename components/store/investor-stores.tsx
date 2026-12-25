@@ -7,6 +7,7 @@ import { anythingLocked, compareAddress, figure, leftOutWords, nameOf, nothingOp
 import type { Measure, StoreList } from "../../lib/server/investor";
 import { InvestorNotice } from "./investor-frame";
 import { Pager, useList } from "./supplier-list";
+import look from "./investor-store.module.css";
 import css from "./investor-stores.module.css";
 import shared from "./products.module.css";
 
@@ -36,7 +37,7 @@ export function InvestorStores({ lang, account, store, address, list, canCompare
   );
 
   return (
-    <div className={shared.page}>
+    <div className={shared.page + " " + look.touch}>
       <div className={shared.head}><div><h1>{title[lang]}</h1><p>{t("اكتشف متاجر واعدة بناءً على الأداء والنمو", "Find promising stores by performance and growth")}</p></div></div>
       <div className={shared.filters}>
         <form className={shared.row + " " + css.row} role="search" onSubmit={event => { event.preventDefault(); go({ search: words.trim() }); }}>
