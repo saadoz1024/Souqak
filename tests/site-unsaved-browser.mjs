@@ -12,6 +12,8 @@ export default async function check({ origin, people, as }) {
   const { stored, text, signIn, start, open, type } = editorTools({ browser, origin, people, as, problems });
   // A question takes no press in its first moment (components/store/question.ts).
   const answer = async ({ page, question }, name) => { await question.waitFor(); await page.waitForTimeout(1000); await question.getByRole("button", { name }).click(); await question.waitFor({ state: "hidden" }); };
+  // Nor does the page in the moment after it closed.
+  const free = ({ page }) => page.waitForFunction(() => !("hold" in document.documentElement.dataset));
   const copies = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("souqak.unsaved/")).length);
   const save = async page => { await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); };
   const quiet = async one => { await one.page.waitForTimeout(2500); assert.equal(await one.question.isVisible(), false, "nothing is offered"); };
@@ -112,6 +114,7 @@ export default async function check({ origin, people, as }) {
       await menu.getByRole("button", { name: "تسجيل الخروج" }).filter({ visible: true }).first().click();
       await menu.waitForURL(/sign-in/);
       assert.equal(await copies(menu), 0, "signing out takes the copies away");
+      await free(back); // Signing out can be faster than that moment.
       await type(back, "بعد الخروج");
       assert.equal(await copies(menu), 0);
       await back.page.getByText("لا يحتفظ هذا المتصفح بنسخة من عملك").waitFor();
@@ -119,6 +122,26 @@ export default async function check({ origin, people, as }) {
       await save(back.page);
       assert.equal(await text(store), "بعد الخروج", "the open page itself lost nothing");
       step("another person on the same computer, and signing out");
+    },
+    async late() {
+      // The preview may be ready just when the question opens. Here it always is: its load event waits for the question. That event
+      // reaches the document, never the window.
+      const store = "test-late-preview", context = await start(store), one = await open(context, store);
+      await type(one, "قبل السؤال");
+      await one.page.close();
+      const page = await context.newPage();
+      await page.addInitScript(() => document.addEventListener("load", event => {
+        const frame = event.target, html = document.documentElement;
+        if (frame.id !== "preview-frame" || (window.together = "hold" in html.dataset)) return;
+        event.stopImmediatePropagation();
+        new MutationObserver((_, watch) => { watch.disconnect(); frame.dispatchEvent(new Event("load")); }).observe(html, { attributeFilter: ["data-hold"] });
+      }, true));
+      const two = await open(context, store, page);
+      assert.ok(await page.evaluate(() => window.together), "the preview was ready in the first moment of the question");
+      await answer(two, "أكمل عملي");
+      await free(two);
+      await type(two, "بعد السؤال");
+      step("a preview that is ready just when the question opens: it takes presses afterwards");
     },
     async refused() {
       // Chrome with storage switched off throws at the first touch.
