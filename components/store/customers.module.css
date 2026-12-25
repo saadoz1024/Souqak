@@ -1,0 +1,19 @@
+/* V013. The rest of the list is products.module.css. */
+.blue > span:first-of-type { color: #2e6bd6; background: #eff5ff; }
+.city { inline-size: 200px; }
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-inline: 16px; border-block-end: 1px solid #e9ebf0; }
+.tabs a { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-block-size: 52px; margin-block-end: -1px; border-block-end: 2px solid transparent; color: var(--grey); text-align: center; }
+.tabs a[aria-current] { border-block-end-color: var(--purple); color: var(--purple); font-weight: 500; }
+.list td { block-size: 56px; font-size: 14px; line-height: 20px; }
+.list th, .list td { padding-inline: 12px; }
+.list th:nth-child(1) { inline-size: 28%; }
+.list th:nth-child(6) { inline-size: 11%; }
+.name { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.name > span:last-child { min-inline-size: 0; overflow-wrap: anywhere; }
+.initial { display: grid; place-items: center; flex: none; inline-size: 32px; block-size: 32px; border-radius: 50%; color: var(--purple); background: rgb(116 68 164 / 10%); font-weight: 500; }
+.spent { color: var(--purple); font-weight: 500; }
+@media (max-width: 640px) {
+  .city { inline-size: auto; }
+  .tabs { padding-inline: 4px; }
+}
+@media (forced-colors: active) { .initial { outline: 1px solid; outline-offset: -1px; } }

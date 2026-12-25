@@ -1,0 +1,19 @@
+/* V014 and V015. The drawer is the one of supplier-orders.module.css, drawn to the same measures. */
+.who { display: flex; align-items: center; gap: 12px; margin-block-end: 16px; }
+.who > div { min-inline-size: 0; }
+.who p { overflow-wrap: anywhere; font-weight: 500; }
+.who small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--grey); font-size: 12px; line-height: 18px; font-weight: 400; }
+.who small span { display: inline-flex; align-items: center; gap: 4px; }
+.initial { display: grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border-radius: 50%; color: var(--purple); background: rgb(116 68 164 / 10%); font-size: 18px; font-weight: 500; }
+.orders { display: grid; gap: 8px; }
+.orders li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 16px; border: 1px solid #e9ebf0; border-radius: 12px; }
+.orders li > :nth-child(even) { justify-self: end; }
+.orders b { font-weight: 500; }
+.number { color: var(--purple); font-weight: 500; }
+.day { color: var(--grey); font-size: 12px; line-height: 18px; }
+.more, .free { inline-size: 100%; min-block-size: 40px; border: 1px solid var(--purple); border-radius: 12px; color: var(--purple); background: #fff; font-weight: 500; }
+.more { margin-block-start: 12px; }
+.more[aria-disabled], .free[aria-disabled] { opacity: .5; cursor: default; }
+.foot > .block { min-block-size: 40px; font-size: 14px; }
+@media (max-width: 1099px) { .more, .free, .foot > .block { min-block-size: 44px; } }
+@media (forced-colors: active) { .initial { outline: 1px solid; outline-offset: -1px; } }

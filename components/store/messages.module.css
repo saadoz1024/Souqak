@@ -1,0 +1,162 @@
+/* The chats, taken over from V036, S008 and I006. The boxes, the search field and the title come from products.module.css. */
+/* `--above`: where the chat starts below the shop's header, the frame and the title. The chat ends 24 px above the lower edge of the window.
+   In a low window it keeps `--least` and message-chat.tsx brings it into view. tools/checks/messages.mjs measures both. */
+.page { flex: 1; --above: 252px; --least: min(520px, 100dvh - 32px); }
+.head { margin-block-end: 16px; }
+.ended { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.ended a, .ended button { display: flex; align-items: center; min-block-size: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.columns { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; block-size: clamp(var(--least), calc(100dvh - var(--above) - 24px), 905px); }
+.side, .panel { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
+
+/* The list */
+.side { padding: 23px 23px 0; }
+.tabs { display: flex; flex: none; margin-block: 8px 16px; border-block-end: 1px solid var(--line); }
+.tabs a { display: flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: 6px; min-block-size: 46px; margin-block-end: -1px; border-block-end: 2px solid transparent; color: var(--grey); white-space: nowrap; }
+.tabs b { color: var(--ink); font-size: 11px; font-weight: 500; line-height: 18px; }
+.tabs a[aria-current] { border-block-end-color: var(--purple); color: var(--purple); font-weight: 500; }
+.tabs a[aria-current] b { color: inherit; }
+.scroll { flex: 1; min-block-size: 0; margin-inline: -8px; padding: 2px 8px 16px; overflow: auto; overscroll-behavior: contain; }
+.scroll[aria-busy] .chats { opacity: .6; }
+.chats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.chat { display: flex; align-items: center; gap: 12px; min-block-size: 69px; padding: 11px 12px; border-radius: 12px; }
+.chat:hover { background: #f9fafc; }
+.chat[aria-current] { background: #f1f3f7; }
+.words { flex: 1; min-inline-size: 0; }
+.words > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.words > bdi { font-weight: 500; line-height: 22px; }
+/* Words in the other writing stand at the side of the page, and one that is too long loses its end, not its beginning. */
+.last > bdi { display: block; overflow: hidden; text-overflow: ellipsis; }
+[dir="rtl"] .words > bdi, [dir="rtl"] .last > bdi, [dir="rtl"] .who h2 > bdi { text-align: right; }
+[dir="ltr"] .words > bdi, [dir="ltr"] .last > bdi, [dir="ltr"] .who h2 > bdi { text-align: left; }
+.words small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.last { color: var(--grey); line-height: 24px; }
+.badge { display: grid; place-items: center; flex: none; min-inline-size: 25px; block-size: 25px; padding-inline: 6px; border-radius: 13px; color: #b3261e; background: #fde8e8; font-size: 12px; font-weight: 500; }
+.none { padding: 24px 12px; color: var(--grey); text-align: center; }
+.earlier { display: block; min-block-size: 36px; margin: 12px auto; padding-inline: 16px; border: 1px solid var(--line); border-radius: 18px; color: var(--purple); background: #fff; font-size: 12px; font-weight: 500; line-height: 18px; }
+.earlier[aria-disabled] { opacity: .6; }
+
+.avatar { position: relative; display: grid; place-items: center; flex: none; inline-size: 45px; block-size: 45px; border-radius: 50%; color: #fff; background: #686e7d; font-size: 20px; font-weight: 600; line-height: 1; }
+.avatar[data-tone="0"] { background: #2f7a5f; }
+.avatar[data-tone="1"] { background: #9c36b5; }
+.avatar[data-tone="2"] { background: #45524a; }
+.avatar[data-tone="3"] { background: #7444a4; }
+/* As drawn: at the right in both languages. */
+.avatar i { position: absolute; right: -1px; bottom: 1px; inline-size: 12px; block-size: 12px; border: 2px solid #fff; border-radius: 50%; background: #1d8a45; }
+
+/* The open chat */
+.panel { position: relative; overflow: hidden; container-type: inline-size; scroll-margin-block: 16px; }
+.idle { align-items: center; justify-content: center; gap: 12px; color: var(--grey); }
+.top { display: flex; flex: none; align-items: center; gap: 8px; padding: 23px 23px 39px; border-block-end: 1px solid var(--line); }
+.who { flex: 1; min-inline-size: 0; margin-inline-start: 4px; }
+.who h2 { font-size: 16px; font-weight: 500; line-height: 24px; }
+.who h2 > bdi { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.who h2:focus { outline: 0; }
+.who p { color: var(--grey); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+/* A number with hyphens stays in one piece while the line has room for it. */
+.whole { display: inline-block; max-inline-size: 100%; }
+.quote { display: flex; align-items: center; flex: none; gap: 10px; min-block-size: 44px; padding-inline: 16px; border: 1px solid transparent; border-radius: 12px; color: #fff; background: var(--purple); font-weight: 500; }
+.quote:hover { background: #623890; }
+.tool, .back { display: grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #fff; }
+.tool:hover, .tool[aria-expanded="true"], .tool[aria-pressed="true"] { border-color: var(--purple); color: var(--purple); }
+.tool[aria-pressed="true"] svg { fill: currentColor; }
+.back { display: none; }
+.cut { flex: none; padding: 8px 23px; color: #6b5310; background: #fefce8; font-size: 12px; line-height: 18px; }
+.nothing { display: grid; flex: 1; place-content: center; justify-items: center; gap: 8px; padding: 24px; color: var(--grey); text-align: center; }
+.scroll .nothing { padding: 12px; }
+.nothing button { min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Drawn from its end: the newest message is there at once, and older ones above it move nothing. */
+.stream { display: flex; flex: 1; flex-direction: column-reverse; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+.stream:focus-visible { outline-offset: -4px; }
+.stream > div { flex: none; margin-block-end: auto; padding: 16px 24px 20px; }
+.stream .earlier { margin-block: 0 20px; }
+.first { color: var(--grey); text-align: center; }
+.messages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.said { display: flex; flex-direction: row-reverse; gap: 12px; }
+.mine { flex-direction: row; }
+.said > div { display: grid; justify-items: end; min-inline-size: 0; max-inline-size: min(100% - 57px, 396px); }
+.mine > div { justify-items: start; }
+.space { flex: none; inline-size: 45px; }
+.bubble { max-inline-size: 100%; padding: 12px 16px; overflow-wrap: anywhere; border-radius: 12px; border-end-end-radius: 0; background: #f1f3f7; white-space: pre-wrap; }
+.mine .bubble { border-end-end-radius: 12px; border-end-start-radius: 0; background: #f3edf8; }
+.said time { margin-block-start: 8px; color: var(--grey); font-size: 12px; line-height: 18px; }
+.files { display: grid; justify-items: inherit; gap: 8px; max-inline-size: 100%; }
+.bubble + .files { margin-block-start: 8px; }
+.files li { max-inline-size: 100%; }
+.picture { display: block; border-radius: 12px; }
+.picture img { display: block; inline-size: 220px; max-inline-size: 100%; block-size: 160px; border: 1px solid var(--line); border-radius: 12px; object-fit: cover; background: #f1f3f7; }
+.file, .uploads li { display: flex; align-items: center; gap: 8px; max-inline-size: 100%; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.file { min-block-size: 56px; padding: 7px 15px; }
+a.file:hover { border-color: var(--purple); }
+.file svg, .uploads svg { flex: none; }
+.file > span:not(:global(.spoken)), .uploads li > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.file small, .uploads small { display: block; color: var(--grey); font-size: 12px; line-height: 18px; }
+.file[data-refused] small, .uploads li[data-refused] small { color: #b92f55; }
+.typing { inline-size: fit-content; margin-block-start: 16px; margin-inline: auto 57px; padding: 12px 16px; border-radius: 12px; border-end-end-radius: 0; color: var(--grey); background: #f1f3f7; }
+.below { position: relative; z-index: 1; display: flex; align-items: center; align-self: center; flex: none; gap: 8px; block-size: 44px; margin-block: -52px 8px; padding-inline: 16px; border-radius: 22px; color: #fff; background: #0c0a20; font-size: 12px; font-weight: 500; }
+.closed { flex: none; padding: 16px 23px; border-block-start: 1px solid var(--line); color: var(--grey); text-align: center; }
+
+.finder { display: flex; flex: none; gap: 8px; padding: 16px 23px 0; }
+.count { flex: none; min-block-size: 34px; padding: 8px 23px; color: var(--grey); font-size: 12px; line-height: 18px; }
+
+/* The field to answer */
+.composer { flex: none; padding: 0 11px 11px; }
+.box { display: flex; align-items: flex-end; gap: 12px; padding: 10px 15px; border: 1px solid var(--edge); border-radius: 12px; }
+.box:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+.box textarea { flex: 1; min-inline-size: 0; min-block-size: 48px; max-block-size: 168px; padding: 12px 4px; border: 0; outline: 0; color: var(--ink); background: none; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; resize: none; field-sizing: content; }
+.box textarea::placeholder { color: #6d7382; opacity: 1; }
+/* An empty field says its hint from the side of the page. */
+[dir="rtl"] .box textarea:placeholder-shown { direction: rtl; }
+[dir="ltr"] .box textarea:placeholder-shown { direction: ltr; }
+.box textarea:read-only { color: var(--grey); }
+.attach { display: grid; place-items: center; flex: none; inline-size: 24px; block-size: 48px; border-radius: 8px; color: var(--ink); }
+.attach:not(:disabled):hover { color: var(--purple); }
+.attach:disabled { opacity: .5; }
+.send { display: grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border: 1px solid transparent; border-radius: 50%; color: #fff; background: linear-gradient(#8a60b5, var(--purple)) border-box; }
+.send:hover { background: #623890; }
+.send[aria-disabled] { opacity: .5; }
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding-inline: 4px; color: #c93527; font-size: 12px; line-height: 18px; }
+.under:not(:empty) { padding-block-start: 6px; }
+.under .hint { color: var(--grey); }
+.again { flex: none; min-block-size: 32px; color: var(--purple); font-size: 12px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.uploads { display: flex; flex-wrap: wrap; gap: 8px; max-block-size: 180px; margin-block-end: 8px; overflow: auto; }
+.uploads li { min-block-size: 50px; padding-block: 5px; padding-inline: 12px 6px; }
+.out { display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; border-radius: 8px; }
+.out:hover { background: #f1f3f7; }
+
+/* The head by the width of the chat itself: the side menu and the list take their part of the window. */
+@container (max-width: 540px) {
+  .top { flex-wrap: wrap; }
+  .top .quote { order: 9; flex: 1 0 100%; justify-content: center; }
+}
+/* From here down the shop's header has two rows. */
+@media (max-width: 1100px) { .page { --above: 352px; } }
+@media (max-width: 1099px) {
+  .attach { inline-size: 44px; }
+  .box { gap: 0; padding-inline: 7px 9px; }
+  .earlier, .again { min-block-size: 44px; }
+  .earlier { border-radius: 22px; }
+  .out { inline-size: 44px; block-size: 44px; }
+  .top { padding: 15px; }
+}
+/* The list alone, and with an open chat the chat alone. The same width stands in messages.tsx. */
+@media (max-width: 760px) {
+  .page { --above: 316px; --least: min(440px, 100dvh - 32px); }
+  .columns { display: block; block-size: auto; }
+  .page[data-open] .head, .page[data-open] .side, .page:not([data-open]) .panel { display: none; }
+  .side { padding: 15px 15px 0; }
+  .panel { block-size: clamp(var(--least), calc(100dvh - var(--above) - 16px), 905px); }
+  .back { display: grid; border-color: transparent; margin-inline-start: -8px; }
+  .stream > div { padding-inline: 16px; }
+  .said .avatar, .space { display: none; }
+  .said > div { max-inline-size: 85%; }
+  .typing { margin-inline-end: 0; }
+  .finder { padding: 12px 15px 0; }
+  .count { padding-inline: 15px; }
+}
+@media (forced-colors: active) {
+  .avatar, .badge, .bubble, .typing, .below { outline: 1px solid; outline-offset: -1px; }
+  .avatar i { background: Highlight; forced-color-adjust: none; }
+  .chat[aria-current] { outline: 2px solid Highlight; }
+  .tool[aria-pressed="true"] { border-width: 3px; }
+}
