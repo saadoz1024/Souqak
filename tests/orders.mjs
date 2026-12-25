@@ -9,6 +9,8 @@ import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
 const home = { country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: "Riyadh", district: null,
   building: "1", buildingType: "villa", postalCode: "12345", phone: "+966500000000", fullAddress: "Example street 1" };
+/** The same address as an order copies it. This person gave no short address. */
+const copied = { ...home, shortAddress: null, name: "Test Person" };
 
 test("orders", async t => {
   const app = await embeddedApp(t);
@@ -77,7 +79,7 @@ test("orders", async t => {
     const { order: made } = placed;
     assert.match(made.number, /^#ORD-\d{6}-[0-9A-HJKMNP-TV-Z]{8}$/);
     assert.equal(made.status, "awaiting_payment");
-    assert.deepEqual([made.shipTo, made.billTo], [{ ...home, name: "Test Person" }, { ...home, name: "Test Person" }]);
+    assert.deepEqual([made.shipTo, made.billTo], [copied, copied]);
     assert.deepEqual(made.payment, { provider: "simulated", method: "card", status: "processing" });
     assert.deepEqual(made.stores.map(s => [s.merchantId, s.status, s.itemsMinor, s.shippingMinor, s.totalMinor,
       s.lines.map(l => [l.line, l.slug, l.quantity, l.unitPriceMinor])]), [
@@ -330,11 +332,11 @@ test("orders", async t => {
     assert.deepEqual([part.id, part.status, part.itemsMinor, part.shippingMinor, part.totalMinor, part.shipTo.name],
       [id, "new", 101, 599, 700, "Test Person"]);
     assert.deepEqual(part.lines.map(l => [l.line, l.slug]), [[1, "shop-b-cup"]]);
-    const { phone: _, ...withoutPhone } = home;
+    const { phone: _, ...withoutPhone } = copied;
     const said = JSON.stringify([part, await parts(b, "shop-b")]);
     for (const secret of ["shop-a", "billTo", "accountId", a.id, "1501", "phone", home.phone, home.phone.slice(-9)])
       assert.ok(!said.includes(secret), secret);
-    assert.deepEqual(part.shipTo, { ...withoutPhone, name: "Test Person" }, "the parcel still finds its way");
+    assert.deepEqual(part.shipTo, withoutPhone, "the parcel still finds its way");
     assert.equal((await read(a, id)).order.shipTo.phone, home.phone, "the shopper sees the whole address");
     const all = (await parts(b, "shop-b")).page;
     assert.deepEqual([all.total, all.orders[0]], [before + 1, { ...part, stage: "new" }]);

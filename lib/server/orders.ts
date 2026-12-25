@@ -233,7 +233,7 @@ export type WaitingParcel = {
   lines: (Pick<Line, "productId" | "nameAr" | "nameEn" | "optionAr" | "optionEn" | "quantity">)[];
   /** The store as the buyer saw it in the order. */
   from: { nameAr: string; nameEn: string };
-  to: { name: string; address: string; district: string | null; city: string; postalCode: string | null; country: string };
+  to: { name: string; address: string; district: string | null; city: string; postalCode: string | null; country: string; shortAddress: string | null };
 };
 
 /** The parcels of one store that are packed and not shipped, oldest first. `product`: only those with this product in them. */

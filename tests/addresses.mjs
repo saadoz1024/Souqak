@@ -10,7 +10,7 @@ const home = {
   country: "SA", firstName: "متسوق", lastName: "سوقك", region: "riyadh", city: "الرياض", district: "حي نموذجي",
   building: "19-A", buildingType: "villa", postalCode: "00000", phone: "0500000000", fullAddress: "شارع المثال\nخلف المثال",
 };
-const saved = { ...home, phone: "+966500000000" };
+const saved = { ...home, phone: "+966500000000", shortAddress: null };
 const office = { ...home, buildingType: "office", building: "", district: undefined, city: "Jeddah", region: "makkah" };
 
 test("address book", async t => {

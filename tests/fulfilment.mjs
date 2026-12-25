@@ -253,7 +253,7 @@ test("fulfilment", async t => {
     assert.ok(nameAr && nameEn);
     assert.deepEqual(papers.parcels[0].from, { nameAr, nameEn });
     assert.deepEqual(papers.parcels[0].to, { name: "Test Person", address: home.fullAddress, district: null, city: "Riyadh",
-      postalCode: "12345", country: "SA" });
+      postalCode: "12345", country: "SA", shortAddress: null });
     assert.ok(papers.parcels.every(p => p.simulated === true) && !JSON.stringify(papers).includes(home.phone));
     assert.deepEqual((await waiting({ product: cup, size: "1", page: "2" })).parcels, [papers.parcels[1]]);
     for (const product of [theirs, "never-existed"]) assert.deepEqual((await waiting({ product })).parcels, [], product);

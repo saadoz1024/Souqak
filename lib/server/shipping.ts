@@ -12,7 +12,8 @@ export type ShippingCompany = Readonly<{
   number(): string;
   /** What happened so far. receivedAt: when the buyer confirmed the order. */
   steps(parcel: ParcelTimes, receivedAt: string | null): Step[];
-  /** What a label shows. No phone number: a store never gets one. */
+  /** What a label shows. No phone number: a store never gets one. `to.shortAddress` is the short address of the
+   * National Address, or null: a real company may refuse a parcel without it, so its implementation must say so. */
   label(number: string, order: string, to: Record<string, unknown>): Record<string, unknown>;
 }>;
 

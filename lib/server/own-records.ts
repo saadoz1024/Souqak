@@ -104,6 +104,13 @@ export function exactDigits(value: unknown, count: number): string | null {
 
 export const saudiPostalCode = (value: unknown) => exactDigits(value, 5);
 
+/** The short address of the Saudi National Address, four letters and four digits, as ABCD1234. */
+export function saudiShortAddress(value: unknown): string | null {
+  const read = typeof value === "string" && value.length <= 40 ? digits(value) : "";
+  // Looked at before it is written in capitals: other alphabets have letters that turn into these.
+  return /^[A-Za-z]{4}\d{4}$/.test(read) ? read.toUpperCase() : null;
+}
+
 export type Route = (request: Request, id?: string) => Promise<Response>;
 /** Turns the request's trusted session into the person and their database query. */
 export type Resolve<Actor extends Shopper = Shopper> = (headers: Headers) => Actor | null | Promise<Actor | null>;

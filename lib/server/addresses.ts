@@ -1,6 +1,6 @@
 import { shopperPermits } from "../membership.ts";
 import {
-  call, createRoute, invalid, isKey, isRevision, record, refuse, saudiMobile, saudiPostalCode, text, unexpected, wrong,
+  call, createRoute, invalid, isKey, isRevision, record, refuse, saudiMobile, saudiPostalCode, saudiShortAddress, text, unexpected, wrong,
   type Errors, type FieldError, type Resolve, type Result, type Shopper,
 } from "./own-records.ts";
 
@@ -31,16 +31,23 @@ export type AddressFields = {
   phone: string;
   /** May have several lines. */
   fullAddress: string;
+  /** Of the Saudi National Address, as ABCD1234. Null: the person gave none. */
+  shortAddress: string | null;
 };
 export type Address = AddressFields & { id: string; revision: string; isDefault: boolean };
 
 const texts = { firstName: 100, lastName: 100, city: 100, district: 100, building: 40, fullAddress: 500 } as const;
 const optional: ReadonlySet<string> = new Set(["district", "building"]);
-const known = [...Object.keys(texts), "country", "region", "buildingType", "postalCode", "phone", "isDefault"];
+const known = [...Object.keys(texts), "country", "region", "buildingType", "postalCode", "phone", "shortAddress", "isDefault"];
+
+/** Whether every address needs its short address. A page asks this too, so that the form can say it. */
+export const shortAddressRequired = (env: Record<string, string | undefined> = process.env) =>
+  env.SOUQAK_NATIONAL_ADDRESS_REQUIRED === "1";
 
 const oneOf = (list: readonly string[], value: unknown) => typeof value === "string" && list.includes(value);
 
-export function validateAddress(input: unknown):
+/** Without `shortAddress` in the input the fields have none either, and a change keeps the saved one. */
+export function validateAddress(input: unknown, shortNeeded = shortAddressRequired()):
   { fields: Record<string, string | null>; isDefault: boolean | undefined } | { errors: Errors } {
   const given = record(input);
   if (!given) return { errors: { address: "invalid" } };
@@ -63,7 +70,11 @@ export function validateAddress(input: unknown):
     if (value) fields[key] = value;
     else errors.push([key, wrong(given[key])]);
   }
-  const { isDefault } = given;
+  const { shortAddress: short, isDefault } = given;
+  const empty = short === undefined || short === null || typeof short === "string" && !short.trim();
+  const code = empty ? null : saudiShortAddress(short);
+  if (empty ? shortNeeded : !code) errors.push(["shortAddress", empty ? "required" : "invalid"]);
+  else if (short !== undefined) fields.shortAddress = code;
   if (isDefault !== undefined && typeof isDefault !== "boolean") errors.push(["isDefault", "invalid"]);
 
   return errors.length ? { errors: Object.fromEntries(errors) } : { fields, isDefault: isDefault as boolean | undefined };
