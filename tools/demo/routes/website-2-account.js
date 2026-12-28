@@ -195,12 +195,18 @@
   /* Sign-in with a provider: said plainly, and no real provider page is imitated. */
   const provider = (button) => {
     const name = button.textContent.trim();
-    const box = panel(button, t("دخول تجريبي", "Sample sign-in"));
-    box.text(t(`"${name}" خطوة تجريبية: لا يُستخدم أي حساب حقيقي ولا يُرسل أي شيء.`, `"${name}" is a sample step: no real account is used and nothing is sent.`));
-    box.button(t("تابع كمتسوق تجريبي", "Continue as a sample shopper"), () => {
-      demo.save({ signedIn: true });
-      box.close(() => demo.go("W001"));
-    }, true);
+    const words = t(`"${name}" خطوة تجريبية: لا يُستخدم أي حساب حقيقي ولا يُرسل أي شيء.`, `"${name}" is a sample step: no real account is used and nothing is sent.`);
+    if (demo.frame !== "W016") return whoIsIt(button, words);
+    const box = panel(button, t("حساب جديد", "New account"));
+    box.text(words);
+    box.button(t("متابعة", "Continue"), () => box.close(() => demo.go("V002")), true);
+  };
+  /* The real site knows whose account it is. The demo asks, unless the account was made in this tab. */
+  const whoIsIt = (button, words) => {
+    const box = panel(button, t("أي حساب تفتح؟", "Which account do you open?"));
+    if (words) box.text(words);
+    box.text(t("في الموقع الحقيقي يحدد حسابك الصفحة التي تفتح. اختر هنا:", "On the real site your account decides which page opens. Choose here:"));
+    for (const [kind, name] of Object.entries(SouqakEntry.NAMES)) box.button(t(...name), () => box.close(() => demo.go(SouqakEntry.land(kind))), kind === "customer");
   };
 
   /* ---------- W011-W021 ---------- */
@@ -211,33 +217,35 @@
       say($("#submit"), t("كلمة المرور غير صحيحة. حاول مرة أخرى.", "Wrong password. Try again."), true);
       return false;
     }
-    demo.save({ signedIn: true });
-    return true;
+    const kind = SouqakEntry.known($("#email").value);
+    if (kind) demo.go(SouqakEntry.land(kind));
+    else whoIsIt($("#submit"));
+    return false;
   };
   const need = (ids) => (button) => filled(button, ids);
   const account = ["name", "phone", "country", "year", "month", "day", "password"];
   const place = ["postcode", "city", "address"];
   const auth = [
-    { from: "W011", on: "#submit", run: signIn, to: () => ($("#password").value === "wrong" ? "W012" : "W001"), setup: [fill({ email: "shopper@example.com", password: "sample-only" })] },
+    { from: "W011", on: "#submit", run: signIn, to: () => ($("#password").value === "wrong" ? "W012" : undefined), see: "dialog.demo-panel[open]", setup: [fill({ email: "shopper@example.com", password: "sample-only" })] },
     { from: "W011", on: "#submit", to: "W012", native: true, setup: [fill({ email: "shopper@example.com", password: "wrong" })] },
-    { from: "W012", on: "#submit", run: signIn, to: "W001" },
+    { from: "W012", on: "#submit", run: signIn, see: "dialog.demo-panel[open]" },
     { from: ["W011", "W012"], on: 'a[href*="frame=w013"]', to: "W013", native: true },
     { from: ["W011", "W012"], on: 'a[href*="frame=w016"]', to: "W016", native: true },
     { from: "W013", on: "a[href*='frame=w011']", to: "W011", native: true },
     { from: "W013", on: "form button.primary", to: "W014", native: true, setup: [() => $$(".code input").forEach((digit, i) => (digit.value = digit.value || String(i)))] },
     { from: "W014", on: "form button.primary", to: "W015", native: true, setup: [fill({ password: "Sample-word1", again: "Sample-word1" })] },
     { from: "W015", on: "a[href*='frame=w011']", to: "W011", native: true },
-    { from: "W016", on: "form button.primary", run: need(["email"]), to: "W017", setup: [fill({ email: "shopper@example.com" })] },
+    { from: "W016", on: "form button.primary", run: (button) => { if (!filled(button, ["email"])) return false; SouqakEntry.joining($("#email").value); }, to: "V002", setup: [fill({ email: "shopper@example.com" })] },
     { from: "W016", on: "a[href*='frame=w011']", to: "W011", native: true },
-    /* The two business account types start the business sign-up; the shopper continues here. */
-    { from: "W017", on: "a.button", text: [/seller/i, /كبائع/], to: "V001" },
-    { from: "W017", on: "a.button", text: [/investor/i, /كمستثمر/], to: "I001" },
+    /* W017 is the older list of three kinds; V002 stands in its place. From the list of screens it still leads on. */
+    { from: "W017", on: "a.button", text: [/seller/i, /كبائع/], to: "V003" },
+    { from: "W017", on: "a.button", text: [/investor/i, /كمستثمر/], run: () => { SouqakEntry.join("investor"); }, to: "I001" },
     { from: "W017", on: "a.button", text: [/shopper/i, /كعميل/], to: "W018", native: true },
     { from: "W018", on: "form button.primary", run: need(account), to: "W019", setup: [fill({ name: "Sample Shopper", phone: "000", country: "sa", year: "2000", month: "01", day: "01", password: "sample-only" })] },
     { from: "W019", on: "form button.primary", run: need(place), to: "W020", setup: [fill({ postcode: "00000", city: "1", address: "Sample street" })] },
     { from: "W020", on: "form button.primary", to: "W021", native: true },
     { from: "W020", on: "a[href*='frame=w021']", to: "W021", native: true },
-    { from: "W021", on: ".finish button", run: () => demo.save({ signedIn: true }), to: "W001" },
+    { from: "W021", on: ".finish button", run: () => { SouqakEntry.join("customer"); }, to: "W001" },
     opens(["W011", "W012", "W016"], ".social button", provider),
   ];
 
@@ -466,7 +474,19 @@
     $$("#remove [data-copy=t5], #remove [data-copy=t6]").forEach((element) => set(element, nameOf(item)));
     set($("#remove [data-copy=t7]"), money(cents(item.price)));
   };
+  /* Back, after the last product was removed: the basket is empty, not the drawn one. The question of W038 that was answered
+     does not come again either. */
+  const outdated = () => {
+    if (demo.read().basket && !priced()) return "W037";
+    const back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+    return demo.frame === "W038" && back && priced() && demo.read().removing === null ? "W036" : "";
+  };
+  addEventListener("pageshow", (event) => { if (event.persisted && ["W036", "W038"].includes(demo.frame)) location.reload(); });
   const basketPage = () => {
+    const now = outdated();
+    if (now) return location.replace(demo.address(now));
+    /* The design's page is as tall as its three stores. A shorter basket ends after its content. */
+    dress(".columns { min-block-size: 0; }");
     drawnRows().forEach((line, i) => picture(line.querySelector(".shot"), DRAWN_PICTURES[DRAWN[i].id], TILE));
     $$(".store-head .store-logo").forEach((mark, i) => picture(mark, DRAWN_MARKS[i]));
     /* Minus, number, plus from left to right in both languages. */
@@ -875,7 +895,7 @@
       card.style.outline = on ? "2px solid #7444a4" : "";
       card.querySelector("button").setAttribute("aria-pressed", String(on));
     });
-    return false;
+    return chooseMethod($$("button.method")[3]);
   };
   const editSavedCard = (button) => {
     const title = button.closest(".saved").querySelector(".who > p");
@@ -920,6 +940,9 @@
     badge();
     arabicApplied();
     cardNumber($(".number-input"));
+    /* The design draws the writing mark of this field as a letter. */
+    const expiry = $("input.active");
+    if (expiry) expiry.value = expiry.value.replace("|", "");
     dress('[dir="ltr"] .field .number-input { justify-content: flex-start; }');
     $("#code").addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
@@ -932,6 +955,14 @@
     showPromo(on);
     if (on) demo.frame = "W042";
   };
+  /* What pays: a wallet by its place among the methods, or a saved card by its place. Nothing pressed is the first card, as the design's receipt has it. */
+  const LAST_DIGITS = ["9980", "1244"];
+  const WALLETS = [["جوجل باي", "Google Pay", "w041-google"], ["أبل باي", "Apple Pay", "w041-apple"], ["باي بال", "PayPal", "w041-paypal"]];
+  const payer = () => {
+    const wallet = $$("button.method").findIndex((method) => method.classList.contains("current"));
+    if (WALLETS[wallet]) return { wallet };
+    return { card: Math.max(0, $$(".saved").findIndex((card) => card.querySelector("button[aria-pressed=true]"))) };
+  };
   const makeOrder = (id, items, discounted) => ({ id, items, promo: discounted, shipping: demo.read().shipping || "standard", address: shipTo(), pickup: demo.read().pickup, ...totals(items, discounted) });
   const pay = (button) => {
     const items = buying();
@@ -940,7 +971,7 @@
       return false;
     }
     const orders = demo.read().orders || [];
-    const order = makeOrder(`DEMO-${201 + orders.length}`, items, promoShown);
+    const order = { ...makeOrder(`DEMO-${201 + orders.length}`, items, promoShown), payer: payer() };
     demo.save({ orders: [order, ...orders], basket: bag().filter((item) => item.off), paid: true, promo: false, lastOrder: order.id });
     return true;
   };
@@ -979,6 +1010,18 @@
     set(product.querySelector("h2"), order.items.map(nameOf).join(t("، ", ", ")));
     set(product.querySelector(".order-total"), `${t("الإجمالي : ", "Total: ")}${money(order.total)}`);
     const list = $("#receipt .order dl");
+    const { wallet, card } = order.payer ?? { card: 0 };
+    const paidWith = list.children[0].querySelector("dd");
+    if (wallet !== undefined) {
+      const [ar, en, mark] = WALLETS[wallet];
+      picture(paidWith.querySelector(".mark"), [mark, "contain", ar, en]);
+      set(paidWith.querySelector(".holder"), t(ar, en));
+      gone("#receipt .order dl .number");
+    } else if (card) {
+      picture(paidWith.querySelector(".mark"), ["w041-visa", "contain", "فيزا", "Visa"]);
+      set(paidWith.querySelector(".holder"), $$(".saved .who > p:first-child")[card]?.textContent);
+      set(paidWith.querySelector(".number > span:last-child"), LAST_DIGITS[card]);
+    }
     const shipRow = list.children[1];
     const template = shipRow.cloneNode(true);
     set(shipRow.querySelector("dd"), order.shipping === "pickup" ? order.pickup : `${word(order.address?.name)}${t("، ", ", ")}${word(order.address?.line)}`);
@@ -1057,7 +1100,7 @@
     { from: headed, on: ".store-header .search-field", to: () => (demo.read().searched ? "W007" : "W005") },
     { from: headed, on: '.store-header [data-label="cart"]', to: cartFrame },
     { from: headed, on: ".store-header #bell-button", to: "W009" },
-    { from: headed, on: ".store-header #profile-button", to: () => (demo.read().signedIn === false ? "W011" : "W002") },
+    { from: headed, on: ".store-header #profile-button", to: "W002" },
   );
 
   /* ---------- Profile, W045 ---------- */
@@ -1290,8 +1333,15 @@
       set($$(".metadata dd")[1], t("20 أكتوبر 2025، 8:10 صباحًا", "20 October 2025, 8:10 am"));
     }
     const paid = $("#payment-heading + .identity");
-    paid.querySelector("p").replaceWith(lines(t("بطاقة ائتمان", "Credit card"), `${t("متسوق سوقك", "Souqak shopper")} •••• 9980`));
-    make("span", t("ماستركارد", "Mastercard"), paid, "pill");
+    const { wallet, card } = order?.payer ?? { card: 0 };
+    if (wallet !== undefined) {
+      const [ar, en, mark] = WALLETS[wallet];
+      paid.querySelector("p").replaceWith(lines(t(ar, en)));
+      picture(paid.querySelector(".parcel"), [mark, "60% auto", ar, en]);
+    } else {
+      paid.querySelector("p").replaceWith(lines(t("بطاقة ائتمان", "Credit card"), `${card ? t("حامل البطاقة الثانية", "Second cardholder") : t("متسوق سوقك", "Souqak shopper")} •••• ${LAST_DIGITS[card]}`));
+      make("span", card ? t("فيزا", "Visa") : t("ماستركارد", "Mastercard"), paid, "pill");
+    }
     $("#address-heading + .identity > div").replaceWith(
       !order ? lines(t("متسوق سوقك", "Souqak shopper"), t("جنوب جاكرتا، كيبوياران بارو، إندونيسيا", "South Jakarta, Kebayoran Baru, Indonesia"), "(+62) 812-0000-0000")
         : order.shipping === "pickup" ? lines(t("استلام من المتجر", "Store pickup"), order.pickup)
@@ -1596,7 +1646,6 @@
 
   const enter = {
     W013: () => { $(".code").dir = "ltr"; },
-    W015: () => demo.save({ signedIn: true }),
     W036: basketPage,
     W037: () => {
       const gift = $(".gift input");

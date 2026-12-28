@@ -45,7 +45,7 @@ async function open(site, width, lang, frame) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => message.type() === "error" && !message.location().url.endsWith("favicon.ico") && errors.push(`${message.text()} ${message.location().url}`));
-  await page.goto(`${site.origin}/demo-app/en.html`);
+  await page.goto(`${site.origin}/demo-app/start-en.html`);
   await page.waitForFunction(() => window.SouqakDemo?.ready);
   const address = await page.evaluate(([f, l]) => window.SouqakDemo.address(f, l), [frame, lang]);
   /* The start page only gives the address. Errors count from the frame under test. */
@@ -68,12 +68,12 @@ const measure = (page) => page.evaluate(() => {
     [...document.querySelectorAll(entry.on)].forEach((element, index) => {
       if (seen.has(element)) return;
       seen.add(element);
-      const keys = [].concat(entry.art);
+      const { key } = window.SOUQAK_ART.choose(element, entry, index);
       const rect = element.getBoundingClientRect();
-      if (!keys[index % keys.length] || !rect.width || !rect.height) return;
+      if (!key || !rect.width || !rect.height) return;
       boxes.push({
         on: entry.on,
-        filled: element.dataset.artKey === keys[index % keys.length] && element.style.backgroundImage.startsWith("url("),
+        filled: element.dataset.artKey === key && element.style.backgroundImage.startsWith("url("),
         rect: [rect.x, rect.y + scrollY, rect.width, rect.height].map(Math.round).join(","),
       });
     });
