@@ -7,7 +7,7 @@ import { PGlite, protocol } from "@electric-sql/pglite";
 import { createDatabase } from "../../lib/server/db.ts";
 import { customers, prepare } from "./app-database.mjs";
 
-export async function embeddedApp(t) {
+export async function embeddedApp(t, through) {
   const pglite = new PGlite();
   t.after(() => pglite.close());
   const app = { pglite, loseNextCommit: false };
@@ -64,7 +64,7 @@ export async function embeddedApp(t) {
 
   Object.assign(app, customers());
   await prepare({ exec: sql => pglite.exec(sql), query: (sql, values) => pglite.query(sql, values) },
-    app.a.id, app.b.id);
+    app.a.id, app.b.id, through);
   app.db = createDatabase(pool);
   return app;
 }

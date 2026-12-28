@@ -156,20 +156,23 @@ export async function readPurchase(member: Member, id: unknown,
   company: ShippingCompany = simulatedShippingCompany): Promise<Answer<unknown>> {
   if (!may(member, "vendor.order.read")) return refuse("denied");
   if (!isSupplyOrder(id)) return refuse("missing");
-  return ask(member.query, "SELECT souqak.read_purchase($1) AS answer", [id], answer => {
-    const order = answer.order as Shared;
-    return { ...order, simulated: true, parcels: withSteps(order.parcels, order.receivedAt, company) };
-  });
+  return ask(member.query, "SELECT souqak.read_purchase($1) AS answer", [id],
+    answer => purchaseView(answer.order as Shared, company));
 }
 
-export async function receivePurchase(member: Member, id: unknown, input: Row): Promise<Answer<unknown>> {
+function purchaseView(order: Shared, company: ShippingCompany) {
+  return { ...order, simulated: true, parcels: withSteps(order.parcels, order.receivedAt, company) };
+}
+
+export async function receivePurchase(member: Member, id: unknown, input: Row,
+  company: ShippingCompany = simulatedShippingCompany): Promise<Answer<unknown>> {
   if (!may(member, "vendor.order.receive")) return refuse("denied");
   if (!isSupplyOrder(id)) return refuse("missing");
   const errors: [string, FieldError][] = unexpected(input, ["revision"]);
   if (!isRevision(input.revision)) errors.push(["revision", wrong(input.revision)]);
   if (errors.length) return invalid(Object.fromEntries(errors));
   return ask(member.query, "SELECT souqak.receive_purchase($1,$2) AS answer", [id, input.revision],
-    answer => answer.order);
+    answer => purchaseView(answer.order as Shared, company));
 }
 
 type Tracking = { id: string; number: string; stores: (Row & { receivedAt: string | null; parcels: Stored[] })[] };

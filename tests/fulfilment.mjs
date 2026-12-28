@@ -117,6 +117,12 @@ test("fulfilment", async t => {
     assert.equal(first.ok, true, JSON.stringify(first));
     assert.deepEqual(second, first);
     assert.deepEqual([first.value.status, first.value.stage], ["accepted", "being_prepared"]);
+    for (const action of ["pack", "ship"]) {
+      assert.equal(await code(changeSellerOrder(clerk, "vendor", id,
+        { action, key: randomUUID(), revision: first.value.revision })), "denied");
+      assert.equal(await code(changeSellerOrder(liar, "vendor", id,
+        { action, key: randomUUID(), revision: first.value.revision })), "denied");
+    }
     assert.equal(await code(changeSellerOrder(shopA, "vendor", id, { ...step, action: "decline", reason: "x" })), "conflict");
     assert.equal(await code(act(shopA, id, "accept")), "state");
     assert.equal((await read(shopB, id)).status, "new", "the other store is untouched");
@@ -175,6 +181,7 @@ test("fulfilment", async t => {
     const sent = await good(act(shopA, id, "ship"));
     assert.deepEqual([sent.status, sent.stage, sent.parcels.length], ["accepted", "being_prepared", 1],
       "two pieces are still in the store");
+    assert.equal((await told(a.id, id)).filter(kind => kind === "shop.order.shipped").length, 0);
     assert.equal(await code(act(shopA, id, "decline", { reason: "late" })), "state", "a parcel already left");
     assert.equal(await code(confirmReceived(buyer, id, { merchantId: "shop-a", revision: sent.revision })), "state");
     const ready = await good(act(shopA, id, "pack"));
@@ -196,12 +203,28 @@ test("fulfilment", async t => {
       "missing", "a store may not confirm in the buyer's name");
     assert.equal(await code(confirmReceived(buyer, id, { merchantId: "shop-a", revision: "1" })), "stale");
     const input = { merchantId: "shop-a", revision: part.revision };
-    const done = await good(confirmReceived(buyer, id, input));
+    const [done, replay] = await Promise.all([1, 2].map(() => good(confirmReceived(buyer, id, input))));
     assert.equal(done.stores[0].status, "completed");
     assert.ok(done.stores[0].receivedAt);
     assert.deepEqual(done.stores[0].parcels[0].steps.map(s => s.step), ["label_created", "handed_over", "delivered"]);
-    assert.deepEqual(await good(confirmReceived(buyer, id, input)), done, "once");
+    assert.deepEqual(replay, done, "one receipt timestamp and revision across retries");
+    assert.deepEqual(done.stores[1], tracked.stores[1], "receipt does not change the other store");
     assert.equal((await told(a.id, id)).filter(kind => kind === "shop.order.delivered").length, 1);
+    await good(act(shopB, id, "accept"));
+    const shipped = await good(act(shopB, id, "ship"));
+    const otherReceipt = { merchantId: "shop-b", revision: shipped.revision };
+    await good(confirmReceived(buyer, id, otherReceipt));
+    await good(confirmReceived(buyer, id, otherReceipt));
+    const deliveries = await admin(`SELECT n.step, count(DISTINCT n.id)::int AS notices,
+      count(o.channel)::int AS queued, count(DISTINCT o.channel)::int AS channels
+      FROM souqak.notifications n LEFT JOIN souqak.simulated_outbox o ON o.notification_id=n.id
+      WHERE n.person_id=$1 AND n.subject_id=$2 AND n.kind='shop.order.delivered'
+      GROUP BY n.step ORDER BY n.step`, [a.id, id]);
+    assert.deepEqual(deliveries.map(({ step, notices }) => [step, notices]), [["shop-a", 1], ["shop-b", 1]]);
+    for (const { queued, channels } of deliveries) {
+      assert.ok(channels > 0, "a delivery notice queues a simulated channel");
+      assert.equal(queued, channels, "a retry does not queue a second delivery on a channel");
+    }
     assert.equal(await code(act(shopA, id, "ship")), "state", "no way back");
   });
 
@@ -281,11 +304,33 @@ test("fulfilment", async t => {
     assert.equal(sent.status, "accepted");
     const all = await good(act(mina, id, "ship", {}, "supplier"));
     assert.deepEqual([all.status, all.parcels.length, all.deliveryAddress], ["shipped", 2, "Warehouse 4"]);
-    const mine = await good(readPurchase(shopA, id));
+    const origin = "http://localhost";
+    const purchase = createFulfilmentDoor(async () => shopA, origin);
+    async function requestPurchase(method, body) {
+      const response = await purchase(new Request(`${origin}/api/vendor/purchases/shop-a/${id}`, {
+        method, headers: { origin, host: "localhost", "content-type": "application/json" },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      }), ["GET", "POST"], (who, input, verb) =>
+        verb === "GET" ? readPurchase(who, id) : receivePurchase(who, id, input));
+      assert.equal(response.status, 200);
+      return (await response.json()).result;
+    }
+    const mine = await requestPurchase("GET");
     assert.equal(mine.partner.name.en, "North Mill");
-    const done = await good(receivePurchase(shopA, id, { revision: mine.revision }));
+    const receipt = { revision: mine.revision };
+    assert.equal(await code(receivePurchase(clerk, id, receipt)), "denied");
+    assert.equal(await code(receivePurchase(liar, id, receipt)), "denied");
+    await admin("UPDATE souqak.memberships SET active=false WHERE user_id='keeper'");
+    assert.equal(await code(receivePurchase(shopA, id, receipt)), "denied");
+    await admin("UPDATE souqak.memberships SET active=true WHERE user_id='keeper'");
+    const done = await requestPurchase("POST", receipt);
     assert.equal(done.status, "completed");
-    assert.equal((await good(receivePurchase(shopA, id, { revision: mine.revision }))).status, "completed");
+    assert.equal(done.simulated, true);
+    assert.ok(done.receivedAt);
+    assert.deepEqual(done.parcels.map(parcel => parcel.steps.map(step => step.step)),
+      [["label_created", "handed_over", "delivered"], ["label_created", "handed_over", "delivered"]]);
+    assert.deepEqual(done, await requestPurchase("GET"));
+    assert.deepEqual(await requestPurchase("POST", receipt), done);
     assert.equal((await read(mina, id, "supplier")).stage, "completed");
     assert.deepEqual(await one(`SELECT o.status FROM souqak.orders o WHERE o.id=$1`, [id]),
     { status: "completed" }, "reports see the receipt");
@@ -377,7 +422,9 @@ test("fulfilment", async t => {
   });
 
   await t.test("no app role reaches the tables or the inner functions", async () => {
-    await assert.rejects(ask(a, "SELECT count(*) AS answer FROM souqak.parcels", []));
+    for (const table of ["wholesale_orders", "parcels", "parcel_lines", "order_declines", "fulfilment_actions"]) {
+      await assert.rejects(ask(a, `SELECT count(*) AS answer FROM souqak.${table}`, []), { code: "42501" });
+    }
     await assert.rejects(ask(a, "SELECT souqak.make_parcel('x','shop-a','SIM-000000000000',NULL) AS answer", [], "shop-a"));
     await assert.rejects(ask(a, "SELECT souqak.cancelled_amount('x','shop-a') AS answer", []));
   });

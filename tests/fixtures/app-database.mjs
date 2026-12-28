@@ -24,7 +24,7 @@ export const refusedLogins = ["owner_login", "bypass_login", "legacy_login", "ma
   "backup_member", "publish_member", "writer_member"];
 
 /** Migrates as an ordinary owner, then provisions the logins as the migration header describes. */
-export async function prepare({ exec, query, password }, a, b) {
+export async function prepare({ exec, query, password }, a, b, through) {
   const secret = password ? ` PASSWORD '${password}'` : "";
   await exec(`
     CREATE ROLE sq_guest NOLOGIN; CREATE ROLE sq_publish NOLOGIN;
@@ -38,8 +38,10 @@ export async function prepare({ exec, query, password }, a, b) {
     ALTER ROLE maker_login NOCREATEROLE;
     DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO sq_owner', current_database()); END $$;
     SET ROLE sq_owner`);
-  for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort())
+  for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort()) {
     await exec(await readFile(new URL(file, migrations), "utf8"));
+    if (file === through) break;
+  }
   await exec(`RESET ROLE;
     GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
     CREATE ROLE souqak_app LOGIN${secret} IN ROLE sq_app;
