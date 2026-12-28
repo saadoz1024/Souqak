@@ -563,7 +563,8 @@ async function testNativePilot(t, prefix) {
     SELECT * FROM appearance_private.publish_draft('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1', 3)`;
   const publicationState = () => sql(`SELECT * FROM appearance_private.publish_entitlements ORDER BY merchant_id, user_id;
     SELECT * FROM appearance_private.reviewed_drafts ORDER BY merchant_id, revision;
-    SELECT * FROM appearance_private.published_versions ORDER BY merchant_id, revision`);
+    SELECT to_jsonb(v) - ARRAY['published_at', 'published_by'] FROM appearance_private.published_versions v
+    ORDER BY merchant_id, revision`);
   let savedPublication = "";
   if (prefix === 17) {
     sql(`INSERT INTO appearance_private.publish_entitlements VALUES ('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1');
@@ -601,8 +602,10 @@ async function testNativePilot(t, prefix) {
   assert.equal(history(), expectedHistory(expanded.length));
   assert.equal(state(), before);
   assert.equal(publicationState(), savedPublication);
-  // What later migrations add stays empty in rows from before: nobody knows the option.
+  // What later migrations add stays empty in rows from before: nobody knows the option, the time or the person.
   assert.equal(sql(`SELECT count(*), count(option_id) FROM inventory.basket_stock_holds`), "1|0");
+  assert.equal(sql(`SELECT count(*), count(published_at), count(published_by) FROM appearance_private.published_versions`),
+    prefix === 17 ? "1|0|0" : "0|0|0");
   if (prefix === 17) {
     assert.equal(sql(publish), "ok|3");
     assert.equal(publicationState(), savedPublication);
