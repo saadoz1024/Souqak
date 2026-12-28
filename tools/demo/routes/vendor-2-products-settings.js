@@ -682,7 +682,7 @@
   rule("V037", "button.help", { see: "dialog.d-box[open]", run: (button) => {
     const { body, add } = dialog(t("كيف أربط شركة شحن؟", "How do I connect a shipping company?"), button);
     const steps = make("ol", null, body, { margin: "0", paddingInlineStart: "20px" });
-    for (const step of [["اختر شركة الشحن أو أضف شركة خاصة.", "Choose a carrier, or add your own."], ["أدخل بيانات تجريبية. لا تستخدم مفاتيح حقيقية.", "Enter made-up details. Do not use real keys."], ["اختبر الاتصال ثم ارجع إلى القائمة.", "Test the connection, then return to the list."]]) make("li", pick(step), steps);
+    for (const step of [["اختر شركة الشحن أو أضف شركة خاصة.", "Choose a carrier, or add your own."], ["افتح صفحة الربط واملأ خاناتها.", "Open the connection page and fill in its fields."], ["اختبر الاتصال ثم ارجع إلى القائمة.", "Test the connection, then return to the list."]]) make("li", pick(step), steps);
     add(t("إغلاق", "Close"), null, true);
   } });
   rule("V037", "#rows [role=switch]", { see: "#rows [role=switch]", run: (button) => {
@@ -890,6 +890,8 @@
       element.setAttribute("aria-describedby", element.getAttribute("aria-describedby").split(" ")[0]);
     }
     foldMenu($("nav"));
+    /* "Shipping zones" in the side menu leads to the zones on this page. */
+    if (read().toZones) { save({ toZones: undefined }); $("section.zones").scrollIntoView(); }
     style(`
       button, input[type=radio] { cursor: pointer; }
       input[type=text] { cursor: text; }
@@ -1142,6 +1144,14 @@
   const accounts = () => read().accounts ?? { list: [{ id: 0, type: "bank" }, { id: 1, type: "card", expired: true }, { id: 2, type: "wallet" }], def: 0 };
   const setAccounts = (change) => { save({ accounts: { ...accounts(), ...change } }); drawAccounts(); };
   const accountName = (account) => (account.id < 3 ? templates.names[account.id] : `${pick(NUMBERS[account.type][1])} ${account.id - 2}`);
+  /* The picture goes with the account, not with its place in the list. A bank keeps the drawn bank icon. */
+  const LOGOS = { 1: "mastercard", 2: "vodafone" };
+  const accountTile = (account) => {
+    const tile = templates.tiles[account.type].cloneNode(true);
+    const logo = LOGOS[account.id] ?? (account.type === "card" ? "visa" : "");
+    if (logo) tile.dataset.logo = logo;
+    return tile;
+  };
   const plansSection = () => $('section[aria-labelledby="plans-title"]');
   const drawPlans = () => {
     const state = plans();
@@ -1177,6 +1187,7 @@
       const item = templates.item.cloneNode(true);
       item.dataset.account = account.id;
       const name = accountName(account);
+      $(".tile", item).replaceWith(accountTile(account));
       $("h3", item).textContent = name;
       const line = $("h3", item).nextElementSibling;
       line.textContent = account.expired ? t("انتهت البطاقة 01/26", "Card expired 01/26") : `${pick(NUMBERS[account.type][2])} ${NUMBERS[account.type][3]}`;
@@ -1191,6 +1202,7 @@
     }
     const chosen_ = state.list.find((account) => account.id === state.def);
     const box = $(".defaultAccount") ?? $('section[aria-labelledby="payout-title"] h3').parentElement;
+    $(".tile", box)?.replaceWith(accountTile(chosen_));
     $("h3", box).textContent = accountName(chosen_);
     $("h3", box).nextElementSibling.textContent = `${pick(NUMBERS[chosen_.type][2])} ${NUMBERS[chosen_.type][3]}`;
     const iban = $(".iban", box);
@@ -1257,6 +1269,8 @@
   rule("V049", "main button", { text: [/^عرض جميع التحويلات/, /^View all transfers/], to: "V018" });
   onEnter("V049", () => {
     note("#review-note", "بيانات تجريبية. لا تُجرى أي دفعة.", "Sample data. No payment is made.");
+    /* The page draws its switch in the "on" state only, with the knob on the right in both languages. */
+    style("main .auto .switch[aria-checked=false] { justify-content: flex-start; } [dir=rtl] main .auto .switch[aria-checked=false] { justify-content: flex-end; } .switch[aria-checked=false]::before { background: #c4c8d2; }");
     for (const why of $$("main .why")) why.hidden = true;
     editable();
     remember();
@@ -1265,6 +1279,7 @@
     templates = {
       names: items_.map((item) => $("h3", item).textContent),
       item: items_[0].cloneNode(true),
+      tiles: Object.fromEntries(["bank", "card", "wallet"].map((type, i) => [type, $(".tile", items_[i]).cloneNode(true)])),
       chip: $(".chip", items_[0]).cloneNode(true),
       expired: $(".expired", items_[1]).cloneNode(true),
       link: $(".link", items_[2]).cloneNode(true),
@@ -1363,6 +1378,8 @@
   onEnter("V052", () => {
     note("#r-info", "جرّب الحقول. القيم أمثلة.", "Try the fields. The values are examples.");
     note("#r-share", "نسبة تجريبية، لا تُنشر.", "Sample share. Nothing is offered.");
+    /* The page draws its switch in the "on" state only, with the knob on the right in both languages. */
+    style(".switch[aria-checked=true] span { background: #7444a4; } .switch[aria-checked=false] span { background: #c4c8d2; justify-content: flex-end; } [dir=ltr] .switch[aria-checked=false] span { justify-content: flex-start; }");
     const share = $('main input[value*="%"]');
     if (share) { share.id = "d-share"; share.inputMode = "numeric"; }
     editable();
@@ -1401,6 +1418,7 @@
   const setStore = (change) => save({ products: { ...store(), ...change } });
   /* The list page draws the numbers 847392 to 847398. New ones go on from there, and a deleted number is not used again. */
   const nextKey = () => String(847399 + store().added.length);
+  const nextSku = (state) => `DEMO-${301 + state.added.length}`;
   /* The seven rows the list page draws, read once from its own table. */
   let rowTemplate = null;
   let originals = [];
@@ -1683,7 +1701,7 @@
   const brandField = "main select:has(option[value=example])";
   const draft = () => read().draft ?? {};
   const setDraft = (patch) => save({ draft: { ...draft(), ...patch } });
-  /* The product of the preview card: it stands for whatever the person left empty. */
+  /* The design's own product. It stands for whatever is missing when a later step is opened on its own and saved. */
   const SAMPLE = { name: both("ساعة رجالية جلد فاخرة", "Luxury leather watch"), price: 849.99, stock: "25", cat: WATCHES };
   const keep = (status) => {
     const d = draft();
@@ -1692,12 +1710,12 @@
     const key = before ? d.key : nextKey();
     const same = before && (!d.name || pick(before.name) === d.name);
     const patch = { name: same ? before.name : d.name ? [d.name, d.name] : SAMPLE.name, price: d.price || SAMPLE.price, stock: d.stock || SAMPLE.stock, cat: d.cat || SAMPLE.cat,
-      status, shown: status === "on", options: d.options, dropped: d.dropped };
+      status, shown: status === "on", options: d.options, dropped: d.dropped, brand: d.brand, weight: d.weight };
     /* A product of the list page keeps its drawn description until somebody types one. */
     if (d.title || !before || before.about !== undefined) patch.about = d.title ?? "";
     if (before) change(key, patch);
-    else setStore({ added: [{ key, sku: `DEMO-${301 + state.added.length}`, made: true, ...patch }, ...state.added] });
-    save({ target: key, draft: null });
+    else setStore({ added: [{ key, sku: nextSku(state), made: true, ...patch }, ...state.added] });
+    save({ target: key, draft: null, published: status === "on" ? key : null });
     if (status === "off") flash("حُفظت المسودة في هذا العرض التجريبي.", "Draft saved in this demo.");
   };
   /* Arabic pages write Arabic digits. */
@@ -1710,18 +1728,39 @@
     setDraft({ price: number(price.value) || 135, stock: String(Math.trunc(number(quantity.value)) || 0).padStart(2, "0") });
   };
   const notices = { V057: "#notice", V058: "#images-reason, #actions-reason", V061: "#actions-reason", V059: "#note-actions" };
-  /* The first fact of the preview card is the category. */
-  const showCategory = (cat) => {
-    const word = $("main aside dl dd bdi");
-    if (word) word.textContent = categoryOf({ cat: cat || SAMPLE.cat });
+  /* The preview card shows what was entered so far, and says what is still missing. A price is entered in riyals. */
+  const showPreview = (d) => {
+    const card = $("main aside.pp-preview");
+    if (!card) return;
+    const before = d.key && productOf(d.key);
+    const old = before && !before.made;
+    /* The same picture as in the list (setPicture): a watch, the design's own product by its name, or the empty box. */
+    $("main").dataset.picture = d.cat === WATCHES ? "watch" : old ? "" : "none";
+    const about = d.title ?? before?.about ?? "";
+    const none = t("لم يُحدد بعد", "Not set yet");
+    $("h3", card).textContent = d.name || t("اسم المنتج", "Product name");
+    $(".pp-desc", card).textContent = about.length > 130 ? `${about.slice(0, 130).trim()}...` : about || t("لا يوجد وصف بعد.", "No description yet.");
+    $(".pp-price", card).textContent = d.price ? t(`${Number(d.price).toFixed(2)} ر.س`, `SAR ${Number(d.price).toFixed(2)}`) : t("لم يُحدد السعر بعد", "No price yet");
+    const facts = [
+      d.cat ? categoryOf(d) : none,
+      d.brand || old ? t("علامة تجريبية", "Sample brand") : none,
+      before?.sku ?? nextSku(store()),
+      d.stock ? t(`${Number(d.stock)} قطعة`, `${Number(d.stock)} units`) : none,
+      d.weight || old ? t(`${d.weight || "0.25"} كجم`, `${d.weight || "0.25"} kg`) : none,
+    ];
+    $$("dl dd bdi", card).forEach((fact, i) => { fact.textContent = facts[i]; });
+  };
+  /* The design's watch has a text about a chair. */
+  const sampleText = () => {
+    const text = $("main aside .pp-desc");
+    if (text) text.textContent = t("ساعة رجالية بسوار من الجلد الطبيعي وتصميم كلاسيكي يناسب العمل والمناسبات.", "A men's watch with a genuine leather strap and a classic design for work and special occasions.");
   };
   const draftSteps = (frame) => {
     note(notices[frame], "عرض تجريبي: لا يُرفع أي ملف.", "Demo: no file is uploaded.");
     const d = draft();
-    /* The preview card shows the name the person typed and the category they chose. */
-    const title = $("main aside h3");
-    if (d.name && title) title.textContent = d.name;
-    showCategory(d.cat);
+    /* A later step that is opened on its own, without a draft, keeps the design's watch. */
+    if (frame === "V057" || read().draft) showPreview(d);
+    else sampleText();
     if (d.key) {
       for (const element of $$("main h1, main nav [aria-current=page]")) element.textContent = t("تعديل المنتج", "Edit product");
     }
@@ -1785,10 +1824,10 @@
     if ($("main textarea") && d.title) $("main textarea").value = d.title;
     if ($(brandField) && d.brand) $(brandField).value = d.brand;
     if (category && d.cat) category.value = d.cat === WATCHES ? "watches" : `c${d.cat}`;
-    /* The preview follows the name while it is typed, and the category. */
-    const title = $("main aside h3");
-    $(nameField)?.addEventListener("input", (event) => { if (title) title.textContent = event.target.value || pick(SAMPLE.name); });
-    category?.addEventListener("change", () => showCategory(chosenCategory()));
+    /* The preview follows the fields while they are filled. */
+    for (const field of [nameField, "main textarea", categoryField, brandField]) {
+      $(field)?.addEventListener("input", () => showPreview({ ...draft(), name: valueOf(nameField), title: valueOf("main textarea"), cat: chosenCategory(), brand: valueOf(brandField) }));
+    }
   });
 
   rule("V058", "main button", { text: both("التالي", "Next"), to: "V061" });
@@ -1821,6 +1860,12 @@
     note("#table-reason", "عرض تجريبي: يمكنك تعديل الصفوف وحذفها. اختيار اللون ثابت.", "Demo: rows can be edited and removed. The color choice is fixed.");
     if ($(priceField) && d.price) $(priceField).value = Number(d.price).toFixed(2);
     if ($("#qty") && d.stock) $("#qty").value = String(Number(d.stock));
+    /* The step begins with the price and quantity in its own fields, and the preview follows them. */
+    if (read().draft && $(priceField) && $("#qty")) {
+      const priced = () => showPreview({ ...draft(), price: number($(priceField).value) || 0, stock: Math.trunc(number($("#qty").value)) || 0 });
+      priced();
+      for (const field of [priceField, "#qty"]) $(field).addEventListener("input", priced);
+    }
     const toggle = $("main input[role=switch]");
     toggle?.addEventListener("change", () => {
       for (const part of $$(":scope > :not(header)", toggle.closest("section"))) part.style.display = toggle.checked ? "" : "none";
@@ -1851,6 +1896,8 @@
   onEnter("V059", () => {
     editable();
     draftSteps("V059");
+    if ($("#weight") && draft().weight) $("#weight").value = draft().weight;
+    if (read().draft) $("#weight")?.addEventListener("input", () => { setDraft({ weight: parseFloat(digits(valueOf("#weight"))) || "" }); showPreview(draft()); });
     for (const why of $$("#note-visibility")) why.hidden = true;
     note("#note-shipping", "عرض تجريبي: يمكنك كتابة الأبعاد والتكلفة. الوحدات والقوائم ثابتة.", "Demo: you can type the sizes and cost. Units and menus are fixed.");
     note("#note-seo", "عرض تجريبي: يمكنك الكتابة هنا. نسخ الرابط وإزالة الكلمات غير متاحين.", "Demo: you can type here. Copying the link and removing tags are unavailable.");
@@ -1886,7 +1933,13 @@
   rule("V060", ".publish-success-close button", { to: "V056" });
   rule("V060", ".publish-success-actions button", { text: both("عرض المنتج", "View product"), to: "V054" });
   rule("V060", ".publish-success-actions button", { text: both("إضافة منتج آخر", "Add another product"), to: "V057", run: () => { save({ draft: null }); } });
-  onEnter("V060", () => note("#success-notice", "عرض تجريبي ببيانات نموذجية.", "Demo with sample data."));
+  onEnter("V060", () => {
+    note("#success-notice", "عرض تجريبي ببيانات نموذجية.", "Demo with sample data.");
+    /* The page behind the message shows the product that was published. */
+    const product = read().published && productOf(read().published);
+    if (product) showPreview({ ...product, name: productName(product), title: product.about });
+    else sampleText();
+  });
 
   /* The page can close these windows by itself. The list needs its own set-up, so it is opened anew. */
   const list = () => demo.go("V056");

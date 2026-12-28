@@ -25,8 +25,8 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 
 const ready = (page) => page.waitForFunction(() => window.SouqakDemo?.ready, null, { timeout: 8000 });
 /* A page on one frame. `rules` is extra route code for this check only; the built files are not changed. */
-async function open(frame, lang, { width = 390, rules, setup, ...more } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: width < 700 ? 700 : 900 }, ...more });
+async function open(frame, lang, { width = 390, height = width < 700 ? 700 : 900, rules, setup, ...more } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, ...more });
   if (setup) await context.addInitScript(setup);
   const page = await context.newPage();
   if (rules) {
@@ -37,7 +37,7 @@ async function open(frame, lang, { width = 390, rules, setup, ...more } = {}) {
   }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${origin}/demo-app/en.html`);
+  await page.goto(`${origin}/demo-app/start-en.html`);
   await ready(page);
   await page.goto(origin + (await page.evaluate(([f, l]) => window.SouqakDemo.address(f, l), [frame, lang])));
   await ready(page);
@@ -63,7 +63,8 @@ const covered = (page) => page.evaluate(() => {
 });
 const atEnd = async (page) => {
   await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
-  await page.waitForTimeout(150);
+  /* The button takes its place 100 ms after the last scroll; measured on a slowed computer, it was there within 400 ms. */
+  await page.waitForTimeout(700);
   return covered(page);
 };
 const expect = (ok, why) => { if (!ok) throw Error(why); };
@@ -118,11 +119,13 @@ const checks = {
   },
   "a page that changes its own language takes the demo with it": async () => {
     const { page, context } = await open("F001", "ar", { width: 1440 });
-    await page.getByRole("button", { name: "English" }).click();
+    /* The switch says EN on the Arabic page and the Arabic word on the English one. */
+    const change = (words) => page.locator(".vf-lang").filter({ visible: true, hasText: words }).click({ timeout: 4000 });
+    await change("EN");
     await page.waitForTimeout(400);
     const now = await state(page);
     expect(now.frame === "F001" && now.lang === "en" && now.guide === "Demo guide", JSON.stringify(now));
-    await page.getByRole("button", { name: "العربية" }).click();
+    await change("العربية");
     await page.waitForTimeout(400);
     expect((await state(page)).lang === "ar", "did not return to Arabic");
     await context.close();
@@ -186,6 +189,78 @@ checks["on desktop the guide button covers no control"] = async () => {
     }
   }
 };
+/* A tall area and a wide field may lie under its edge on a phone (flow.js, clear). W040 is a window over the guide itself. */
+checks["on a phone the guide button covers no button, where the page opens and at its end"] = async () => {
+  for (const frame of ["S013", "S008", "F001", "I005", "V007", "V021", "V061", "W001", "W018", "W039"]) {
+    for (const lang of ["ar", "en"]) {
+      const { page, context } = await open(frame, lang, { height: 844 });
+      const buttons = () => page.evaluate(() => {
+        const own = document.querySelector("#souqak-demo-guide > button").getBoundingClientRect();
+        return [...document.body.querySelectorAll("a[href],button,summary,input,select,textarea")].filter((item) => {
+          const box = item.getBoundingClientRect();
+          if (box.height > 120 || (box.width > 240 && item.matches("input,select,textarea"))) return false;
+          const left = Math.max(box.left, own.left), right = Math.min(box.right, own.right), top = Math.max(box.top, own.top), bottom = Math.min(box.bottom, own.bottom);
+          if (right - left < 1 || bottom - top < 1) return false;
+          const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).find((element) => !element.closest("#souqak-demo-guide"));
+          return !!hit && item.contains(hit);
+        }).map((item) => window.SouqakDemo.label(item).slice(0, 30));
+      });
+      await page.waitForTimeout(300);
+      const first = await buttons();
+      await atEnd(page);
+      await page.waitForTimeout(300);
+      const last = await buttons();
+      expect(!first.length && !last.length, `${frame} ${lang}: covers ${[...first, ...last].join(", ")}`);
+      await context.close();
+    }
+  }
+};
+/* A field that holds more than its height moves its own words under the finger instead of the page. */
+checks["a swipe that starts at the amount field of S013 scrolls the page"] = async () => {
+  for (const lang of ["ar", "en"]) {
+    const { page, context } = await open("S013", lang, { hasTouch: true });
+    const box = await page.locator("#amount").boundingBox();
+    const touch = await context.newCDPSession(page);
+    const at = (type, y) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: box.x + box.width / 2, y }] });
+    await at("touchStart", box.y + 20);
+    for (let step = 1; step <= 10; step++) { await at("touchMove", box.y + 20 - step * 20); await page.waitForTimeout(16); }
+    await at("touchEnd");
+    await page.waitForTimeout(500);
+    expect((await page.evaluate(() => scrollY)) > 40, `${lang}: the page did not move`);
+    await context.close();
+  }
+};
+checks["the guide button leaves a message that stays on screen free, and comes back after it"] = async () => {
+  for (const [lang, width] of [["ar", 390], ["en", 390], ["ar", 1440], ["en", 1440]]) {
+    const { page, context } = await open("W029", lang, { width });
+    const places = () => page.evaluate(() => {
+      const own = document.querySelector("#souqak-demo-guide > button").getBoundingClientRect(), box = document.querySelector("#toast").getBoundingClientRect();
+      return { shown: box.height > 0, over: own.right > box.left && own.left < box.right && own.bottom > box.top && own.top < box.bottom, below: Math.round(innerHeight - own.bottom) };
+    });
+    const first = await places();
+    expect(first.shown && !first.over, `${lang} ${width}: ${first.shown ? "covers the message" : "no message"}`);
+    await page.locator("#toast-close").click();
+    await page.waitForTimeout(200);
+    const then = await places();
+    /* Its own place again, unless a control of the page lies there: then it must stand clear of every control. */
+    const taken = await page.evaluate(() => {
+      const button = document.querySelector("#souqak-demo-guide > button");
+      const controls = [...document.body.querySelectorAll("a[href],button,input,select,textarea")];
+      const lies = () => {
+        const own = button.getBoundingClientRect();
+        return controls.some((item) => { const box = item.getBoundingClientRect(); return item.checkVisibility() && box.right > own.left && box.left < own.right && box.bottom > own.top && box.top < own.bottom; });
+      };
+      const now = button.style.insetBlockEnd;
+      if (now && lies()) return false;
+      button.style.insetBlockEnd = "";
+      const home = lies();
+      button.style.insetBlockEnd = now;
+      return home;
+    });
+    expect(!then.shown && (then.below === 12 || taken), `${lang} ${width}: stands ${then.below} px above the bottom after the message`);
+    await context.close();
+  }
+};
 checks["Enter and Space work a control that is not a button or link"] = async () => {
   for (const key of ["Enter", " "]) {
     const { page, context } = await open("W001", "en", { width: 1440, rules: 'SouqakDemo.routes({ rules: [{ from: "W001", on: "h1, h2", to: "W002" }] });' });
@@ -213,14 +288,41 @@ checks["the guide works with the keyboard in both languages"] = async () => {
     await context.close();
   }
 };
+checks["the guide's list is closed and plain, Close stays in view, a tap beside the panel closes it"] = async () => {
+  for (const [lang, width] of [["ar", 390], ["en", 390], ["ar", 1440], ["en", 1440]]) {
+    const at = `${lang} ${width}`;
+    const { page, context } = await open("V010", lang, { width });
+    const guide = page.locator("#souqak-demo-guide dialog");
+    const button = page.locator("#souqak-demo-guide > button");
+    await button.click();
+    expect(!await guide.locator("details[open]").count(), `${at}: the list is open`);
+    await guide.locator("summary").click();
+    const words = await guide.innerText();
+    expect(!/\d|✓/.test(words), `${at}: a code, a count or a tick in ${words.match(/.*(\d|✓).*/)?.[0]}`);
+    expect(await guide.locator("details a").count() === 140, `${at}: ${await guide.locator("details a").count()} screens`);
+    await guide.evaluate((dialog) => { dialog.scrollTop = dialog.scrollHeight; });
+    const close = guide.getByRole("button", { name: lang === "ar" ? "إغلاق" : "Close" });
+    expect(await close.evaluate((element) => { const box = element.getBoundingClientRect(); return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element; }), `${at}: Close scrolled away`);
+    const box = await guide.boundingBox();
+    await page.mouse.click(box.x + 3, box.y + box.height / 2);
+    expect(await guide.evaluate((dialog) => dialog.open), `${at}: a tap on the panel's own edge closed it`);
+    await page.mouse.click(box.x + box.width / 2, box.y - 10);
+    expect(!await guide.evaluate((dialog) => dialog.open), `${at}: a tap beside the panel did not close it`);
+    await button.click();
+    await guide.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    expect(await guide.evaluate((dialog) => dialog.open), `${at}: the keyboard closed the panel`);
+    await context.close();
+  }
+};
 checks["the demo opens and moves with browser storage blocked"] = async () => {
   const setup = () => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError"); } });
-  for (const frame of ["W001", "V001", "V010", "S001", "F001", "I001"]) {
+  for (const frame of ["W001", "V002", "V010", "S001", "F001", "I001"]) {
     const { page, context } = await open(frame, "en", { width: 1440, setup });
     const now = await state(page);
     expect(now.frame === frame && now.guide, `${frame} opened as ${now.frame}`);
     await page.locator("#souqak-demo-guide > button").click();
-    await page.locator("#souqak-demo-guide dialog a[aria-current]").click();
+    await page.locator("#souqak-demo-guide dialog a[aria-current]").first().click();
     await ready(page);
     await context.close();
   }
@@ -237,11 +339,15 @@ checks["a route that fails on its page leaves the demo working"] = async () => {
 let failed = 0;
 checks["Start again clears the demo's data and leaves the real app's alone"] = async () => {
   const { page, context } = await open("W001", "en");
-  await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); });
+  await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); window.SouqakDemo.save({ basket: 1 }); });
   await page.locator("#souqak-demo-guide > button").click();
-  await Promise.all([page.waitForURL("**/demo-app/en.html"), page.getByRole("button", { name: "Start again" }).click()]);
-  const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), JSON.parse(sessionStorage.getItem("souqak-demo") || "{}").seen?.length ?? 0]);
-  if (kept[0] !== "keep" || kept[1] !== null || kept[2] > 0) throw Error(`kept ${JSON.stringify(kept)}`);
+  /* It ends on the address where it began: only a page without this mark is the new one. */
+  await page.evaluate(() => { window.before = true; });
+  await page.getByRole("button", { name: "Start again" }).click();
+  await page.waitForFunction(() => !window.before && window.SouqakDemo?.ready, null, { timeout: 8000 });
+  expect(page.url().endsWith("/demo-app/w001/index.html?lang=en&demo=W001"), `Start again opened ${page.url()}`);
+  const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), sessionStorage.getItem("souqak-demo")]);
+  if (kept[0] !== "keep" || kept[1] !== null || kept[2] !== null) throw Error(`kept ${JSON.stringify(kept)}`);
   await context.close();
 };
 /* A place on the screen outside a window and not on a control, or nothing when the window fills the screen. */
@@ -344,9 +450,334 @@ for (const lang of ["ar", "en"]) for (const width of [1440, 390]) {
     }
   };
 }
-// --part=1/3 runs every third check, so that parts can run side by side.
-const [part, parts] = (process.argv.find((item) => item.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
-const mine = Object.entries(checks).filter((_, index) => index % parts === part - 1);
+/* A row's bin or cross removes that row only: at the second press of a double click the next row lies there. */
+for (const [frame, row, bin] of [["V058", "li:has(button.pi-remove)", "button.pi-remove"], ["V061", "main tbody tr", "button.op-delete"], ["W007", "#search-panel .history .row", ".row-action"]]) {
+  checks[`a double click on a bin or cross removes one row (${frame})`] = async () => {
+    for (const lang of ["ar", "en"]) {
+      const { page, context } = await open(frame, lang, { width: 1440 });
+      const rows = page.locator(row).filter({ visible: true });
+      const before = await rows.count();
+      const first = page.locator(bin).filter({ visible: true }).first();
+      await first.scrollIntoViewIfNeeded();
+      const box = await first.boundingBox();
+      const spot = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.dblclick(...spot, { delay: 40 });
+      await page.waitForTimeout(700);
+      expect(before > 2 && (await rows.count()) === before - 1, `${lang}: ${before} rows, then ${await rows.count()}`);
+      await page.mouse.click(...spot);
+      await page.waitForTimeout(200);
+      expect((await rows.count()) === before - 2, `${lang}: a later press did not count, ${await rows.count()} rows`);
+      await context.close();
+    }
+  };
+}
+/* Head's five points of 23 December: empty boxes, the preview of a new product, quick presses, the basket after Back, the photo. */
+const VIEWS = [["ar", 1440], ["en", 1440], ["ar", 390], ["en", 390]];
+checks["an empty product box has the sign, and clothes of another colour are empty (F002)"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context } = await open("F002", lang, { width });
+    await page.waitForFunction(() => document.querySelector("main .pic.small[data-art]"));
+    const rows = await page.evaluate(() => [...document.querySelectorAll("main tbody tr")].map((row) => {
+      const box = row.querySelector(".pic.small");
+      return { navy: /navy|كحلي/i.test(row.querySelector(".spec").lastElementChild.textContent), image: getComputedStyle(box).backgroundImage };
+    }));
+    expect(rows.length > 1 && rows.every(({ navy, image }) => (navy ? image.includes("_art/") : image.includes("sign.svg"))), `${lang} ${width}: ${JSON.stringify(rows)}`);
+    await context.close();
+  }
+};
+checks["the preview of a new product shows what was entered"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context, errors } = await open("V056", lang, { width });
+    const name = lang === "ar" ? "مصباح أزرق" : "Blue lamp";
+    const next = lang === "ar" ? /^\s*التالي\s*$/ : /^\s*Next\s*$/;
+    const card = async (frame, parts) => {
+      /* Next stands in the same place on the next page: a press within 0.6 s would be the second one of a double click. */
+      await page.waitForTimeout(700);
+      const text = await page.locator("aside.pp-preview").textContent();
+      expect(parts.every((part) => text.includes(part)) && !text.includes("849"), `${lang} ${width} ${frame}: ${text.replace(/\s+/g, " ").trim().slice(0, 200)}`);
+      expect(await page.locator("aside.pp-preview .pp-photo[data-art-empty]").count(), `${lang} ${width} ${frame}: no sign`);
+    };
+    await page.evaluate(() => window.SouqakDemo.go("V057"));
+    await at(page, "V057", lang);
+    await card("V057, blank", []);
+    await page.locator("main input[data-placeholder=example]").fill(name);
+    await page.locator("main select:has(option[value=watches])").selectOption("c3");
+    await card("V057", [name]);
+    await press(page, "main button", next);
+    await at(page, "V058", lang);
+    await card("V058", [name]);
+    await press(page, "main button", next);
+    await at(page, "V061", lang);
+    await page.locator("#money-0").fill("86");
+    await card("V061", [name, "86.00"]);
+    await press(page, "main button", next);
+    await at(page, "V059", lang);
+    await card("V059", [name, "86.00"]);
+    await press(page, "main button", lang === "ar" ? "نشر المنتج" : "Publish product");
+    await at(page, "V060", lang);
+    await card("V060", [name, "86.00"]);
+    expect(!errors.length, errors[0]);
+    await context.close();
+  }
+};
+checks["three quick presses on a card's plus add one, a later one adds another"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context } = await open("W031", lang, { width });
+    await page.evaluate(() => window.SouqakDemo.save({ basket: [] }));
+    const plus = page.locator(".card .add").filter({ visible: true }).first();
+    await plus.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(700);
+    const box = await plus.boundingBox();
+    const hit = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const count = () => page.evaluate(() => window.SouqakDemo.read().basket.reduce((sum, item) => sum + item.qty, 0));
+    for (let i = 0; i < 3; i++) { await hit(); if (i < 2) await page.waitForTimeout(270); }
+    const first = await count();
+    await page.waitForTimeout(800);
+    await hit();
+    expect(first === 1 && (await count()) === 2, `${lang} ${width}: ${first}, then ${await count()}`);
+    await context.close();
+  }
+};
+/* The first tap opens W029. The second one may reach the old page, or the new one before it is ready: it takes the heart off all the
+   same. The browser may also drop a tap between two pages; then the heart stays on. */
+checks["a second quick tap on the heart counts, whichever page it meets"] = async () => {
+  const setup = () => addEventListener("click", (event) => { if (event.isTrusted) sessionStorage.setItem("taps", Number(sessionStorage.getItem("taps")) + 1); }, true);
+  for (const [lang, width] of VIEWS) for (const gap of [0, 20, 60, 150]) {
+    const { page, context } = await open("W022", lang, { width, setup });
+    await page.locator("#save").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(700);
+    await page.evaluate(() => sessionStorage.removeItem("taps"));
+    const box = await page.locator("#save").boundingBox();
+    const hit = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const first = hit();
+    await page.waitForTimeout(gap);
+    await Promise.all([first, hit()]);
+    await at(page, "W029", lang);
+    await page.waitForTimeout(300);
+    const now = await page.evaluate(() => ({ taps: Number(sessionStorage.getItem("taps")), on: document.querySelector("#save").getAttribute("aria-pressed") === "true", kept: (window.SouqakDemo.read().wish || []).length }));
+    const wanted = now.taps % 2 === 1;
+    expect(now.on === wanted && now.kept === Number(wanted), `${lang} ${width}, ${gap} ms: ${JSON.stringify(now)}`);
+    await context.close();
+  }
+};
+checks["a basket that was emptied stays empty after Back"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context } = await open("W001", lang, { width });
+    await page.evaluate(() => { window.SouqakDemo.save({ basket: [{ id: "macbook", qty: 1, name: { ar: "ماك بوك", en: "MacBook" }, price: 849.99 }] }); window.SouqakDemo.go("W036"); });
+    await at(page, "W036", lang);
+    await page.waitForTimeout(500);
+    await page.locator('button.step[data-label="less"]').filter({ visible: true }).first().click();
+    await at(page, "W038", lang);
+    await page.waitForTimeout(700);
+    await page.locator("#confirm").click();
+    await at(page, "W037", lang);
+    await page.waitForTimeout(400);
+    for (const time of [1, 2]) {
+      await page.goBack();
+      await page.waitForTimeout(1200);
+      const shown = await page.locator(".store li.product").filter({ visible: true }).count();
+      expect(!shown, `${lang} ${width}: Back ${time} shows ${shown} products`);
+    }
+    await context.close();
+  }
+};
+checks["the chosen photo of a product stays on its other pages"] = async () => {
+  const key = (page, on) => page.evaluate((box) => document.querySelector(box)?.dataset.artKey?.split("@")[0], on);
+  for (const [lang, width] of VIEWS) {
+    const { page, context } = await open("W022", lang, { width });
+    await page.waitForFunction(() => document.querySelectorAll(".strip .thumb .ph[data-art-key]").length > 2);
+    await page.locator(".thumb").filter({ visible: true }).nth(2).click();
+    await page.waitForTimeout(400);
+    const chosen = await key(page, ".gallery .main-photo, .gallery .photo");
+    for (const [frame, on] of [["W023", ".gallery .main-photo, .gallery .photo"], ["W027", "#viewer-photo"]]) {
+      await page.evaluate((to) => window.SouqakDemo.go(to), frame);
+      await at(page, frame, lang);
+      await page.waitForTimeout(1000);
+      expect(chosen && (await key(page, on)) === chosen, `${lang} ${width} ${frame}: ${await key(page, on)} instead of ${chosen}`);
+    }
+    await context.close();
+  }
+};
+/* The way in, from the demo's own address, as a visitor goes. SHOTS=<folder> keeps a picture of each stop. */
+const KINDS = { customer: "W001", merchant: "V010", supplier: "S001", factory: "F001", investor: "I001" };
+const visitor = async (lang, width, work) => {
+  const context = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 1024 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const go = {
+    page,
+    at: async (frame) => {
+      await page.waitForFunction((to) => window.SouqakDemo?.ready && window.SouqakDemo.frame === to, frame)
+        .catch(async () => { throw Error(`${lang} ${width}: on ${(await state(page).catch(() => ({}))).frame} instead of ${frame}`); });
+      expect((await state(page)).lang === lang, `${lang} ${width} ${frame}: other language`);
+    },
+    /* A pause, so that no press counts as the second one of a double press. */
+    press: async (on, options) => { await page.waitForTimeout(650); await page.locator(on, options).filter({ visible: true }).first().click(); },
+    shot: async (name) => { if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: join(process.env.SHOTS, `${name}-${lang}-${width}.png`) }); } },
+    home: async () => { await page.goto(`${origin}/demo-app/${lang === "ar" ? "index" : "en"}.html`); await go.at("W001"); },
+    signOut: () => page.evaluate(() => window.SouqakDemo.save({ signedIn: false })),
+    signIn: async (address, stop) => {
+      await go.press(".demo-sign-in");
+      await go.at("W011");
+      await page.fill("#email", address);
+      await page.fill("#password", "sample-only");
+      await go.press("#submit");
+      if (stop) await go.shot(stop);
+    },
+  };
+  try { await work(go); expect(!errors.length, `${lang} ${width}: ${errors[0]}`); } finally { await context.close(); }
+};
+const everywhere = (work) => async () => { await Promise.all(VIEWS.map(([lang, width]) => visitor(lang, width, (go) => work(go, lang, width)))); };
+checks["the demo opens on the home page with a way in, and the guide leads to the list of starts"] = everywhere(async (go, lang, width) => {
+  await go.home();
+  await go.shot("home");
+  for (const on of [".demo-sign-in", ".demo-join"]) expect(await go.page.locator(on).isVisible(), `${lang} ${width}: no ${on}`);
+  expect(!(await go.page.locator("#profile-button").isVisible()), `${lang} ${width}: a visitor has a picture`);
+  expect(await go.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang} ${width}: wider than the screen`);
+  await go.press("#souqak-demo-guide > button");
+  await go.shot("guide");
+  await Promise.all([go.page.waitForURL(`**/demo-app/start-${lang}.html`), go.press("#souqak-demo-guide dialog > a")]);
+  await go.shot("starts");
+  await Promise.all([go.page.waitForURL("**/w001/**"), go.press("a.home")]);
+});
+/* One check for each kind, so that they can run side by side. */
+for (const [kind, end] of Object.entries(KINDS)) checks[`a new ${kind} registers from the home page, lands on ${end} and signs in there again`] = everywhere(async (go, lang, width) => {
+  await go.home();
+  await go.press(".demo-join");
+  await go.at("W016");
+  await go.page.fill("#email", `${kind}@example.com`);
+  await go.press("form button.primary");
+  await go.at("V002");
+  await go.press(`.kind:has(input[value=${kind}])`);
+  await go.shot(`kind-${kind}`);
+  await go.press("form button[type=submit]");
+  if (kind === "merchant") {
+    for (const step of ["V003", "V004", "V005", "V006", "V007", "V008"]) { await go.at(step); await go.press("form button[type=submit]"); }
+    await go.at("V009");
+    await go.press("a.button.primary");
+    await go.at("V017");
+    await go.press("button.choice.k1");
+  }
+  if (kind === "customer") {
+    await go.at("W018");
+    for (const [id, value] of Object.entries({ name: "Sample Shopper", phone: "000", year: "2000", month: "01", day: "01", password: "sample-only" })) await go.page.fill(`#${id}`, value);
+    await go.page.selectOption("#country", "sa");
+    await go.press("form button.primary");
+    await go.at("W019");
+    await go.page.fill("#postcode", "00000");
+    await go.page.selectOption("#city", { index: 1 });
+    await go.page.fill("#address", "Sample street");
+    await go.press("form button.primary");
+    await go.at("W020");
+    await go.press("form button.primary");
+    await go.at("W021");
+    await go.press(".finish button");
+  }
+  await go.at(end);
+  const undrawn = await go.page.locator("#demo-undrawn").count();
+  expect(undrawn === (["supplier", "factory", "investor"].includes(kind) ? 1 : 0), `${lang} ${width} ${kind}: ${undrawn} lines about missing steps`);
+  await go.shot(`landed-${kind}`);
+  await go.home();
+  expect(await go.page.locator("#profile-button").isVisible() && !(await go.page.locator(".demo-join").isVisible()), `${lang} ${width} ${kind}: not signed in on the home page`);
+  await go.press("#profile-button");
+  await go.at("W002");
+  expect(await go.page.locator(".demo-dashboard").count() === (kind === "customer" ? 0 : 1), `${lang} ${width} ${kind}: way to the dashboard`);
+  if (kind === "merchant") await go.shot("menu");
+  if (kind !== "customer") { await go.press(".demo-dashboard"); await go.at(end); expect(!(await go.page.locator("#demo-undrawn").count()), `${kind}: the line shows twice`); await go.home(); await go.press("#profile-button"); await go.at("W002"); }
+  /* Out, and in again with the same address: the account knows its kind. */
+  await go.press("#account-panel .choice:not(.demo-dashboard)", { hasText: /Sign out|تسجيل الخروج/ });
+  await go.at("W004");
+  await go.press("#confirm-yes");
+  await go.at("W011");
+  await go.home();
+  await go.signIn(`${kind}@example.com`);
+  await go.at(end);
+});
+checks["a sign-in with another address asks whose account it is and opens that page"] = everywhere(async (go) => {
+  for (const [at, end] of Object.values(KINDS).entries()) {
+    await go.home();
+    await go.signIn("someone@example.com", at ? "" : "which");
+    await go.press(`dialog.demo-panel button:nth-of-type(${at + 1})`);
+    await go.at(end);
+    await go.signOut();
+  }
+  /* The mark leads out of the sign-in page, and the page's own link to a new account. */
+  await go.home();
+  await go.press(".demo-sign-in");
+  await go.at("W011");
+  await go.press(".app-mark .art");
+  await go.at("W001");
+  await go.press(".stores-buttons .solid");
+  await go.at("W016");
+});
+/* The own picture in the header of a supplier, factory and investor: their own pages, never the vendor's V017. */
+const PICTURE = "#souqak-account, .vf-actions .vf-action:last-child";
+const OWN_PAGES = { S001: ["S008", "S012", "W011"], S014: ["S001", "S008", "S012", "W011"], F001: ["F002", "W011"], F002: ["F001", "W011"], I001: ["I006", "W011"], I005: ["I001", "I006", "W011"] };
+checks["the own picture of a supplier, factory and investor opens their own list, and a vendor's still opens V017"] = everywhere(async (go, lang, width) => {
+  const jump = async (frame) => { await go.page.evaluate((to) => window.SouqakDemo.go(to), frame); await go.at(frame); };
+  await go.home();
+  for (const [frame, ends] of Object.entries(OWN_PAGES)) {
+    for (const [index, end] of ends.entries()) {
+      await go.page.evaluate(() => sessionStorage.clear());
+      await jump(frame);
+      await go.press(PICTURE);
+      const panel = go.page.locator("#souqak-panel[open]");
+      await panel.waitFor();
+      if (!index) await go.shot(`own-picture-${frame}`);
+      expect(/not designed yet|لم تُصمَّم بعد/.test(await panel.innerText()), `${lang} ${width} ${frame}: the list does not say that the page is missing`);
+      /* The first button is Close. */
+      expect(await panel.locator("button").count() === ends.length + 1, `${lang} ${width} ${frame}: ${await panel.locator("button").count() - 1} entries`);
+      await panel.locator("button").nth(index + 1).click();
+      await go.at(end);
+      if (end === "W011") expect(await go.page.evaluate(() => window.SouqakDemo.read().signedIn === false), `${lang} ${width} ${frame}: still signed in`);
+    }
+  }
+  /* The vendor's menu borrows S014. */
+  await jump("V010");
+  await jump("S014");
+  await go.press(PICTURE);
+  await go.at("V017");
+});
+checks["the steps of a new account count to one number, for a shopper to 4 and for a merchant to 7"] = everywhere(async (go, lang, width) => {
+  const jump = async (frame) => { await go.page.evaluate((to) => window.SouqakDemo.go(to), frame); await go.at(frame); };
+  const count = async (step, all) => {
+    const [text, line] = await go.page.evaluate(() => {
+      const bar = document.querySelector(".progress"), done = bar.querySelector("span");
+      return [document.querySelector(".step-pill").textContent.replace(/\s+/g, " ").trim(), done.getBoundingClientRect().width / bar.getBoundingClientRect().width];
+    });
+    expect(text === (lang === "ar" ? `الخطوة ${step} من ${all}` : `Step ${step} of ${all}`), `${lang} ${width}: "${text}" instead of ${step} of ${all}`);
+    expect(Math.abs(line - step / all) < 0.01, `${lang} ${width}: the line shows ${line} at ${step} of ${all}`);
+  };
+  const choose = (kind) => go.press(`.kind:has(input[value=${kind}])`);
+  await go.home();
+  await jump("V002");
+  await count(1, 7);
+  await choose("customer");
+  await count(1, 4);
+  await go.shot("steps-customer");
+  await choose("merchant");
+  await count(1, 7);
+  await go.press("form button[type=submit]");
+  await go.at("V003");
+  await count(2, 7);
+  await go.page.goBack();
+  await go.at("V002");
+  await choose("customer");
+  await go.press("form button[type=submit]");
+  await go.at("W018");
+  await count(2, 4);
+  await go.page.goBack();
+  await go.at("V002");
+  /* The browser may open the page anew, with the drawn card chosen; the count always belongs to the chosen card. */
+  await count(1, await go.page.evaluate(() => document.querySelector("input[name=account]:checked").value) === "customer" ? 4 : 7);
+});
+// --part=1/3 runs every third check, so that parts can run side by side. --only=message runs the checks with that word in their name.
+const flag = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
+const [part, parts] = flag("part", "1/1").split("/").map(Number);
+const mine = Object.entries(checks).filter(([name]) => name.includes(flag("only", ""))).filter((_, index) => index % parts === part - 1);
+if (!mine.length) throw Error("No check has that name");
 for (const [name, check] of mine) {
   try {
     await check();

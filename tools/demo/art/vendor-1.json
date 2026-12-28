@@ -130,7 +130,7 @@
     "V012": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
       {"on": ".who > .ph", "art": ["p014", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
-      {"on": ".item > .ph.thumb", "art": "p002", "fit": "43.5px auto", "color": "#f1f3f7", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
+      {"on": ".item > .ph.thumb", "art": "product", "color": "#f1f3f7"},
       {"on": ".pay-card > .ph.brand", "art": "v019-card", "fit": "26px auto", "color": "#f1f3f7"}
     ],
     "V013": [
@@ -145,7 +145,7 @@
     ],
     "V015": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
-      {"on": ".product > .image", "art": "p002", "fit": "23px auto", "color": "#f1f3f7", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+      {"on": ".product > .image", "art": "product", "color": "#f1f3f7"}
     ],
     "V016": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
@@ -210,8 +210,7 @@
       {"on": ".products .mark", "art": ["v021-top0", "v021-top1", "v021-top2", "v021-top3", "v021-top4"], "fit": "25px auto"}
     ],
     "V022": [
-      {"on": "#masthead .store-tools > strong", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
-      {"on": "td > .mark", "art": "p002", "fit": "20px auto", "color": "#f1f3f7", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+      {"on": "#masthead .store-tools > strong", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
     ],
     "V023": [
       {"on": "#masthead .store-tools > strong", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
@@ -264,10 +263,7 @@
     "V031": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
       {"on": ".hero > .hero-pic", "art": "p003@V031", "fit": "cover", "keep": true},
-      {"on": ".good-pic.slim", "art": "p010", "fit": "auto 129px", "keep": true},
-      {"on": ".good-pic.wide", "art": "p008", "fit": "auto 129px", "keep": true},
-      {"on": ".good:nth-child(3n) > .good-pic", "art": "p009", "fit": "auto 140px", "at": "center calc(50% + 5px)", "keep": true},
-      {"on": ".good:nth-child(3n + 1) > .good-pic", "art": "p007", "fit": "auto 144px", "at": "center calc(50% + 10px)", "keep": true},
+      {"on": ".good > .good-pic", "art": "product", "keep": true},
       {"on": "[data-demo-supplier=\"1\"] .flag", "art": "flag-eg"},
       {"on": "[data-demo-supplier=\"2\"] .flag", "art": "flag-jo"},
       {"on": "[data-demo-supplier=\"3\"] .flag,[data-demo-supplier=\"4\"] .flag", "art": "flag-ae"},

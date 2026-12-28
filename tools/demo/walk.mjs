@@ -48,7 +48,7 @@ const noNotes = async (page, opening) => {
 };
 
 const first = await browser.newPage();
-await first.goto(`${origin}/demo-app/en.html`);
+await first.goto(`${origin}/demo-app/start-en.html`);
 await ready(first);
 const all = await first.evaluate(() => {
   const demo = window.SouqakDemo;
