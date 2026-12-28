@@ -48,8 +48,12 @@ async function ask<T>(query: Query, sql: string, values: unknown[], pick: (answe
     answer = (await query(sql, values)).rows[0]?.answer as Row | undefined;
   } catch (error) {
     if (isCommitUnknown(error)) return refuse("unconfirmed");
+    const dbError = error as { code?: unknown; schema?: unknown; table?: unknown; constraint?: unknown } | null;
+    // Different orders lock different rows. The losing insert rolls back its transaction before reaching here.
+    if (dbError?.code === "23505" && dbError.schema === "souqak" && dbError.table === "fulfilment_actions"
+      && dbError.constraint === "fulfilment_actions_pkey") return refuse("conflict");
     // Only the code: the text of a database error can quote what a person typed.
-    console.error("Fulfilment request failed", (error as { code?: unknown } | null)?.code ?? "no code");
+    console.error("Fulfilment request failed", dbError?.code ?? "no code");
     return refuse("unavailable");
   }
   switch (answer?.outcome) {

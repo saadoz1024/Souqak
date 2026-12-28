@@ -400,6 +400,18 @@ test("fulfilment", async t => {
     assert.equal((await send("POST", json, JSON.stringify({ action: "fly" }))).status, 400);
   });
 
+  await t.test("unrelated database errors keep their unavailable response", async t => {
+    const databaseError = { code: "23505", schema: "souqak", table: "fulfilment_actions", constraint: "fulfilment_actions_pkey" };
+    const log = t.mock.method(console, "error", () => {});
+    const ship = { action: "ship", key: randomUUID(), revision: "1" };
+    for (const fields of [{ constraint: "parcels_number_key" }, { schema: "other" }, { table: "parcels" }, { code: "40001" }]) {
+      const broken = { ...shopA, query: async () => { throw Object.assign(Error("Synthetic database error"), databaseError, fields); } };
+      assert.deepEqual(await changeSellerOrder(broken, "vendor", "ord-000000-00000001", ship), { ok: false, code: "unavailable" });
+    }
+    assert.deepEqual(log.mock.calls.map(call => call.arguments),
+      ["23505", "23505", "23505", "40001"].map(code => ["Fulfilment request failed", code]));
+  });
+
   await t.test("a declined combination goes back to its own count", async () => {
     const size = "t-00000000-0000-4000-8000-000000000001";
     const value = "a-00000000-0000-4000-8000-000000000001";
