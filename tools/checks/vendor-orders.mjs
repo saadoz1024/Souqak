@@ -1,10 +1,9 @@
 // VEN-004. A store finds its stored orders by text, period and status.
 // After a build: node tools/app-local.mjs <free port> tools/checks/vendor-orders.mjs
 import assert from "node:assert/strict";
-import { money } from "../../lib/supplier-format.ts";
 import { readSellerOrder } from "../../lib/server/fulfilment.ts";
 import { good } from "../../tests/fixtures/supplier-orders.mjs";
-import { addVendorOrders } from "../../tests/fixtures/vendor-orders.mjs";
+import { addVendorOrders, secrets } from "../../tests/fixtures/vendor-orders.mjs";
 import { openBrowser } from "./supplier-browser.mjs";
 
 const day = 86_400_000;
@@ -38,15 +37,46 @@ export default async function check({ origin, as, addPerson, database }) {
   const week = [o.completed, o.multi, o.shipped, o.cancelled, o.first7];
   const all = [...week, o.before7, o.first30, o.before30, o.first90, o.before90, ...older];
   const stored = JSON.stringify(await snapshot());
-  const multi = await good(readSellerOrder(seller, "vendor", o.multi));
+  const numbers = {};
+  for (const id of all) ({ number: numbers[id] } = await good(readSellerOrder(seller, "vendor", id)));
+  const multi = { number: numbers[o.multi] };
+  // What the fixture put in each order, and the day in Riyadh on which it did.
+  const cup = { ar: ["كوب بلوط × 1"], en: ["Oak Cup × 1"] };
+  const facts = new Map([
+    [o.completed, "2026-03-03", "completed", cup],
+    [o.multi, "2026-03-03", "processing", { ar: ["كوب بلوط × 3", "مصباح زنك · عريض × 2"], en: ["Oak Cup × 3", "Zinc Lamp · Wide × 2"] }],
+    [o.shipped, "2026-03-02", "processing", { ar: ["لفافة خاصة × 1"], en: ["Meter 50%_ Roll × 1"] }],
+    [o.cancelled, "2026-03-01", "cancelled", { ar: ["لفافة عادية × 1"], en: ["Meter 50AX Roll × 1"] }],
+    ...[[o.first7, "2026-02-25"], [o.before7, "2026-02-24"], [o.first30, "2026-02-02"], [o.before30, "2026-02-01"], [o.first90, "2025-12-04"],
+      [o.before90, "2025-12-03"], [older[0], "2025-06-03"], [older[1], "2025-06-02"], [older[2], "2025-06-01"]].map(([id, at]) => [id, at, "new", cup]),
+  ].map(([id, ...rest]) => [id, rest]));
+  // Written out here, not with the page's own functions, so that a mistake in those shows. Each piece costs 1.01, and the coupon
+  // takes 20% off the five pieces of `multi`: 5.05 - 1.01.
+  const months = { ar: ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"],
+    en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] };
+  const dateWords = (at, lang) => {
+    const [year, month, date] = new Date(Date.parse(at + "T00:00:00Z") + days * day).toISOString().slice(0, 10).split("-");
+    return `${date} ${months[lang][month - 1]} ${year}`;
+  };
+  const totalWords = (id, lang) => (id === o.multi ? "4.04" : "1.01") + (lang === "ar" ? " ر.س" : " SAR");
+  // Of the customer and the payment. A store sees none of it in this list.
+  const hidden = [...Object.values(secrets), "shipTo", "couponCode", "paymentMethod", "apple pay", "apple_pay", "apple-pay", "applepay", "أبل باي", "آبل باي",
+    o.unpaid, o.otherOnly, "Linen Cup", "كوب كتان"];
   const { open, sound, shot, run, settle } = await openBrowser({ origin, world: { people } });
   const base = "/vendor/home?tab=orders&store=shop-a";
   const words = {
-    ar: { title: "الطلبات", period: "الفترة", status: "الحالة", week: "آخر 7 أيام", next: "التالي", clear: "مسح البحث والفلاتر", none: "لا توجد طلبات مطابقة.",
+    ar: { title: "الطلبات", heads: ["رقم الطلب", "المنتجات", "التاريخ", "الإجمالي", "الحالة"], period: "الفترة", status: "الحالة", week: "آخر 7 أيام", next: "التالي", clear: "مسح البحث والفلاتر", none: "لا توجد طلبات مطابقة.",
       oak: "بلوط", cup: "كوب بلوط", denied: "لا يمكنك عرض هذه اللوحة.", states: { all: "الكل", new: "جديد", processing: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغى" } },
-    en: { title: "Orders", period: "Period", status: "Status", week: "Last 7 days", next: "Next", clear: "Clear search and filters", none: "No matching orders.",
+    en: { title: "Orders", heads: ["Order number", "Products", "Date", "Total", "Status"], period: "Period", status: "Status", week: "Last 7 days", next: "Next", clear: "Clear search and filters", none: "No matching orders.",
       oak: "OAK", cup: "Oak Cup", denied: "You can’t view this dashboard.", states: { all: "All", new: "New", processing: "Processing", completed: "Completed", cancelled: "Cancelled" } },
   };
+
+  /** In the HTML, and in its text without spaces, where a word cut over several elements is whole again. */
+  async function clean(page) {
+    const bare = text => text.toLowerCase().replace(/\s+/g, "");
+    const html = (await page.content()).toLowerCase(), text = bare(await page.evaluate(() => document.body.textContent));
+    for (const part of hidden) assert.equal(html.includes(part.toLowerCase()) || text.includes(bare(part)), false, "the page holds " + part);
+  }
 
   /** Exactly these orders in this order, and exactly these choices in the address. */
   async function shows(page, expected, choices, what) {
@@ -56,31 +86,64 @@ export default async function check({ origin, as, addPerson, database }) {
     for (let tries = 0; tries < 100; tries++) {
       // The page can be on its way to the next address.
       seen = await now().catch(() => undefined);
-      if (seen && JSON.stringify([seen.ids, Object.entries(seen.choices).sort()]) === JSON.stringify([expected, Object.entries(choices).sort()])) return settle(page);
+      if (seen && JSON.stringify([seen.ids, Object.entries(seen.choices).sort()]) === JSON.stringify([expected, Object.entries(choices).sort()])) {
+        await settle(page);
+        return clean(page);
+      }
       await page.waitForTimeout(100);
     }
     assert.deepEqual(seen, { ids: expected, choices }, what);
   }
+
+  /** Every heading and every cell, word for word, and nothing more. */
+  async function rows(page, lang, ids) {
+    const seen = await page.evaluate(() => {
+      const lines = cell => cell.innerText.split("\n").map(line => line.replace(/\s+/g, " ").trim()).filter(Boolean);
+      return { heads: [...document.querySelectorAll("main th")].map(lines), cells: [...document.querySelectorAll("main tbody tr")].map(row => [...row.children].map(lines)) };
+    });
+    assert.deepEqual(seen, { heads: words[lang].heads.map(head => [head]), cells: ids.map(id => {
+      const [at, state, products] = facts.get(id);
+      return [[numbers[id]], products[lang], [dateWords(at, lang)],
+        [totalWords(id, lang)], [words[lang].states[state]]];
+    }) });
+  }
+
+  /** From a tablet to a small laptop no number, date, total or status breaks into two lines. */
+  const widths = lang => async () => {
+    const seen = await open("ordersReader", lang, 768), { page, go } = seen;
+    for (const width of [761, 768, 820, 900, 1000, 1080, 1081, 1100, 1200]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go(base);
+      await rows(page, lang, all.slice(0, 10));
+      const broken = await page.evaluate(() => [...document.querySelectorAll("tr[data-order] td:not(:nth-child(2))")].filter(cell => {
+        const range = document.createRange();
+        range.selectNodeContents([...cell.querySelectorAll("*")].findLast(e => !e.children.length));
+        // One line has one place from the top, however many pieces its text has.
+        return new Set([...range.getClientRects()].map(box => Math.round(box.top))).size !== 1;
+      }).map(cell => cell.innerText));
+      assert.deepEqual(broken, [], `broken at ${width}`);
+      await sound(page, width, "main");
+      if (width === 768 || width === 1081) await shot(page, `orders-${lang}-${width}`, true);
+    }
+    return seen;
+  };
 
   const journey = (lang, width) => async () => {
     const seen = await open("ordersReader", lang, width), { page, go } = seen, w = words[lang];
     const link = (group, name) => page.getByRole("navigation", { name: w[group], exact: true }).getByRole("link", { name });
     const counts = async expected => assert.deepEqual(await page.getByRole("navigation", { name: w.status, exact: true }).getByRole("link").allInnerTexts()
       .then(texts => texts.map(text => text.replace(/\s+/g, " ").trim())), Object.entries(w.states).map(([key, word]) => `${word} ${expected[key] ?? 0}`));
-    const row = id => page.locator(`tr[data-order="${id}"]`);
 
     await go("/vendor/home?tab=notifications&store=shop-a");
     await page.getByRole("link", { name: w.title, exact: true }).click();
     await shows(page, all.slice(0, 10), {}, "everything, the newest first");
     await counts({ all: 13, new: 9, processing: 2, completed: 1, cancelled: 1 });
-    const text = await row(o.multi).innerText();
-    for (const part of [multi.number, w.cup, money(multi.totalMinor, lang), w.states.processing]) assert.ok(text.includes(part), `the row shows ${part}: ${text}`);
-    const html = await page.content();
-    for (const part of [o.unpaid, o.otherOnly, "Linen Cup", "كوب كتان", "Example street 1", "+966500000000"]) assert.equal(html.includes(part), false, "the page holds " + part);
+    await rows(page, lang, all.slice(0, 10));
     await sound(page, width, "main");
     await shot(page, `orders-${lang}-${width}`, true);
     await page.getByRole("link", { name: w.next, exact: true }).click();
     await shows(page, all.slice(10), { page: "2" }, "the second page");
+    await rows(page, lang, all.slice(10));
 
     await link("period", w.week).click();
     await shows(page, week, { period: "7d" }, "seven days, from the first page");
@@ -103,6 +166,12 @@ export default async function check({ origin, as, addPerson, database }) {
     await shot(page, `found-${lang}-${width}`, true);
     await page.reload();
     await shows(page, [o.multi], chosen, "a reload keeps every choice");
+    // Coming back to the window hides the page until the right is checked again. What was typed but not sent stays.
+    await box.fill("half typed");
+    assert.equal(await page.evaluate(() => { dispatchEvent(new Event("focus")); return document.querySelector("#order-search"); }), null, "hidden while it is checked");
+    await box.waitFor();
+    assert.equal(await box.inputValue(), "half typed");
+    await shows(page, [o.multi], chosen, "nothing was sent");
     await box.fill(multi.number);
     await box.press("Enter");
     await shows(page, [o.multi], { ...chosen, search: multi.number }, "the order number");
@@ -153,6 +222,8 @@ export default async function check({ origin, as, addPerson, database }) {
     "journey en 1366": journey("en", 1366),
     "journey ar 390": journey("ar", 390),
     "journey en 390": journey("en", 390),
+    "widths ar": widths("ar"),
+    "widths en": widths("en"),
     "without the order right": refusal("withoutOrders", "ar", 390),
     "without the product right": refusal("withoutProducts", "en", 1366),
     "another store": async () => {

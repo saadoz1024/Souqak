@@ -22,14 +22,37 @@
 }
 
 .orders li + li { margin-top: 4px; }
-.orders th:first-child { width: 22%; }
-.orders th:nth-child(2) { width: 32%; }
+section.panel .orders th:first-child { width: 25%; }
+.orders th:nth-child(2) { width: 30%; }
+.orders th:nth-child(3) { width: 18%; }
 
 /* A box of exactly 44 that starts on half a pixel takes a press on less. */
 @media (max-width: 1100px) {
   section.panel :is(a, button, input) { min-height: 46px; }
 }
 
+/* The table is below 1000 wide here, too narrow for five columns. The shared one becomes cards only from 760. */
+@media (max-width: 1080px) {
+  section.panel .orders, section.panel .orders tbody { display: block; }
+  section.panel .orders thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  section.panel .orders tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding-block: 12px;
+    border-top: 1px solid var(--line);
+  }
+  section.panel .orders td { border: 0; padding: 0; min-width: 0; }
+  section.panel .orders td:nth-child(-n + 2) { grid-column: 1 / -1; }
+  section.panel .orders td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: .8125rem;
+    margin-bottom: 3px;
+  }
+}
+
 @media (max-width: 760px) {
-  .orders td:nth-child(2) { grid-column: 1 / -1; }
+  section.panel .orders tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

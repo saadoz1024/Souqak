@@ -120,7 +120,7 @@ test("VEN-004 searches stored vendor orders", async t => {
     const search = "#" + o.multi;
     const a = await check({ period, search }, [o.multi], counts(0, 1));
     const b = await check({ period, search }, [o.multi], counts(1), otherSeller);
-    assert.deepEqual(a.orders[0].lines.map(line => line.slug), ["shop-a-cup"]);
+    assert.deepEqual(a.orders[0].lines.map(line => line.slug), ["shop-a-cup", "ven-fixture-lamp"]);
     assert.deepEqual(b.orders[0].lines.map(line => line.slug), ["shop-b-cup"]);
     await check({ period, search: "linen" }, [], counts());
     await check({ period, search: "oak" }, [], counts(), otherSeller);
