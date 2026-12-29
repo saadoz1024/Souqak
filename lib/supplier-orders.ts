@@ -14,6 +14,9 @@ export type WholesaleOrder = {
   partner: { id: string; name: { ar: string; en: string } };
   deliveryAddress: string | null; itemsMinor: number; discountMinor: number; shippingMinor: number; totalMinor: number;
   declineReason: string | null; lines: OrderLine[];
+  /** When the trader confirmed that the goods arrived. */
+  receivedAt: string | null;
+  parcels: { number: string; madeAt: string; shippedAt: string | null }[];
 };
 export type OrderPage = { page: number; size: number; total: number; counts: Partial<Record<Stage, number>>; orders: WholesaleOrder[] };
 
