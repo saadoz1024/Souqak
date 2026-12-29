@@ -40,7 +40,7 @@ test("VEN-013 finds products by period on native PostgreSQL", { timeout: 120_000
   const db = createDatabase(pool);
   const member = (person, store) => ({
     accountId: person.id, merchantId: store,
-    memberships: [{ userId: person.id, merchantId: store, active: true, permissions: ["vendor.catalog.read"] }],
+    memberships: [{ userId: person.id, merchantId: store, active: true, permissions: ["vendor.catalog.read", "vendor.order.read"] }],
     query: (sql, values) => db.query({ personId: person.id, businessId: store }, sql, values),
   });
   const find = async (who, period) => {
@@ -69,6 +69,13 @@ test("VEN-013 finds products by period on native PostgreSQL", { timeout: 120_000
   await t.test("another store finds none of them, and a store that is not the person's own is refused", async () => {
     assert.deepEqual(await find(member(b, "shop-b"), "all"), [[], 0, 0, 0]);
     assert.deepEqual(await findProducts(member(a, "shop-b"), {}, now), { ok: false, code: "denied" });
+  });
+
+  await t.test("the right to products alone is not enough, also when the other was withdrawn after the page had checked it", async () => {
+    await native.query("UPDATE souqak.memberships SET permissions = array_remove(permissions, 'vendor.order.read') WHERE user_id=$1", [a.id]);
+    assert.deepEqual(await findProducts(member(a, "shop-a"), {}, now), { ok: false, code: "denied" });
+    await native.query("UPDATE souqak.memberships SET permissions = array_append(permissions, 'vendor.order.read') WHERE user_id=$1", [a.id]);
+    assert.equal((await findProducts(member(a, "shop-a"), {}, now)).ok, true);
   });
 
   await t.test("only the app's login may call the function", async () => {
