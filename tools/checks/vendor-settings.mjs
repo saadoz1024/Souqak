@@ -30,7 +30,14 @@ export default async function check({ origin, as, addPerson }) {
     const answer = await seen.context.request.get(origin + path, { maxRedirects: 0 });
     return { status: answer.status(), to: answer.headers().location ?? "", text: await answer.text() };
   };
-  const formless = (text, path) => { for (const mark of ["low-units", "mayEdit", '"revision"']) assert.ok(!text.includes(mark), `${path} holds ${mark}`); };
+  // What only an opened section sends. The navigation names every section, also on a page that was refused or failed.
+  const marks = { "Store settings": "mayEdit", "Notification preferences": "quietFrom", Overview: "Store totals" };
+  const opened = ({ status, text }, title, path) => {
+    assert.equal(status, 200, path);
+    assert.ok(text.includes(`<h1>${title}</h1>`), `${path} is not ${title}`);
+    assert.ok(text.includes(marks[title]), `${path} did not open`);
+  };
+  const formless = (text, path) => { for (const mark of [marks["Store settings"], "settings-preferences"]) assert.ok(!text.includes(mark), `${path} holds ${mark}`); };
 
   const unbuilt = { ar: ["بيانات المتجر", "الباقات والدفع", "الملف الاستثماري", "الشحن", "الأمان", "المظهر"], en: ["Store details", "Plans and payment", "Investment profile", "Shipping", "Security", "Appearance"] };
   const journey = (who, lang, width) => async () => {
@@ -93,9 +100,7 @@ export default async function check({ origin, as, addPerson }) {
     "each section opens with the rights it asks for today": async () => {
       const seen = await open("reader", "en", 1366);
       for (const [path, title] of [[at("settings"), "Store settings"], [preferences(), "Notification preferences"]]) {
-        const { status, text } = await get(seen, path);
-        assert.equal(status, 200);
-        assert.ok(text.includes(title) && !text.includes(refused), path);
+        opened(await get(seen, path), title, path);
       }
       return seen;
     },
@@ -103,8 +108,7 @@ export default async function check({ origin, as, addPerson }) {
       const seen = await open("unentitled", "en", 1366), { text } = await get(seen, at("settings"));
       assert.ok(text.includes(noStock));
       formless(text, "settings");
-      assert.ok(!text.includes("settings-preferences"), "the whole page is refused");
-      assert.ok(!(await get(seen, preferences())).text.includes(refused));
+      opened(await get(seen, preferences()), "Notification preferences", preferences());
       return seen;
     },
     ...Object.fromEntries(["ordersOnly", "stranger"].map(who => [`${who}: both sections are refused`, async () => {
@@ -133,9 +137,9 @@ export default async function check({ origin, as, addPerson }) {
     "a section that is no tab shows the overview and no form": async () => {
       const seen = await open("reader", "en", 1366);
       for (const tab of ["appearance", "security", "shipping", "payment", "investment"]) {
-        const { text } = await get(seen, at(tab));
-        assert.ok(text.includes("Overview"), tab);
-        formless(text, tab);
+        const answer = await get(seen, at(tab));
+        opened(answer, "Overview", tab);
+        formless(answer.text, tab);
       }
       return seen;
     },
