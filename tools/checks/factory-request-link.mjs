@@ -49,6 +49,11 @@ export default async function check({ origin, as, addPerson }) {
   const exactSizes = "Synthetic 17 × 23 cm";
   const secondSizes = "Synthetic 31 × 42 cm";
   const foreignSizes = "Synthetic 29 × 37 cm";
+  const fabric = { ar: "قماش قطني تجريبي", en: "Sample cotton fabric" };
+  const print = { ar: "طباعة تجريبية بلون واحد", en: "Sample single-color print" };
+  const requirements = "Synthetic requirement: reinforced handles";
+  await as(null, `UPDATE manufacturing.requests SET fabric=$2, print=$3, requirements=$4
+    WHERE id=(SELECT request_id FROM manufacturing.offers WHERE id=$1)`, [exact, fabric, print, requirements]);
   for (const [id, sizes] of [[exact, exactSizes], [second, secondSizes], [foreign, foreignSizes]]) {
     await as(null, `UPDATE manufacturing.requests SET sizes=$2
       WHERE id=(SELECT request_id FROM manufacturing.offers WHERE id=$1)`, [id, sizes]);
@@ -127,9 +132,18 @@ export default async function check({ origin, as, addPerson }) {
       await expect(shown).toContainText(title[lang]);
       const detail = locate('section[aria-labelledby="factory-linked-request"]');
       const timeline = detail.getByRole("region", { name: lang === "ar" ? "سجل الطلب" : "Request timeline" });
+      const specifications = detail.getByRole("region", { name: lang === "ar" ? "مواصفات الطلب" : "Request specifications" });
       const sent = lang === "ar" ? "أُرسل الطلب إلى المصنع" : "Request sent to factory";
       const ready = lang === "ar" ? "الطلب جاهز للتسعير" : "Request ready for quote";
       await expect(detail.getByText(exactSizes, { exact: true })).toBeVisible();
+      for (const [label, value] of [
+        [lang === "ar" ? "نوع القماش" : "Fabric type", fabric[lang]],
+        [lang === "ar" ? "الطباعة" : "Print", print[lang]],
+        [lang === "ar" ? "المتطلبات" : "Requirements", requirements],
+      ]) {
+        const spec = specifications.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) });
+        await expect(spec.locator("dd")).toHaveText(value);
+      }
       await expect(timeline.getByText(sent, { exact: true })).toBeVisible();
       await expect(timeline.getByRole("listitem")).toHaveCount(1);
       await expect(timeline).not.toContainText("fixture-supplier");
@@ -353,14 +367,49 @@ export default async function check({ origin, as, addPerson }) {
       await expect(timeline).toHaveCount(0);
       await expect(detail).not.toContainText(exactSizes);
       await page.goto(origin + link(closed, "&store=test-one"));
-      await expect(locate('section[aria-labelledby="factory-linked-request"] [role="status"]')).toBeVisible();
+      const closedMessage = lang === "ar" ? "هذا الطلب لا يقبل إجراءات أخرى." : "This request no longer accepts actions.";
+      await expect(detail.getByRole("status")).toHaveText(closedMessage);
       await expect(locate('section[aria-labelledby="factory-linked-request"] button')).toHaveCount(0);
       if (shots) await page.screenshot({ caret: "initial", path: `${shots}/closed-${lang}-${width}.png` });
 
+      await expire();
+      const cachedDetails = await page.evaluate(() => {
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+        return [...document.querySelectorAll("#factory-request-specifications, #factory-request-timeline")]
+          .map(element => element.id);
+      });
+      assert.deepEqual(cachedDetails, [], "Closed request details must clear before a history snapshot");
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+      await expect(page).toHaveURL(url => url.pathname === "/sign-in" && url.searchParams.get("ended") === "1");
+      await signIn(maker);
+      await expect(detail.getByRole("status")).toHaveText(closedMessage);
+      await expect(timeline).toBeVisible();
+
+      await page.goto(origin + link(sibling, "&store=test-two"));
+      await expect(specifications.getByText(requirements, { exact: true })).toBeVisible();
+      await expect(timeline).toBeVisible();
+      await expect(start).toHaveCount(0);
+      await as(null, "UPDATE souqak.memberships SET active=false WHERE user_id=$1 AND merchant_id='test-two'", [maker.accountId]);
+      const previousDetails = await page.evaluate(() => {
+        window.dispatchEvent(new Event("focus"));
+        return [...document.querySelectorAll("#factory-request-specifications, #factory-request-timeline")]
+          .map(element => element.id);
+      });
+      assert.deepEqual(previousDetails, [], "Read-only request details must clear before checking restored access");
+      await expect(shown).toHaveAttribute("role", "alert");
+      await expect(specifications).toHaveCount(0);
+      await expect(timeline).toHaveCount(0);
+      await expect(locate("main")).not.toContainText(title[lang]);
+      await as(null, "UPDATE souqak.memberships SET active=true WHERE user_id=$1 AND merchant_id='test-two'", [maker.accountId]);
+
+      await page.goto(origin + link(closed, "&store=test-one"));
+      await expect(detail.getByRole("status")).toHaveText(closedMessage);
       await as(null, "UPDATE souqak.memberships SET active=false WHERE user_id=$1 AND merchant_id='test-one'", [maker.accountId]);
-      await page.reload();
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await expect(shown).toHaveAttribute("role", "alert");
       await expect(locate("main h2#factory-linked-request")).toHaveCount(0);
+      await expect(specifications).toHaveCount(0);
+      await expect(timeline).toHaveCount(0);
       await as(null, "UPDATE souqak.memberships SET active=true WHERE user_id=$1 AND merchant_id='test-one'", [maker.accountId]);
 
       await context.clearCookies({ name: /^souqak-session/ });

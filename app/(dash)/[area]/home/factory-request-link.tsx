@@ -8,7 +8,7 @@ import { listManufacturing, readManufacturing, type FactoryRequest, type Label }
 import { listNotices, openNotice, subjectChecks } from "../../../../lib/server/notifications";
 import { accountHeader, accounts, type Member } from "../../../../lib/server/request";
 import { permits } from "../../../../lib/membership";
-import { FactoryProtectedDraft } from "./factory-protected-draft";
+import { FactoryProtectedRequest } from "./factory-protected-request";
 import { FactoryRequestDetail } from "./factory-request-detail";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -158,24 +158,6 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   if (!signed) return signIn();
   const openedFor = member.accountId;
   const binding = sessionBinding(signed);
-  async function verifyDraftAction(): Promise<"allowed" | "ended" | "failed"> {
-    "use server";
-    try {
-      const current = await accounts();
-      if (!current) return "failed";
-      const incoming = new Headers(await headers());
-      const presented = current.cookie.read(incoming);
-      if (!presented || sessionBinding(presented) !== binding) return "ended";
-      incoming.set(accountHeader, openedFor);
-      const actor = await current.who.member(incoming, store);
-      if (!actor) return "ended";
-      const offer = await readManufacturing("factory", actor, id);
-      if (!offer.ok) return offer.code === "unavailable" ? "failed" : "ended";
-      return mayDraft(actor) && draftStatus(offer.value.status) ? "allowed" : "ended";
-    } catch {
-      return "failed";
-    }
-  }
   const [list, selected] = await Promise.all([
     listManufacturing("factory", member, filters),
     id ? readManufacturing("factory", member, id) : null,
@@ -198,9 +180,28 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
     </main>;
   }
   const request = selected?.ok ? selected.value : null;
+  const openedStatus = request?.status;
   const closed = request?.status === "closed" || request?.status === "rejected" || request?.status === "completed";
   const index = items.findIndex(item => item.id === request?.id);
   const canQuote = mayDraft(member);
+  async function verifyRequestAction(): Promise<"allowed" | "ended" | "failed"> {
+    "use server";
+    try {
+      const current = await accounts();
+      if (!current) return "failed";
+      const incoming = new Headers(await headers());
+      const presented = current.cookie.read(incoming);
+      if (!presented || sessionBinding(presented) !== binding) return "ended";
+      incoming.set(accountHeader, openedFor);
+      const actor = await current.who.member(incoming, store);
+      if (!actor) return "ended";
+      const offer = await readManufacturing("factory", actor, id);
+      if (!offer.ok) return offer.code === "unavailable" ? "failed" : "ended";
+      return offer.value.status === openedStatus && mayDraft(actor) === canQuote ? "allowed" : "ended";
+    } catch {
+      return "failed";
+    }
+  }
   const status = filters.get("status");
   const hasDrafts = canQuote && index >= 0 && counts.new + counts.progress > 0 &&
     (!status || status === "progress" || draftStatus(status));
@@ -243,20 +244,18 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
     </form>
     {query.request !== undefined && <section aria-labelledby="factory-linked-request" className={styles.detail}>
       <a className={styles.protected} href={rowHref}>{t("العودة إلى الطلبات", "Back to requests")}</a>
-      <h2 id="factory-linked-request" tabIndex={-1}>{request ? <>
+      {request ? <FactoryProtectedRequest key={request.id} lang={lang} verifyAction={verifyRequestAction}
+        draft={canQuote && draftStatus(request.status)} listHref={rowHref} title={<>
         {request.specification.productType?.[lang] ?? t("طلب التصنيع", "Manufacturing request")} <bdi>#{request.number}</bdi>
-      </> : unavailable}</h2>
-      {(previous || next) && <nav className={styles.requestNeighbours} aria-label={t("التنقل بين الطلبات المؤهلة", "Eligible requests")}>
-        {previous && <a rel="prev" className={styles.protected} href={previous}>{t("الطلب السابق", "Previous request")}</a>}
-        {next && <a rel="next" className={styles.protected} href={next}>{t("الطلب التالي", "Next request")}</a>}
-      </nav>}
-      {request && <>
+      </>}>
+        {(previous || next) && <nav className={styles.requestNeighbours} aria-label={t("التنقل بين الطلبات المؤهلة", "Eligible requests")}>
+          {previous && <a rel="prev" className={styles.protected} href={previous}>{t("الطلب السابق", "Previous request")}</a>}
+          {next && <a rel="next" className={styles.protected} href={next}>{t("الطلب التالي", "Next request")}</a>}
+        </nav>}
         <p>{states[request.status][lang]}</p>
         <FactoryRequestDetail request={request} lang={lang} />
         {closed && <p role="status">{t("هذا الطلب لا يقبل إجراءات أخرى.", "This request no longer accepts actions.")}</p>}
-        {canQuote && draftStatus(request.status) && <FactoryProtectedDraft key={request.id} lang={lang}
-          verifyAction={verifyDraftAction} detailHref={address()} listHref={rowHref} />}
-      </>}
+      </FactoryProtectedRequest> : <h2 id="factory-linked-request" tabIndex={-1}>{unavailable}</h2>}
       {selected && !selected.ok && selected.code === "unavailable" && <p role="alert">{failed}</p>}
     </section>}
     {items.length ? <div className={styles.card}><table className={styles.records} aria-label={t("طلبات التصنيع", "Manufacturing requests")}>
