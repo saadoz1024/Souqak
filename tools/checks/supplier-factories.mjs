@@ -1,4 +1,4 @@
-// Connected SUP-014 journey. Run with node tools/app-local.mjs 3194 tools/checks/supplier-factories.mjs.
+// Connected SUP-014 and SUP-015 journey. Run with node tools/app-local.mjs 3194 tools/checks/supplier-factories.mjs.
 import assert from "node:assert/strict";
 import { factoryProfiles } from "../../lib/demo-factories.ts";
 import { openBrowser } from "./supplier-browser.mjs";
@@ -6,14 +6,25 @@ import { openBrowser } from "./supplier-browser.mjs";
 const store = "directory-supplier";
 const path = "/supplier/factories?store=" + store;
 const defaultOrder = ["Cedar Compass", "Folded Dune", "Ink Pebble", "Kiln Moon", "Loom Tide", "Reed Spiral"];
+const privateFields = {
+  price: "private-price-marker",
+  phone: "private-phone-marker",
+  email: "private-email-marker",
+  contact: "private-contact-marker",
+};
 
 export default async function check({ origin, people, addPerson, as, database }) {
   const admin = (sql, values) => as(null, sql, values);
   await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ($1,true,'supplier','Directory Supplier')", [store]);
   const entitled = await addPerson("directoryReader");
   const homeOnly = await addPerson("directoryHomeOnly");
+  const orderOnly = await addPerson("directoryOrderOnly");
+  for (const { accountId } of [entitled, homeOnly, orderOnly]) {
+    await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [
+      accountId, store, accountId === homeOnly.accountId ? [] : ["supplier.order.read"],
+    ]);
+  }
   for (const { accountId } of [entitled, homeOnly]) {
-    await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,ARRAY['supplier.order.read'])", [accountId, store]);
     await admin("INSERT INTO dashboard.entitlements VALUES ($1,$2,'supplier','home')", [accountId, store]);
   }
   await admin("INSERT INTO directory.entitlements VALUES ($1,$2,'supplier.factories.read')", [entitled.accountId, store]);
@@ -24,8 +35,10 @@ export default async function check({ origin, people, addPerson, as, database })
     if (profile.id === "ink-pebble") profile.leadDays = 8;
     if (profile.id === "reed-spiral") profile.minimumUnits = 48;
     if (profile.id === "ink-pebble") profile.city = factoryProfiles[0].city;
+    if (profile.id === "loom-tide") profile.capabilities = [];
+    if (profile.id === "kiln-moon") profile.products = [];
     await admin("INSERT INTO directory.profiles (merchant_id, kind, profile, active) VALUES ($1,'factory',$2,true)",
-      [factoryStore, JSON.stringify(profile)]);
+      [factoryStore, JSON.stringify({ ...profile, ...privateFields })]);
     if (listed) await admin("UPDATE directory.profiles SET listed=true, approved_revision=revision WHERE merchant_id=$1", [factoryStore]);
   }
 
@@ -59,7 +72,10 @@ export default async function check({ origin, people, addPerson, as, database })
     const response = await page.request.get(origin + path);
     assert.ok(response.ok());
     assert.match(response.headers()["cache-control"], /no-store/);
-    assert.doesNotMatch(await response.text(), /felt-comet|Felt Comet|Felt cutting/);
+    const serialized = await response.text();
+    assert.match(serialized, /cedar-compass/);
+    assert.doesNotMatch(serialized, /felt-comet|Felt Comet|Felt cutting/);
+    for (const value of Object.values(privateFields)) assert.ok(!serialized.includes(value));
     console.log("  1. Six listed profiles, unlisted fields absent from HTML and filter options");
     await sort.selectOption("leadDays");
     assert.deepEqual(await names(), ["Folded Dune", "Ink Pebble", "Cedar Compass", "Loom Tide", "Reed Spiral", "Kiln Moon"]);
@@ -106,6 +122,42 @@ export default async function check({ origin, people, addPerson, as, database })
       assert.equal(await device.page.getByRole("button", { name: arabic ? "مسح عوامل التصفية" : "Clear filters" }).isVisible(), true);
       assert.ok(await device.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await shot(device.page, `sup-014-${lang}-${width < 500 ? "phone" : "desktop"}`, true);
+      if ((arabic && width === 1366) || (!arabic && width === 390)) {
+        const note = device.page.getByText(arabic ? "مدة الإنتاج تقديرية وقد تتغير." :
+          "Production times are estimates and may change.", { exact: true });
+        assert.equal(await note.isVisible(), true);
+        const detail = device.page.getByTestId("factory-profile");
+        for (const id of ["cedar-compass", "folded-dune", "loom-tide", "kiln-moon"]) {
+          const expected = factoryProfiles.find(factory => factory.id === id);
+          const card = device.page.getByTestId("factory-card").filter({
+            has: device.page.getByRole("heading", { name: expected.name[lang], exact: true }),
+          });
+          const openProfile = card.getByTestId("factory-open");
+          await openProfile.click();
+          assert.equal(await detail.getByRole("heading", { name: expected.name[lang], exact: true }).isVisible(), true);
+          assert.equal(await detail.getByTestId("factory-city").innerText(), expected.city[lang]);
+          assert.deepEqual(await detail.getByTestId("factory-skill").allTextContents(),
+            id === "loom-tide" ? [] : expected.capabilities.map(item => item[lang]));
+          if (id === "loom-tide") {
+            assert.equal(await detail.getByRole("list", { name: arabic ? "التخصصات" : "Capabilities" }).count(), 0);
+          }
+          assert.deepEqual(await detail.locator("dd bdi").allTextContents(),
+            [String(expected.minimumUnits), String(expected.leadDays)]);
+          const products = detail.getByTestId("factory-products");
+          if (id === "kiln-moon") {
+            assert.equal(await products.getByText(arabic ? "لا توجد منتجات لعرضها." : "No products to display.",
+              { exact: true }).isVisible(), true);
+          } else {
+            assert.deepEqual(await products.getByRole("listitem").allTextContents(),
+              expected.products.map(item => item[lang]));
+          }
+          assert.equal(await note.isVisible(), true);
+          if (id === "cedar-compass") await shot(device.page, `sup-015-${lang}-${arabic ? "desktop" : "phone"}`, true);
+          await detail.getByTestId("factory-back").click();
+          assert.equal(await openProfile.evaluate(node => node === document.activeElement), true);
+        }
+        console.log(`  SUP-015 ${lang}: distinct localized profiles, empty capabilities and products, estimate note and Back focus`);
+      }
       assert.deepEqual(device.errors, []);
       await device.context.close();
     }
@@ -125,9 +177,14 @@ export default async function check({ origin, people, addPerson, as, database })
     console.log("  6. Confirmed Supplier home right alone gives no directory data");
 
     await admin("UPDATE directory.profiles SET listed=false WHERE item->>'id'='cedar-compass'");
-    await at.go(path);
+    await page.reload();
+    await at.ready();
     assert.deepEqual(await names(), defaultOrder.slice(1));
-    console.log("  7. Withdrawing listing consent removes that profile on the next read");
+    assert.equal(await profile.count(), 0);
+    await at.go(path + "&factory=cedar-compass");
+    assert.equal(await profile.count(), 0);
+    assert.deepEqual(await names(), defaultOrder.slice(1));
+    console.log("  7. Withdrawing consent removes the profile on reload and an old ID cannot open it");
 
     const hasNoDirectory = async (browser, address) => {
       await browser.go(address);
@@ -136,11 +193,15 @@ export default async function check({ origin, people, addPerson, as, database })
       assert.doesNotMatch(await browser.page.content(), /Folded Dune|folded-dune/);
     };
     await hasNoDirectory(at, "/supplier/factories?store=test-one");
+    const orders = await open("directoryOrderOnly", "en", 1366);
+    await hasNoDirectory(orders, path);
+    assert.deepEqual(orders.errors, []);
+    await orders.context.close();
     const vendor = await open("vendor", "en", 1366);
     await hasNoDirectory(vendor, "/supplier/factories");
     assert.deepEqual(vendor.errors, []);
     await vendor.context.close();
-    console.log("  8. A foreign store selection and a vendor-only account are refused");
+    console.log("  8. A foreign store selection and order-only and vendor-only accounts are refused");
 
     const guest = await open(null, "en", 1366);
     await guest.page.goto(origin + path);
