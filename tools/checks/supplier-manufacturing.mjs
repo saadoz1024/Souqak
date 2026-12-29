@@ -44,7 +44,10 @@ export default async function check({ origin, people, addPerson, as }) {
       await look("5-saved");
       await page.reload(); await at.ready();
       assert.deepEqual(await values(), typed, "loaded again as it was saved");
-      assert.deepEqual((await admin(factoryWork)).map(row => ({ ...row }))[0], noWork);
+      // Signing in tells the person so. Those notices belong to the account; one about a factory's work would belong to a store.
+      const [{ offers, batches, steps }] = await admin(factoryWork);
+      assert.deepEqual([offers, batches, steps], [noWork.offers, noWork.batches, noWork.steps]);
+      assert.deepEqual(await admin("SELECT kind FROM souqak.notifications WHERE merchant_id IS NOT NULL"), []);
       return at;
     };
   }
