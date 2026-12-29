@@ -25,10 +25,17 @@ Merges after VEN-005 (PR 222) and VEN-054 (vendor-stock). Never ahead of VEN-054
 ## State on 29 December, 14:47 UTC
 - PR 226 (draft), head d5e92cf1, reported to the vice head for one read. This paragraph is committed on this PC only: pushing it would change that head, so it goes up with the next merge of main.
 - Local suites at d5e92cf1's code: 77 + 131 embedded, 31 unit and runner, 51 migrations in order, all green. No existing expectation changed. Logs n1 to n4 and breaks2.log in the evidence folder; `part.sh <log> <node arguments>` there runs one job through the queue, two at once are allowed.
-- GitHub's checks were still running. The native suite has its first run there: read database-native (1) and (2) and see that supplier-stock-read-native really ran.
+- GitHub on d5e92cf1: database-native (1) and (2) green, 93 and 62 tests, none failed or skipped. supplier-stock-read-native ran in (1): 12 tests. database-app green; verify and database were still running when this was written.
+- The vice head read d5e92cf1: PASS, no findings, SQL SHA-256 e38b4bed08f0c3ff07f0c414519aa32e78fb7d17e3f0d42fef647b38943fec6f. An independent row and a new membership version: existing behaviour, stays.
+
+## The vice head's yes to the merge, with these conditions
+1. The native suite is green in GitHub on PR 226.
+2. VEN-005 (PR 222) and VEN-054 (thread ca2e4d63) are both on main. Take main in after them; this migration stays last in db/pilot/migrations.json, and no merged one is touched.
+3. On that merged commit: our suites again, tests/vendor-stock.mjs, tests/ven-054-stock-native.mjs (GitHub only) and tests/applications.mjs. Write bodies.diff once more, showing the final body with the empty-version line and VEN-054 beside it.
+4. The SQL file still has the hash above. If it changes in any way, the reviewer (mcp:launch:7923df92419cbbd8becebe57973f3c3620d2be3121f4fa9efd0e8760a19483d5, environment 61c6b9ec-e840-4455-8a4e-430989bf5c9a) and the vice head look at the change first.
+5. All GitHub checks green, `database` too. Then out of draft and merge.
 
 ## Next
-1. Read the checks of PR 226. Fix what fails, tell the vice head if the SQL changes (then the Mac reviewer mcp:launch:7923df92419cbbd8becebe57973f3c3620d2be3121f4fa9efd0e8760a19483d5, environment 61c6b9ec-e840-4455-8a4e-430989bf5c9a, reads that change only).
-2. Wait for the vice head's yes, and for VEN-005 (thread e44c6733, PR 222) and VEN-054 (thread ca2e4d63, which writes when it is merged; it waits for PR 221 and VEN-005).
-3. After each merge: take main in, keep this migration last in db/pilot/migrations.json, never touch a merged one. After VEN-054 run tests/vendor-stock.mjs and tests/applications.mjs; its native suite runs in GitHub.
-4. Mark the pull request ready, merge on green after the yes, report. Nothing goes to staging or live.
+1. Wait without polling: the vice head or ca2e4d63 writes when VEN-054 is on main. Then conditions 2 to 5. Fix a GitHub check that fails before that.
+2. The merged lines in sup-001.md and sup-023.md are committed on this PC and go up with that push.
+3. One report to the vice head: PR, main commit, tested commit, native and embedded results, what was not tested. Nothing goes to staging or live.
