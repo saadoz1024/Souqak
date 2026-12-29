@@ -6,7 +6,7 @@ import { appDatabase } from "./db.ts";
 import { app } from "./request.ts";
 
 type Authority = Pick<ReturnType<typeof createActorResolver>, "resolveSelection">;
-type Query = (sql: string, values: string[]) => Promise<{ rows: { snapshot?: string | null; held?: boolean }[] }>;
+type Query = (sql: string, values: (string | readonly string[])[]) => Promise<{ rows: { snapshot?: string | null; held?: boolean }[] }>;
 type Directory = SupplierDirectory | FactoryDirectory;
 
 const sql = "SELECT directory.snapshot($1,$2,$3)::text AS snapshot";
@@ -89,8 +89,10 @@ export function createDirectoryService(actor: Authority, connect: AccountSource<
             ? listOf(await readSnapshot<FactoryProfile>(query, args, { current }))
             : listOf(await readSnapshot<SupplierDirectory["items"][number]>(query, args, { current }));
           if (!directory) return null;
-          for (const right of rights) {
-            const { rows } = await query("SELECT souqak.allowed($1,$2) AS held", [merchantId, right]);
+          if (rights.length) {
+            // One statement sees one moment. Asked one by one, rights that were never held together could each be found.
+            const { rows } = await query(
+              "SELECT bool_and(souqak.allowed($1,asked)) AS held FROM unnest($2::text[]) AS asked", [merchantId, rights]);
             if (rows.length !== 1 || rows[0].held !== true) return null;
           }
           return directory;

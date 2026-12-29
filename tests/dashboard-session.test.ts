@@ -125,3 +125,30 @@ test("preview routes are off without an explicit loopback origin", async () => {
   }
   process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
 });
+
+test("with the accounts' database no command answers, with the local catalogue alone only publishing is closed", async (t) => {
+  t.after(() => {
+    delete process.env.SOUQAK_DATABASE_URL;
+    delete process.env.SOUQAK_LOCAL_CATALOG;
+  });
+  const sessions = (globalThis as { souqakLocalDashboards?: Map<string, unknown> }).souqakLocalDashboards!;
+  const a = await start(), before = sessions.size;
+  const read = { action: "investor.home.read" };
+  assert.equal((await command(req(a, read))).status, 200);
+  process.env.SOUQAK_DATABASE_URL = "synthetic";
+  for (const cookie of [a, "", a + "x"]) for (const input of [read, publish, undefined]) {
+    const answer = await command(req(cookie, input));
+    assert.equal(answer.status, 404);
+    assert.equal(answer.headers.has("set-cookie"), false);
+    assert.deepEqual(await answer.json(), { error: "unavailable" });
+  }
+  assert.equal((await command(req(a, read, "https://example.invalid"))).status, 403);
+  assert.equal(sessions.size, before);
+  delete process.env.SOUQAK_DATABASE_URL;
+  process.env.SOUQAK_LOCAL_CATALOG = "local";
+  assert.equal((await command(req(a, read))).status, 200);
+  assert.equal((await command(req(a, publish))).status, 403);
+  delete process.env.SOUQAK_LOCAL_CATALOG;
+  // Nothing was published while it was closed.
+  assert.deepEqual(await (await command(req(a, publish))).json(), { id: "p1", published: true });
+});

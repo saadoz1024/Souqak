@@ -161,7 +161,8 @@ function SupplyRoute() {
   );
 }
 
-export function Directory({ lang }: { lang: "ar" | "en" }) {
+/** `stored`: the accounts' database is there, so the dashboards show no samples. */
+export function Directory({ lang, stored = false }: { lang: "ar" | "en"; stored?: boolean }) {
   const ar = lang === "ar";
   const i = ar ? 0 : 1;
   return (
@@ -216,9 +217,13 @@ export function Directory({ lang }: { lang: "ar" | "en" }) {
         ))}
       </div>
       <p className={styles.note}>
-        {ar
-          ? "بيانات تجريبية للمعاينة فقط. لا يغيّر اختيار اللوحة صلاحياتك."
-          : "Sample data only. Opening a dashboard does not change your permissions."}
+        {stored
+          ? ar
+            ? "يعتمد ما يظهر لك على صلاحيات حسابك. لا يغيّر اختيار اللوحة صلاحياتك."
+            : "What you see depends on your account’s permissions. Opening a dashboard does not change your permissions."
+          : ar
+            ? "بيانات تجريبية للمعاينة فقط. لا يغيّر اختيار اللوحة صلاحياتك."
+            : "Sample data only. Opening a dashboard does not change your permissions."}
       </p>
     </section>
   );
