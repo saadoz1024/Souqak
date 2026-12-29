@@ -187,5 +187,9 @@
   [
     "2026-12-29-find-supplier-orders.sql",
     "674e44676295af450f33a454aabfb5d944ead715808f9fcc57c11c07cc9d3779"
+  ],
+  [
+    "2026-12-29-find-vendor-products.sql",
+    "bcd82d50b72790a68303565071268a68c3e0b960745469e35ad25bf237c2ccab"
   ]
 ]
