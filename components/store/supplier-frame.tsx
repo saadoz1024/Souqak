@@ -11,7 +11,7 @@ import shared from "./products.module.css";
 type Place = { key: string; icon: MenuIconName | typeof MessageCircle; ar: string; en: string; href?: string };
 /** As drawn in S010. A place without an address has no real page yet. */
 const places: Place[] = [
-  { key: "home", icon: "home", ar: "الرئيسية", en: "Home", href: "/supplier/home" },
+  { key: "home", icon: "home", ar: "الرئيسية", en: "Home", href: "/supplier/overview" },
   { key: "orders", icon: "box", ar: "الطلبات", en: "Orders", href: "/supplier/orders" },
   { key: "products", icon: "bag", ar: "المنتجات", en: "Products", href: "/supplier/products" },
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes", href: "/supplier/quotes" },
@@ -24,7 +24,7 @@ const places: Place[] = [
   { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings", href: "/supplier/settings" },
 ];
 
-/** `store` keeps the menu in the same store, for a person with several. The dashboard has no store of its own. */
+/** `store` keeps the menu in the same store, for a person with several. */
 export function SupplierFrame({ lang, current, signedIn, store, children }: {
   lang: Locale; current: string; signedIn: boolean; store?: string; children: React.ReactNode;
 }) {
@@ -68,7 +68,7 @@ export function SupplierFrame({ lang, current, signedIn, store, children }: {
                 const inside = <>{typeof Icon === "string" ? <MenuIcon name={Icon} /> : <Icon size={20} strokeWidth={1.25} aria-hidden="true" />}<span>{t(ar, en)}</span></>;
                 return (
                   <li key={key}>
-                    {href ? <a className={now ? frame.place + " " + frame.now : frame.place} href={href + (store && key !== "home" ? "?store=" + store : "")} aria-current={now ? "page" : undefined}>{inside}</a>
+                    {href ? <a className={now ? frame.place + " " + frame.now : frame.place} href={href + (store ? "?store=" + store : "")} aria-current={now ? "page" : undefined}>{inside}</a>
                       : <span className={frame.place + " " + frame.later}>{inside}</span>}
                   </li>
                 );
