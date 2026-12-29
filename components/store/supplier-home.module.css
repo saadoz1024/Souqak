@@ -28,7 +28,7 @@
 
 .lower { display: grid; grid-template-columns: minmax(0, 692fr) minmax(0, 398fr); align-items: start; gap: 16px; margin-block-start: 16px; }
 .bars { display: grid; padding: 0 16px 12px; }
-.bars a { display: grid; grid-template-columns: 170px minmax(0, 1fr) 56px; align-items: center; gap: 12px; min-block-size: 48px; }
+.bars a { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(56px, auto); align-items: center; gap: 12px; min-block-size: 48px; }
 .bars a:hover > span:first-child { color: var(--purple); }
 .bars b { font-weight: 600; text-align: end; }
 .track { block-size: 12px; border-radius: 6px; background: #f9fafc; }
@@ -46,7 +46,7 @@
 }
 @media (max-width: 640px) {
   .figures li { align-items: flex-start; flex-direction: column; padding: 12px; }
-  .bars a { grid-template-columns: 124px minmax(0, 1fr) 40px; }
+  .bars a { grid-template-columns: 124px minmax(0, 1fr) minmax(40px, auto); }
 }
 @media (forced-colors: active) {
   .track > span { background: CanvasText; forced-color-adjust: none; }

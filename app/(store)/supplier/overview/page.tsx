@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { SupplierChoice, SupplierFrame, SupplierNotice } from "../../../../components/store/supplier-frame";
 import { SupplierHome } from "../../../../components/store/supplier-home";
 import type { Locale } from "../../../../lib/catalog";
-import { readSupplierHome } from "../../../../lib/server/supplier-home";
+import { homeRights, readSupplierHome } from "../../../../lib/server/supplier-home";
 import { openSupplier } from "../../../../lib/server/supplier-page";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** S001, the supplier's home with the stored work of one store. /supplier/home leads here where the accounts are connected. */
 export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { store } = await searchParams, asked = typeof store === "string" ? store : "", lang = await locale();
+  const { store } = await searchParams, lang = await locale();
+  // A repeated store names none of them.
+  if (Array.isArray(store)) return <SupplierFrame lang={lang} current="home" signedIn><SupplierNotice lang={lang} kind="denied" title={title} /></SupplierFrame>;
+  const asked = store ?? "";
   return (
     <Suspense fallback={<SupplierFrame lang={lang} current="home" signedIn={false}><SupplierNotice lang={lang} kind="loading" title={title} /></SupplierFrame>}>
       <Content lang={lang} asked={asked} />
@@ -29,8 +32,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 }
 
 async function Content({ lang, asked }: { lang: Locale; asked: string }) {
-  // One of the rights that the home needs. The three lists ask for all of them.
-  const door = await openSupplier(await headers(), asked, "supplier.quote.read");
+  const door = await openSupplier(await headers(), asked, ...homeRights);
   if (door.kind === "signed_out") {
     const ended = (await cookies()).getAll().some(({ name }) => name.includes("souqak-session"));
     redirect("/sign-in?next=" + encodeURIComponent(address(asked)) + (ended ? "&ended=1" : ""));

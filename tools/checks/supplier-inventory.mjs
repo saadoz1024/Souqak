@@ -419,7 +419,7 @@ export default async function check({ origin, as, database, addPerson }) {
       await page.waitForURL(url => url.searchParams.get("store") === "sup-empty");
       return seen;
     },
-    "the supplier's home names no product to a person without the stock right": async () => {
+    "the supplier's home names no product to a person without all of its rights": async () => {
       const seen = await open("supplierWithout", "en", 1366), { page, go } = seen;
       await go("/supplier/home?store=sup-one");
       assert.match(await page.locator("main").innerText(), denied.en);

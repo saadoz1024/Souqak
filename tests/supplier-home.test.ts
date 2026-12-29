@@ -13,9 +13,13 @@ const answers: Record<Name, unknown> = {
   stock: { outcome: "ok", threshold: 5, total: 1, page: 1, size: 4, counts: { all: 8, in: 4, low: 1, out: 1, unknown: 2 },
     items: [{ id: "p", number: 1, nameAr: "كرسي", nameEn: "Chair", stock: 5, state: "low", costMinor: 100 }] },
 };
-function member(permissions: readonly string[], changed: Partial<Record<Name, unknown>> = {}) {
+function member(permissions: readonly string[], changed: Partial<Record<Name, unknown>> = {}, now: readonly string[] | Error | null = permissions) {
   const asked: string[] = [];
   const query = async (sql: string) => {
+    if (sql.includes("souqak.my_memberships")) {
+      if (now instanceof Error) throw now;
+      return { rows: now ? [{ permissions: now }] : [] };
+    }
     const name = (Object.keys(lists) as Name[]).find(one => sql.includes(lists[one]))!;
     asked.push(name);
     const answer = name in changed ? changed[name] : answers[name];
@@ -46,4 +50,11 @@ test("one failed read shows nothing, and never a zero", async t => {
   for (const name of Object.keys(lists)) for (const bad of [new Error("gone"), undefined, { outcome: "surprise" }])
     assert.equal(await readSupplierHome(member(rights, { [name]: bad }).person), "failed", name);
   assert.equal(await readSupplierHome(member(rights, { quotes: new Error("gone"), stock: { outcome: "denied" } }).person), "denied", "a refusal says more than a failure");
+});
+
+test("the rights are read once more after the lists", async t => {
+  t.mock.method(console, "error", () => {});
+  for (const right of rights) assert.equal(await readSupplierHome(member(rights, {}, rights.filter(one => one !== right)).person), "denied", right);
+  assert.equal(await readSupplierHome(member(rights, {}, null).person), "denied", "the membership is gone");
+  assert.equal(await readSupplierHome(member(rights, {}, new Error("gone")).person), "failed");
 });

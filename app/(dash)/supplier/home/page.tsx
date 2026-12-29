@@ -5,7 +5,9 @@ import DashboardHome from "../../[area]/home/page";
 export default async function SupplierHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (process.env.SOUQAK_DATABASE_URL) {
     const { store } = await searchParams;
-    redirect("/supplier/overview" + (typeof store === "string" && store ? "?" + new URLSearchParams({ store }) : ""));
+    // A repeated store stays repeated, so that the home refuses it.
+    const kept = new URLSearchParams([store ?? []].flat().filter((one, _, all) => one || all.length > 1).map(one => ["store", one]));
+    redirect("/supplier/overview" + (kept.size ? "?" + kept : ""));
   }
   return DashboardHome({ params: Promise.resolve({ area: "supplier" }), searchParams });
 }

@@ -7,14 +7,14 @@ export type SupplierDoor =
   | { kind: "choose"; stores: { id: string; name: Text }[] }
   | { kind: "open"; member: Member; business: Business };
 
-/** `asked` is the store in the address, `right` what the page needs. The database checks the right once more. */
-export async function openSupplier(headers: Headers, asked: string, right: string): Promise<SupplierDoor> {
+/** `asked` is the store in the address, `rights` what the page needs, all of them. The database checks each once more. */
+export async function openSupplier(headers: Headers, asked: string, ...rights: string[]): Promise<SupplierDoor> {
   try {
     const running = await app();
     if (!running) return { kind: "closed" };
     const businesses = await running.who.businesses(headers);
     if (!businesses) return { kind: "signed_out" };
-    const mine = businesses.filter(({ permissions }) => permissions.includes(right));
+    const mine = businesses.filter(({ permissions }) => rights.every(right => permissions.includes(right)));
     if (!asked && mine.length > 1) return { kind: "choose", stores: mine.map(({ id, name }) => ({ id, name })) };
     const business = asked ? mine.find(({ id }) => id === asked) : mine[0];
     if (!business) return { kind: "denied" };

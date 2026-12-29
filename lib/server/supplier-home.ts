@@ -23,6 +23,9 @@ export type SupplierWork = {
   };
 };
 
+/** What the membership must hold. The stock list also asks for the stored entitlement inventory.read. */
+export const homeRights = ["supplier.quote.read", "supplier.order.read", "supplier.catalog.read"];
+
 /** The three lists that the home opens, each with its own right on the server and in the database. All of it or nothing:
  * one refusal refuses the home, and after a failed read nobody knows whether the person holds that right. */
 export async function readSupplierHome(member: Member): Promise<SupplierWork | "denied" | "failed"> {
@@ -33,6 +36,14 @@ export async function readSupplierHome(member: Member): Promise<SupplierWork | "
   ]);
   if (!quotes.ok || !orders.ok || !stock.ok)
     return [quotes, orders, stock].some(answer => !answer.ok && answer.code === "denied") ? "denied" : "failed";
+  // Each list looked at its own right only, at its own moment. One that was withdrawn meanwhile refuses the home too.
+  try {
+    const { rows: [now] } = await member.query("SELECT permissions FROM souqak.my_memberships() WHERE merchant_id = $1", [member.merchantId]);
+    if (!homeRights.every(right => (now?.permissions as string[] | undefined)?.includes(right))) return "denied";
+  } catch (error) {
+    console.error("The rights of the supplier's home could not be read again:", (error as { code?: unknown } | null)?.code ?? "without a code");
+    return "failed";
+  }
   const asked = quotes.value as QuotePage, { threshold, counts, items } = stock.value;
   return {
     quotes: asked.counts,
