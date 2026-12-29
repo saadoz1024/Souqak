@@ -207,5 +207,9 @@
   [
     "2026-12-29-vendor-order-details.sql",
     "21afc2e9dfefc3507cc1ec12aa6fc8b8fbdf9af2312e4d4c9ae85b822368be88"
+  ],
+  [
+    "2026-12-29-vendor-stock.sql",
+    "e7fa24eed0177618ec7006d5ffdf9cbb8254d645421c3de393e03179583ca1c1"
   ]
 ]

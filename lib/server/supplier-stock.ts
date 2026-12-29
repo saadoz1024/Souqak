@@ -41,15 +41,21 @@ export async function readThreshold(actor: Actor): Promise<Result<Threshold>> {
   return call(actor.query, "SELECT souqak.read_stock_threshold() AS answer", [], answer => answer.threshold as Threshold);
 }
 
-/** { units, revision }: a whole number, or null to call nothing low any more, and the revision the person was looking at. */
-export async function saveThreshold(actor: Actor, input: Record<string, unknown>): Promise<Result<Threshold>> {
-  if (!maySaveThreshold(actor)) return refuse("denied");
+/** What is wrong with { units, revision }. A vendor's number has the same rules (lib/server/vendor-stock.ts). */
+export function thresholdErrors(input: Record<string, unknown>): Errors {
   const { units, revision } = input;
   const errors: Errors = Object.fromEntries(unexpected(input, ["units", "revision"]));
   if (units !== null && !(Number.isInteger(units) && (units as number) >= 1 && (units as number) <= thresholdLimit)) errors.units = wrong(units);
   if (typeof revision !== "string" || !/^(0|[1-9][0-9]{0,17})$/.test(revision)) errors.revision = wrong(revision);
+  return errors;
+}
+
+/** { units, revision }: a whole number, or null to call nothing low any more, and the revision the person was looking at. */
+export async function saveThreshold(actor: Actor, input: Record<string, unknown>): Promise<Result<Threshold>> {
+  if (!maySaveThreshold(actor)) return refuse("denied");
+  const errors = thresholdErrors(input);
   if (Object.keys(errors).length) return invalid(errors);
-  return call(actor.query, "SELECT souqak.save_stock_threshold($1::bigint,$2::bigint) AS answer", [units, revision],
+  return call(actor.query, "SELECT souqak.save_stock_threshold($1::bigint,$2::bigint) AS answer", [input.units, input.revision],
     answer => answer.threshold as Threshold);
 }
 
