@@ -1,4 +1,4 @@
-// Who sees a factory's copy of a manufacturing request, on a real PostgreSQL 17 and through the app's own login.
+// Who sees a factory's copy of a manufacturing request and its files, on a real PostgreSQL 17 and through the app's own login.
 // The rest is in tests/manufacturing.mjs, on the embedded database.
 // SOUQAK_PG_BIN=<PostgreSQL 17 bin folder> node --test tests/manufacturing-native.mjs
 import assert from "node:assert/strict";
@@ -13,7 +13,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { createDatabase } from "../lib/server/db.ts";
-import { changeManufacturing, listManufacturing, readManufacturing } from "../lib/server/manufacturing.ts";
+import { changeManufacturing, listManufacturing, readManufacturing, readRequestFiles } from "../lib/server/manufacturing.ts";
 import { customers, prepare } from "./fixtures/app-database.mjs";
 
 const bin = process.env.SOUQAK_PG_BIN;
@@ -94,15 +94,17 @@ async function startServer(t) {
 
 const supplierRights = ["supplier.manufacturing.read", "supplier.manufacturing.write", "supplier.manufacturing.send"];
 const factoryRights = ["factory.request.read"];
+const fileRights = [...factoryRights, "factory.attachment.read"];
 const label = en => ({ ar: `${en} بالعربية`, en });
 
 test("a factory's requests stay with its own members", { timeout: 120_000 }, async t => {
   const { a, db, admin } = await startServer(t);
   await admin("UPDATE souqak.memberships SET permissions = $2 WHERE user_id = $1", [a.id, supplierRights]);
   await admin("INSERT INTO souqak.stores (id, active) VALUES ('fab-a', true), ('fab-b', true)");
-  await admin("INSERT INTO souqak.identities (user_id) VALUES ('person-anna'), ('person-bob'), ('person-dual')");
+  await admin("INSERT INTO souqak.identities (user_id) VALUES ('person-anna'), ('person-bob'), ('person-dual'), ('person-files-a'), ('person-files-b')");
   await admin(`INSERT INTO souqak.memberships VALUES ('person-anna', 'fab-a', true, $1), ('person-bob', 'fab-b', true, $1),
-    ('person-dual', 'fab-a', true, $1), ('person-dual', 'fab-b', true, $1)`, [factoryRights]);
+    ('person-dual', 'fab-a', true, $1), ('person-dual', 'fab-b', true, $1),
+    ('person-files-a', 'fab-a', true, $2), ('person-files-b', 'fab-b', true, $2)`, [factoryRights, fileRights]);
   for (const letter of ["a", "b"])
     await admin("INSERT INTO directory.profiles (merchant_id, kind, profile, active) VALUES ($1, 'factory', $2, true)",
       [`fab-${letter}`, JSON.stringify({ id: `maker-${letter}`, name: label(`Factory ${letter}`), city: label("Jeddah"),
@@ -124,19 +126,30 @@ test("a factory's requests stay with its own members", { timeout: 120_000 }, asy
     assert.ok(answer.ok, JSON.stringify(answer));
     return answer.value;
   }
-  /** Sends a request to one factory. Answers the id of the factory's copy, and the number. */
-  async function sent(factory) {
+  /** A scanned draft of the supplier, as an upload leaves it. Answers what a person who may open it sees. */
+  async function upload(name, bytes) {
+    const id = `f-${randomUUID()}`;
+    await admin(`INSERT INTO souqak.files (id, merchant_id, purpose, name, media_type, bytes, sha256, storage_key, scan,
+      uploaded_by, upload_key) VALUES ($1, 'shop-a', 'manufacturing-attachment', $2, 'application/pdf', $3, $4, $5, 'clean', $6, $7)`,
+    [id, name, bytes, "a".repeat(64), randomUUID(), a.id, randomUUID()]);
+    return { id, name, bytes };
+  }
+  /** Sends a request to one factory, with files. Answers the id of the factory's copy, and the number. */
+  async function sent(factory, picture, file) {
     const supplier = member(a.id, "shop-a", supplierRights);
     const change = (id, input) => good(changeManufacturing("supplier", supplier, id, { key: randomUUID(), ...input }));
     const draft = await change(null, { factories: [factory], category: label("Clothing"), productType: label("Hoodie"),
       sku: `sku-${factory}`, quantity: 500, color: label("Navy"), sizes: "S/M/L/XL", print: label("Embroidery"),
-      fabric: label("Heavy cotton"), notes: "Synthetic", speed: "normal", packaging: "custom", requirements: "Synthetic" });
+      fabric: label("Heavy cotton"), notes: "Synthetic", speed: "normal", packaging: "custom", requirements: "Synthetic",
+      picture: picture.id, files: [file.id] });
     const { offers, number } = await change(draft.id, { action: "send", revision: draft.revision });
     assert.equal(offers.length, 1);
     return { id: offers[0].id, number };
   }
-  const ofA = await sent("maker-a");
-  const ofB = await sent("maker-b");
+  const filesOfA = [await upload("picture-a.pdf", 1000), await upload("pattern-a.pdf", 2000)];
+  const filesOfB = [await upload("picture-b.pdf", 3000), await upload("pattern-b.pdf", 4000)];
+  const ofA = await sent("maker-a", ...filesOfA);
+  const ofB = await sent("maker-b", ...filesOfB);
   /** The list holds this one request and counts no other. */
   async function onlyHas(who, own, other) {
     const answer = await good(list(who));
@@ -195,5 +208,41 @@ test("a factory's requests stay with its own members", { timeout: 120_000 }, asy
     assert.equal((await connection(anna)).pid, pid, "the same connection of the pool");
     // Only this membership ended.
     await good(read(member("person-dual", "fab-a"), ofA.id));
+  });
+
+  const ownerA = member("person-files-a", "fab-a", fileRights);
+  const specification = async (who, id) => (await good(read(who, id))).specification;
+
+  await t.test("a member with the file right gets the request's files, the picture first", async () => {
+    assert.deepEqual(await readRequestFiles(ownerA, await specification(ownerA, ofA.id)), filesOfA);
+  });
+
+  await t.test("a member without the file right gets no files", async () => {
+    const viewer = member("person-dual", "fab-a");
+    const own = await specification(viewer, ofA.id);
+    assert.deepEqual([own.picture, own.files], [null, null]);
+    assert.equal(await readRequestFiles(viewer, own), null);
+    // Even when this person knows the ids.
+    assert.deepEqual(await readRequestFiles(viewer, await specification(ownerA, ofA.id)), []);
+  });
+
+  await t.test("a member of another factory gets only the files of the own request", async () => {
+    const ownerB = member("person-files-b", "fab-b", fileRights);
+    assert.deepEqual(await readRequestFiles(ownerB, await specification(ownerB, ofB.id)), filesOfB);
+    assert.deepEqual(await readRequestFiles(ownerB, await specification(ownerA, ofA.id)), []);
+  });
+
+  await t.test("the files are gone when the file right or the membership has ended", async () => {
+    const earlier = await specification(ownerA, ofA.id);
+    const change = (active, permissions) => admin(`UPDATE souqak.memberships SET active = $1, permissions = $2
+      WHERE user_id = 'person-files-a' AND merchant_id = 'fab-a'`, [active, permissions]);
+    await change(true, factoryRights);
+    assert.deepEqual(await readRequestFiles(ownerA, earlier), []);
+    assert.equal(await readRequestFiles(ownerA, await specification(ownerA, ofA.id)), null);
+    await change(true, fileRights);
+    assert.deepEqual(await readRequestFiles(ownerA, earlier), filesOfA);
+    await change(false, fileRights);
+    assert.deepEqual(await readRequestFiles(ownerA, earlier), []);
+    assert.deepEqual(await read(ownerA, ofA.id), { ok: false, code: "denied" });
   });
 });
