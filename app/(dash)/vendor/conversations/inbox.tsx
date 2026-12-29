@@ -8,12 +8,14 @@ import { readChats, type Door } from "../../../../lib/server/messages-page";
 
 const path = "/vendor/conversations";
 
-/** V036: the chats of a store with its suppliers, factories and customers. */
-export async function VendorInbox({ door, address, lang }: { door: Exclude<Door, { kind: "closed" }>; address: ChatAddress; lang: Locale }) {
-  return <main className={css.shell} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>{await content(door, address, lang)}</main>;
+/** V036: the chats of a store with its suppliers, factories and customers. `home` leads back while messages are closed. */
+export async function VendorInbox({ door, address, home, lang }: { door: Door; address: ChatAddress; home: string; lang: Locale }) {
+  return <main className={css.shell} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>{await content(door, address, home, lang)}</main>;
 }
 
-async function content(door: Exclude<Door, { kind: "closed" }>, address: ChatAddress, lang: Locale) {
+async function content(door: Door, address: ChatAddress, home: string, lang: Locale) {
+  // Nobody was asked who they are, so everybody reads the same words.
+  if (door.kind === "closed") return <MessagesNotice lang={lang} words={problemWords("messages_closed", lang)} dashboard={home} />;
   // "Load the page again" helps after signing in and after a failure, but not without the right.
   const notice = (kind: "signed_out" | "denied" | "failed" | "messages_closed") =>
     <MessagesNotice lang={lang} words={problemWords(kind, lang)} again={kind === "signed_out" || kind === "failed"} />;

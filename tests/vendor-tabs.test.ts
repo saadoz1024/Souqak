@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pageOfTab } from "../app/(dash)/[area]/home/vendor-tabs.ts";
+import { pageOfTab, vendorHomeAddress } from "../app/(dash)/[area]/home/vendor-tabs.ts";
 
 const pages = { home: "overview", orders: "orders", products: "products", suppliers: null, notifications: "notices" };
 
@@ -18,4 +18,12 @@ test("an unknown tab and a repeated one open the stored overview", () => {
 
 test("without a database there is no stored page", () => {
   for (const tab of [undefined, "products", "order", ["orders", "orders"]]) assert.equal(pageOfTab(pages, tab, false), null);
+});
+
+test("the way to the home keeps the store and the language, and a wrong store stays wrong", () => {
+  assert.equal(vendorHomeAddress({}), "/vendor/home");
+  assert.equal(vendorHomeAddress({ store: "rose-store", lang: "en", chat: "c-1", next: "//example.test" }), "/vendor/home?store=rose-store&lang=en");
+  assert.equal(vendorHomeAddress({ store: "a&tab=orders", lang: "fr" }), "/vendor/home?store=a%26tab%3Dorders");
+  assert.equal(vendorHomeAddress({ store: ["one", "two"], lang: ["ar", "en"] }), "/vendor/home?store=one&store=two");
+  assert.equal(vendorHomeAddress({ store: "" }), "/vendor/home?store=");
 });
