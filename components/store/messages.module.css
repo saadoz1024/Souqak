@@ -102,6 +102,7 @@ a.file:hover { border-color: var(--purple); }
 /* The field to answer */
 .composer { flex: none; padding: 0 11px 11px; }
 .box { display: flex; align-items: flex-end; gap: 12px; padding: 10px 15px; border: 1px solid var(--edge); border-radius: 12px; }
+.box[hidden] { display: none; }
 .box:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
 .box textarea { flex: 1; min-inline-size: 0; min-block-size: 48px; max-block-size: 168px; padding: 12px 4px; border: 0; outline: 0; color: var(--ink); background: none; font: inherit; font-size: 16px; line-height: 24px; resize: none; field-sizing: content; }
 .box textarea::placeholder { color: #6d7382; opacity: 1; }
@@ -119,6 +120,17 @@ a.file:hover { border-color: var(--purple); }
 .under:not(:empty) { padding-block-start: 6px; }
 .under .hint { color: var(--grey); }
 .again { flex: none; min-block-size: 32px; color: var(--purple); font-size: 12px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.review { padding: 12px 15px 15px; margin-block-end: 8px; border: 1px solid var(--edge); border-radius: 12px; }
+.review h3 { font-size: 16px; font-weight: 500; line-height: 24px; }
+.review > p { color: var(--grey); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.review [role="group"] { max-block-size: 168px; margin-block-start: 8px; padding: 10px 12px; border-radius: 8px; overflow: auto; background: #f1f3f7; font-size: 16px; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 8px; }
+.choices button { min-block-size: 44px; padding-inline: 16px; border: 1px solid transparent; border-radius: 12px; color: var(--ink); background: #f1f3f7; font-size: 14px; font-weight: 500; line-height: 20px; }
+.choices button:hover { border-color: var(--edge); }
+.choices .go { color: #fff; background: var(--purple); }
+.choices .go:hover { background: #623890; }
+.cancelled { padding-inline: 4px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.cancelled:not(:empty) { padding-block-start: 6px; }
 .uploads { display: flex; flex-wrap: wrap; gap: 8px; max-block-size: 180px; margin-block-end: 8px; overflow: auto; }
 .uploads li { min-block-size: 50px; padding-block: 5px; padding-inline: 12px 6px; }
 .out { display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; border-radius: 8px; }
