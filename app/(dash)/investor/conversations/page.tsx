@@ -13,6 +13,7 @@ export default async function InvestorConversations({
     <Conversations
       key="investor"
       area="investor"
+      useInvestorReader
       initialLocale={await conversationLocale(searchParams)}
     />
   );

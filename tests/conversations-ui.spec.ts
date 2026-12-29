@@ -108,6 +108,59 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     };
   }
 
+  async function mockInvestorReads(page: Page) {
+    const lists: [string, string][] = [];
+    let signedIn = true;
+    let detailAvailable = true;
+    let failed = false;
+    const stored = (item: ConversationListItem) => ({
+      id: item.id,
+      subject: { title: item.subject },
+      counterparty: { kind: "business", name: item.counterparty },
+      favorite: item.favorite,
+      unread: Number(item.unread),
+      last: { text: item === boxes ? "Sample shipment is ready." : "Sample fabric details.",
+        at: "2026-12-29T09:00:00Z", files: 0, direction: "incoming" },
+    });
+    await page.route("**/api/account", route => route.fulfill({
+      json: { result: { accountId: "synthetic-investor", businesses: [
+        { id: "synthetic-fund", active: true, permissions: ["investor.metrics.read", "business.message.read"] },
+      ] } },
+    }));
+    await page.route(/\/api\/messages(?:\/[^?]+)?(?:\?|$)/, route => {
+      const { pathname, searchParams } = new URL(route.request().url());
+      expect(route.request().headers()["x-souqak-account"]).toBe("synthetic-investor");
+      expect(searchParams.get("business")).toBe("synthetic-fund");
+      if (!signedIn) return route.fulfill({ status: 401 });
+      if (failed) return route.fulfill({ status: 503 });
+      if (pathname !== "/api/messages") {
+        expect(pathname).toBe(`/api/messages/${boxes.id}`);
+        if (!detailAvailable) return route.fulfill({ status: 404 });
+        if (route.request().method() === "PATCH") return route.fulfill({ json: { result: {} } });
+        return route.fulfill({ json: { result: {
+          conversation: stored(boxes), more: false, online: false, typing: false, canSend: false,
+          messages: [{ number: 1, direction: "incoming", text: "Sample shipment is ready.",
+            at: "2026-12-29T09:00:00Z", files: [] }],
+        } } });
+      }
+      const find = searchParams.get("find") ?? "";
+      const show = searchParams.get("show") ?? "all";
+      lists.push([find, show]);
+      const items = [boxes, fabrics].filter(item =>
+        (show !== "unread" || item.unread) &&
+        Object.values(item.subject).some(name => name.toLowerCase().includes(find.toLowerCase())),
+      );
+      return route.fulfill({ json: { result: { conversations: items.map(stored), next: null,
+        counts: { all: 2, unread: 1, favorite: 1, messages: 1 } } } });
+    });
+    return {
+      lists,
+      loseSession: () => { signedIn = false; },
+      fail: () => { failed = true; },
+      removeDetail: () => { detailAvailable = false; },
+    };
+  }
+
   test("VEN-032 and VEN-033 filter, open, review, edit and cancel using the keyboard", async ({
     page,
   }) => {
@@ -229,15 +282,19 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
   test("INV-015 searches the authorized list in both languages and clears empty search", async ({
     page,
   }) => {
-    const mock = await mockReads(page, "investor");
+    const mock = await mockInvestorReads(page);
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto("/investor/conversations?lang=ar");
     await expect(page.getByRole("main")).toHaveAttribute("dir", "rtl");
     const search = page.getByRole("searchbox");
+    const unreadRows = page.getByRole("button", { name: /.+غير مقروءة/ });
+    const unreadFilter = page.getByRole("button", { name: "غير مقروءة", exact: true });
+    await expect(unreadRows).toHaveCount(1);
     await search.fill("غير موجود");
     await expect(page.getByRole("status")).toHaveText(
       "لا توجد محادثات تطابق البحث أو التصفية.",
     );
+    await expect(unreadRows).toHaveCount(0);
     await search.fill("BOXES");
     await expect(
       page.getByRole("button", { name: /صناديق تجريبية.*غير مقروءة/ }),
@@ -251,13 +308,45 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     await expect(
       page.getByRole("button", { name: /أقمشة تجريبية/ }),
     ).toBeVisible();
-    expect(mock.requests).toEqual([{ action: "list" }]);
+    await expect(unreadRows).toHaveCount(1);
+
+    await unreadFilter.click();
+    await expect(page.getByRole("button", { name: /صناديق تجريبية.*غير مقروءة/ })).toBeVisible();
+    await search.fill("أقمشة");
+    await expect(page.getByRole("status")).toHaveText("لا توجد محادثات تطابق البحث أو التصفية.");
+    await expect(unreadRows).toHaveCount(0);
+    await page.getByRole("button", { name: "مسح البحث" }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(unreadFilter).toHaveAttribute("aria-pressed", "true");
+    await expect(unreadRows).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /أقمشة تجريبية/ })).toHaveCount(0);
+    expect(mock.lists).toEqual([
+      ["", "all"], ["غير موجود", "all"], ["BOXES", "all"], ["", "all"], ["", "unread"],
+      ["أقمشة", "unread"], ["", "unread"],
+    ]);
+  });
+
+  test("INV-015 renders stored summaries, active thread and timestamps without exposing them after failure", async ({ page }) => {
+    const mock = await mockInvestorReads(page);
+    await page.goto("/investor/conversations?lang=en");
+    await expect(page.getByText("1 unread messages")).toBeVisible();
+    await expect(page.getByText("Sample shipment is ready.")).toBeVisible();
+    await page.getByRole("button", { name: /Sample boxes/ }).click();
+    await expect(page.getByRole("heading", { name: "Sample boxes" })).toBeFocused();
+    await expect(page.locator("time")).toHaveAttribute("datetime", "2026-12-29T09:00:00Z");
+    await expect(page.getByRole("textbox", { name: "Sending messages is unavailable here" })).toBeDisabled();
+    await expect(page.locator('button[aria-current="true"]').filter({ hasText: "Sample boxes" })).toHaveAttribute("aria-current", "true");
+    mock.fail();
+    await page.getByRole("button", { name: "Back to conversations" }).click();
+    await expect(page.getByText("Conversations could not load.")).toBeVisible();
+    await expect(page.getByText("Sample shipment is ready.")).toHaveCount(0);
   });
 
   test("INV-016 refuses unavailable details and conceals a prior thread on renewed access checks", async ({
     page,
   }) => {
-    const mock = await mockReads(page, "investor");
+    const mock = await mockInvestorReads(page);
     mock.removeDetail();
     await page.goto("/investor/conversations?lang=en");
     await page.getByRole("button", { name: /Sample boxes/ }).click();

@@ -238,6 +238,27 @@ test("messages between two sides about one subject", async t => {
     assert.equal((await good(listConversations(dana))).conversations[0].id, found[64].id);
   });
 
+  await t.test("equal timestamps keep every conversation on exactly one page", async () => {
+    const { rows } = await db.query(`
+      UPDATE messaging.conversations
+      SET last_at = '2026-12-24 10:00:00.123456+00', search = 'equal time paging test'
+      WHERE asker_person LIKE 'buyer-%'
+      RETURNING id`);
+    const expected = rows.map(({ id }) => id).sort().reverse();
+    assert.equal(expected.length, 65);
+
+    const dana = member("dana", "shop-b");
+    const first = await good(listConversations(dana, { find: "equal time paging test" }));
+    assert.equal(first.conversations.length, 30);
+    assert.ok(first.next);
+    const second = await good(listConversations(dana, { find: "equal time paging test", before: first.next }));
+    assert.equal(second.conversations.length, 30);
+    assert.ok(second.next);
+    const third = await good(listConversations(dana, { find: "equal time paging test", before: second.next }));
+    assert.deepEqual([first, second, third].flatMap(page => page.conversations.map(({ id }) => id)), expected);
+    assert.equal(third.next, null);
+  });
+
   await t.test("search finds names, titles and last messages, however they are typed", async () => {
     const { conversation } = await good(startConversation(amal, about("directory", "north-mill", "نُريد عيّنة من الدقيق")));
     const search = async (who, find) => (await good(listConversations(who, { find }))).conversations.map(c => c.id);
@@ -283,8 +304,13 @@ test("messages between two sides about one subject", async t => {
       WHERE p.pronamespace = 'messaging'::regnamespace AND has_function_privilege('app_login', p.oid, 'EXECUTE')
       ORDER BY 1`)).rows.map(row => row.name);
     // A new subject function that forgets its REVOKE is found here too.
-    assert.deepEqual(open, ["count_unread", "list_conversations", "look_up", "mark_conversation", "read_conversation",
+    assert.deepEqual(open, ["count_unread", "list_conversations", "list_conversations", "look_up", "mark_conversation", "read_conversation",
       "send_message", "start_conversation"]);
+    const overloads = (await db.query(`SELECT oidvectortypes(p.proargtypes) AS signature
+      FROM pg_proc p WHERE p.pronamespace = 'messaging'::regnamespace AND p.proname = 'list_conversations'
+        AND has_function_privilege('app_login', p.oid, 'EXECUTE')
+      ORDER BY 1`)).rows.map(({ signature }) => signature);
+    assert.deepEqual(overloads, ["text, text, bigint, integer", "text, text, bigint, uuid, integer"]);
   });
 
   await t.test("a person who loses access stops seeing everything at once", async () => {

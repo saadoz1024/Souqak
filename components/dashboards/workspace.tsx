@@ -193,10 +193,12 @@ export default function Workspace({
   area,
   overview = false,
   appearance = false,
+  conversations = false,
 }: {
   area: Area;
   overview?: boolean;
   appearance?: boolean;
+  conversations?: boolean;
 }) {
   const [lang, setLang] = useState<Lang>("ar");
   const [compact, setCompact] = useState(false);
@@ -287,6 +289,11 @@ export default function Workspace({
       </header>
       {overview && area !== "home" ? (
         <main className="overview" id="workspace" tabIndex={-1}>
+          {area === "investor" && conversations && (
+            <a className="dash-home-link" href={"/investor/conversations?lang=" + lang}>
+              {ar ? "الرسائل" : "Messages"}
+            </a>
+          )}
           {appearance && (
             <a className="dash-home-link" href={"/vendor/appearance?lang=" + lang}>
               {ar ? "مظهر المتجر" : "Store appearance"}

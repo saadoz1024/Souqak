@@ -163,10 +163,12 @@ export async function listConversations(actor: Actor, { show = "all", find, befo
   const errors = unexpected(rest);
   if (show !== "all" && show !== "unread" && show !== "favorite") errors.push(["show", "invalid"]);
   if (find !== undefined && !isSearch(find)) errors.push(["find", "invalid"]);
-  if (before !== undefined && !(typeof before === "string" && /^[0-9]{1,18}$/.test(before)))
-    errors.push(["before", "invalid"]);
+  const [place, id, extra] = typeof before === "string" ? before.split(":") : [];
+  if (before !== undefined && (!place || !/^[0-9]{1,18}$/.test(place) ||
+      (id !== undefined && !isUuid(id)) || extra !== undefined)) errors.push(["before", "invalid"]);
   if (errors.length) return invalid(errors);
-  return call(actor, "list_conversations($1,$2,$3,$4)", [show, find ?? null, before ?? null, conversationsPerPage]);
+  return call(actor, "list_conversations($1,$2,$3,$4,$5)",
+    [show, find ?? null, place ?? null, id ?? null, conversationsPerPage]);
 }
 
 /** The newest messages, those before a number, or with `after` everything new since the last look. */
