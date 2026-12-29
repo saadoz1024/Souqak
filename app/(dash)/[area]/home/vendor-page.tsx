@@ -31,7 +31,9 @@ export type VendorPage =
     /** The same without the name, for a form that has to keep what was typed. It uses FactoryProtected itself. */
     showForm: (content: ReactNode) => ReactNode;
     failed: () => ReactNode;
-    denied: () => ReactNode;
+    /** A refusal, with this page's own words if it has any. It stands outside the check of the session, which would load a
+     * page without the right again and again. */
+    denied: (why?: string) => ReactNode;
   };
 
 /** The rights behind the order and product lists of the vendor home. As in lib/demo-policy.ts, one that is missing
@@ -95,7 +97,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
     {retry && <FactoryLoadRetry lang={lang} />}
   </div>);
   const failed = () => problem(failure, true);
-  const denied = () => problem(t("لا يمكنك عرض هذه اللوحة.", "You can’t view this dashboard."));
+  const denied = (why = t("لا يمكنك عرض هذه اللوحة.", "You can’t view this dashboard.")) => problem(why);
   const closed = (view: ReactNode): VendorPage => ({ open: false, view });
   const jar = await cookies();
   const signIn = () => redirect("/sign-in?next=" + encodeURIComponent(here(store)) +

@@ -18,10 +18,8 @@ const icons = { in: CircleCheck, low: TriangleAlert, out: CircleX, unknown: Circ
 const size = 10;
 
 /** Instead of the numbers, for a person who may open the vendor home but not see stock. */
-export const noStockRight = (lang: "ar" | "en") => <div className={styles.empty}>
-  <p role="alert">{lang === "ar" ? "لا يمكنك رؤية مخزون هذا المتجر. اطلب صلاحية رؤية المخزون من مالك المتجر."
-    : "You can’t see this store’s stock. Ask the store’s owner for the right to see stock."}</p>
-</div>;
+export const noStockRight = (lang: "ar" | "en") => lang === "ar" ? "لا يمكنك رؤية مخزون هذا المتجر. اطلب صلاحية رؤية المخزون من مالك المتجر."
+  : "You can’t see this store’s stock. Ask the store’s owner for the right to see stock.";
 
 /** How many of each product one store has. Nothing here changes a product or a number. A page of its own and no column of
  * the products, because it asks for one right more. */
@@ -45,10 +43,10 @@ export async function VendorStock({ query }: { query: VendorQuery }) {
   const opened = await openVendorPage({ query, lang, tab: "stock", title, stock: true, here: store => address(store, { number: asked }),
     failure: t("تعذّر تحميل المخزون.", "Couldn’t load the stock.") });
   if (!opened.open) return opened.view;
-  const { store, member, show, failed } = opened;
+  const { store, member, show, failed, denied } = opened;
 
   const found = await listVendorStock(member, { search, stock: state, page: asked, size });
-  if (!found.ok) return found.code === "denied" ? show(noStockRight(lang)) : failed();
+  if (!found.ok) return found.code === "denied" ? denied(noStockRight(lang)) : failed();
   const { items, total, page: at, threshold, counts } = found.value;
   const last = Math.max(1, Math.ceil(total / size)), first = (at - 1) * size;
 
