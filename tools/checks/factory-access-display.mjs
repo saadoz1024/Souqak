@@ -254,6 +254,12 @@ export default async function check({ origin, as, addPerson }) {
         const size = await retry.boundingBox();
         assert.ok(size.height >= 44 && size.width >= 44, "Retry is too small to tap");
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        // The way back is in line with the title there, not at the edge of the screen.
+        if (view === "notices") assert.deepEqual(await page.locator("main h1, main a").evaluateAll((all, right) => all.map(one => {
+          const range = document.createRange();
+          range.selectNodeContents(one);
+          return Math.round(right ? innerWidth - range.getBoundingClientRect().right : range.getBoundingClientRect().left);
+        }), lang === "ar"), Array(2).fill(width === 390 ? 13 : 18));
         await shoot(`${view}-first-failed`);
         // Still failing: the page stays as it is. A Retry must load the page, so wait for that.
         await Promise.all([page.waitForEvent("load"), retry.click()]);

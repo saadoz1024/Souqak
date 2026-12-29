@@ -30,6 +30,41 @@ const readContrasts = all => {
   });
 };
 
+const purple = "rgb(116, 68, 164)", white = "rgb(255, 255, 255)";
+
+/** The fonts that really drew the text of the page, not the ones its styles ask for. */
+async function drawnFonts(page) {
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send("DOM.enable");
+  await devtools.send("CSS.enable");
+  const { root } = await devtools.send("DOM.getDocument");
+  const { nodeIds } = await devtools.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "main, main *" });
+  const found = await Promise.all(nodeIds.map(nodeId => devtools.send("CSS.getPlatformFontsForNode", { nodeId })));
+  await devtools.detach();
+  return [...new Set(found.flatMap(({ fonts }) => fonts.map(font => `${font.familyName}, ${font.isCustomFont ? "ours" : "of the system"}`)))].sort();
+}
+
+/** Runs in the page: the Readex faces it loaded, the fonts it asks for, and its purple. */
+const readLook = () => {
+  const all = [...document.querySelectorAll("main, main *")], styles = all.map(one => getComputedStyle(one));
+  return {
+    faces: [...document.fonts].filter(face => face.status === "loaded" && face.family.includes("Readex")).map(face => face.unicodeRange === "U+0-10FFFF" ? "Latin" : "Arabic"),
+    families: [...new Set(styles.map(style => style.fontFamily.split(",")[0].replaceAll('"', "")))].sort(),
+    fields: [...new Set([...document.querySelectorAll("main :is(input:not([type=hidden]), select, textarea)")]
+      .map(field => getComputedStyle(field).fontFamily.split(",")[0].replaceAll('"', "")))],
+    purple: getComputedStyle(document.querySelector("main")).getPropertyValue("--purple"),
+    oldPurple: styles.filter(style => [style.color, style.backgroundColor, style.borderTopColor, style.fill, style.stroke].includes("rgb(103, 64, 150)")).length,
+  };
+};
+
+/** Runs in the page: text, background, edge, and the contrast of the first two. */
+const readColors = one => {
+  const { color, backgroundColor, borderTopColor } = getComputedStyle(one);
+  const [text, under] = [color, backgroundColor].map(value => value.match(/[\d.]+/g).slice(0, 3).map(part => part / 255)
+    .map(part => part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4).reduce((sum, part, at) => sum + part * [.2126, .7152, .0722][at], 0));
+  return { colors: [color, backgroundColor, borderTopColor], ratio: (Math.max(text, under) + .05) / (Math.min(text, under) + .05) };
+};
+
 export default async function check({ origin, as, addPerson }) {
   async function request(requester, factory, files) {
     const [{ id }] = await as(null, `INSERT INTO manufacturing.requests (merchant_id, status, sent_at, factories, category,
@@ -330,6 +365,44 @@ export default async function check({ origin, as, addPerson }) {
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(page.locator(`#factory-request-row-${bare}`)).toBeFocused();
+
+    // The approved Readex Pro and purple on every view of this page.
+    for (const view of ["home", "requests", "notifications", `requests&request=${full}`]) {
+      await page.goto(`${origin}${home.replace("tab=requests", `tab=${view}`)}`);
+      await expect(page.locator("main bdi").filter({ hasText: /\S/ }).first()).toBeVisible();
+      if (view.includes("request=")) {
+        for (const [name, control, colors] of [
+          ["start", start, [white, purple, purple]],
+          ["neighbour", panel.locator("nav a[rel]").first(), [purple, white, purple]],
+          ["message", panel.getByRole("button", { name: t("مراسلة التاجر", "Message merchant"), exact: true }), [purple, "rgb(243, 243, 244)", purple]],
+          ["reject", reject, ["rgb(216, 31, 19)", "rgb(253, 244, 243)", "rgba(0, 0, 0, 0)"]],
+        ]) {
+          const look = await control.evaluate(readColors);
+          assert.deepEqual(look.colors, colors, `Not the approved colours: ${name}`);
+          assert.ok(look.ratio >= 4.5, `Hard to read: ${name}, ${look.ratio}`);
+        }
+        assert.equal(await apply.evaluate(one => getComputedStyle(one).color), purple);
+        assert.equal(await panel.locator("dd").filter({ hasText: t("قطن ثقيل", "Heavy cotton") }).evaluate(one => getComputedStyle(one).fontWeight), "500");
+        await start.click();
+        await panel.locator("textarea").fill(t("ملاحظة تجريبية", "Sample note"));
+      }
+      await page.evaluate(() => document.fonts.ready);
+      assert.deepEqual(await drawnFonts(page), ["Readex Pro, ours"], `Another font on ${view}`);
+      const { faces, families, fields, ...look } = await page.evaluate(readLook);
+      assert.deepEqual(look, { purple: "#7444a4", oldPurple: 0 }, `Another purple on ${view}`);
+      assert.ok(faces.includes(t("Arabic", "Latin")), `Readex did not load on ${view}`);
+      assert.deepEqual(families, ["Souqak Readex", ...fields.length ? ["Souqak Readex Field"] : []], view);
+      assert.deepEqual(fields, view.startsWith("requests") ? ["Souqak Readex Field"] : [], view);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }
+    await shoot("draft");
+    // Another dashboard has the same styles and keeps its own look.
+    await page.goto(`${origin}/supplier/home`);
+    await expect(page.locator("main h1")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const other = await drawnFonts(page), kept = await page.evaluate(readLook);
+    assert.ok(other.some(font => font.startsWith(t("Alexandria", "Inter"))) && !other.some(font => font.startsWith("Readex")), `Fonts of the supplier's dashboard: ${other}`);
+    assert.deepEqual([kept.faces, kept.purple], [[], "#674096"]);
 
     // Over a list with more pages, at both desktop sizes: every control and every text behind the drawer.
     if (width === 1366) for (const [wide, high] of [[1366, 900], [1440, 1472]]) {

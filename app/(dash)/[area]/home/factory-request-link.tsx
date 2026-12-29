@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { X } from "lucide-react";
+import { MessageSquareText, X } from "lucide-react";
 import { FactoryOverviewPresentation, FactoryPresentationHeading } from "../../../../components/dashboards/factory-overview-presentation";
 import { FactoryRequestsPresentation } from "../../../../components/dashboards/factory-requests-presentation";
 import styles from "../../../../components/dashboards/factory-home.module.css";
@@ -11,6 +11,7 @@ import { accountHeader, accounts, type Business, type Member } from "../../../..
 import { permits } from "../../../../lib/membership";
 import { FactoryAccess, FactoryAccessStatus, FactoryLoadRetry, FactoryProtected, FactoryProtectedRequest, FactoryRequestPanel } from "./factory-protected-request";
 import { FactoryRequestDetail } from "./factory-request-detail";
+import connected from "./factory-connected.module.css";
 import drawer from "./factory-request-drawer.module.css";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -20,6 +21,7 @@ type RequestPage = {
   counts: Record<"new" | "progress" | "completed" | "cancelled", number>;
 };
 const path = "/factory/home";
+const home = `overview ${styles.home} ${connected.connected}`;
 const offerId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const storeId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const sessionBinding = (cookie: string) => createHash("sha256").update("factory-quote-draft\0").update(cookie).digest("hex");
@@ -93,7 +95,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       <div className={styles.listTitle}><FactoryPresentationHeading title={overview ? overviewTitle : notificationTab ? notificationsTitle : workTitle} /></div>
     }><div className={styles.listPage}>{content}</div></FactoryRequestsPresentation>
   );
-  const frame = (content: React.ReactNode) => <main className={`overview ${styles.home}`}>{presentation(content)}</main>;
+  const frame = (content: React.ReactNode) => <main className={home}>{presentation(content)}</main>;
   const unavailable = t("الطلب غير متاح.", "Request unavailable.");
   const failed = t("تعذّر تحميل طلبات التصنيع.", "Couldn’t load manufacturing requests.");
   const denied = t("لا يمكنك عرض طلبات هذا المصنع.", "You can’t view requests for this factory.");
@@ -206,7 +208,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
 
   const { items, page, pageSize, total, counts } = list.value as RequestPage;
   if (overview) {
-    return <main className={`overview ${styles.home} ${styles.overviewPage}`}>
+    return <main className={`${home} ${styles.overviewPage}`}>
       <FactoryAccess lang={lang} verifyAction={verifyAccess(null)} status={false}>
         <FactoryOverviewPresentation lang={lang} heading={
           <FactoryPresentationHeading title={overviewTitle} description={factoryName} />
@@ -262,8 +264,12 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
         status={<span className={styles.badge} data-state={request.status}>{states[request.status][lang]}</span>}
         title={<>{request.specification.productType?.[lang] ?? t("طلب التصنيع", "Manufacturing request")} <bdi>#{request.number}</bdi></>}
         actions={drafting && <footer className={drawer.actions}>
-          <button type="button" disabled aria-describedby="factory-request-actions">{t("مراسلة التاجر", "Message merchant")}</button>
-          <button type="button" disabled aria-describedby="factory-request-actions">{t("رفض الطلب", "Reject request")}</button>
+          <button type="button" disabled aria-describedby="factory-request-actions">
+            <MessageSquareText size={20} aria-hidden="true" />{t("مراسلة التاجر", "Message merchant")}
+          </button>
+          <button type="button" className={drawer.reject} disabled aria-describedby="factory-request-actions">
+            <X size={20} aria-hidden="true" />{t("رفض الطلب", "Reject request")}
+          </button>
           <p id="factory-request-actions">{t("المراسلة ورفض الطلب غير متاحين هنا بعد.", "Messaging and rejecting aren’t available here yet.")}</p>
         </footer>}>
         {(previous || next) && <nav className={styles.requestNeighbours} aria-label={t("التنقل بين الطلبات المؤهلة", "Eligible requests")}>
@@ -316,7 +322,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const verify = verifyAccess(request?.status ?? null, JSON.stringify(files));
   if (!panel) return frame(<FactoryAccess lang={lang} verifyAction={verify}>{requests}</FactoryAccess>);
   // The request comes first, so that a phone, a keyboard and a screen reader meet it before the list.
-  return <main className={`overview ${styles.home}`}>
+  return <main className={home}>
     <FactoryAccess lang={lang} verifyAction={verify} status={false}>
       <div className={drawer.over} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
         {panel}

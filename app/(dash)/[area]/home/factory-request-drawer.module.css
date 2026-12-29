@@ -187,6 +187,7 @@
 .notes dd,
 .rows .marked dd,
 .cards .marked dd { color: #7444a4; }
+.rows .marked dd { font-weight: 500; }
 
 .files {
   display: grid;
@@ -243,14 +244,27 @@
   gap: 8px;
 }
 
+/* In their drawn colours although neither can be used yet: the line under them says so. */
 .actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-block-size: 44px;
-  padding: 8px 12px;
-  border: 1px solid #e9ebf0;
+  padding: 8px;
+  border: 1px solid #7444a4;
   border-radius: 12px;
-  background: #f9fafc;
-  color: #686e7d;
+  background: #f3f3f4;
+  color: #7444a4;
   font-size: .875rem;
+  font-weight: 500;
+}
+
+/* The drawn #e92215 is only 4.13:1 on this background. Darkened to 4.71:1 with Quality, 29 December 2026. */
+.actions .reject {
+  border-color: transparent;
+  background: #fdf4f3;
+  color: #d81f13;
 }
 
 .actions p {

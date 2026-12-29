@@ -122,7 +122,7 @@
 
 /* In line with the bar and the filters below. */
 .listTitle,
-.listPage > :is([role="status"], .accessFailed) { padding-inline: 18px; }
+.listPage > :is([role="status"], .accessFailed, .protected) { padding-inline: 18px; }
 
 /* The page frame gives an overview no space at its sides. */
 .home.overviewPage { padding-inline: 18px; }
@@ -366,7 +366,7 @@
   .home.overviewPage { padding-inline: 13px; }
   .bar,
   .listTitle,
-  .listPage > :is([role="status"], .accessFailed, .empty) { padding-inline: 13px; }
+  .listPage > :is([role="status"], .accessFailed, .protected, .empty) { padding-inline: 13px; }
   .filters { padding-inline: 13px; }
   .pagination { padding-inline: 13px; }
   .chips { gap: 6px; }
