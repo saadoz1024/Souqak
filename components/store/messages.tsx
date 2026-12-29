@@ -1,14 +1,14 @@
 "use client";
 // The chats of a business (V036, S008, I006). The address says which chat is open beside the list, so Back and a reload keep it.
 import { MessageCircle, Search } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale, Text } from "../../lib/catalog";
 import {
   chatAddress, lastWords, listChats, nameOf, problemWords, readAddress, readFileRules, renew, shows, subjectWords, touch, unreadWords,
   type ChatAddress, type Desk, type Limits, type Problem, type Show,
 } from "../../lib/messages";
 import type { Conversation, List, Opening, Page } from "../../lib/server/messages";
-import { Avatar, blank, Chat, stops, useRepeat, type Draft, type Order, type Stop } from "./message-chat";
+import { Avatar, blank, Chat, ReadOnlyChats, stops, useRepeat, type Draft, type Order, type Stop } from "./message-chat";
 import { moved } from "./question";
 import shared from "./products.module.css";
 import css from "./messages.module.css";
@@ -33,6 +33,7 @@ export type MessagesProps = {
 
 export function Messages({ lang, desk, path, own, address: first, list: given, page, opening: begun, now: drawn, quote }: MessagesProps) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const readOnly = useContext(ReadOnlyChats);
   const [address, setAddress] = useState(first), [words, setWords] = useState(first.find);
   const [list, setList] = useState(given), [now, setNow] = useState(drawn);
   const [waiting, setWaiting] = useState(false), [problem, setProblem] = useState<Problem | null>(null), [stopped, setStopped] = useState<Stop | null>(null);
@@ -128,7 +129,7 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   }, []);
   // Asked once more with the next chat if it did not work.
   useEffect(() => {
-    if (rules || stopped || !address.chat && !address.about) return;
+    if (readOnly || rules || stopped || !address.chat && !address.about) return;
     void readFileRules(desk).then(({ value }) => { if (value) setRules(value); });
   }, [address, stopped]);
 
@@ -247,14 +248,16 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   );
 }
 
-/** In place of the chats: they are not open here, may not be read, or could not be read. `sudden`: it takes the place of open chats. */
-export function MessagesNotice({ lang, words, again = false, sudden = again }: { lang: Locale; words: string; again?: boolean; sudden?: boolean }) {
+/** In place of the chats: they are not open here, may not be read, or could not be read. `sudden`: it takes the place of open chats.
+ * `dashboard`: the address of the dashboard that leads back, in the place of the home page. */
+export function MessagesNotice({ lang, words, again = false, sudden = again, dashboard }: { lang: Locale; words: string; again?: boolean; sudden?: boolean; dashboard?: string }) {
   return (
     <div className={shared.page}>
       <div className={shared.head}><h1>{lang === "ar" ? "الدردشات" : "Chats"}</h1></div>
       <div className={shared.notice}>
         <p role={sudden ? "alert" : undefined}>{words}</p>
         {again ? <a href="" onClick={event => { event.preventDefault(); location.reload(); }}>{lang === "ar" ? "حمّل الصفحة من جديد" : "Load the page again"}</a>
+          : dashboard ? <a href={dashboard}>{lang === "ar" ? "العودة إلى اللوحة" : "Back to dashboard"}</a>
           : <a href="/">{lang === "ar" ? "العودة إلى الصفحة الرئيسية" : "Back to the home page"}</a>}
       </div>
     </div>

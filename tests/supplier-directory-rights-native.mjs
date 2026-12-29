@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import pg from "pg";
 import { supplierProfiles } from "../lib/demo-directory.ts";
+import { homeRights } from "../app/(dash)/[area]/home/vendor-supplier-directory.ts";
 import { createDatabase } from "../lib/server/db.ts";
 import { createDirectoryService } from "../lib/server/directories.ts";
 import { customers, prepare } from "./fixtures/app-database.mjs";
@@ -14,8 +15,6 @@ import { openNativePostgres } from "./fixtures/native-postgres.mjs";
 const bin = process.env.SOUQAK_PG_BIN;
 const store = "directory-reader";
 const action = "vendor.suppliers.read";
-// What the supplier page passes (app/(dash)/[area]/home/vendor-suppliers.tsx).
-const homeRights = ["vendor.order.read", "vendor.catalog.read"];
 const profile = supplierProfiles.find(({ listed }) => listed);
 
 test("a right withdrawn while the page loads gives no supplier directory", { timeout: 180_000 }, async t => {
