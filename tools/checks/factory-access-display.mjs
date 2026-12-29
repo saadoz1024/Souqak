@@ -296,6 +296,21 @@ export default async function check({ origin, as, addPerson }) {
       assert.equal(starts.length, 7);
       assert.deepEqual(starts, starts.map(() => width === 390 ? 13 : 18));
     });
+    await test("notices: older ones under the list, in line with the title", async () => {
+      await page.goto(origin + pages.notices[0]);
+      const older = main.getByRole("link", { name: lang === "ar" ? "الإشعارات الأقدم" : "Older notifications", exact: true });
+      await expect(older).toBeVisible();
+      const [title, link] = await Promise.all([main.locator("h1"), older].map(one => one.evaluate(one => {
+        const range = document.createRange(), right = getComputedStyle(one).direction === "rtl";
+        range.selectNodeContents(one);
+        const { left, right: end } = range.getBoundingClientRect();
+        return Math.round(right ? innerWidth - end : left);
+      })));
+      assert.deepEqual([title, link], Array(2).fill(width === 390 ? 13 : 18));
+      const list = await main.locator("ul").boundingBox(), place = await older.boundingBox();
+      assert.ok(place.y >= list.y + list.height, "The link to older notifications is not under the list");
+      assert.ok(place.height >= 44, "The link to older notifications is too small to tap");
+    });
 
     for (const [view, [address, selector]] of Object.entries(pages)) {
       const content = page.locator(selector).first();

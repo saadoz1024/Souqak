@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { MessageSquareText, X } from "lucide-react";
+import { MessageCircleText, X } from "lucide-react";
 import { FactoryOverviewPresentation, FactoryPresentationHeading } from "../../../../components/dashboards/factory-overview-presentation";
 import { FactoryRequestsPresentation } from "../../../../components/dashboards/factory-requests-presentation";
 import styles from "../../../../components/dashboards/factory-home.module.css";
@@ -255,7 +255,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const [previous, next] = hasDrafts ? await Promise.all([neighbour(member, -1), neighbour(member, 1)]) : [null, null];
   const rowHref = index >= 0 ? `${listHref}#factory-request-row-${items[index].id}` : listHref;
   const back = <a className={drawer.close} href={rowHref}>
-    <X size={22} aria-hidden="true" /><span>{t("العودة إلى الطلبات", "Back to requests")}</span>
+    <X size={28} strokeWidth={1.5} aria-hidden="true" /><span>{t("العودة إلى الطلبات", "Back to requests")}</span>
   </a>;
   const drafting = request !== null && canQuote && draftStatus(request.status);
   const panel = query.request !== undefined && <FactoryRequestPanel lang={lang} closeHref={rowHref}>
@@ -265,7 +265,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
         title={<>{request.specification.productType?.[lang] ?? t("طلب التصنيع", "Manufacturing request")} <bdi>#{request.number}</bdi></>}
         actions={drafting && <footer className={drawer.actions}>
           <button type="button" disabled aria-describedby="factory-request-actions">
-            <MessageSquareText size={20} aria-hidden="true" />{t("مراسلة التاجر", "Message merchant")}
+            <MessageCircleText size={20} aria-hidden="true" />{t("مراسلة التاجر", "Message merchant")}
           </button>
           <button type="button" className={drawer.reject} disabled aria-describedby="factory-request-actions">
             <X size={20} aria-hidden="true" />{t("رفض الطلب", "Reject request")}

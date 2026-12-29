@@ -70,7 +70,7 @@ export function FactoryRequestDetail({ request, files, lang }: {
     [t("المتطلبات", "Requirements"), spec.requirements],
   ] as const;
   const amounts = [
-    [t("الحد الأدنى للكمية", "Minimum quantity"), request.factory.minimumUnits],
+    [t("الحد الأدنى (MOQ)", "Minimum (MOQ)"), request.factory.minimumUnits],
     [total, spec.quantity],
   ] as const;
 
@@ -80,7 +80,7 @@ export function FactoryRequestDetail({ request, files, lang }: {
       {trader.category && <p><bdi>{trader.category[lang]}</bdi></p>}
       <p className={styles.merchantFacts}>
         {trader.city && <bdi>{trader.city[lang]}</bdi>}
-        {trader.rating > 0 && <span><Star size={16} aria-hidden="true" /> {t("التقييم", "Rating")} <bdi>{number.format(trader.rating)}</bdi></span>}
+        {trader.rating > 0 && <span><Star size={17} aria-hidden="true" /> <bdi>{number.format(trader.rating)}</bdi> {t("التقييم", "Rating")}</span>}
       </p>
     </section>}
     <section className={styles.part} aria-labelledby="factory-request-specifications">
@@ -94,14 +94,14 @@ export function FactoryRequestDetail({ request, files, lang }: {
       </dl>
     </section>
     {files !== null && <section className={styles.part} aria-labelledby="factory-request-files">
-      <h3 id="factory-request-files" tabIndex={-1}>{t("الملفات المرفقة", "Attached files")}{files && files.length > 0 && <> <bdi>({files.length})</bdi></>}</h3>
+      <h3 id="factory-request-files" className={styles.filesHeading} tabIndex={-1}>{t("الملفات المرفقة", "Attached files")}{files && files.length > 0 && <> <bdi>({files.length})</bdi></>}</h3>
       {files === undefined ? <div className={styles.filesFailed}>
         <p role="alert">{t("تعذّر تحميل الملفات. أعد المحاولة لتحميلها.", "Couldn’t load the files. Retry to load them.")}</p>
         <FactoryFilesRetry lang={lang} headingId="factory-request-files" />
       </div>
         : files.length === 0 ? <p>{t("لا توجد ملفات مرفقة.", "No files attached.")}</p> : <>
           <ul className={styles.files} role="list">{files.map(file => <li key={file.id}>
-            <FileText size={24} aria-hidden="true" />
+            <FileText size={32} strokeWidth={1.5} aria-hidden="true" />
             <span><bdi>{file.name}</bdi><small>{size(file.bytes)}</small></span>
           </li>)}</ul>
           {/* The app has no file storage yet (fileServices), so a download would always be refused. */}

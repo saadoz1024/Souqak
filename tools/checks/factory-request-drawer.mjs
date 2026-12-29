@@ -66,14 +66,14 @@ const readColors = one => {
 };
 
 export default async function check({ origin, as, addPerson }) {
-  async function request(requester, factory, files) {
+  async function request(requester, factory, files, status = "ready") {
     const [{ id }] = await as(null, `INSERT INTO manufacturing.requests (merchant_id, status, sent_at, factories, category,
         product_type, sku, quantity, sizes, color, fabric, print, notes, speed, packaging, requester)
       VALUES ('test-three','sent',now(),ARRAY['test-one'],$1,$1,'sample-987654',24500,'S/M/L/XL',$2,$3,$4,$5,'normal','custom',$6)
       RETURNING id`, [product, label("كحلي", "Navy"), label("قطن ثقيل", "Heavy cotton"), label("سلك سكرين", "Screen print"),
       "Synthetic note, line one\nline two", requester]);
     const [offer] = await as(null, `INSERT INTO manufacturing.offers (request_id, factory_id, factory, status, sent_at)
-      VALUES ($1,'test-one',$2,'ready','2026-12-08T08:20:00Z') RETURNING id`, [id, factory]);
+      VALUES ($1,'test-one',$2,$3,'2026-12-08T08:20:00Z') RETURNING id`, [id, factory, status]);
     for (const [action, at] of steps) await as(null, `INSERT INTO manufacturing.events
       (request_id, offer_id, merchant_id, side, actor, action, at) VALUES ($1,$2,'test-one','factory','fixture-maker',$3,$4)`,
     [id, offer.id, action, at]);
@@ -85,7 +85,7 @@ export default async function check({ origin, as, addPerson }) {
       VALUES ($1,'test-three','manufacturing-attachment',$2,$3,$4,'application/pdf',$5,$6,$7,'clean','fixture',$8)`,
     [`f-${randomUUID()}`, parent, position, name, bytes, "a".repeat(64), randomUUID(), randomUUID()]);
   const full = await request(trader, { minimumUnits: 200 }, [["pattern-sample.pdf", 3_355_443], ["print-sample.pdf", 20_480]]);
-  const bare = await request(null, {}, []);
+  const bare = await request(null, {}, [], "new");
   // Three pages of requests, in a store of their own so that the other checks keep their short list.
   await as(null, `WITH made AS (INSERT INTO manufacturing.requests
       (merchant_id, status, sent_at, factories, category, product_type, quantity, speed, packaging)
@@ -120,6 +120,7 @@ export default async function check({ origin, as, addPerson }) {
     const history = part("سجل الطلب", "Request timeline");
     const merchant = panel.getByRole("region", { name: t("التاجر", "Merchant"), exact: true });
     const start = page.getByTestId("factory-quote-start");
+    const message = panel.getByRole("button", { name: t("مراسلة التاجر", "Message merchant"), exact: true });
     const reject = panel.getByRole("button", { name: t("رفض الطلب", "Reject request"), exact: true });
 
     await page.goto(`${origin}${home}&request=${full}`);
@@ -130,7 +131,8 @@ export default async function check({ origin, as, addPerson }) {
 
     // What the server has.
     for (const text of [trader.name[lang], trader.category[lang], trader.city[lang], "4.4"]) await expect(merchant).toContainText(text);
-    for (const text of ["24,500", "200", "Synthetic note, line one"]) await expect(panel).toContainText(text);
+    const minimum = t("الحد الأدنى (MOQ)", "Minimum (MOQ)");
+    for (const text of [minimum, "24,500", "200", "Synthetic note, line one"]) await expect(panel).toContainText(text);
     await expect(files.getByRole("listitem")).toHaveText([/pattern-sample\.pdf\s*3\.2/, /print-sample\.pdf\s*20/]);
     // No storage, so nothing that looks like a download.
     await expect(files.locator("a, button")).toHaveCount(0);
@@ -153,8 +155,10 @@ export default async function check({ origin, as, addPerson }) {
     const tops = [];
     for (const place of [files, history, start, reject]) tops.push((await place.boundingBox()).y);
     assert.deepEqual(tops, [...tops].sort((a, b) => a - b), "History is under the files and above the actions");
-    await expect(reject).toBeDisabled();
-    await expect(reject).toHaveAccessibleDescription(/\S/);
+    for (const control of [message, reject]) {
+      await expect(control).toBeDisabled();
+      await expect(control).toHaveAccessibleDescription(t("المراسلة ورفض الطلب غير متاحين هنا بعد.", "Messaging and rejecting aren’t available here yet."));
+    }
 
     const starts = await panel.locator("h2").evaluate((title, end) => [title, title.querySelector("bdi")]
       .map(one => Math.round(one.getBoundingClientRect()[end])), lang === "ar" ? "right" : "left");
@@ -216,8 +220,13 @@ export default async function check({ origin, as, addPerson }) {
     }
     assert.deepEqual([...reached].sort(), Object.keys(controls).sort(), "The keyboard does not reach the whole list");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.deepEqual(await panel.locator("a, button").evaluateAll(all => all
-      .filter(one => one.getBoundingClientRect().height < 44 || one.getBoundingClientRect().width < 44).map(one => one.textContent)), []);
+    // Large enough to tap. Beside the list the three actions are 40px high, as drawn.
+    const sizes = await panel.locator("a, button").evaluateAll(all => all.map(one => {
+      const { width, height } = one.getBoundingClientRect();
+      return { name: one.textContent.trim(), width, height };
+    }));
+    const drawn = width === 1366 ? await Promise.all([start, message, reject].map(async one => (await one.textContent()).trim())) : [];
+    assert.deepEqual(sizes.filter(one => one.width < 44 || (drawn.includes(one.name) ? one.height !== 40 : one.height < 44)), []);
     await page.evaluate(() => { scrollTo(0, 0); });
     await shoot("top");
     await history.scrollIntoViewIfNeeded();
@@ -313,8 +322,12 @@ export default async function check({ origin, as, addPerson }) {
     await page.goto(`${origin}${home}&request=${bare}#factory-linked-request`);
     await expect(files).toContainText(t("لا توجد ملفات مرفقة.", "No files attached."));
     await expect(merchant).toHaveCount(0);
-    await expect(panel).not.toContainText(t("الحد الأدنى للكمية", "Minimum quantity"));
+    await expect(panel).not.toContainText(minimum);
     await expect(panel).not.toContainText(t("التقييم", "Rating"));
+    // "New" in its drawn colours, with a darker green so that it can be read. The others keep theirs.
+    const badge = await panel.locator("[data-state=new]").evaluate(readColors);
+    assert.deepEqual(badge.colors.slice(0, 2), ["rgb(6, 118, 71)", "rgb(236, 253, 243)"]);
+    assert.ok(badge.ratio >= 4.5, `Hard to read: New, ${badge.ratio}`);
     await shoot("bare");
 
     const close = panel.getByRole("link", { name: t("العودة إلى الطلبات", "Back to requests"), exact: true });
@@ -374,7 +387,7 @@ export default async function check({ origin, as, addPerson }) {
         for (const [name, control, colors] of [
           ["start", start, [white, purple, purple]],
           ["neighbour", panel.locator("nav a[rel]").first(), [purple, white, purple]],
-          ["message", panel.getByRole("button", { name: t("مراسلة التاجر", "Message merchant"), exact: true }), [purple, "rgb(243, 243, 244)", purple]],
+          ["message", message, [purple, "rgb(243, 243, 244)", purple]],
           ["reject", reject, ["rgb(216, 31, 19)", "rgb(253, 244, 243)", "rgba(0, 0, 0, 0)"]],
         ]) {
           const look = await control.evaluate(readColors);
@@ -382,6 +395,7 @@ export default async function check({ origin, as, addPerson }) {
           assert.ok(look.ratio >= 4.5, `Hard to read: ${name}, ${look.ratio}`);
         }
         assert.equal(await apply.evaluate(one => getComputedStyle(one).color), purple);
+        assert.deepEqual((await panel.locator("[data-state=ready]").evaluate(readColors)).colors.slice(0, 2), ["rgb(20, 86, 128)", "rgb(238, 248, 255)"]);
         assert.equal(await panel.locator("dd").filter({ hasText: t("قطن ثقيل", "Heavy cotton") }).evaluate(one => getComputedStyle(one).fontWeight), "500");
         await start.click();
         await panel.locator("textarea").fill(t("ملاحظة تجريبية", "Sample note"));

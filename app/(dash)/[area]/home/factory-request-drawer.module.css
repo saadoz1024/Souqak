@@ -2,6 +2,8 @@
    used or read lies under the panel. Without room for both, the request comes first in one column. */
 .over {
   --panel: clamp(400px, 32vw, 455px);
+  /* The height of its actions: 44px for a finger, 40px as drawn beside the list. */
+  --action: 44px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
@@ -17,13 +19,14 @@
   background: white;
 }
 
-.panel .request { gap: 16px; padding-block-end: 24px; }
+.panel .request { gap: 22px; padding-block-end: 24px; }
 
 .header {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding-block-end: 16px;
+  gap: 6px;
+  margin-block-end: 1px;
+  padding-block: 7px 24px;
   border-block-end: 1px solid #e9ebf0;
 }
 
@@ -33,7 +36,9 @@
 .panel .header h2 {
   flex: 1;
   min-inline-size: 0;
+  color: #1f242e;
   font-size: 1.25rem;
+  font-weight: 500;
   line-height: 1.75rem;
 }
 
@@ -41,9 +46,26 @@
   display: block;
   /* The number reads left to right, so a full line of it would start at the other side in Arabic. */
   inline-size: fit-content;
+  margin-block-start: 10px;
   color: #7444a4;
   font-size: .875rem;
   font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.header [data-state] {
+  margin-block-start: 3px;
+  /* Clear of the ring around a focused title. */
+  margin-inline-start: 4px;
+  padding: 2px 16px;
+  font-size: .75rem;
+  font-weight: 400;
+}
+
+/* The one status that is drawn. Its green #17b26a is only 2.6:1 on this background, this one 5.4:1. */
+.header [data-state="new"] {
+  background: #ecfdf3;
+  color: #067647;
 }
 
 /* The quote is the main action here. */
@@ -61,7 +83,9 @@
   justify-content: center;
   min-inline-size: 44px;
   min-block-size: 44px;
-  margin-block-start: -8px;
+  margin-block-start: -9px;
+  /* The icon stands where it is drawn, and its area for the finger goes on around it. */
+  margin-inline-end: -10px;
   border-radius: 8px;
   color: #686e7d;
 }
@@ -86,17 +110,21 @@
 
 .merchant {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   padding: 16px 20px;
   color: #686e7d;
-  font-size: .8125rem;
+  font-size: .75rem;
+  line-height: 1.125rem;
 }
 
 .merchant .merchantName {
-  color: #0c0a20;
-  font-size: .9375rem;
-  font-weight: 600;
+  color: #1f242e;
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
 }
+
+.merchant .merchantFacts { margin-block-start: 9px; }
 
 .merchantFacts,
 .merchantFacts span {
@@ -106,8 +134,9 @@
   gap: 4px 12px;
 }
 
-.merchantFacts span { gap: 4px; }
-.merchantFacts svg { color: #b98900; }
+.merchantFacts span { gap: 6px; color: #555463; }
+.merchantFacts span bdi { color: #1f242e; }
+.merchantFacts svg { fill: currentColor; color: #eebd1d; }
 
 .part {
   display: grid;
@@ -144,17 +173,24 @@
   background: #f9fafc;
 }
 
+.rows {
+  display: grid;
+  gap: 8px;
+  padding-block: 16px;
+}
+
 .rows > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(65%);
   align-items: center;
   gap: 8px;
-  min-block-size: 44px;
-  padding-block: 8px;
-  font-size: .8125rem;
+  min-block-size: 40px;
+  padding-block: 4px;
+  font-size: .75rem;
+  line-height: 1.125rem;
 }
 
-.rows > div + div,
+.rows > div:not(:last-child) { border-block-end: 1px solid #e9ebf0; }
 .history li + li { border-block-start: 1px solid #e9ebf0; }
 
 .rows dt,
@@ -166,21 +202,32 @@
   text-align: end;
 }
 
-.cards {
+.part .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
+  gap: 6px 8px;
+  margin-block-start: 8px;
 }
 
-.cards > div { padding: 12px 16px; background: #f9fafc; }
-.cards dt { font-size: .75rem; }
+.cards > div {
+  min-block-size: 86px;
+  padding: 20px 16px 16px;
+  background: #f9fafc;
+}
+
+.cards dt { font-size: .75rem; line-height: 1.125rem; }
 
 .cards dd {
-  color: #0c0a20;
-  font-weight: 600;
+  margin-block-start: 2px;
+  color: #1f242e;
+  font-weight: 500;
+  line-height: 1.5rem;
 }
 
-.cards .notes { grid-column: 1 / -1; }
+.cards .notes {
+  grid-column: 1 / -1;
+  padding-block: 14px 18px;
+}
 
 .notes dd { white-space: pre-line; }
 
@@ -189,9 +236,15 @@
 .cards .marked dd { color: #7444a4; }
 .rows .marked dd { font-weight: 500; }
 
+/* Larger than the other headings, as drawn. */
+.part .filesHeading {
+  margin-block-end: 4px;
+  font-size: 1rem;
+}
+
 .files {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
   padding: 7px;
   border: 1px solid #e9ebf0;
@@ -202,10 +255,13 @@
 .files li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 16px;
+  min-block-size: 74px;
+  padding: 8px 19px;
   border-radius: 12px;
+  color: #1f242e;
   font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .files svg { flex-shrink: 0; color: #686e7d; }
@@ -213,8 +269,8 @@
 
 .files small {
   display: block;
-  color: #686e7d;
-  font-size: .8125rem;
+  color: #4e5663;
+  font-size: .875rem;
   font-weight: 400;
 }
 
@@ -226,22 +282,38 @@
 /* The actions stay in reach under a long history. An open quote draft is a form, and scrolls with the rest. */
 .foot {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   background: white;
 }
+
+.foot svg { inline-size: 20px; block-size: 20px; stroke-width: 1.5; }
 
 .foot:empty { display: none; }
 
 .foot:not(:has(form, section)) {
   position: sticky;
   inset-block-end: 0;
-  padding-block-end: 12px;
+  padding-block: 12px;
+}
+
+/* Only the button that opens the draft: no line above it, as drawn. */
+.foot:not(:has(form, section)) > [data-factory-protected] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.foot > [data-factory-protected] > button {
+  min-block-size: var(--action);
+  border-radius: 12px;
+  font-size: .875rem;
+  font-weight: 400;
 }
 
 .actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
 }
 
 /* In their drawn colours although neither can be used yet: the line under them says so. */
@@ -250,7 +322,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-block-size: 44px;
+  min-block-size: var(--action);
   padding: 8px;
   border: 1px solid #7444a4;
   border-radius: 12px;
@@ -274,6 +346,8 @@
 }
 
 @media (min-width: 981px) {
+  .over { --action: 40px; }
+
   /* Only to look at: the pointer goes through it. */
   .over::before {
     content: "";
