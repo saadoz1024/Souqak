@@ -90,7 +90,7 @@ export async function VendorOverview({ query }: { query: VendorQuery }) {
   const opened = await openVendorPage({
     query, lang, tab: "home", title: lang === "ar" ? "نظرة عامة" : "Overview",
     failure: lang === "ar" ? "تعذّر تحميل النظرة العامة." : "Couldn’t load the overview.",
-    here: store => `/vendor/home?tab=home&store=${store}`,
+    here: store => "/vendor/home?tab=home" + (store && "&store=" + store),
   });
   if (!opened.open) return opened.view;
   const { store, member, show, failed, denied } = opened;

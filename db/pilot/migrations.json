@@ -189,7 +189,15 @@
     "674e44676295af450f33a454aabfb5d944ead715808f9fcc57c11c07cc9d3779"
   ],
   [
+    "2026-12-29-find-vendor-products.sql",
+    "2a041d948004b73038464dae303e2fe6bf27e1048397a08249ede1c37a5bbe9f"
+  ],
+  [
     "2026-12-29-find-store-orders.sql",
     "ea927551e45f6fcc3761058cef9f45a656d74168b06e32ab00d9a4ad16c718c0"
+  ],
+  [
+    "2026-12-29-store-orders-by-day.sql",
+    "fbfd1e4210cea8f7174c5c7418a4023fb7a1b729db4f934bae268fe5f2bf1cdf"
   ]
 ]
