@@ -4,7 +4,7 @@ import { findStoreOrders } from "../../../../lib/server/orders";
 import { listProducts } from "../../../../lib/server/products";
 import type { Member } from "../../../../lib/server/request";
 import { countOrdersByDay, type OrderDay } from "../../../../lib/server/store-order-days";
-import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page"; // PLACEHOLDER: use the names of the frame commit of VEN-013
+import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
 import chart from "./vendor-overview.module.css";
 
 type Lang = "ar" | "en";

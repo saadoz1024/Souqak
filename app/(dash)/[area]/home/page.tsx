@@ -6,7 +6,8 @@ import { notFound, redirect } from "next/navigation";
 import Workspace from "../../../../components/dashboards/workspace";
 import { localAppearanceEnabled } from "../../../../lib/dashboard-server";
 import { FactoryRequestLink, isFactoryRequestLink } from "./factory-request-link";
-import { canOpenVendorNotifications, VendorNotifications } from "./vendor-notifications";
+import { canOpenVendorPages } from "./vendor-page";
+import { storedVendorPage } from "./vendor-pages";
 
 export default async function DashboardHome({
   params,
@@ -24,7 +25,8 @@ export default async function DashboardHome({
   )
     notFound();
   // Normalize before hydration so the first history entry keeps its router state.
-  const { period, ...other } = await searchParams;
+  const query = await searchParams;
+  const { period, ...other } = query;
   if (area === "factory") {
     if (isFactoryRequestLink(other)) return <FactoryRequestLink query={other} />;
     // The configured account database selects the connected flow even after a session expires.
@@ -32,25 +34,25 @@ export default async function DashboardHome({
       return <FactoryRequestLink query={{ ...other, tab: other.tab ?? "home" }} />;
     }
   }
-  if (area === "vendor" && other.tab === "notifications" && process.env.SOUQAK_DATABASE_URL)
-    return <VendorNotifications query={other} />;
+  const StoredPage = area === "vendor" ? storedVendorPage(other.tab) : null;
+  if (StoredPage) return <StoredPage query={query} />;
   if (
     period !== undefined &&
     (typeof period !== "string" ||
       !["7d", "30d", "90d", "all"].includes(period))
   ) {
-    const query = new URLSearchParams();
+    const kept = new URLSearchParams();
     for (const [key, value] of Object.entries(other)) {
-      if (typeof value === "string") query.append(key, value);
-      else value?.forEach((item) => query.append(key, item));
+      if (typeof value === "string") kept.append(key, value);
+      else value?.forEach((item) => kept.append(key, item));
     }
-    redirect("/" + area + "/home" + (query.size ? "?" + query : ""));
+    redirect("/" + area + "/home" + (kept.size ? "?" + kept : ""));
   }
   const conversations = area === "investor" && messagesOpen(process.env) &&
     await canOpenInvestorConversations();
   const lang = area === "investor" && (other.lang === "ar" || other.lang === "en") ? other.lang : undefined;
   return <Workspace area={area} overview conversations={conversations} initialLang={lang}
-    notifications={area === "vendor" && await canOpenVendorNotifications()}
+    notifications={area === "vendor" && await canOpenVendorPages()}
     appearance={area === "vendor" && localAppearanceEnabled()} />;
 }
 
