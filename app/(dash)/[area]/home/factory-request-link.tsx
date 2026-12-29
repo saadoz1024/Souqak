@@ -1,15 +1,17 @@
 import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { X } from "lucide-react";
 import { FactoryOverviewPresentation, FactoryPresentationHeading } from "../../../../components/dashboards/factory-overview-presentation";
 import { FactoryRequestsPresentation } from "../../../../components/dashboards/factory-requests-presentation";
 import styles from "../../../../components/dashboards/factory-home.module.css";
-import { listManufacturing, readManufacturing, type FactoryRequest, type Label } from "../../../../lib/server/manufacturing";
+import { listManufacturing, readManufacturing, readRequestFiles, type FactoryRequest, type Label } from "../../../../lib/server/manufacturing";
 import { listNotices, openNotice, subjectChecks } from "../../../../lib/server/notifications";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { permits } from "../../../../lib/membership";
-import { FactoryAccess, FactoryProtected, FactoryProtectedRequest } from "./factory-protected-request";
+import { FactoryAccess, FactoryProtected, FactoryProtectedRequest, FactoryRequestPanel } from "./factory-protected-request";
 import { FactoryRequestDetail } from "./factory-request-detail";
+import drawer from "./factory-request-drawer.module.css";
 
 type Search = Record<string, string | string[] | undefined>;
 type RequestRow = Pick<FactoryRequest, "id" | "number" | "status"> & { productType: Label | null };
@@ -85,13 +87,12 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const notificationsTitle = t("الإشعارات", "Notifications");
   const noticeTarget = "factory-notification-result";
 
-  const frame = (content: React.ReactNode) => (
-    <main className={`overview ${styles.home}`}>
-      <FactoryRequestsPresentation lang={lang} heading={
-        <FactoryPresentationHeading title={notificationTab ? notificationsTitle : workTitle} />
-      }>{content}</FactoryRequestsPresentation>
-    </main>
+  const presentation = (content: React.ReactNode) => (
+    <FactoryRequestsPresentation lang={lang} heading={
+      <FactoryPresentationHeading title={notificationTab ? notificationsTitle : workTitle} />
+    }>{content}</FactoryRequestsPresentation>
   );
+  const frame = (content: React.ReactNode) => <main className={`overview ${styles.home}`}>{presentation(content)}</main>;
   const unavailable = t("الطلب غير متاح.", "Request unavailable.");
   const failed = t("تعذّر تحميل طلبات التصنيع.", "Couldn’t load manufacturing requests.");
   const denied = t("لا يمكنك عرض طلبات هذا المصنع.", "You can’t view requests for this factory.");
@@ -131,8 +132,8 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const openedFor = member.accountId;
   const binding = sessionBinding(signed);
   const canQuote = mayDraft(member);
-  /** `openedStatus` is null when the page shows no request. */
-  const verifyAccess = (openedStatus: FactoryRequest["status"] | null) => async (): Promise<"allowed" | "ended" | "failed"> => {
+  /** `openedStatus` is null when the page shows no request. `openedFiles` says whether it shows the files of one. */
+  const verifyAccess = (openedStatus: FactoryRequest["status"] | null, openedFiles = false) => async (): Promise<"allowed" | "ended" | "failed"> => {
     "use server";
     try {
       const current = await accounts();
@@ -148,7 +149,8 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       if (!actor) return "ended";
       const offer = await readManufacturing("factory", actor, id);
       if (!offer.ok) return offer.code === "unavailable" ? "failed" : "ended";
-      return offer.value.status === openedStatus && mayDraft(actor) === canQuote ? "allowed" : "ended";
+      return offer.value.status === openedStatus && mayDraft(actor) === canQuote
+        && (offer.value.specification.files !== null) === openedFiles ? "allowed" : "ended";
     } catch {
       return "failed";
     }
@@ -205,6 +207,8 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
     </main>;
   }
   const request = selected?.ok ? selected.value : null;
+  /** Undefined when they could not be loaded. The rest of the request is still worth showing. */
+  const files = request && await readRequestFiles(member, request.specification).catch(() => undefined);
   const closed = request?.status === "closed" || request?.status === "rejected" || request?.status === "completed";
   const index = items.findIndex(item => item.id === request?.id);
   const status = filters.get("status");
@@ -231,7 +235,34 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
 
   const [previous, next] = hasDrafts ? await Promise.all([neighbour(member, -1), neighbour(member, 1)]) : [null, null];
   const rowHref = index >= 0 ? `${listHref}#factory-request-row-${items[index].id}` : listHref;
-  return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess(request?.status ?? null)}>
+  const back = <a className={drawer.close} href={rowHref}>
+    <X size={22} aria-hidden="true" /><span>{t("العودة إلى الطلبات", "Back to requests")}</span>
+  </a>;
+  const drafting = request !== null && canQuote && draftStatus(request.status);
+  const panel = query.request !== undefined && <FactoryRequestPanel lang={lang}>
+    <section aria-labelledby="factory-linked-request" className={`${styles.detail} ${drawer.request}`}>
+      {request ? <FactoryProtectedRequest key={request.id} lang={lang} draft={drafting} listHref={rowHref} back={back}
+        status={<span className={styles.badge} data-state={request.status}>{states[request.status][lang]}</span>}
+        title={<>{request.specification.productType?.[lang] ?? t("طلب التصنيع", "Manufacturing request")} <bdi>#{request.number}</bdi></>}
+        actions={drafting && <footer className={drawer.actions}>
+          <button type="button" disabled aria-describedby="factory-request-actions">{t("مراسلة التاجر", "Message merchant")}</button>
+          <button type="button" disabled aria-describedby="factory-request-actions">{t("رفض الطلب", "Reject request")}</button>
+          <p id="factory-request-actions">{t("المراسلة ورفض الطلب غير متاحين هنا بعد.", "Messaging and rejecting aren’t available here yet.")}</p>
+        </footer>}>
+        {(previous || next) && <nav className={styles.requestNeighbours} aria-label={t("التنقل بين الطلبات المؤهلة", "Eligible requests")}>
+          {previous && <a rel="prev" className={styles.protected} href={previous}>{t("الطلب السابق", "Previous request")}</a>}
+          {next && <a rel="next" className={styles.protected} href={next}>{t("الطلب التالي", "Next request")}</a>}
+        </nav>}
+        <FactoryRequestDetail request={request} files={files} lang={lang} />
+        {closed && <p role="status">{t("هذا الطلب لا يقبل إجراءات أخرى.", "This request no longer accepts actions.")}</p>}
+      </FactoryProtectedRequest> : <header className={drawer.header}>
+        {back}
+        <h2 id="factory-linked-request" tabIndex={-1}>{unavailable}</h2>
+      </header>}
+      {selected && !selected.ok && selected.code === "unavailable" && <p role="alert">{failed}</p>}
+    </section>
+  </FactoryRequestPanel>;
+  const requests = <>
     <div className={styles.bar}><bdi>{factory.name[lang]}</bdi>
       <a className={styles.protected} href={overviewHref}>{t("العودة إلى لوحة المصنع", "Back to factory overview")}</a>
       <a className={styles.protected} href={notificationsHref()}>{notificationsTitle}</a>
@@ -247,22 +278,6 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       <label>{t("الشهر", "Month")} <input type="month" name="month" defaultValue={filters.get("month") ?? ""} /></label>
       <button type="submit" className={styles.link}>{t("تطبيق الفلاتر", "Apply filters")}</button>
     </form>
-    {query.request !== undefined && <section aria-labelledby="factory-linked-request" className={styles.detail}>
-      <a className={styles.protected} href={rowHref}>{t("العودة إلى الطلبات", "Back to requests")}</a>
-      {request ? <FactoryProtectedRequest key={request.id} lang={lang}
-        draft={canQuote && draftStatus(request.status)} listHref={rowHref} title={<>
-        {request.specification.productType?.[lang] ?? t("طلب التصنيع", "Manufacturing request")} <bdi>#{request.number}</bdi>
-      </>}>
-        {(previous || next) && <nav className={styles.requestNeighbours} aria-label={t("التنقل بين الطلبات المؤهلة", "Eligible requests")}>
-          {previous && <a rel="prev" className={styles.protected} href={previous}>{t("الطلب السابق", "Previous request")}</a>}
-          {next && <a rel="next" className={styles.protected} href={next}>{t("الطلب التالي", "Next request")}</a>}
-        </nav>}
-        <p>{states[request.status][lang]}</p>
-        <FactoryRequestDetail request={request} lang={lang} />
-        {closed && <p role="status">{t("هذا الطلب لا يقبل إجراءات أخرى.", "This request no longer accepts actions.")}</p>}
-      </FactoryProtectedRequest> : <h2 id="factory-linked-request" tabIndex={-1}>{unavailable}</h2>}
-      {selected && !selected.ok && selected.code === "unavailable" && <p role="alert">{failed}</p>}
-    </section>}
     <FactoryProtected>{items.length ? <div className={styles.card}><table className={styles.records} aria-label={t("طلبات التصنيع", "Manufacturing requests")}>
       <thead><tr><th scope="col">{t("الطلب", "Request")}</th><th scope="col">{t("الحالة", "Status")}</th></tr></thead>
       <tbody>{items.map(item => <tr key={item.id}>
@@ -276,5 +291,16 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       {page > 1 && <a className={styles.protected} href={address(store, "", String(page - 1))}>{t("السابق", "Previous")}</a>}
       {page * pageSize < total && <a className={styles.protected} href={address(store, "", String(page + 1))}>{t("التالي", "Next")}</a>}
     </nav>}
-  </FactoryAccess>);
+  </>;
+  const verify = verifyAccess(request?.status ?? null, Boolean(request?.specification.files));
+  if (!panel) return frame(<FactoryAccess lang={lang} verifyAction={verify}>{requests}</FactoryAccess>);
+  // The request comes first, so that a phone, a keyboard and a screen reader meet it before the list.
+  return <main className={`overview ${styles.home}`}>
+    <FactoryAccess lang={lang} verifyAction={verify} status={false}>
+      <div className={drawer.beside} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+        {panel}
+        {presentation(requests)}
+      </div>
+    </FactoryAccess>
+  </main>;
 }

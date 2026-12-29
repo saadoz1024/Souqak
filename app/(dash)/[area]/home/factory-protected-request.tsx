@@ -4,16 +4,20 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { flushSync } from "react-dom";
 import FactoryQuoteDraft from "../../../../components/dashboards/factory-quote-draft";
 import styles from "../../../../components/dashboards/factory-home.module.css";
+import drawer from "./factory-request-drawer.module.css";
 
 type Access = "starting" | "ready" | "checking" | "failed" | "ended";
 
 const AccessContext = createContext<{ access: Access; recheck: () => Promise<boolean> }>({
   access: "starting", recheck: async () => false,
 });
+const requestPanelId = "factory-request-panel";
 
 /** Rechecks the session and the store for everything protected on the page, with one request for all of it. */
-export function FactoryAccess({ lang, verifyAction, children }: {
+export function FactoryAccess({ lang, verifyAction, children, status = true }: {
   lang: "ar" | "en";
+  /** False when a FactoryRequestPanel on the page says it. */
+  status?: boolean;
   verifyAction: () => Promise<"allowed" | "ended" | "failed">;
   children: ReactNode;
 }) {
@@ -22,8 +26,7 @@ export function FactoryAccess({ lang, verifyAction, children }: {
   const pending = useRef<Promise<boolean> | null>(null);
   const shown = useRef(false);
   const arrived = useRef(false);
-  const place = useRef<{ id: string; top: number } | null>(null);
-  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const place = useRef<{ id: string; top: number; panel: number } | null>(null);
 
   const recheck = useCallback(() => {
     if (pending.current) return pending.current;
@@ -52,7 +55,9 @@ export function FactoryAccess({ lang, verifyAction, children }: {
     function conceal() {
       generation.current++;
       pending.current = null;
-      if (shown.current) place.current = { id: document.activeElement?.id ?? "", top: window.scrollY };
+      if (shown.current) place.current = {
+        id: document.activeElement?.id ?? "", top: window.scrollY, panel: document.getElementById(requestPanelId)?.scrollTop ?? 0,
+      };
       flushSync(() => setAccess("checking"));
     }
     function returned() {
@@ -99,18 +104,38 @@ export function FactoryAccess({ lang, verifyAction, children }: {
     place.current = null;
     const target = document.getElementById(kept ? kept.id : arrived.current ? "" : location.hash.slice(1));
     arrived.current = true;
-    if (kept) window.scrollTo({ top: kept.top, behavior: "instant" });
+    if (kept) {
+      window.scrollTo({ top: kept.top, behavior: "instant" });
+      document.getElementById(requestPanelId)?.scrollTo({ top: kept.panel, behavior: "instant" });
+    }
     if (target && document.activeElement === document.body) target.focus({ preventScroll: Boolean(kept) });
   }, [access]);
 
   return <AccessContext value={{ access, recheck }}>
+    {status && <FactoryAccessStatus lang={lang} />}
+    {children}
+  </AccessContext>;
+}
+
+/** The open request, which scrolls by itself beside the list. */
+export function FactoryRequestPanel({ lang, children }: { lang: "ar" | "en"; children: ReactNode }) {
+  return <div id={requestPanelId} className={drawer.panel}>
+    <FactoryAccessStatus lang={lang} />
+    {children}
+  </div>;
+}
+
+/** Says that access is being checked, or that it could not be. */
+function FactoryAccessStatus({ lang }: { lang: "ar" | "en" }) {
+  const { access, recheck } = useContext(AccessContext);
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  return <>
     {(access === "starting" || access === "checking") && <p role="status">{t("جارٍ التحقق من الجلسة…", "Checking session…")}</p>}
     {access === "failed" && <div>
       <p role="alert">{t("تعذّر التحقق من الجلسة.", "Couldn’t verify the session.")}</p>
       <button type="button" className={styles.protected} onClick={() => void recheck()}>{t("إعادة المحاولة", "Retry")}</button>
     </div>}
-    {children}
-  </AccessContext>;
+  </>;
 }
 
 /** In the page only while access is confirmed. */
@@ -118,20 +143,29 @@ export function FactoryProtected({ children }: { children: ReactNode }) {
   return useContext(AccessContext).access === "ready" && children;
 }
 
-export function FactoryProtectedRequest({ lang, title, children, draft, listHref }: {
+export function FactoryProtectedRequest({ lang, title, status, back, children, actions, draft, listHref }: {
   lang: "ar" | "en";
   title: ReactNode;
+  status: ReactNode;
+  back: ReactNode;
+  /** After the quote draft, at the end of the request. */
+  actions: ReactNode;
   children: ReactNode;
   draft: boolean;
   listHref: string;
 }) {
   const { access, recheck } = useContext(AccessContext);
   return <>
-    <h2 id="factory-linked-request" tabIndex={-1}>
-      {access === "ready" ? title : lang === "ar" ? "طلب التصنيع" : "Manufacturing request"}
-    </h2>
+    <header className={drawer.header}>
+      {back}
+      <h2 id="factory-linked-request" tabIndex={-1}>
+        {access === "ready" ? title : lang === "ar" ? "طلب التصنيع" : "Manufacturing request"}
+      </h2>
+      {access === "ready" && status}
+    </header>
     {access === "ready" && children}
     {draft && access !== "ended" && <FactoryQuoteDraft lang={lang} readable={access === "ready"} recheck={recheck}
       onBackToList={() => location.assign(listHref)} />}
+    {access === "ready" && actions}
   </>;
 }

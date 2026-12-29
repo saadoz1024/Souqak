@@ -1,0 +1,161 @@
+// F003: the open Factory request beside its list, with only what the server has.
+// After a build or with --dev, run through tools/app-local.mjs on an unused loopback port.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { chromium, expect } from "@playwright/test";
+
+const label = (ar, en) => ({ ar, en });
+const product = label("هودي تجريبي", "Sample hoodie");
+const trader = { id: "sample-trader", name: label("تاجر تجريبي", "Sample merchant"), city: label("نجران", "Najran"),
+  category: label("ملابس", "Clothing"), rating: 4.4 };
+const read = ["factory.request.read", "factory.request.quote"];
+const withFiles = [...read, "factory.attachment.read"];
+// In the order they are recorded. The page shows the newest first.
+const steps = [["send", "2026-12-08T08:20:00Z"], ["review", "2026-12-08T11:05:00Z"], ["ready", "2026-12-09T05:30:00Z"]];
+
+export default async function check({ origin, as, addPerson }) {
+  async function request(requester, factory, files) {
+    const [{ id }] = await as(null, `INSERT INTO manufacturing.requests (merchant_id, status, sent_at, factories, category,
+        product_type, sku, quantity, sizes, color, fabric, print, notes, speed, packaging, requester)
+      VALUES ('test-three','sent',now(),ARRAY['test-one'],$1,$1,'sample-987654',24500,'S/M/L/XL',$2,$3,$4,$5,'normal','custom',$6)
+      RETURNING id`, [product, label("كحلي", "Navy"), label("قطن ثقيل", "Heavy cotton"), label("سلك سكرين", "Screen print"),
+      "Synthetic note, line one\nline two", requester]);
+    const [offer] = await as(null, `INSERT INTO manufacturing.offers (request_id, factory_id, factory, status, sent_at)
+      VALUES ($1,'test-one',$2,'ready','2026-12-08T08:20:00Z') RETURNING id`, [id, factory]);
+    for (const [action, at] of steps) await as(null, `INSERT INTO manufacturing.events
+      (request_id, offer_id, merchant_id, side, actor, action, at) VALUES ($1,$2,'test-one','factory','fixture-maker',$3,$4)`,
+    [id, offer.id, action, at]);
+    for (const [position, [name, bytes]] of files.entries()) await as(null, `INSERT INTO souqak.files (id, merchant_id, purpose,
+        parent_id, position, name, media_type, bytes, sha256, storage_key, scan, uploaded_by, upload_key)
+      VALUES ($1,'test-three','manufacturing-attachment',$2,$3,$4,'application/pdf',$5,$6,$7,'clean','fixture',$8)`,
+    [`f-${randomUUID()}`, id, position + 1, name, bytes, "a".repeat(64), randomUUID(), randomUUID()]);
+    return offer.id;
+  }
+  const full = await request(trader, { minimumUnits: 200 }, [["pattern-sample.pdf", 3_355_443], ["print-sample.pdf", 20_480]]);
+  const bare = await request(null, {}, []);
+  const home = "/factory/home?view=protected&tab=requests&store=test-one";
+  const browser = await chromium.launch();
+  const shots = process.env.SOUQAK_SHOTS;
+  if (shots) await mkdir(shots, { recursive: true });
+
+  async function run(lang, width) {
+    const person = await addPerson(`factoryDrawer${lang}${width}`);
+    await as(null, "INSERT INTO souqak.memberships VALUES ($1,'test-one',true,$2)", [person.accountId, withFiles]);
+    const may = permissions => as(null, "UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1", [person.accountId, permissions]);
+    const context = await browser.newContext({
+      viewport: { width, height: width === 390 ? 844 : 900 }, isMobile: width === 390, hasTouch: width === 390,
+    });
+    await context.addCookies([{ url: origin, name: "souqak-lang", value: lang }]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(15_000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+    const t = (ar, en) => lang === "ar" ? ar : en;
+    const shoot = name => shots && page.screenshot({ caret: "initial", path: `${shots}/${name}-${lang}-${width}.png` });
+    const panel = page.locator("#factory-request-panel");
+    const part = (ar, en) => panel.getByRole("region", { name: t(ar, en) });
+    const files = part("الملفات المرفقة", "Attached files");
+    const history = part("سجل الطلب", "Request timeline");
+    const merchant = panel.getByRole("region", { name: t("التاجر", "Merchant"), exact: true });
+    const start = page.getByTestId("factory-quote-start");
+    const reject = panel.getByRole("button", { name: t("رفض الطلب", "Reject request"), exact: true });
+
+    await page.goto(`${origin}${home}&request=${full}`);
+    await page.locator("#email").fill(person.email);
+    await page.locator("#password").fill(person.password);
+    await page.locator("#password").press("Enter");
+    await expect(start).toBeVisible({ timeout: 30_000 });
+
+    // What the server has.
+    for (const text of [trader.name[lang], trader.category[lang], trader.city[lang], "4.4"]) await expect(merchant).toContainText(text);
+    for (const text of ["24,500", "200", "Synthetic note, line one"]) await expect(panel).toContainText(text);
+    await expect(files.getByRole("listitem")).toHaveText([/pattern-sample\.pdf\s*3\.2/, /print-sample\.pdf\s*20/]);
+    // No storage, so nothing that looks like a download.
+    await expect(files.locator("a, button")).toHaveCount(0);
+    await expect(history.locator("time")).toHaveCount(steps.length);
+    assert.deepEqual(await history.locator("time").evaluateAll(all => all.map(time => Date.parse(time.dateTime))),
+      steps.map(([, at]) => Date.parse(at)).reverse());
+    await expect(history).toContainText(t("9 ديسمبر 2026، 08:30", "9 Dec 2026, 08:30"));
+    await expect(history).not.toContainText("fixture-maker");
+    const tops = [];
+    for (const place of [files, history, start, reject]) tops.push((await place.boundingBox()).y);
+    assert.deepEqual(tops, [...tops].sort((a, b) => a - b), "History is under the files and above the actions");
+    await expect(reject).toBeDisabled();
+    await expect(reject).toHaveAccessibleDescription(/\S/);
+
+    const starts = await panel.locator("h2").evaluate((title, end) => [title, title.querySelector("bdi")]
+      .map(one => Math.round(one.getBoundingClientRect()[end])), lang === "ar" ? "right" : "left");
+    assert.equal(starts[0], starts[1], "The number starts under the title");
+
+    // The list stays in use beside it.
+    const apply = page.getByRole("button", { name: t("تطبيق الفلاتر", "Apply filters"), exact: true });
+    const box = await panel.boundingBox();
+    if (width === 1366) {
+      assert.equal(Math.round(lang === "ar" ? box.x : box.x + box.width), lang === "ar" ? 0 : width);
+      assert.equal(Math.round(box.height), 900);
+      for (const beside of [apply, page.locator("main table"), page.getByRole("link", { name: t("الإشعارات", "Notifications"), exact: true })]) {
+        const other = await beside.boundingBox();
+        assert.ok(lang === "ar" ? other.x >= box.width : other.x + other.width <= box.x, "The panel covers the list");
+      }
+    }
+    await apply.click({ trial: true });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(await panel.locator("a, button").evaluateAll(all => all
+      .filter(one => one.getBoundingClientRect().height < 44 || one.getBoundingClientRect().width < 44).map(one => one.textContent)), []);
+    await page.evaluate(() => { scrollTo(0, 0); });
+    await shoot("top");
+    await start.scrollIntoViewIfNeeded();
+    await shoot("actions");
+
+    // A valid return keeps the place, inside the panel too.
+    const place = () => page.evaluate(() => [scrollY, document.getElementById("factory-request-panel").scrollTop]);
+    const before = await place();
+    assert.ok(Math.max(...before) > 0, "Nothing was scrolled");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(start).toBeVisible();
+    assert.deepEqual(await place(), before);
+
+    // The right to see files ends while they are on the screen.
+    await may(read);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(history).toBeVisible();
+    await expect(files).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText("pattern-sample.pdf");
+    assert.equal((await page.content()).includes("pattern-sample.pdf"), false);
+    await may(withFiles);
+
+    // Nothing is made up for what the server does not have.
+    await page.goto(`${origin}${home}&request=${bare}#factory-linked-request`);
+    await expect(files).toContainText(t("لا توجد ملفات مرفقة.", "No files attached."));
+    await expect(merchant).toHaveCount(0);
+    await expect(panel).not.toContainText(t("الحد الأدنى للكمية", "Minimum quantity"));
+    await expect(panel).not.toContainText(t("التقييم", "Rating"));
+    await shoot("bare");
+
+    const close = panel.getByRole("link", { name: t("العودة إلى الطلبات", "Back to requests"), exact: true });
+    await close.click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator(`#factory-request-row-${bare}`)).toBeFocused();
+    await page.goBack();
+    await expect(history).toBeVisible();
+
+    if (shots && width === 1366) {
+      // The size of the drawing.
+      await page.setViewportSize({ width: 1440, height: 1472 });
+      await page.goto(`${origin}${home}&request=${full}`);
+      await expect(start).toBeVisible();
+      await shoot("f003");
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log(`Passed Factory request drawer · ${lang} · ${width}`);
+  }
+
+  try {
+    for (const lang of ["ar", "en"]) for (const width of [1366, 390]) await run(lang, width);
+  } finally {
+    await browser.close();
+  }
+}
