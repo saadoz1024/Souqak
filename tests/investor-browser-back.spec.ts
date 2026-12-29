@@ -2,22 +2,25 @@ import { fork, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 type Locale = "ar" | "en";
 type Filter = "unread" | "favorite";
 const words = {
   ar: { find: "تجريبية", link: "الرسائل", unread: "غير مقروءة", favorite: "المفضلة",
-    search: "البحث في المحادثات", filters: "تصفية المحادثات",
+    search: "البحث في المحادثات", filters: "تصفية المحادثات", checking: "جارٍ التحقق من الوصول…",
     thread: "المحادثة المفتوحة", back: "العودة إلى المحادثات", denied: "لا يمكنك الوصول إلى المحادثات في هذه الجلسة." },
   en: { find: "Sample", link: "Messages", unread: "Unread", favorite: "Favorite",
-    search: "Search conversations", filters: "Filter conversations",
+    search: "Search conversations", filters: "Filter conversations", checking: "Checking access…",
     thread: "Open conversation", back: "Back to conversations", denied: "Conversations are unavailable in this session." },
 };
 const candidate = resolve(process.env.SOUQAK_HISTORY_CANDIDATE_DIR ?? process.cwd());
 const targetId = "synthetic-boxes";
 const targetName = { ar: "صناديق تجريبية", en: "Sample boxes" };
 const body = "Synthetic message";
+const newBody = "Synthetic Forward message";
+const lateFirst = "Synthetic late first detail";
+const lateForward = "Synthetic late Forward detail";
 let server: ChildProcess | undefined;
 let origin: string;
 let port: number;
@@ -80,6 +83,86 @@ function latch() {
   return { promise, release };
 }
 
+function newHold(label: string, text = body) {
+  return { label, text, seen: latch(), reply: latch(), settled: latch(), refusal: 0, olderList: false };
+}
+
+async function replyToHeld(page: Page, route: Route, hold: ReturnType<typeof newHold>,
+  send: () => Promise<void>) {
+  const request = route.request();
+  let finish!: (result: "delivered" | "cancelled" | "failed") => void;
+  const outcome = new Promise<"delivered" | "cancelled" | "failed">(resolve => { finish = resolve; });
+  const delivered = (finished: typeof request) => { if (finished === request) finish("delivered"); };
+  const failed = (finished: typeof request) => {
+    if (finished === request) finish(/abort|cancel/iu.test(finished.failure()?.errorText ?? "") ? "cancelled" : "failed");
+  };
+  page.on("requestfinished", delivered);
+  page.on("requestfailed", failed);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    hold.seen.release();
+    await hold.reply.promise;
+    let replyError: unknown;
+    const finishRequest = async () => {
+      if (!request.failure()) {
+        try { await send(); } catch (error) { replyError = error; }
+      }
+      if (request.failure()) failed(request);
+      return outcome;
+    };
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const original = replyError instanceof Error ? replyError.message : String(replyError ?? "none reported");
+        reject(new Error(`Held response "${hold.label}" has an unknown end after 2000 ms. Original send error: ${original}`,
+          { cause: replyError }));
+      }, 2_000);
+    });
+    const result = await Promise.race([finishRequest(), deadline]);
+    console.log(`Held response "${hold.label}": ${result}`);
+    if (result === "failed" || (replyError && result !== "cancelled")) {
+      const original = replyError instanceof Error ? replyError.message : replyError;
+      throw new Error(`Held response "${hold.label}" failed: ${original ?? request.failure()?.errorText ?? "unknown error"}`,
+        { cause: replyError });
+    }
+  } finally {
+    clearTimeout(timer);
+    page.off("requestfinished", delivered);
+    page.off("requestfailed", failed);
+    hold.settled.release();
+  }
+}
+
+async function watchHiddenAfterBack(page: Page, markers: string[]) {
+  const watch = await page.evaluateHandle(values => {
+    const counts = { frames: 0, visible: [] as string[] };
+    let token = 0;
+    const sample = () => {
+      counts.frames++;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent?.trim();
+        if (text && values.includes(text) && !counts.visible.includes(text) &&
+          node.parentElement?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+          counts.visible.push(text);
+        }
+      }
+      token = requestAnimationFrame(sample);
+    };
+    window.addEventListener("popstate", () => { token = requestAnimationFrame(sample); }, { once: true });
+    return { counts, stop: () => cancelAnimationFrame(token) };
+  }, markers);
+  return async () => {
+    const result = await watch.evaluate(async state => {
+      await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      state.stop();
+      return state.counts;
+    });
+    await watch.dispose();
+    expect(result.frames).toBeGreaterThan(0);
+    expect(result.visible, "Old message markers visible during a rendered frame").toEqual([]);
+  };
+}
+
 async function prepare(page: Page, lang: Locale, filter: Filter, phone = true) {
   const copy = words[lang];
   const signedIn = await page.request.post(origin + "/api/account/sign-in", {
@@ -94,19 +177,19 @@ async function prepare(page: Page, lang: Locale, filter: Filter, phone = true) {
   const records = Array.from({ length: 24 }, (_, i) =>
     makeRow(`synthetic-extra-${i}`, { ar: `محادثة تجريبية ${i}`, en: `Sample conversation ${i}` }));
   records.splice(14, 0, target);
+  const oldListRow = makeRow("synthetic-old-list-only", {
+    ar: "محادثة تجريبية من الرد الأقدم", en: "Sample row from the oldest response",
+  });
   const items = [...records, makeRow("outside", { ar: "خارج البحث", en: "Outside search" })];
   let accountHold: ReturnType<typeof newHold> | undefined;
   let detailHold: ReturnType<typeof newHold> | undefined;
   let listHold: ReturnType<typeof newHold> | undefined;
-  function newHold() { return { seen: latch(), reply: latch(), settled: latch(), refuse: false }; }
   await page.route("**/api/account", async route => {
     const hold = accountHold;
-    if (hold) {
-      hold.seen.release();
-      await hold.reply.promise;
-      if (hold.refuse) return route.fulfill({ status: 403 });
-    }
-    await route.continue();
+    accountHold = undefined;
+    if (!hold) return route.continue();
+    await replyToHeld(page, route, hold, () => hold.refusal
+      ? route.fulfill({ status: hold.refusal }) : route.continue());
   });
   await page.route(/\/api\/messages(?:\/[^?]+)?(?:\?|$)/u, async route => {
     const request = route.request();
@@ -115,24 +198,19 @@ async function prepare(page: Page, lang: Locale, filter: Filter, phone = true) {
     expect(searchParams.get("business")).toBe("fund");
     if (pathname === "/api/messages") {
       const hold = listHold;
-      if (hold) { hold.seen.release(); await hold.reply.promise; }
+      listHold = undefined;
       const find = (searchParams.get("find") ?? "").toLowerCase();
       const chosen = searchParams.get("show");
-      const conversations = items.filter(row =>
+      const source = hold?.olderList ? [oldListRow, ...items.slice(1)] : items;
+      const conversations = source.filter(row =>
         (chosen !== "unread" || row.unread > 0) && (chosen !== "favorite" || row.favorite) &&
         Object.values(row.subject.title).some(title => title.toLowerCase().includes(find)),
       );
-      try {
-        await route.fulfill({ json: { result: { conversations, next: null, counts: {
-          all: items.length, unread: items.filter(row => row.unread).length,
-          favorite: items.filter(row => row.favorite).length, messages: items.reduce((sum, row) => sum + row.unread, 0),
-        } } } });
-      } catch (error) {
-        if (!hold || !request.failure()?.errorText.includes("ABORTED")) throw error;
-      } finally {
-        hold?.settled.release();
-      }
-      return;
+      const send = () => route.fulfill({ json: { result: { conversations, next: null, counts: {
+          all: source.length, unread: source.filter(row => row.unread).length,
+          favorite: source.filter(row => row.favorite).length, messages: source.reduce((sum, row) => sum + row.unread, 0),
+      } } } });
+      return hold ? replyToHeld(page, route, hold, send) : send();
     }
     expect(pathname).toBe("/api/messages/" + targetId);
     if (request.method() === "PATCH") {
@@ -141,16 +219,11 @@ async function prepare(page: Page, lang: Locale, filter: Filter, phone = true) {
       return route.fulfill({ json: { result: {} } });
     }
     const hold = detailHold;
-    if (hold) { hold.seen.release(); await hold.reply.promise; }
-    try {
-      await route.fulfill({ json: { result: { conversation: target, more: false, online: false,
-        typing: false, canSend: false, messages: [{ number: 1, direction: "incoming", text: body,
-          at: "2026-12-29T09:00:00Z", files: [] }] } } });
-    } catch (error) {
-      if (!hold || !request.failure()?.errorText.includes("ABORTED")) throw error;
-    } finally {
-      hold?.settled.release();
-    }
+    detailHold = undefined;
+    const send = () => route.fulfill({ json: { result: { conversation: target, more: false, online: false,
+      typing: false, canSend: false, messages: [{ number: 1, direction: "incoming", text: hold?.text ?? body,
+        at: "2026-12-29T09:00:00Z", files: [] }] } } });
+    return hold ? replyToHeld(page, route, hold, send) : send();
   });
   await page.goto(origin + "/investor/home?lang=" + lang);
   const entry = page.getByRole("link", { name: copy.link, exact: true });
@@ -202,14 +275,9 @@ async function prepare(page: Page, lang: Locale, filter: Filter, phone = true) {
     await expect(thread.getByText(body, { exact: true })).toBeVisible();
     await checkAddress();
   };
-  const restore = async (goBack: () => Promise<unknown>) => {
-    expect(offset).toBeGreaterThan(0);
-    const requested = filteredResponse();
-    // The control leaves Messages, so fail on the navigation before diagnosing the missing list request.
-    void requested.catch(() => {});
-    await goBack();
+  const restoredList = async (response: Awaited<ReturnType<typeof filteredResponse>>) => {
     await checkAddress();
-    const response = await requested;
+    expect(offset).toBeGreaterThan(0);
     expect(response.ok()).toBe(true);
     expect([...new URL(response.url()).searchParams].sort()).toEqual([
       ["business", "fund"], ["find", copy.find], ["show", filter],
@@ -223,10 +291,20 @@ async function prepare(page: Page, lang: Locale, filter: Filter, phone = true) {
     if (filter === "favorite") await expect(row).toBeFocused();
     else { await expect(row).toHaveCount(0); await expect(search).toBeFocused(); }
   };
+  const restore = async (goBack: () => Promise<unknown>) => {
+    const requested = filteredResponse();
+    // The control leaves Messages, so fail on the navigation before diagnosing the missing list request.
+    void requested.catch(() => {});
+    await goBack();
+    await checkAddress();
+    await restoredList(await requested);
+  };
   return { main, thread, size, historySize, open, openRow, restore, checkAddress, overview,
     assertActivation, browserBack, pageBack, tapPageBack,
-    holdDetail: () => (detailHold = newHold()), holdAccount: () => (accountHold = newHold()),
-    holdList: () => (listHold = newHold()) };
+    filteredResponse, restoredList, oldListRow,
+    holdDetail: (label = "chat detail", text = body) => (detailHold = newHold(label, text)),
+    holdAccount: (label = "access", refusal = 0) => (accountHold = { ...newHold(label), refusal }),
+    holdList: (label = "Back list", olderList = false) => (listHold = { ...newHold(label), olderList }) };
 }
 
 test.describe("INV-015 phone browser history", () => {
@@ -279,22 +357,25 @@ test.describe("INV-015 phone browser history", () => {
     });
     test(`${lang} browser Back cancels a loading chat`, async ({ page }) => {
       const flow = await prepare(page, lang, "favorite");
-      const hold = flow.holdDetail();
+      const hold = flow.holdDetail("loading chat after Back");
       try {
         await flow.openRow();
         await hold.seen.promise;
+        const hidden = await watchHiddenAfterBack(page, [body]);
         await flow.restore(flow.browserBack);
         hold.reply.release();
         await hold.settled.promise;
         await expect(flow.main.getByText(body, { exact: true })).toHaveCount(0);
+        await hidden();
       } finally { hold.reply.release(); }
     });
     for (const navigation of ["Forward", "Reload"] as const) {
       test(`${lang} ${navigation} hides content pending access and after refusal`, async ({ page }) => {
         const flow = await prepare(page, lang, "favorite");
         await flow.open();
+        const hidden = navigation === "Forward" ? await watchHiddenAfterBack(page, [body]) : undefined;
         if (navigation === "Forward") await flow.restore(flow.browserBack);
-        const hold = flow.holdAccount();
+        const hold = flow.holdAccount(`${navigation} access refusal`, 403);
         try {
           const returned = navigation === "Forward" ? page.goForward({ waitUntil: "domcontentloaded" })
             : page.reload({ waitUntil: "domcontentloaded" });
@@ -304,43 +385,162 @@ test.describe("INV-015 phone browser history", () => {
           await hold.seen.promise;
           await expect(flow.main.getByText(body, { exact: true })).toHaveCount(0);
           await expect(flow.thread).toHaveCount(0);
-          hold.refuse = true;
           hold.reply.release();
+          await hold.settled.promise;
           await expect(flow.main.getByText(words[lang].denied, { exact: true })).toBeVisible();
           await expect(flow.main.getByText(body, { exact: true })).toHaveCount(0);
           await expect(flow.thread).toHaveCount(0);
           await flow.checkAddress();
+          await hidden?.();
         } finally { hold.reply.release(); }
       });
     }
-    test(`${lang} Forward during Back restoration hides the old chat before access and after refusal`, async ({ page }) => {
+    for (const status of [401, 403]) {
+      test(`${lang} fast Forward hides the old chat before access and after ${status}`, async ({ page }) => {
+        const flow = await prepare(page, lang, "favorite");
+        await flow.open();
+        const hidden = await watchHiddenAfterBack(page, [body]);
+        const list = flow.holdList("superseded Back list");
+        try {
+          await flow.browserBack();
+          await flow.checkAddress();
+          await list.seen.promise;
+          const access = flow.holdAccount(`fast Forward refusal ${status}`, status);
+          try {
+            await page.goForward({ waitUntil: "domcontentloaded" });
+            await flow.checkAddress();
+            await expect(flow.main.getByRole("heading", { level: 1 })).toBeVisible();
+            await access.seen.promise;
+            await expect(flow.main.getByText(body, { exact: true })).toHaveCount(0);
+            await expect(flow.thread).toHaveCount(0);
+            access.reply.release();
+            const denied = flow.main.getByText(words[lang].denied, { exact: true });
+            await expect(denied).toBeVisible();
+            list.reply.release();
+            await list.settled.promise;
+            await expect(denied).toBeVisible();
+            await expect(flow.main.getByText(body, { exact: true })).toHaveCount(0);
+            await expect(flow.thread).toHaveCount(0);
+            await flow.checkAddress();
+            await hidden();
+          } finally { access.reply.release(); }
+        } finally { list.reply.release(); }
+      });
+    }
+    for (const timing of ["while checking", "after allow"] as const) {
+      test(`${lang} late Back list cannot replace Forward ${timing}`, async ({ page }) => {
+        const flow = await prepare(page, lang, "favorite");
+        await flow.open();
+        const hidden = await watchHiddenAfterBack(page, [body]);
+        const list = flow.holdList(`superseded Back list ${timing}`);
+        try {
+          await flow.browserBack();
+          await list.seen.promise;
+          const access = flow.holdAccount("Forward access allow");
+          const detail = flow.holdDetail("fresh Forward detail", newBody);
+          try {
+            await page.goForward();
+            await access.seen.promise;
+            const checking = flow.main.getByRole("status").filter({ hasText: words[lang].checking });
+            const fresh = flow.thread.getByText(newBody, { exact: true });
+            await expect(checking).toBeVisible();
+            await expect(flow.thread).toHaveCount(0);
+            const allow = async () => {
+              access.reply.release();
+              await detail.seen.promise;
+              detail.reply.release();
+              await expect(fresh).toBeVisible();
+              await expect(flow.thread.getByRole("heading", { name: targetName[lang], exact: true })).toBeFocused();
+            };
+            if (timing === "after allow") await allow();
+            const focused = await page.evaluateHandle(() => document.activeElement);
+            list.reply.release();
+            await list.settled.promise;
+            await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+            expect(await focused.evaluate(element => element === document.activeElement)).toBe(true);
+            await focused.dispose();
+            if (timing === "while checking") {
+              await expect(checking).toBeVisible();
+              await expect(flow.thread).toHaveCount(0);
+              await allow();
+            } else {
+              await expect(fresh).toBeVisible();
+            }
+            await flow.checkAddress();
+            await hidden();
+          } finally { access.reply.release(); detail.reply.release(); }
+        } finally { list.reply.release(); }
+      });
+    }
+    for (const source of ["first opening", "earlier Forward"] as const) {
+      test(`${lang} detail from ${source} stays hidden after refusal and another Back`, async ({ page }) => {
+        const flow = await prepare(page, lang, "favorite");
+        const marker = source === "first opening" ? lateFirst : lateForward;
+        const hidden = await watchHiddenAfterBack(page, [body, marker]);
+        const stale = source === "first opening" ? flow.holdDetail(source, marker) : undefined;
+        let late = stale;
+        try {
+          if (stale) {
+            await flow.openRow();
+            await stale.seen.promise;
+          } else {
+            await flow.open();
+          }
+          await flow.restore(flow.browserBack);
+          if (!late) {
+            late = flow.holdDetail(source, marker);
+            await page.goForward();
+            await late.seen.promise;
+            await flow.restore(flow.browserBack);
+          }
+          const refusal = flow.holdAccount("later Forward refusal", 403);
+          try {
+            await page.goForward();
+            await refusal.seen.promise;
+            refusal.reply.release();
+            await expect(flow.main.getByText(words[lang].denied, { exact: true })).toBeVisible();
+            await flow.browserBack();
+            await flow.checkAddress();
+            late.reply.release();
+            await late.settled.promise;
+            await expect(flow.main.getByText(marker, { exact: true })).toHaveCount(0);
+            await expect(flow.thread).toHaveCount(0);
+            await hidden();
+          } finally { refusal.reply.release(); }
+        } finally { late?.reply.release(); }
+      });
+    }
+    test(`${lang} Back Forward Back keeps the newest list after older answers`, async ({ page }) => {
       const flow = await prepare(page, lang, "favorite");
       await flow.open();
-      const list = flow.holdList();
+      const hidden = await watchHiddenAfterBack(page, [body]);
+      const earliest = flow.holdList("first Back list", true);
       try {
         await flow.browserBack();
-        await flow.checkAddress();
-        await list.seen.promise;
-        const access = flow.holdAccount();
+        await earliest.seen.promise;
+        const middle = flow.holdAccount("superseded Forward access");
         try {
-          await page.goForward({ waitUntil: "domcontentloaded" });
-          await flow.checkAddress();
-          await expect(flow.main.getByRole("heading", { level: 1 })).toBeVisible();
-          await access.seen.promise;
-          await expect(flow.main.getByText(body, { exact: true })).toHaveCount(0);
-          await expect(flow.thread).toHaveCount(0);
-          access.refuse = true;
-          access.reply.release();
-          const denied = flow.main.getByText(words[lang].denied, { exact: true });
-          await expect(denied).toBeVisible();
-          list.reply.release();
-          await list.settled.promise;
-          await expect(denied).toBeVisible();
-          await expect(flow.main.getByText(body, { exact: true })).toHaveCount(0);
-          await expect(flow.thread).toHaveCount(0);
-          await flow.checkAddress();
-        } finally { access.reply.release(); }
-      } finally { list.reply.release(); }
+          await page.goForward();
+          await middle.seen.promise;
+          const newest = flow.holdList("newest Back list");
+          try {
+            const response = flow.filteredResponse();
+            void response.catch(() => {});
+            await flow.browserBack();
+            await newest.seen.promise;
+            newest.reply.release();
+            const restored = await response;
+            await flow.restoredList(restored);
+            middle.reply.release();
+            await middle.settled.promise;
+            earliest.reply.release();
+            await earliest.settled.promise;
+            await hidden();
+            await flow.restoredList(restored);
+            await expect(flow.main.getByText(flow.oldListRow.subject.title[lang], { exact: true })).toHaveCount(0);
+          } finally { newest.reply.release(); }
+        } finally { middle.reply.release(); }
+      } finally { earliest.reply.release(); }
     });
   }
 });
