@@ -205,8 +205,8 @@ test("supplier inventory", async t => {
 
   await t.test("no stock, size, membership or entitlement changed", async () => assert.deepEqual(await rows(), before));
 
-  // Head's ruling of 29 December 2026: a missing quantity is no confirmed zero. A size saved without a number is stored as 0 today.
-  await t.test("sizes saved without a number are not called sold out", { todo: "waits for the decision on how a missing number is stored" }, async () => {
+  // Head's ruling of 29 December 2026: a missing quantity is no confirmed zero. The other cases are in supplier-stock-counted.mjs.
+  await t.test("sizes saved without a number are not called sold out", async () => {
     await admin("UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1 AND merchant_id=$3", [saver.accountId, ["supplier.catalog.write", "supplier.catalog.publish", "supplier.stock.write", "supplier.catalog.read"], store]);
     await product("sizes-unsaid", store, "sizes-unsaid");
     await save("souqak.save_product_options($1,0,$2::jsonb)", ["sizes-unsaid", JSON.stringify({ options: [size.id],
