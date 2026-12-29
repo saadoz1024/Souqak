@@ -1,43 +1,38 @@
 "use client";
-import { MessageCircle, ReceiptText } from "lucide-react";
-import { useEffect, useState } from "react";
-import type { Locale, Product, Text } from "../../lib/catalog";
-import { pieces, storedLines } from "../../lib/shop-basket";
+import { ChevronDown, Globe, MessageCircle, ReceiptText } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { Locale, Text } from "../../lib/catalog";
 import { signOut } from "../../lib/sign-in";
-import type { HeaderData } from "./dashboard";
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
-import { StoreHeader } from "./header";
-import { useShopBasket } from "./shop-basket";
 import frame from "./dashboard.module.css";
 import shared from "./products.module.css";
 
-// The frame of dashboard.tsx with the supplier's own menu. That file knows only the vendor's places and belongs to
-// somebody else: once it takes the places from outside, this one goes.
 type Place = { key: string; icon: MenuIconName | typeof MessageCircle; ar: string; en: string; href?: string };
 /** As drawn in S010. A place without an address has no real page yet. */
 const places: Place[] = [
-  { key: "home", icon: "home", ar: "الرئيسية", en: "Home" },
-  { key: "orders", icon: "box", ar: "الطلبات", en: "Orders", href: "/supplier/orders" },
-  { key: "products", icon: "bag", ar: "المنتجات", en: "Products", href: "/supplier/products" },
+  { key: "home", icon: "home", ar: "الرئيسية", en: "Home", href: "/supplier/home" },
+  { key: "orders", icon: "box", ar: "الطلبات", en: "Orders" },
+  { key: "products", icon: "bag", ar: "المنتجات", en: "Products" },
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes", href: "/supplier/quotes" },
-  { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages", href: "/supplier/conversations" },
-  { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet", href: "/supplier/wallet" },
-  { key: "factories", icon: "factory", ar: "المصانع", en: "Factories", href: "/supplier/factories" },
+  { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages" },
+  { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
+  { key: "factories", icon: "factory", ar: "المصانع", en: "Factories" },
   { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
   { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
   { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings" },
 ];
 
-/** `store` keeps the menu in the same store, for a person with several. */
-export function SupplierFrame({ lang, current, header, store, children }: {
-  lang: Locale; current: string; header: HeaderData; store?: string; children: React.ReactNode;
+/** `store` keeps the menu in the same store, for a person with several. The dashboard has no store of its own. */
+export function SupplierFrame({ lang, current, signedIn, store, children }: {
+  lang: Locale; current: string; signedIn: boolean; store?: string; children: React.ReactNode;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  // The header asks each time the person comes back to this tab.
-  const [other, setOther] = useState(false);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const next = lang === "ar" ? "en" : "ar";
 
   async function leave() {
     if (busy) return;
@@ -50,8 +45,14 @@ export function SupplierFrame({ lang, current, header, store, children }: {
 
   return (
     <>
-      {header.products ? <HeaderWithBasket lang={lang} {...header} products={header.products} others={setOther} />
-        : <StoreHeader lang={lang} categories={header.categories} basket={header.first && pieces(storedLines(header.first, lang))} visitor={header.visitor} here={header.here} />}
+      <header className="main-bar">
+        <a className="logo" href="/" aria-label={t("سوقك، الصفحة الرئيسية", "Souqak, home page")}><img src="/design/logo.svg" alt="" /></a>
+        {/* Read again and not loaded again: what stands in a form stays. */}
+        <button type="button" className="language" lang={next} onClick={() => {
+          document.cookie = `souqak-lang=${next}; Path=/; SameSite=Lax; Max-Age=31536000`;
+          router.refresh();
+        }}><Globe size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("English", "العربية")}</span><ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /></button>
+      </header>
       <div className={frame.body}>
         <nav className={frame.side + " " + frame.phone} data-open={open || undefined} aria-labelledby="side-title">
           <button type="button" className={frame.toggle} aria-expanded={open} aria-controls="side-menu" onClick={() => setOpen(!open)}>
@@ -66,13 +67,13 @@ export function SupplierFrame({ lang, current, header, store, children }: {
                 const inside = <>{typeof Icon === "string" ? <MenuIcon name={Icon} /> : <Icon size={20} strokeWidth={1.25} aria-hidden="true" />}<span>{t(ar, en)}</span></>;
                 return (
                   <li key={key}>
-                    {href ? <a className={now ? frame.place + " " + frame.now : frame.place} href={href + (store ? "?store=" + store : "")} aria-current={now ? "page" : undefined}>{inside}</a>
+                    {href ? <a className={now ? frame.place + " " + frame.now : frame.place} href={href + (store && key !== "home" ? "?store=" + store : "")} aria-current={now ? "page" : undefined}>{inside}</a>
                       : <span className={frame.place + " " + frame.later}>{inside}</span>}
                   </li>
                 );
               })}
             </ul>
-            {header.visitor === "in" && (
+            {signedIn && (
               <div className={frame.end}>
                 <p role="alert">{failed && t("تعذّر تسجيل الخروج. حاول مرة أخرى.", "Logging out did not work. Try again.")}</p>
                 <button type="button" className={frame.leave} aria-disabled={busy || undefined} onClick={leave}>
@@ -82,16 +83,10 @@ export function SupplierFrame({ lang, current, header, store, children }: {
             )}
           </div>
         </nav>
-        <main className={frame.content}>{other ? <SupplierNotice lang={lang} kind="other" title={places.find(({ key }) => key === current)!} /> : children}</main>
+        <main className={frame.content}>{children}</main>
       </div>
     </>
   );
-}
-
-function HeaderWithBasket({ products, owner, first, others, ...rest }: Omit<HeaderData, "products"> & { lang: Locale; products: Product[]; others: (signedIn: boolean) => void }) {
-  const { count, loaded, refused } = useShopBasket({ lang: rest.lang, products, visitor: rest.visitor, owner, first });
-  useEffect(() => others(refused === "other_account"), [refused]);
-  return <StoreHeader {...rest} basket={loaded ? count : null} />;
 }
 
 export type NoticeKind = "closed" | "denied" | "failed" | "other" | "loading";

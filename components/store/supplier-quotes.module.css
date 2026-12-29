@@ -25,3 +25,14 @@
 .list th:nth-child(7) { inline-size: 9%; }
 .list td b { font-weight: 500; white-space: nowrap; }
 .list td button:last-child { color: var(--purple); }
+.hint { color: var(--grey); font-size: 12px; line-height: 18px; }
+.unsent { margin-block-start: 12px; }
+
+@media (max-width: 640px) {
+  .status, .month { inline-size: auto; }
+  .tabs { grid-template-columns: 1fr 1fr; }
+}
+@media (forced-colors: active) {
+  .main, .second, .tabs b { outline: 1px solid; outline-offset: -1px; }
+  .tabs a[aria-current] { color: HighlightText; background: Highlight; forced-color-adjust: none; }
+}
