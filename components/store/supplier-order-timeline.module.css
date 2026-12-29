@@ -1,0 +1,7 @@
+/* In the drawer of S011, which draws no timeline: the look is that of the factory's request timeline. */
+.events { margin: 0; padding: 4px 16px; border-radius: 12px; background: #f9fafc; list-style: none; }
+.events li { padding-block: 12px; }
+.events li + li { border-block-start: 1px solid #e9ebf0; }
+.events b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.events time, .events span, .gap { color: #686e7d; font-size: 13px; line-height: 20px; }
+.gap { margin-block-start: 8px; }
