@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { CircleAlert, Heart, LayoutGrid, List, LoaderCircle, MoveLeft, MoveRight, RotateCw, Star, ShoppingBag } from "lucide-react";
+import { CircleAlert, Heart, LayoutGrid, List, LoaderCircle, RotateCw, Star, ShoppingBag } from "lucide-react";
 import type { Product, Locale } from "../lib/catalog";
 import {
   filterProducts,
@@ -624,11 +624,15 @@ function ResultPages({ ar, params, page, pages }: {
   const step = (id: string, target: number, children: ReactNode) => target < 1 || target > pages
     ? <a className={styles.pageStep} role="link" aria-disabled="true">{children}</a>
     : <a id={id} className={styles.pageStep} href={resultPageHref(params, target)}>{children}</a>;
-  // The arrows point to the outer edges in both directions of reading.
-  const [Back, Forward] = ar ? [MoveRight, MoveLeft] : [MoveLeft, MoveRight];
+  // W031's arrow. It points to the outer edge, so it turns with the direction of reading.
+  const arrow = (left: boolean) => (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+      <path d="M10 4.65H1M3.7 1.45 .9 4.65l2.8 3.1" transform={left ? undefined : "matrix(-1 0 0 1 10 0)"} />
+    </svg>
+  );
   return (
     <nav className={styles.resultPages} aria-label={ar ? "صفحات النتائج" : "Result pages"}>
-      {step("results-previous", page - 1, <><Back size={12} strokeWidth={2.5} aria-hidden="true" />{ar ? "السابق" : "Previous"}</>)}
+      {step("results-previous", page - 1, <>{arrow(!ar)}{ar ? "السابق" : "Previous"}</>)}
       <div className={styles.pageNumbers}>
         {pageNumbers(page, pages).map((number, index) => !number
           ? <span key={"gap-" + index} aria-hidden="true">...</span>
@@ -636,7 +640,7 @@ function ResultPages({ ar, params, page, pages }: {
             ? <span key={number} aria-current="page">{number}</span>
             : <a key={number} id={"results-page-" + number} href={resultPageHref(params, number)}>{number}</a>)}
       </div>
-      {step("results-next", page + 1, <>{ar ? "التالي" : "Next"}<Forward size={12} strokeWidth={2.5} aria-hidden="true" /></>)}
+      {step("results-next", page + 1, <>{ar ? "التالي" : "Next"}{arrow(ar)}</>)}
     </nav>
   );
 }

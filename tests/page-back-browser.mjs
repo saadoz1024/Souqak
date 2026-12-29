@@ -332,6 +332,31 @@ for (const cache of ["on", "off"]) for (const [lang, width] of screens) {
     await shop.done();
   });
 
+  test(name + "a list that failed and then Offers only stays at the top of the new list", { timeout: 40000 }, async () => {
+    const shop = await open(cache, lang, width, "spec=color:blue&page=2");
+    const { page } = shop;
+    const { from } = await shop.use(shop.link(shop.next));
+    publish("b", all);
+    factsFail = true;
+    await shop.back(from);
+    await page.getByTestId("retry").waitFor();
+    factsFail = false;
+    await page.evaluate(() => { window.sameDocument = true; });
+    const offers = page.locator("#offers-only");
+    if (width === 390) await offers.tap();
+    else await offers.press("Enter");
+    // Not waitForURL: it also waits for a load, which a page from the cache never has.
+    await expect.poll(() => page.evaluate(() => location.search)).toBe("?spec=color%3Ablue&discount=any");
+    await expect(page.getByTestId("product-link")).toHaveCount(18);
+    // The new list has a link with the id of the old place too.
+    await expect(shop.link(shop.next)).toBeVisible();
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.sameDocument), true, "the discount changed in the same document");
+    await expect(page.locator("#main")).toBeFocused();
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    await shop.done();
+  });
+
   test(name + "a shopper who already acted is left alone", { timeout: 40000 }, async () => {
     for (const action of cache === "on" ? ["Tab", "click", "scroll"] : ["Tab", "click"]) {
       const shop = await open(cache, lang, width, "shop=1&page=2");

@@ -17,8 +17,9 @@ type Update = { revision: string; products: Product[] };
 type DiscountHistoryView = { top: number; focus?: string };
 /** Where the shopper was when a link opened another document. Its history entry keeps it, because Back
  * can bring the frozen page or load a new one. The first thing the shopper does after Back ends it.
+ * `search`: the list that the place belongs to. Another list, such as Offers only, ends it.
  * `failed`: the list showed its error since. Until Retry brings the list, the place waits. */
-type LinkView = { top: number; focus: string; failed?: boolean };
+type LinkView = { top: number; focus: string; search: string; failed?: boolean };
 const actions = ["pointerdown", "keydown", "wheel"];
 export const CatalogUpdate = createContext<Update | null>(null);
 /** Checks the open catalog again. Null outside the database mode. It is a new object after each check
@@ -59,6 +60,10 @@ export function LocalCatalog({
     const root = view.current;
     const saved = linkView.current;
     if (!root || root.hidden || !saved) return;
+    if (saved.search !== location.search) {
+      endLinkView();
+      return;
+    }
     const main = root.querySelector<HTMLElement>("#main");
     const link = document.getElementById(saved.focus);
     const error = listError();
@@ -144,7 +149,7 @@ export function LocalCatalog({
       if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[id][href^="?"]');
       if (link && view.current?.contains(link))
-        history.replaceState({ ...history.state, linkView: { top: scrollY, focus: link.id } }, "");
+        history.replaceState({ ...history.state, linkView: { top: scrollY, focus: link.id, search: location.search } }, "");
     }
     function acted(event?: Event) {
       // The keys of the browser's own Back are not an action on this page, and neither is Try again or Retry.
