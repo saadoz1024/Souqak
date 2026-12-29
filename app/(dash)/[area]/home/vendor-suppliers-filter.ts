@@ -61,3 +61,30 @@ export function findSuppliers(suppliers: readonly SupplierProfile[], filter: Sup
 export function openedSupplier(suppliers: readonly SupplierProfile[], asked: string | string[] | undefined) {
   return asked === undefined ? undefined : suppliers.find(({ id }) => id === asked) ?? null;
 }
+
+/** The name in the address for the suppliers that are chosen in the list. `compare` opens the comparison itself. */
+export const choiceName = "choose";
+export const choiceLimit = 2;
+const values = (asked: string | readonly string[] | undefined) => [asked ?? []].flat() as readonly string[];
+
+/** The suppliers that are chosen, in the order of the choice. One that is not in `suppliers`, such as one that is no
+ * longer listed, takes no place, because nobody could untick it. */
+export function chosenSuppliers<Supplier extends { id: string }>(suppliers: readonly Supplier[], asked: string | readonly string[] | undefined) {
+  return [...new Set(values(asked))].flatMap(id => suppliers.find(supplier => supplier.id === id) ?? []).slice(0, choiceLimit);
+}
+
+/** The same address with this choice in the place of its own. */
+export function withChoice(address: string, ids: readonly string[]) {
+  const [path, search = ""] = address.split("?", 2);
+  const params = new URLSearchParams(search);
+  params.delete(choiceName);
+  for (const id of ids) params.append(choiceName, id);
+  return path + "?" + params;
+}
+
+/** The two suppliers of a comparison, in the order asked, or null for everything else. An unlisted supplier gets the
+ * same null as an unknown one, so that the answer says nothing about it. */
+export function comparedSuppliers(suppliers: readonly SupplierProfile[], asked: readonly string[]) {
+  const pair = chosenSuppliers(suppliers, asked);
+  return asked.length === 2 && pair.length === 2 ? pair : null;
+}

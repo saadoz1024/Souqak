@@ -1,6 +1,6 @@
 # Vendor sample routes: no sample dashboard or chats once accounts are stored
 
-- Status: active. Pull request open, waiting for one review, CI and the Frontend vice head's yes to merge.
+- Status: merged 29 December 2026, PR 221, main 890d245b. Not released.
 - Branch: `fix/vendor-sample-routes`, from main ef7e3209.
 - Updated: 29 December 2026
 

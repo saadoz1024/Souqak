@@ -60,6 +60,11 @@
   gap: 11px;
 }
 
+.list li:has(input:checked) { border-color: var(--purple); box-shadow: 0 0 0 1px var(--purple); }
+
+/* The bar of the chosen suppliers covers the top edge. What the keyboard reaches stops below it. */
+.list li :is(a, input):focus-visible { scroll-margin-block: 200px 14px; }
+
 /* The pin stays beside a long text. */
 p.place { flex-wrap: nowrap; }
 
@@ -71,7 +76,7 @@ p.place { flex-wrap: nowrap; }
   -webkit-line-clamp: 3;
 }
 
-/* The choice for the comparison and the way into the supplier share a line. Alone, the link fills it. */
+/* The choice for the comparison and the way into the supplier share a line. */
 .ways {
   display: flex;
   flex-wrap: wrap;
@@ -85,7 +90,7 @@ p.place { flex-wrap: nowrap; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 9px 15px;
+  padding: 9px 10px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: rgb(116 68 164 / 5%);
