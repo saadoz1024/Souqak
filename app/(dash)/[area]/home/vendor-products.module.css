@@ -1,0 +1,49 @@
+/* What the shared vendor dashboard styles do not have: a search form that works by its address, and words for a status. */
+.find { display: grid; gap: 6px; margin-block-end: 16px; }
+.find label { font-size: .875rem; font-weight: 500; }
+.find [role="alert"] { color: #b92f55; font-size: .875rem; }
+
+.field { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.field input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 520px;
+  padding: 8px 13px;
+  border: 1px solid #8d93a2;
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.field input[aria-invalid] { border-color: #b92f55; }
+
+.filters { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 24px; }
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.products { margin-block-end: 8px; }
+.name { font-weight: 600; }
+.pages { align-self: center; color: var(--muted); font-size: .875rem; }
+
+.status {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px solid #e9ebf0;
+  border-radius: 99px;
+  background: #f9fafc;
+  color: #686e7d;
+  font-size: .8125rem;
+  font-weight: 500;
+}
+
+.status[data-status="published"] { border-color: #abefc6; background: #ecfdf3; color: #067647; }
+.status[data-status="waiting"] { border-color: #ecd9a0; background: #fefce8; color: #6b5310; }
