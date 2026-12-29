@@ -6,6 +6,7 @@ import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { permits } from "../../../../lib/membership";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
+import { readVendorThreshold } from "../../../../lib/server/vendor-stock";
 import { FactoryAccess, FactoryLoadRetry } from "./factory-protected-request";
 import { KeepTyped } from "./vendor-keep-typed";
 import page from "./vendor-notifications.module.css";
@@ -61,7 +62,7 @@ export async function canOpenVendorPages() {
 }
 
 /** Asks who is here and for which store, before anything of the store is read. */
-export async function openVendorPage({ query, lang, tab, title, failure, here }: {
+export async function openVendorPage({ query, lang, tab, title, failure, here, stock = false }: {
   query: VendorQuery;
   lang: Locale;
   tab: VendorTab | "preferences";
@@ -70,6 +71,8 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
   failure: string;
   /** This page's own address for a store, with everything the person chose. Sign-in comes back to it. */
   here: (store: string) => string;
+  /** The page shows stock numbers, whose own right is then checked again with the session. */
+  stock?: boolean;
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
@@ -134,7 +137,12 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
       if (!presented || sessionBinding(presented) !== binding) return "ended";
       incoming.set(accountHeader, openedFor);
       const held = await now.who.businesses(incoming);
-      return held?.some(item => item.id === store && mayOpen(item)) ? "allowed" : "ended";
+      if (!held?.some(item => item.id === store && mayOpen(item))) return "ended";
+      if (!stock) return "allowed";
+      const reader = await now.who.member(incoming, store);
+      if (!reader) return "ended";
+      const read = await readVendorThreshold(reader);
+      return read.ok ? "allowed" : read.code === "denied" ? "ended" : "failed";
     } catch {
       return "failed";
     }
@@ -158,8 +166,10 @@ function links(store: string) {
     { key: "home", href: pages.home ? at("home") : "/vendor/home", ar: "نظرة عامة", en: "Overview" },
     { key: "orders", href: at("orders"), ar: "الطلبات", en: "Orders" },
     { key: "products", href: at("products"), ar: "المنتجات", en: "Products" },
+    { key: "stock", href: at("stock"), ar: "المخزون", en: "Stock" },
     { key: "suppliers", href: at("suppliers"), ar: "المورّدون", en: "Suppliers" },
     { key: "notifications", href: at("notifications"), ar: "الإشعارات", en: "Notifications" },
     { key: "preferences", href: at("notifications", "&view=settings"), ar: "تفضيلات الإشعارات", en: "Notification preferences" },
+    { key: "settings", href: at("settings"), ar: "إعدادات المتجر", en: "Store settings" },
   ].filter(({ key }) => key === "home" || key === "preferences" || pages[key as VendorTab]);
 }

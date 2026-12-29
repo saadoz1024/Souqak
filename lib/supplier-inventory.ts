@@ -63,9 +63,9 @@ const refusals = ["denied", "stale", "invalid", "unconfirmed", "signed_out", "ot
 export type ThresholdRefusal = typeof refusals[number] | "failed";
 
 /** Whose number it is. Each kind of store has its own address and its own rights. */
-type Side = "supplier" | "vendor";
+export type StockSide = "supplier" | "vendor";
 
-async function ask(account: string, store: string, init: RequestInit, send: Send, side: Side) {
+async function ask(account: string, store: string, init: RequestInit, send: Send, side: StockSide) {
   const response = await send(`/api/${side}/stock-threshold/${store}`, { ...init, credentials: "same-origin", cache: "no-store",
     headers: { ...forAccount(account), ...(init.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(20_000) });
   const answer = await response.json().catch(() => null) as { result?: Saved; error?: string } | null;
@@ -73,7 +73,7 @@ async function ask(account: string, store: string, init: RequestInit, send: Send
 }
 
 /** `units` null: nothing is low any more. `revision`: the one the person was looking at. */
-export async function saveUnits(account: string, store: string, units: number | null, revision: string, send: Send = fetch, side: Side = "supplier"): Promise<Saved | ThresholdRefusal> {
+export async function saveUnits(account: string, store: string, units: number | null, revision: string, send: Send = fetch, side: StockSide = "supplier"): Promise<Saved | ThresholdRefusal> {
   try {
     const { response, saved, error } = await ask(account, store, { method: "POST", body: JSON.stringify({ units, revision }) }, send, side);
     if (saved) return saved;
@@ -86,7 +86,7 @@ export async function saveUnits(account: string, store: string, units: number | 
 }
 
 /** What is saved now. Null when it cannot be read. */
-export async function loadUnits(account: string, store: string, send: Send = fetch, side: Side = "supplier"): Promise<Saved | null> {
+export async function loadUnits(account: string, store: string, send: Send = fetch, side: StockSide = "supplier"): Promise<Saved | null> {
   try {
     return (await ask(account, store, { method: "GET" }, send, side)).saved;
   } catch {
