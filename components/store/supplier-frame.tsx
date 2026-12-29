@@ -16,7 +16,7 @@ const places: Place[] = [
   { key: "products", icon: "bag", ar: "المنتجات", en: "Products", href: "/supplier/products" },
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes", href: "/supplier/quotes" },
   { key: "notifications", icon: Bell, ar: "التنبيهات", en: "Alerts", href: "/supplier/notifications" },
-  { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages" },
+  { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages", href: "/supplier/messages" },
   { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
   { key: "factories", icon: "factory", ar: "المصانع", en: "Factories", href: "/supplier/factories" },
   { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
