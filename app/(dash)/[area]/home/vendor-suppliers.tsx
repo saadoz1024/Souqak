@@ -1,27 +1,30 @@
 import { MapPin, Package, Star } from "lucide-react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
-import { supplierComparison } from "./vendor-supplier-compare";
+import { ChoiceFields, ChoiceLink, SupplierChoice, SupplierChoiceBar, SupplierChoices } from "./vendor-supplier-choice";
+import { comparisonTitle, SupplierComparison } from "./vendor-supplier-compare";
 import { readDirectory } from "./vendor-supplier-directory";
-import { findSuppliers, openedSupplier, supplierAddress, supplierFilter } from "./vendor-suppliers-filter";
+import { choiceName, chosenSuppliers, comparedSuppliers, findSuppliers, openedSupplier, supplierAddress, supplierFilter } from "./vendor-suppliers-filter";
 import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
 import page from "./vendor-suppliers.module.css";
 
-/** The stored directory of suppliers that chose to be listed, or one of them with its products when the address names it.
- * The address keeps the filter, and on a supplier's page also the comparison it was opened from. */
+/** The stored directory of suppliers that chose to be listed, one of them with its products, or two of them side by side.
+ * The address decides which. It also keeps the filter, the suppliers chosen in the list, and on a supplier's page the
+ * comparison it was opened from. */
 export async function VendorSuppliers({ query }: { query: VendorQuery }) {
   const lang = await vendorLang();
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const filter = supplierFilter(query);
   const single = query.supplier !== undefined;
-  const asked = supplierComparison ? [query.compare ?? []].flat() : [];
-  const comparison = asked.length && !single ? supplierComparison : null;
+  const asked = [query.compare ?? []].flat();
+  const comparing = asked.length > 0 && !single;
   const compared = asked.map(id => ["compare", id] as const);
+  const choice = (ids: readonly string[]) => ids.map(id => [choiceName, id] as const);
   const opening = [query.supplier ?? []].flat().map(id => ["supplier", id] as const);
   const failure = t("تعذّر تحميل دليل المورّدين.", "Couldn’t load the supplier directory.");
   const opened = await openVendorPage({ query, lang, tab: "suppliers", failure,
     title: single ? t("منتجات المورّد", "Supplier products")
-      : comparison?.title[lang] ?? t("استكشاف المورّدين", "Discover suppliers"),
-    here: store => supplierAddress(store, filter, [...compared, ...opening]) });
+      : comparing ? comparisonTitle[lang] : t("استكشاف المورّدين", "Discover suppliers"),
+    here: store => supplierAddress(store, filter, [...compared, ...opening, ...choice([query[choiceName] ?? []].flat())]) });
   if (!opened.open) return opened.view;
   const { store, member, show, failed } = opened;
 
@@ -39,8 +42,11 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
   const minimum = t("الحد الأدنى للطلب", "Minimum order");
   const noProducts = t("لا توجد منتجات مدرجة.", "No products listed.");
 
+  // From the whole directory, so that a chosen supplier stays chosen while the filter hides it.
+  const chosen = chosenSuppliers(directory.items, query[choiceName]);
+  const kept = choice(chosen.map(({ id }) => id));
   const supplier = openedSupplier(directory.items, query.supplier);
-  const back = supplierAddress(store, filter, compared);
+  const back = supplierAddress(store, filter, [...compared, ...kept]);
   if (supplier === null) return show(<div className={`${styles.empty} ${page.none}`} data-testid="not-found">
     <p role="alert">{t("لم نجد هذا المورّد.", "We couldn’t find this supplier.")}</p>
     <a className={styles.secondary} data-testid="back" href={back}>{compared.length ? t("العودة إلى المقارنة", "Back to the comparison")
@@ -66,10 +72,12 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
     </ul> : <p className={styles.empty}>{noProducts}</p>}
   </>);
 
+  // Before the empty directory, so that a refused choice reads the same there. Only the two leave the server.
+  if (comparing) return show(<SupplierComparison lang={lang} pair={comparedSuppliers(directory.items, asked)} number={number} money={money}
+    back={supplierAddress(store, filter, kept)} open={id => supplierAddress(store, filter, [...compared, ["supplier", id], ...kept])} />);
+
   if (!directory.items.length) return show(<p className={styles.empty}>
     {t("لا يوجد مورّدون متاحون حاليًا.", "No suppliers are listed yet.")}</p>);
-
-  if (comparison) return show(<comparison.View lang={lang} store={store} filter={filter} asked={asked} suppliers={directory.items} />);
 
   const { items, categories, category, problem } = findSuppliers(directory.items, filter);
   const errorId = "supplier-amount-error";
@@ -77,14 +85,17 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
     <input id={"supplier-" + name} name={name} defaultValue={filter[name]} inputMode="decimal" autoComplete="off" dir="ltr"
       aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined} />
   </label>;
-  const clear = <a className={styles.secondary} data-testid="clear-filters" href={supplierAddress(store)}>
-    {t("مسح البحث والفلاتر", "Clear search and filters")}</a>;
-  const chosen = Boolean(filter.q || category || filter.min || filter.max);
+  const clear = <ChoiceLink className={styles.secondary} data-testid="clear-filters" href={supplierAddress(store)}>
+    {t("مسح البحث والفلاتر", "Clear search and filters")}</ChoiceLink>;
+  const filtered = Boolean(filter.q || category || filter.min || filter.max);
+  const choosable = [...items, ...chosen.filter(supplier => !items.includes(supplier))]
+    .map(supplier => ({ id: supplier.id, name: supplier.name[lang], shown: items.includes(supplier) }));
 
-  return show(<>
+  return show(<SupplierChoices suppliers={choosable}>
     <form method="get" action="/vendor/home" role="search" className={`${styles.panel} ${page.form}`}>
       <input type="hidden" name="tab" value="suppliers" />
       <input type="hidden" name="store" value={store} />
+      <ChoiceFields />
       <label>{t("المورّد أو المدينة أو المنتج", "Supplier, city or product")}
         <input id="supplier-q" type="search" name="q" defaultValue={filter.q} autoComplete="off" />
       </label>
@@ -110,15 +121,15 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
       </label>
       <div className={page.actions}>
         <button type="submit" className={styles.primary} data-testid="apply-filters">{t("عرض النتائج", "Show results")}</button>
-        {chosen && (items.length > 0 || problem) && clear}
+        {filtered && (items.length > 0 || problem) && clear}
       </div>
     </form>
-    {!problem && <p className={styles.muted}>{t("عدد النتائج", "Results")} · <bdi data-testid="supplier-count">{number(items.length)}</bdi></p>}
+    {!problem && <p id="supplier-results" tabIndex={-1} className={styles.muted}>{t("عدد النتائج", "Results")} · <bdi data-testid="supplier-count">{number(items.length)}</bdi></p>}
+    <SupplierChoiceBar lang={lang} address={supplierAddress(store, filter)} afterId={problem ? "supplier-min" : "supplier-results"} />
     {!problem && !items.length && <div className={`${styles.empty} ${page.none}`} data-testid="supplier-empty">
       <p>{t("لا توجد نتائج مطابقة.", "No matching results.")}</p>
       {clear}
     </div>}
-    {supplierComparison && items.length > 0 && <supplierComparison.Bar lang={lang} store={store} filter={filter} />}
     {items.length > 0 && <ul className={`${styles.suppliers} ${page.list}`}>{items.map(supplier =>
       <li key={supplier.id} className={styles.panel} data-testid={"supplier-" + supplier.id}>
         <div className={styles.between}>
@@ -130,10 +141,10 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
           : noProducts}</p>
         <p className={styles.minimum}>{minimum} <strong>{money(supplier.minimumHalalas)}</strong></p>
         <div className={page.ways}>
-          {supplierComparison && <supplierComparison.Choice lang={lang} supplier={supplier} />}
-          <a className={page.view} id={"open-" + supplier.id} data-testid={"open-" + supplier.id} aria-labelledby={`open-${supplier.id} name-${supplier.id}`}
-            href={supplierAddress(store, filter, [["supplier", supplier.id]])}><Package aria-hidden="true" size={18} />{t("عرض المنتجات", "View products")}</a>
+          <SupplierChoice lang={lang} id={supplier.id} nameId={"name-" + supplier.id} />
+          <ChoiceLink className={page.view} id={"open-" + supplier.id} data-testid={"open-" + supplier.id} aria-labelledby={`open-${supplier.id} name-${supplier.id}`}
+            href={supplierAddress(store, filter, [["supplier", supplier.id]])}><Package aria-hidden="true" size={18} />{t("عرض المنتجات", "View products")}</ChoiceLink>
         </div>
       </li>)}</ul>}
-  </>);
+  </SupplierChoices>);
 }

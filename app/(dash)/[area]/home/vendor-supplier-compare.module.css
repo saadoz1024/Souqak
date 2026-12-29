@@ -1,0 +1,75 @@
+/* Choosing two suppliers in the list, and the two side by side, over the shared vendor dashboard styles. */
+
+/* The shared tick box has 13 px of its touch target before the mark. */
+.choice { min-height: 44px; margin-inline-start: -13px; gap: 0; font-size: .9375rem; font-weight: 550; }
+.choice:has(input:disabled) { cursor: not-allowed; }
+.choice input:disabled + span { border-color: #c5c7d0; background: #eceef2; }
+
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Above the list, and at the top edge while the list scrolls. vendor-suppliers.module.css keeps the focus clear of it. */
+.bar {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid #c8b7dc;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 6px 18px #33244814;
+}
+
+.told { flex: 1 1 240px; min-width: 0; }
+.names { font-weight: 600; }
+.hint { color: var(--muted); font-size: .875rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.bar button.off { cursor: not-allowed; }
+.bar button.off:hover { background: var(--purple); }
+
+.table { position: relative; overflow: hidden; padding: 0; }
+.table table { font-size: 1rem; }
+.table :is(th, td) { padding: 16px 22px; vertical-align: top; }
+.table tr > :first-child { width: 22%; }
+
+.table thead :is(th, td) {
+  padding-block: 8px;
+  background: #f9fafc;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+/* Dark and semi-bold row names: https://21st.dev/@olewandowski1/components/comparison-3 (29 December 2026). */
+.table tbody th { background: transparent; color: var(--ink); font-weight: 600; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.table strong { font-weight: 650; }
+.table a { color: var(--ink); text-underline-offset: 4px; text-decoration-color: #c8b7dc; }
+.table a:hover { color: var(--purple); }
+.rating { display: inline-flex; align-items: center; gap: 6px; }
+.rating svg { color: #85511c; fill: #ffe0a4; }
+
+@media (max-width: 760px) {
+  .bar { padding: 10px 12px; }
+  .names { display: none; }
+  .controls { flex: 1 1 100%; }
+  .controls > * { flex: 1 1 auto; }
+
+  /* The name of a row stands above its two values, so that each value has half of the screen. */
+  .table :is(table, thead, tbody) { display: block; }
+  .table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .table tbody tr:last-child { border-bottom: 0; }
+  .table tr > :first-child { width: auto; }
+  .table tr > :is(th, td) { padding: 2px 14px 13px; border: 0; }
+  .table tbody th { grid-column: 1 / -1; padding-block: 12px 0; }
+  /* Out of the grid, but still a cell for a screen reader. */
+  .table thead td { position: absolute; padding: 0; background: none; }
+  .table thead th { padding-block: 8px; font-size: 1rem; }
+  .table tr > :last-child { border-inline-start: 1px solid var(--line); }
+}
