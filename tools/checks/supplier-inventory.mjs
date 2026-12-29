@@ -42,10 +42,17 @@ export default async function check({ origin, as, database, addPerson }) {
   assert.equal((await ask("souqak.save_product_options($1,0,$2::jsonb)", ["wool-scarf", JSON.stringify({ options: [size.term.id],
     combinations: size.term.values.map((one, n) => ({ valueIds: [one.id], sku: null, priceMinor: 12050, originalPriceMinor: 12050, ...(n === 0 && { onHand: 5 }) })) })])).outcome, "ok");
 
+  // The last two cases have a person each, with the rights of "supplier". An account may sign in five times a minute, and for "supplier"
+  // these are used up: once when it is made, and once in each of the four journeys.
+  for (const name of ["supplierFails", "supplierLeaves"]) {
+    people[name] = await addPerson(name);
+    await admin("INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions) SELECT $1, merchant_id, active, permissions FROM souqak.memberships WHERE user_id=$2 AND merchant_id='sup-one'", [people[name].accountId, people.supplier.accountId]);
+  }
+
   // The right to the products, and the stock right that belongs to one version of a membership.
   const give = (name, store) => admin("UPDATE souqak.memberships SET permissions=array_append(permissions,'supplier.catalog.read') WHERE user_id=$1 AND merchant_id=$2", [people[name].accountId, store]);
   const entitle = (name, store, version = store + "-v1") => admin("INSERT INTO inventory.entitlements VALUES ($1,$2,$3,'inventory.read')", [people[name].accountId, store, version]);
-  const team = { "sup-one": ["supplier", "supplierReads", "supplierWriter", "supplierTwo", "supplierWithout"], "sup-empty": ["supplierEmpty", "supplierTwo"] };
+  const team = { "sup-one": ["supplier", "supplierReads", "supplierWriter", "supplierTwo", "supplierWithout", "supplierFails", "supplierLeaves"], "sup-empty": ["supplierEmpty", "supplierTwo"] };
   for (const [store, names] of Object.entries(team)) {
     await admin("INSERT INTO team_private.state (merchant_id, payload) VALUES ($1,$2)", [store,
       JSON.stringify({ members: names.map(name => [people[name].accountId, { membershipVersion: store + "-v1" }]), pending: [], events: [] })]);
@@ -429,7 +436,7 @@ export default async function check({ origin, as, database, addPerson }) {
   }, {
     // Last and alone: the database and the rights belong to every case.
     "a failed read, and the way back": async () => {
-      const seen = await open("supplier", "en", 390), { page, go } = seen;
+      const seen = await open("supplierFails", "en", 390), { page, go } = seen;
       await admin(`ALTER FUNCTION ${list} RENAME TO list_supplier_stock_away`);
       try {
         await go("/supplier/products?store=sup-one");
@@ -443,10 +450,10 @@ export default async function check({ origin, as, database, addPerson }) {
       return seen;
     },
     "the stock right withdrawn while the page is open": async () => {
-      const seen = await open("supplier", "en", 1366), { page, go } = seen;
+      const seen = await open("supplierLeaves", "en", 1366), { page, go } = seen;
       await go("/supplier/products?store=sup-one");
       await shows(page, newest.slice(0, 10), {}, "open");
-      await admin("DELETE FROM inventory.entitlements WHERE user_id=$1", [people.supplier.accountId]);
+      await admin("DELETE FROM inventory.entitlements WHERE user_id=$1", [people.supplierLeaves.accountId]);
       await page.evaluate(() => dispatchEvent(new Event("focus")));
       await page.getByText(denied.en).waitFor();
       await nothingOf(page);
