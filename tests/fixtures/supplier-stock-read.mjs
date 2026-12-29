@@ -10,7 +10,7 @@ const files = (await readdir(folder)).filter(name => name.endsWith(".sql")).sort
 /** The database starts as it was before this right, so that somebody can hold supplier.stock.write already. */
 export const through = files[files.indexOf(migration) - 1];
 
-const one = "stock-read-one", two = "stock-read-two", shop = "stock-read-shop", odd = "stock-read-odd";
+const one = "stock-read-one", two = "stock-read-two", shop = "stock-read-shop", odd = "stock-read-odd", counts = { "stock-read-count-s": "supplier", "stock-read-count-v": "vendor" };
 const both = ["supplier.catalog.read", "supplier.stock.write"], looks = both.slice(0, 1), writes = both.slice(1);
 // What a person gets: the stock page and its threshold, the number in the product list, the filter there, the right itself and the number behind it.
 const reads = { page: 5, threshold: "ok", column: 5, filter: "ok", right: true, number: "5" };
@@ -23,7 +23,7 @@ export async function checkSupplierStockRead(t, { exec, admin, db }) {
   const rows = () => admin("SELECT * FROM inventory.entitlements ORDER BY user_id, merchant_id, capability");
   const versionOf = async (who, store) => (await admin(`SELECT member->1->>'membershipVersion' AS version FROM team_private.state t,
     jsonb_array_elements(t.payload->'members') AS members(member) WHERE t.merchant_id=$1 AND member->>0=$2`, [store, who]))[0]?.version ?? "none";
-  /** Everything one person sees of one store. Nobody in these tests may adjust, so that is checked every time. */
+  /** Everything one person sees of one store. None of these people may adjust, so that is checked every time. */
   async function sees(who, store = one, version) {
     version ??= await versionOf(who, store);
     const scope = [who, store, version], item = store + "-item";
@@ -44,7 +44,7 @@ export async function checkSupplierStockRead(t, { exec, admin, db }) {
   const entitle = (who, store, version) => admin("INSERT INTO inventory.entitlements VALUES ($1,$2,$3,'inventory.read')", [who, store, version]);
   const record = (store, members) => admin("INSERT INTO team_private.state (merchant_id, payload) VALUES ($1,$2)", [store, JSON.stringify({ members, pending: [], events: [] })]);
 
-  for (const [store, kind] of [[one, "supplier"], [two, "supplier"], [shop, "vendor"], [odd, "supplier"]]) {
+  for (const [store, kind] of [[one, "supplier"], [two, "supplier"], [shop, "vendor"], [odd, "supplier"], ...Object.entries(counts)]) {
     await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ($1,true,$2,'Test store')", [store, kind]);
     await admin(`INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en, description_ar, description_en, category, brand,
       price_halalas, original_halalas, rating, store_label, cost_halalas) VALUES ($1,$2,$1,true,'بضاعة','Item','وصف','Text','home','brand',1000,1000,0,'store',100)`, [store + "-item", store]);
@@ -67,6 +67,17 @@ export async function checkSupplierStockRead(t, { exec, admin, db }) {
   const remove = async who => assert.equal(await team.remove((await team.read()).revision, owner, who), true);
   await entitle(stale, one, "earlier");
 
+  // Two people who read and adjust by their rows, one in each kind of store.
+  const counter = await person();
+  for (const [store, kind] of Object.entries(counts)) {
+    await join(counter, store, [kind + ".catalog.read"]);
+    await record(store, [[counter, { membershipVersion: "v1" }]]);
+    for (const right of ["read", "adjust"]) await admin("INSERT INTO inventory.entitlements VALUES ($1,$2,'v1',$3)", [counter, store, "inventory." + right]);
+  }
+  /** Enters a number by the row, and answers what is stored then. */
+  const adjusts = async (store, version, seen, onHand) => [await ask(counter, store, "(SELECT outcome FROM inventory.adjust_stock($1,$2,$3,$4,$5,$6))",
+    [counter, store, version, store + "-item", seen, String(onHand)]), (await admin("SELECT on_hand::int AS n FROM inventory.stock WHERE merchant_id=$1", [store]))[0].n];
+
   const gates = ["inventory.authorized(text,text,text,text)", "souqak.reads_supplier_stock(text)", "souqak.list_products(text,text,text,text,integer,integer)"];
   const settings = () => admin(`SELECT p.oid::regprocedure::text AS gate, proowner::regrole::text AS owner, prosecdef, provolatile, proisstrict, proleakproof, proparallel,
     proconfig::text, prorettype::regtype::text AS answer, (SELECT lanname FROM pg_language l WHERE l.oid=prolang) AS language, proacl::text
@@ -75,12 +86,21 @@ export async function checkSupplierStockRead(t, { exec, admin, db }) {
   await t.test("whoever may change stock today reads it after the migration, without a new row", async () => {
     const [kept, before] = [await rows(), await settings()];
     for (const who of [owner, holder, stale]) assert.deepEqual(await sees(who), blind, "the fault, before the migration");
+    for (const store of Object.keys(counts)) assert.deepEqual(await adjusts(store, "v1", "1", 6), ["ok", 6], store);
     for (const file of files.slice(files.indexOf(migration)))
       await exec(`SET ROLE sq_owner;\n${await readFile(new URL(file, folder), "utf8")}\nRESET ROLE;`);
     for (const who of [owner, holder, stale]) assert.deepEqual(await sees(who), reads);
     assert.deepEqual(await rows(), kept);
     assert.equal(before.length, 3);
     assert.deepEqual(await settings(), before, "owner, grants and settings of the replaced functions");
+  });
+
+  await t.test("who adjusts by a row still does, in both kinds of store", async () => {
+    for (const store of Object.keys(counts)) {
+      assert.deepEqual(await adjusts(store, "v0", "2", 9), ["denied", 6], store);
+      assert.deepEqual(await adjusts(store, "v1", "2", 7), ["ok", 7], store);
+      assert.equal(await ask(counter, store, "inventory.authorized($1,$2,'v1','inventory.read')", [counter, store]), true);
+    }
   });
 
   await t.test("the right given and taken away in the team record", async () => {
@@ -129,7 +149,7 @@ export async function checkSupplierStockRead(t, { exec, admin, db }) {
     const right = (who, chosen, ...named) => ask(who, chosen, "inventory.authorized($1,$2,$3,'inventory.read')", named);
     assert.equal(await right(holder, one, holder, one, version), true);
     assert.equal(await right(holder, two, holder, one, version), false, "another store is chosen");
-    assert.equal(await right(other, one, holder, one, version), false, "somebody else's name");
+    for (const who of [other, owner]) assert.equal(await right(who, one, holder, one, version), false, "somebody else's name, also from a member with the same right");
   });
 
   await t.test("in a vendor's store the supplier's right gives nothing, and a vendor reads by the row as before", async () => {
@@ -172,10 +192,10 @@ export async function checkSupplierStockRead(t, { exec, admin, db }) {
     const who = await person();
     await join(who, odd, both);
     const at = membershipVersion => [who, { membershipVersion }], someone = [randomUUID(), { membershipVersion: "v1" }];
-    for (const [what, members] of [["no record", null], ["not in it", [someone]], ["no version", [someone, [who, {}]]], ["version null", [at(null)]], ["nothing beside the name", [[who]]],
-      ["named twice", [at("v1"), at("v1")]], ["two versions", [at("v1"), at("v2")]]]) {
+    for (const [what, members] of [["no record", null], ["not in it", [someone]], ["no version", [someone, [who, {}]]], ["version null", [at(null)]], ["version empty", [at("")]], ["nothing beside the name", [[who]]],
+      ["named twice", [at("v1"), at("v1")]], ["two versions", [at("v1"), at("v2")]], ["one of two without a version", [at("v1"), [who, {}]]]]) {
       if (members) await record(odd, members);
-      for (const version of ["v1", "v2", null]) assert.equal(await ask(who, odd, "inventory.authorized($1,$2,$3,'inventory.read')", [who, odd, version]), false, what);
+      for (const version of ["v1", "v2", "", null]) assert.equal(await ask(who, odd, "inventory.authorized($1,$2,$3,'inventory.read')", [who, odd, version]), false, what);
       assert.deepEqual(await sees(who, odd), blind, what);
       await admin("DELETE FROM team_private.state WHERE merchant_id=$1", [odd]);
     }

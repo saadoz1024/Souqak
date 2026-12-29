@@ -1,6 +1,6 @@
 # Supplier stock writers read stock
 
-- Status: SQL written, independent review running. Not merged, applied nowhere, nothing released.
+- Status: first review (e18afe96) found an empty membership version accepted for the new right, and three missing cases. All fixed; the reviewer looks at the change. Not merged, applied nowhere, nothing released.
 - Owner mcp:launch:4e235726e16192c969e749081fa3b9e4e2eabf0f70b5bf0ed92bb7c82f30d312, reports to Backend vice head mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e.
 - Branch feature/supplier-stock-read from aff5801f, worktree C:/Users/saado/.t3/worktrees/Souqak/feature-sup-003.
 - Updated: 2026-12-29
@@ -16,7 +16,8 @@ Saad, 29 December 2026, 14:30 UTC, in the CEO thread (item e8a561a8, answer to q
 
 ## Tests
 - `tests/fixtures/supplier-stock-read.mjs` holds the cases, run by `tests/supplier-stock-read.mjs` (embedded) and `tests/supplier-stock-read-native.mjs` (PostgreSQL 17, in GitHub's jobs: no server may start on this PC).
-- Evidence: D:/Souqak-Setup/backend/evidence/supplier-stock-read (live bodies before and after).
+- Evidence: D:/Souqak-Setup/backend/evidence/supplier-stock-read (live bodies before and after, 14 conditions broken one at a time and all caught, suites).
+- After VEN-054 is in main, run tests/vendor-stock.mjs, tests/ven-054-stock-native.mjs and tests/applications.mjs, as its owner asked. It calls only inventory.authorized, for vendors, whose answer stays the same.
 
 ## Order
 Merges after VEN-005 (PR 222) and VEN-054 (vendor-stock). Never ahead of VEN-054 without the vice head: this file sorts after one that would still be missing. After each merge take main in and keep this line last in db/pilot/migrations.json.

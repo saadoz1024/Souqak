@@ -25,7 +25,9 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalo
                   SELECT FROM inventory.entitlements e
                   WHERE e.user_id = m.user_id AND e.merchant_id = m.merchant_id
                     AND e.capability = required AND e.membership_version = version_id)
-              OR (required = 'inventory.read' AND s.kind = 'supplier' AND 'supplier.stock.write' = ANY (m.permissions))
+              -- An empty version is none. The rows refuse it by themselves.
+              OR (required = 'inventory.read' AND version_id <> '' AND s.kind = 'supplier'
+                  AND 'supplier.stock.write' = ANY (m.permissions))
           )
           AND (
               SELECT count(*) = 1 AND bool_and((member->1->>'membershipVersion') = version_id)
