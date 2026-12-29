@@ -140,6 +140,7 @@ test("each address calls one database function with clean values", async () => {
   await ask("POST", "", { ...message, subject: { kind: "order", id: "SQ-1024" } });
   await ask("POST", `/${id}`, message);
   await ask("GET", "?show=unread&find=عطر&before=1798012800123456");
+  await ask("GET", `?before=1798012800123456:${id}`);
   await ask("GET");
   await ask("GET", "?kind=product&id=cup");
   await ask("GET", `/${id}?before=51&find=عطر`);
@@ -151,8 +152,9 @@ test("each address calls one database function with clean values", async () => {
   assert.deepEqual(queries, [
     [answer("start_conversation($1,$2,$3,$4,$5)"), ["order", "SQ-1024", key, "مرحبا\nبك\t!", ["f-1"]]],
     [answer("send_message($1,$2,$3,$4)"), [id, key, "مرحبا\nبك\t!", ["f-1"]]],
-    [answer("list_conversations($1,$2,$3,$4)"), ["unread", "عطر", "1798012800123456", 30]],
-    [answer("list_conversations($1,$2,$3,$4)"), ["all", null, null, 30]],
+    [answer("list_conversations($1,$2,$3,$4,$5)"), ["unread", "عطر", "1798012800123456", null, 30]],
+    [answer("list_conversations($1,$2,$3,$4,$5)"), ["all", null, "1798012800123456", id, 30]],
+    [answer("list_conversations($1,$2,$3,$4,$5)"), ["all", null, null, null, 30]],
     [answer("look_up($1,$2)"), ["product", "cup"]],
     [answer("read_conversation($1,$2,$3,$4,$5)"), [id, "51", null, "عطر", 50]],
     [answer("read_conversation($1,$2,$3,$4,$5)"), [id, null, "0", null, 50]],
@@ -182,6 +184,8 @@ test("wrong input gets a code for each field and never reaches the database", as
     ["PATCH", `/${id}`, { read: -1, favorite: "yes", typing: 1, person: "badr" },
       { read: "invalid", favorite: "invalid", typing: "invalid", person: "not_supported" }],
     ["PATCH", `/${id}`, { read: 1.5 }, { read: "invalid" }],
+    ["GET", "?before=1:invalid", undefined, { before: "invalid" }],
+    ["GET", `?before=1:${id}:extra`, undefined, { before: "invalid" }],
     ["GET", "?show=mine&before=x&page=2", undefined, { show: "invalid", before: "invalid", page: "not_supported" }],
     ["GET", `?find=${"a".repeat(101)}`, undefined, { find: "invalid" }],
     ["GET", "?kind=product", undefined, { id: "required" }],

@@ -1,3 +1,7 @@
+import { headers } from "next/headers";
+import { app } from "../../../../lib/server/request";
+import { messagesOpen } from "../../../../lib/server/messages";
+import { investorMessagingBusiness } from "../../../../components/conversations/investor-reader";
 import { notFound, redirect } from "next/navigation";
 import Workspace from "../../../../components/dashboards/workspace";
 import { localAppearanceEnabled } from "../../../../lib/dashboard-server";
@@ -39,5 +43,20 @@ export default async function DashboardHome({
     }
     redirect("/" + area + "/home" + (query.size ? "?" + query : ""));
   }
-  return <Workspace area={area} overview appearance={area === "vendor" && localAppearanceEnabled()} />;
+  const conversations = area === "investor" && messagesOpen(process.env) &&
+    await canOpenInvestorConversations();
+  const lang = area === "investor" && (other.lang === "ar" || other.lang === "en") ? other.lang : undefined;
+  return <Workspace area={area} overview conversations={conversations} initialLang={lang}
+    appearance={area === "vendor" && localAppearanceEnabled()} />;
+}
+
+async function canOpenInvestorConversations() {
+  try {
+    const service = await app();
+    const businesses = await service?.who.businesses(await headers());
+    return investorMessagingBusiness(businesses) !== undefined;
+  } catch {
+    console.error("Investor dashboard could not check the Messages link.");
+    return false;
+  }
 }

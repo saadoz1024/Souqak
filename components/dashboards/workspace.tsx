@@ -193,12 +193,16 @@ export default function Workspace({
   area,
   overview = false,
   appearance = false,
+  conversations = false,
+  initialLang,
 }: {
   area: Area;
   overview?: boolean;
   appearance?: boolean;
+  conversations?: boolean;
+  initialLang?: Lang;
 }) {
-  const [lang, setLang] = useState<Lang>("ar");
+  const [lang, setLang] = useState<Lang>(initialLang ?? "ar");
   const [compact, setCompact] = useState(false);
   const [mounted, setMounted] = useState(false);
   const ar = lang === "ar";
@@ -214,14 +218,15 @@ export default function Workspace({
     setLang(next);
   }
   useEffect(() => {
-    if (document.cookie.split("; ").includes("souqak-lang=en")) language("en");
+    if (initialLang) language(initialLang);
+    else if (document.cookie.split("; ").includes("souqak-lang=en")) language("en");
     const phone = window.matchMedia("(max-width: 700px)");
     const sync = () => setCompact(phone.matches);
     sync();
     setMounted(true);
     phone.addEventListener("change", sync);
     return () => phone.removeEventListener("change", sync);
-  }, []);
+  }, [initialLang]);
   useEffect(() => {
     document.title = title + (ar ? " | سوقك" : " | Souqak");
   }, [ar, title]);
@@ -287,6 +292,11 @@ export default function Workspace({
       </header>
       {overview && area !== "home" ? (
         <main className="overview" id="workspace" tabIndex={-1}>
+          {area === "investor" && conversations && (
+            <a className="dash-home-link" href={"/investor/conversations?lang=" + lang}>
+              {ar ? "الرسائل" : "Messages"}
+            </a>
+          )}
           {appearance && (
             <a className="dash-home-link" href={"/vendor/appearance?lang=" + lang}>
               {ar ? "مظهر المتجر" : "Store appearance"}

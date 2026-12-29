@@ -26,6 +26,7 @@ const leftOut = {
   "dashboard-service-fixture.mjs": "helper for dashboard-service.mjs, no tests",
   "discount-catalog-fixture.mjs": "browser check",
   "fac-007-launcher.mjs": "local launcher, no tests",
+  "investor-conversations-stored-browser.mjs": "browser test, needs Chrome",
   "local-cart-browser.mjs": "browser test",
   "local-storefront.mjs": "browser check function, no tests",
   "merchant-handover-tab.mjs": "browser test",
