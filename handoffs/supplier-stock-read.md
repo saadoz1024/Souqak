@@ -25,8 +25,10 @@ Merges after VEN-005 (PR 222) and VEN-054 (vendor-stock). Never ahead of VEN-054
 ## State on 29 December, 14:47 UTC
 - PR 226 (draft), head d5e92cf1, reported to the vice head for one read. This paragraph is committed on this PC only: pushing it would change that head, so it goes up with the next merge of main.
 - Local suites at d5e92cf1's code: 77 + 131 embedded, 31 unit and runner, 51 migrations in order, all green. No existing expectation changed. Logs n1 to n4 and breaks2.log in the evidence folder; `part.sh <log> <node arguments>` there runs one job through the queue, two at once are allowed.
-- GitHub on d5e92cf1: database-native (1) and (2) green, 93 and 62 tests, none failed or skipped. supplier-stock-read-native ran in (1): 12 tests. database-app green; verify and database were still running when this was written.
+- GitHub on d5e92cf1: database-native (1) and (2) green, 93 and 62 tests, none failed or skipped. supplier-stock-read-native ran in (1): 12 tests. All other checks green too, `database` included.
 - The vice head read d5e92cf1: PASS, no findings, SQL SHA-256 e38b4bed08f0c3ff07f0c414519aa32e78fb7d17e3f0d42fef647b38943fec6f. An independent row and a new membership version: existing behaviour, stays.
+
+- VEN-005 is on main (PR 222, dd85ee97) and is merged in here; only db/pilot/migrations.json conflicted, our line is last. On that merge: 52 migrations in order, and 36 embedded tests (this suite, VEN-005, counted stock) green, logs m1 and m2. The full run of condition 3 comes after VEN-054, which is PR 227, open.
 
 ## The vice head's yes to the merge, with these conditions
 1. The native suite is green in GitHub on PR 226.
@@ -36,6 +38,6 @@ Merges after VEN-005 (PR 222) and VEN-054 (vendor-stock). Never ahead of VEN-054
 5. All GitHub checks green, `database` too. Then out of draft and merge.
 
 ## Next
-1. Wait without polling: the vice head or ca2e4d63 writes when VEN-054 is on main. Then conditions 2 to 5. Fix a GitHub check that fails before that.
-2. The merged lines in sup-001.md and sup-023.md are committed on this PC and go up with that push.
+1. Wait without polling: the vice head or ca2e4d63 writes when VEN-054 (PR 227) is on main. Then conditions 2 to 5. Fix a GitHub check that fails before that.
+2. The merged lines in sup-001.md and sup-023.md are pushed.
 3. One report to the vice head: PR, main commit, tested commit, native and embedded results, what was not tested. Nothing goes to staging or live.

@@ -205,6 +205,10 @@
     "5e96a8f35d3d1e79dea4840dea2c730c7d81b2ca5d076f49e1b835fb72a54d94"
   ],
   [
+    "2026-12-29-vendor-order-details.sql",
+    "21afc2e9dfefc3507cc1ec12aa6fc8b8fbdf9af2312e4d4c9ae85b822368be88"
+  ],
+  [
     "2026-12-29-writers-read-supplier-stock.sql",
     "e38b4bed08f0c3ff07f0c414519aa32e78fb7d17e3f0d42fef647b38943fec6f"
   ]
