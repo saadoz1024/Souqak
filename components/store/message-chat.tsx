@@ -71,16 +71,19 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
   /** The last look at the server did not work, so something may be missing. */
   const [cut, setCut] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [marking, setMarking] = useState(false);
   const [below, setBelow] = useState(false);
   const [news, setNews] = useState("");
   const [finding, setFinding] = useState(false);
   const panel = useRef<HTMLElement>(null), stream = useRef<HTMLDivElement>(null), finder = useRef<HTMLButtonElement>(null), atEnd = useRef(true), marked = useRef(0), typed = useRef(0);
   /** The server gave this chat away: an answer from before that must not bring it back. */
   const gone = useRef(false);
+  const asked = useRef(0), kept = useRef(0);
 
-  function fail(why: Problem) {
+  function fail(why: Problem, answer?: number) {
     const stop = stops.find(one => one === why);
     if (stop) return onStop(stop);
+    if (why !== "missing" && answer !== undefined && answer < kept.current) return;
     if (why === "missing") {
       gone.current = true;
       pages.delete(chat);
@@ -92,11 +95,18 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     if (why === "failed" && (pages.has(chat) || start)) setCut(true);
     else setProblem(why);
   }
-  function keep(got: Page, more?: boolean) {
+  function keep(got: Page, more?: boolean, answer?: number) {
     if (gone.current) return;
-    const old = pages.get(chat), next = { ...got, messages: merge(old?.messages ?? [], got.messages), more: more ?? (old ?? got).more };
+    const old = pages.get(chat), stale = answer !== undefined && answer < kept.current;
+    // An older answer can still contain messages, but its chat details precede the last accepted read or favourite.
+    const details = stale && old ? old : got;
+    const known = old?.messages ?? [];
+    const messages = stale ? merge(got.messages, known) : merge(known, got.messages);
+    const next = { ...details, messages, more: more ?? (old ?? got).more };
     pages.set(chat, next);
     setPage(next);
+    if (stale) return;
+    if (answer !== undefined) kept.current = answer;
     setProblem(null);
     setCut(false);
     // Shown at the end of an open page is read, whatever the server still counts.
@@ -128,15 +138,18 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     const waiting = pages.get(chat)?.messages.find(isWaiting)?.number;
     // The state of a file changes after its message was read.
     if (waiting) {
+      const answer = ++asked.current;
       const got = await readChat(desk, chat, { after: waiting - 1 });
-      if (got.value) keep(got.value);
+      if (got.value) keep(got.value, undefined, answer);
+      else if (got.problem === "missing" || stops.some(stop => stop === got.problem)) return fail(got.problem, answer);
     }
     for (let more = true; more;) {
       const last = pages.get(chat)?.messages.at(-1)?.number;
+      const answer = ++asked.current;
       const got = await readChat(desk, chat, last ? { after: last } : {});
-      if (!got.value) return fail(got.problem);
+      if (!got.value) return fail(got.problem, answer);
       const arrived = last ? got.value.messages.filter(({ number, direction }) => number > last && direction === "incoming") : [];
-      keep(got.value);
+      keep(got.value, undefined, answer);
       if (arrived.length) setNews(arrived.map(({ text, files }) => lastWords({ text, files: files.length, direction: "incoming", at: "" }, lang)).join(" "));
       if (arrived.length && !atEnd.current) setBelow(true);
       // After a number `more` means still newer ones, otherwise older ones.
@@ -156,9 +169,10 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     const first = page?.messages[0]?.number;
     if (busy || !first) return;
     setBusy(true);
+    const answer = ++asked.current;
     const got = await readChat(desk, chat, { before: first });
     setBusy(false);
-    if (got.value) keep(got.value, got.value.more); else fail(got.problem);
+    if (got.value) keep(got.value, got.value.more, answer); else fail(got.problem, answer);
   }
   function scrolled() {
     // The box is drawn from its end, so there it is at 0.
@@ -172,18 +186,29 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
 
   async function star() {
     const old = pages.get(chat)!, favorite = !old.conversation.favorite;
-    const put = (favorite: boolean) => { const page = pages.get(chat); if (page) keep({ ...page, conversation: { ...page.conversation, favorite } }); };
-    put(favorite);
-    const { problem } = await markChat(desk, chat, { favorite });
-    if (!problem) return onRead();
-    if (problem === "lost") {
-      // It may have been saved. Only the server knows, and it may also refuse to say.
-      await look();
-      if (pages.get(chat)?.conversation.favorite === !favorite) setCut(true);
-      return onRead();
+    const put = (favorite: boolean) => {
+      const page = pages.get(chat);
+      if (page) keep({ ...page, conversation: { ...page.conversation, favorite } }, undefined, ++asked.current);
+    };
+    setMarking(true);
+    try {
+      put(favorite);
+      const { problem } = await markChat(desk, chat, { favorite });
+      if (!problem) {
+        put(favorite);
+        return onRead();
+      }
+      if (problem === "lost") {
+        // It may have been saved. Only the server knows, and it may also refuse to say.
+        await look();
+        if (pages.get(chat)?.conversation.favorite === !favorite) setCut(true);
+        return onRead();
+      }
+      put(!favorite);
+      fail(problem);
+    } finally {
+      setMarking(false);
     }
-    put(!favorite);
-    fail(problem);
   }
 
   async function post() {
@@ -235,7 +260,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
         {page && <>
           <button type="button" className={css.tool} ref={finder} aria-expanded={finding} onClick={() => { atEnd.current = true; setFinding(!finding); }}>
             <Search size={20} strokeWidth={1.5} aria-hidden="true" /><span className="spoken">{t("البحث في هذه المحادثة", "Search this chat")}</span></button>
-          <button type="button" className={css.tool} aria-pressed={page.conversation.favorite} onClick={() => void star()}>
+          <button type="button" className={css.tool} aria-pressed={page.conversation.favorite} disabled={marking} onClick={() => void star()}>
             <Star size={20} strokeWidth={1.5} aria-hidden="true" /><span className="spoken">{t("محادثة مفضلة", "Favourite chat")}</span></button>
         </>}
       </header>

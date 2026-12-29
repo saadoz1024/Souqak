@@ -26,6 +26,7 @@ const store = "test-one", read = "business.message.read", send = "business.messa
 const say = {
   denied: { ar: "ليست لديك صلاحية لذلك. اطلبها من مالك المتجر.", en: "You do not have the right to do this. Ask the owner of the store for it." },
   signed_out: { ar: "انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى.", en: "Your session has ended. Sign in, then try again." },
+  other_account: { en: "Another account is signed in on this browser now." },
   missing: { ar: "لم تعد هذه المحادثة متاحة لك.", en: "This chat is no longer available to you." },
   again: { ar: "حاول مرة أخرى", en: "Try again" }, star: { ar: "محادثة مفضلة", en: "Favourite chat" },
 };
@@ -54,11 +55,11 @@ const list = url => url.pathname === "/api/messages", thread = url => url.pathna
 const chatA = `${origin}/api/messages/${A}?business=${store}`, headers = { Origin: origin, "X-Souqak-Account": people.vendor.accountId };
 
 /** Opens the inbox with both chats and no star, and hands `work` what it needs to be late and to be refused. */
-async function inbox({ lang = "en", width = 1366, chat = A }, work) {
+async function inbox({ lang = "en", width = 1366, chat = A, favorite = false }, work) {
   await allow(read, send);
   const phone = width === 390, context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone });
   await context.addCookies(cookies);
-  assert.ok((await context.request.patch(chatA, { headers, data: { favorite: false } })).ok(), "no star at the start");
+  assert.ok((await context.request.patch(chatA, { headers, data: { favorite } })).ok(), "set the initial favourite");
   const page = await context.newPage(), errors = [], held = [];
   page.on("pageerror", error => errors.push(error.message));
   let late = null;
@@ -75,12 +76,12 @@ async function inbox({ lang = "en", width = 1366, chat = A }, work) {
     page, context, main, state,
     /** The page asks again at once, as when somebody comes back to its tab. */
     look: () => page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); }),
-    async holding(which, act) {
+    async holding(which, act, count = 1) {
       late = which;
       await act();
-      for (let i = 0; !held.length && i < 100; i++) await page.waitForTimeout(50);
+      for (let i = 0; held.length < count && i < 100; i++) await page.waitForTimeout(50);
       late = null;
-      assert.deepEqual(held.map(({ status }) => status), [200], "one good answer is on its way");
+      assert.deepEqual(held.map(({ status }) => status), Array(count).fill(200), "good answers are on their way");
     },
     async release() { for (const { release } of held.splice(0)) release(); await page.waitForTimeout(400); },
     async cleared(problem, step) {
@@ -148,7 +149,7 @@ test("the star is refused: the same", () => inbox({}, async ({ page, holding, lo
 }));
 
 /** A click on the star whose answer never comes. `saved`: the server did its part before. `then` happens before the page can ask anything. */
-async function loseStar({ page, context }, { saved, then = () => {} }) {
+async function loseStar({ page, context }, { saved, favorite = false, then = () => {} }) {
   const truth = async () => (await (await context.request.get(chatA, { headers })).json()).result.conversation.favorite;
   const statuses = [];
   await page.route(thread, async route => {
@@ -160,15 +161,46 @@ async function loseStar({ page, context }, { saved, then = () => {} }) {
     await route.abort("connectionreset");
   });
   const star = page.getByRole("button", { name: say.star.en });
-  assert.equal(await star.getAttribute("aria-pressed"), "false");
+  assert.equal(await star.getAttribute("aria-pressed"), String(favorite));
   await star.click();
-  for (let i = 0; !statuses.includes(saved) && i < 100; i++) await page.waitForTimeout(50);
-  assert.deepEqual(statuses, saved ? [200, true] : [false], "what the server saved");
+  const expected = saved ? [200, !favorite] : [favorite];
+  for (let i = 0; statuses.length < expected.length && i < 100; i++) await page.waitForTimeout(50);
+  assert.deepEqual(statuses, expected, "what the server saved");
   return star;
 }
 const pressed = (page, on) => page.locator(`main button[aria-pressed="${on}"]`).waitFor({ timeout: 3000 });
 const starred = (page, count) => page.locator("nav a").filter({ hasText: `Favourites (${count})` }).waitFor({ timeout: 3000 });
 const cut = page => page.getByText("The connection is broken.", { exact: false });
+
+for (const favorite of [false, true])
+  test(`a recovered ${favorite ? "unstar" : "star"} survives earlier chat and list replies`, () => inbox({ favorite }, async tools => {
+    const { page, holding, look, release } = tools;
+    await holding(url => thread(url) || list(url), look, 2);
+    await starred(page, Number(favorite));
+    const star = await loseStar(tools, { saved: true, favorite });
+    await starred(page, Number(!favorite));
+    await pressed(page, !favorite);
+    await release();
+    assert.deepEqual({
+      favorite: await star.getAttribute("aria-pressed"),
+      count: await page.locator("nav a").filter({ hasText: `Favourites (${Number(!favorite)})` }).count(),
+    }, { favorite: String(!favorite), count: 1 }, "older reads cannot reverse the recovered favourite or count");
+  }));
+
+test("switching accounts during favourite recovery clears the inbox and late reads do not bring it back", () => inbox({}, async tools => {
+  const { page, context, holding, look, release, cleared } = tools;
+  await holding(url => thread(url) || list(url), look, 2);
+  await page.locator("#message-text").fill("Synthetic unsent draft");
+  const answer = page.waitForResponse(response => thread(new URL(response.url())) && response.request().method() === "GET" && response.status() === 409);
+  await loseStar(tools, { saved: true, then: async () => context.addCookies(await shopper.cookies()) });
+  const response = await answer;
+  assert.equal((await response.json()).error, "other_account");
+  await cleared("other_account", "the previous account's inbox is cleared");
+  await release();
+  await cleared("other_account", "the previous account's delayed reads are ignored");
+  assert.equal(await page.locator("#message-text").count(), 0);
+  await page.getByRole("link", { name: "Load the page again" }).waitFor();
+}));
 
 test("the star was saved but its answer is lost: it stays, the list counts it, and the chat stays open and goes on", () => inbox({}, async tools => {
   const { page, state } = tools, star = await loseStar(tools, { saved: true });

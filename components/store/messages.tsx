@@ -40,6 +40,7 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   const [opening, setOpening] = useState(begun), [pages, setPages] = useState(() => new Map<string, Page>(page ? [[first.chat, page]] : []));
   // What an answer that comes later has to go by, not what was drawn when it was asked for.
   const here = useRef(first), turn = useRef(0), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const asked = useRef(0), kept = useRef(0);
   const land = useRef<"title" | "field" | null>(null), rows = useRef<HTMLUListElement>(null), focus = useRef("");
   /** Set at once, while the drawing follows. `room`: the pages that count. A chat drawn before the stop writes into the old ones. */
   const ended = useRef(false), room = useRef(pages);
@@ -68,11 +69,18 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   async function read(anew = false, again = false) {
     if (ended.current && !again) return;
     const mine = anew ? ++turn.current : turn.current, { show, find } = here.current;
+    const answer = ++asked.current;
     if (anew) setWaiting(true);
     const got = await listChats(desk, { show, find });
     if (mine !== turn.current) return;
     if (anew) setWaiting(false);
-    if (!got.value) return fail(got.problem);
+    // Even an older refusal can stop the inbox. Older list data cannot replace a newer count.
+    if (!got.value) {
+      if (answer >= kept.current || stops.some(stop => stop === got.problem)) fail(got.problem);
+      return;
+    }
+    if (answer < kept.current) return;
+    kept.current = answer;
     ended.current = false;
     setStopped(null);
     setProblem(null);
