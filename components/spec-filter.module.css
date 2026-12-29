@@ -40,6 +40,21 @@
   border-top: 1px dotted color-mix(in srgb, var(--muted) 50%, white);
 }
 
+/* W031: the line under the first group that shows is solid while that group is open. */
+.specs .group:nth-child(1 of .group:not([hidden])):has([aria-expanded="true"])
+  ~ .group:nth-child(2 of .group:not([hidden])) {
+  /* One pixel thicker than the dotted line, without moving the group. */
+  margin-block-start: -1px;
+  border-top: 2px solid color-mix(in srgb, var(--muted) 26%, white);
+}
+
+/* W031: closed groups are 72 px from one to the next. Phones keep them closer. */
+@media (min-width: 861px) {
+  .specs .group.group {
+    padding: 14px 0 13px;
+  }
+}
+
 /* A legend in its normal place would cut the line above it. */
 .specs .group.group legend {
   float: inline-start;

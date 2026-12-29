@@ -73,6 +73,14 @@ for (const lang of ["ar", "en"] as const) {
     await expect(capacity).toHaveAttribute("aria-expanded", "true");
     await expect(color).toHaveAttribute("aria-expanded", "false");
     await expect(box("color:white")).toBeHidden();
+    // Also as in W031: a solid line under the open first group, dotted when it is closed, and more space on a computer.
+    const second = page.locator('[data-spec="color"]');
+    await expect(second).toHaveCSS("border-top-style", "solid");
+    await capacity.press("Enter");
+    await expect(second).toHaveCSS("border-top-style", "dotted");
+    expect((await color.boundingBox())!.y - (await capacity.boundingBox())!.y)
+      .toBeCloseTo(info.project.name === "phone" ? 61 : 72, 0);
+    await capacity.press("Enter");
     await color.press("Enter");
 
     // The counts stand at the far edge of their rows, also the discount counts.

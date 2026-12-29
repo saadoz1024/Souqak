@@ -620,22 +620,23 @@ function ResultPages({ ar, params, page, pages }: {
   page: number;
   pages: number;
 }) {
-  const step = (target: number, children: ReactNode) => target < 1 || target > pages
+  // Back returns the keyboard focus to the link that was used, and finds it by its id.
+  const step = (id: string, target: number, children: ReactNode) => target < 1 || target > pages
     ? <a className={styles.pageStep} role="link" aria-disabled="true">{children}</a>
-    : <a className={styles.pageStep} href={resultPageHref(params, target)}>{children}</a>;
+    : <a id={id} className={styles.pageStep} href={resultPageHref(params, target)}>{children}</a>;
   // The arrows point to the outer edges in both directions of reading.
   const [Back, Forward] = ar ? [ArrowRight, ArrowLeft] : [ArrowLeft, ArrowRight];
   return (
     <nav className={styles.resultPages} aria-label={ar ? "صفحات النتائج" : "Result pages"}>
-      {step(page - 1, <><Back size={16} aria-hidden="true" />{ar ? "السابق" : "Previous"}</>)}
+      {step("results-previous", page - 1, <><Back size={16} aria-hidden="true" />{ar ? "السابق" : "Previous"}</>)}
       <div className={styles.pageNumbers}>
         {pageNumbers(page, pages).map((number, index) => !number
           ? <span key={"gap-" + index} aria-hidden="true">…</span>
           : number === page
             ? <span key={number} aria-current="page">{number}</span>
-            : <a key={number} href={resultPageHref(params, number)}>{number}</a>)}
+            : <a key={number} id={"results-page-" + number} href={resultPageHref(params, number)}>{number}</a>)}
       </div>
-      {step(page + 1, <>{ar ? "التالي" : "Next"}<Forward size={16} aria-hidden="true" /></>)}
+      {step("results-next", page + 1, <>{ar ? "التالي" : "Next"}<Forward size={16} aria-hidden="true" /></>)}
     </nav>
   );
 }

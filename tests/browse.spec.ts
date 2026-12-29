@@ -157,3 +157,35 @@ test('English search leads to an iPhone that stays in the cart after reload', as
   await expect(item).toContainText(/iPhone|آيفون/);
   await expectNoOverflow(page);
 });
+
+for (const language of ['ar', 'en'] as const) {
+  test(`Back returns the focus to the page link that was used in ${language}`, async ({ page }, info) => {
+    const [name, previous, next] = language === 'ar'
+      ? ['صفحات النتائج', 'السابق', 'التالي'] : ['Result pages', 'Previous', 'Next'];
+    if (language === 'en') await page.getByTestId('language').click();
+    await expectLanguage(page, language);
+    const pagination = page.getByRole('navigation', { name });
+    const current = pagination.locator('[aria-current="page"]');
+    const link = (text: string) => pagination.getByRole('link', { name: text, exact: true });
+    await page.locator('#footer-shop').click();
+    await expect(current).toHaveText('1');
+    for (const [text, from, to] of [[next, '1', '2'], ['2', '1', '2'], [previous, '2', '1']]) {
+      if (from === '2') {
+        await link('2').click();
+        await expect(page.locator('#main')).toBeFocused();
+      }
+      await expect(current).toHaveText(from);
+      if (info.project.name === 'phone') await link(text).tap();
+      else await link(text).press('Enter');
+      await expect(current).toHaveText(to);
+      await expect(page.locator('#main')).toBeFocused();
+      await page.goBack();
+      await expect(current).toHaveText(from);
+      await expect(link(text)).toBeFocused();
+      const ids = await pagination.locator('a[href]').evaluateAll(links => links.map(({ id }) => id));
+      expect(ids.every(Boolean)).toBe(true);
+      expect(await page.evaluate(all => all.every(id =>
+        document.querySelectorAll(`[id="${id}"]`).length === 1), ids)).toBe(true);
+    }
+  });
+}
