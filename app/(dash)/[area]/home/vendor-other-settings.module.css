@@ -1,0 +1,23 @@
+/* The ways to the other settings, below the settings of the store. */
+.other .row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 2px 14px;
+  margin-block-start: 8px;
+  padding: 12px 8px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.other .row:hover { background: #faf8fd; }
+.row strong { display: block; font-weight: 600; }
+.row small { display: block; color: var(--muted); font-size: .875rem; }
+.row > svg { color: var(--purple); }
+.other .unbuilt { margin-block-start: 12px; padding-block-start: 14px; border-block-start: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
+.names { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 8px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .9375rem; }
+.names li { display: inline-flex; align-items: center; gap: 7px; }
+
+@media (max-width: 760px) {
+  .other { padding: 16px; }
+}
