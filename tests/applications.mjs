@@ -10,6 +10,7 @@ import {
 } from "../lib/server/staff.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
 import { readPage } from "../lib/server/store-settings.ts";
+import { listSupplierStock, readThreshold, saveThreshold } from "../lib/server/supplier-stock.ts";
 import { teamEngine } from "../lib/server/team.ts";
 import { openDatabase } from "./fixtures/service-database.mjs";
 
@@ -176,6 +177,27 @@ test("store applications and their review", async t => {
     // Stock per size or colour asks for the supplier's own stock right.
     const { rows: [options] } = await owner.query("SELECT souqak.set_option_stock($1,'[]') AS answer", [made.id]);
     assert.equal(options.answer.outcome, "ok");
+  });
+
+  await t.test("an approved supplier sets what is low, and an older membership without the stock right is refused and given nothing", async () => {
+    const { person, application, link } = await sent("supplier");
+    good(await decideApplication(reviewer, application.id, application.revision, "approve"));
+    const owner = await app.member(person.accountId, link);
+    assert.deepEqual(good(await saveThreshold(owner, { units: 5, revision: "0" })), { units: 5, revision: "1" });
+    assert.deepEqual(good(await readThreshold(owner)), { units: 5, revision: "1" });
+    assert.equal(good(await listSupplierStock(owner, { search: "", stock: "", page: "1", size: "10" })).threshold, 5);
+
+    // As owners were approved before suppliers had this right.
+    await db.query("UPDATE souqak.memberships SET permissions=array_remove(permissions,'supplier.stock.write') WHERE merchant_id=$1", [link]);
+    const rights = () => app.one(`SELECT m.*, (SELECT jsonb_agg(e ORDER BY e.capability) FROM inventory.entitlements e WHERE e.merchant_id=m.merchant_id) AS entitled
+      FROM souqak.memberships m WHERE m.merchant_id=$1`, [link]);
+    const before = await rights(), older = await app.member(person.accountId, link);
+    assert.ok(!before.permissions.includes("supplier.stock.write"));
+    assert.equal(why(await saveThreshold(older, { units: 9, revision: "1" })), "denied");
+    // Past the server's own check, the database refuses by itself.
+    assert.equal(why(await saveThreshold(owner, { units: 9, revision: "1" })), "denied");
+    assert.deepEqual(good(await readThreshold(older)), { units: 5, revision: "1" });
+    assert.deepEqual(await rights(), before);
   });
 
   await t.test("a double click does everything once", async () => {
