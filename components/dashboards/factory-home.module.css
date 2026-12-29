@@ -124,6 +124,12 @@
 .listTitle,
 .listPage > :is([role="status"], .accessFailed) { padding-inline: 18px; }
 
+/* The page frame gives an overview no space at its sides. */
+.home.overviewPage { padding-inline: 18px; }
+
+/* The line of the factory name stays while the name is hidden. */
+.overviewPage p > bdi:empty::before { content: "\200b"; }
+
 /* The number of a request stays whole beside a long name. */
 .records .protected bdi {
   flex-shrink: 0;
@@ -357,6 +363,7 @@
 
 @media (max-width: 740px) {
   .home { gap: 14px; }
+  .home.overviewPage { padding-inline: 13px; }
   .bar,
   .listTitle,
   .listPage > :is([role="status"], .accessFailed, .empty) { padding-inline: 13px; }

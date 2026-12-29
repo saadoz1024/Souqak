@@ -172,7 +172,7 @@
   gap: 8px;
 }
 
-.cards > div { padding: 12px 16px; }
+.cards > div { padding: 12px 16px; background: #f9fafc; }
 .cards dt { font-size: .75rem; }
 
 .cards dd {
@@ -182,16 +182,19 @@
 
 .cards .notes { grid-column: 1 / -1; }
 
-.notes dd {
-  color: #7444a4;
-  white-space: pre-line;
-}
+.notes dd { white-space: pre-line; }
+
+.notes dd,
+.rows .marked dd,
+.cards .marked dd { color: #7444a4; }
 
 .files {
   display: grid;
   gap: 8px;
   margin: 0;
-  padding: 0;
+  padding: 7px;
+  border: 1px solid #e9ebf0;
+  border-radius: 16px;
   list-style: none;
 }
 
@@ -200,6 +203,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
+  border-radius: 12px;
   font-size: .875rem;
 }
 
@@ -277,6 +281,8 @@
     inline-size: var(--panel);
     overflow: auto;
     overscroll-behavior: contain;
+    padding: 23px 23px 0;
+    border: 1px solid #e9ebf0;
     border-start-start-radius: 16px;
     border-end-start-radius: 16px;
   }

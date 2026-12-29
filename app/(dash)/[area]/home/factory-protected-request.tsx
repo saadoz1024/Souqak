@@ -162,6 +162,13 @@ export function FactoryAccessStatus({ lang }: { lang: "ar" | "en" }) {
   </>;
 }
 
+/** For a page whose first load failed: loads the same address again. */
+export function FactoryLoadRetry({ lang }: { lang: "ar" | "en" }) {
+  return <button type="button" className={`${styles.protected} ${styles.retry}`} onClick={() => location.reload()}>
+    {lang === "ar" ? "إعادة المحاولة" : "Retry"}
+  </button>;
+}
+
 /** Asks the server for the page again, which keeps a quote draft that is open. */
 export function FactoryFilesRetry({ lang, headingId }: { lang: "ar" | "en"; headingId: string }) {
   const router = useRouter();

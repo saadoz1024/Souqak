@@ -54,10 +54,11 @@ export function FactoryRequestDetail({ request, files, lang }: {
     ? `${number.format(Math.max(1, Math.round(bytes / 1024)))} ${t("كيلوبايت", "KB")}`
     : `${number.format(bytes / 1024 / 1024)} ${t("ميجابايت", "MB")}`;
   const { specification: spec, trader } = request;
+  const fabric = t("نوع القماش", "Fabric type"), total = t("إجمالي الكمية", "Total quantity");
   const fields = [
     [t("المقاسات", "Sizes"), spec.sizes],
     [t("اللون", "Color"), spec.color?.[lang]],
-    [t("نوع القماش", "Fabric type"), spec.fabric?.[lang]],
+    [fabric, spec.fabric?.[lang]],
     [t("الطباعة", "Print"), spec.print?.[lang]],
     [t("تاريخ الطلب", "Request date"), <time dateTime={request.sentAt}>{date.format(new Date(request.sentAt))}</time>],
     [t("التاريخ المطلوب", "Requested date"), spec.wishedOn &&
@@ -70,7 +71,7 @@ export function FactoryRequestDetail({ request, files, lang }: {
   ] as const;
   const amounts = [
     [t("الحد الأدنى للكمية", "Minimum quantity"), request.factory.minimumUnits],
-    [t("إجمالي الكمية", "Total quantity"), spec.quantity],
+    [total, spec.quantity],
   ] as const;
 
   return <>
@@ -85,10 +86,10 @@ export function FactoryRequestDetail({ request, files, lang }: {
     <section className={styles.part} aria-labelledby="factory-request-specifications">
       <h3 id="factory-request-specifications">{t("مواصفات الطلب", "Request specifications")}</h3>
       <dl className={styles.rows}>{fields.map(([label, value]) => value != null && value !== "" &&
-        <div key={label}><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>)}</dl>
+        <div key={label} className={label === fabric ? styles.marked : undefined}><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>)}</dl>
       <dl className={styles.cards}>
         {amounts.map(([label, value]) => value != null &&
-          <div key={label}><dt>{label}</dt><dd><bdi>{number.format(value)}</bdi> {t("قطعة", "units")}</dd></div>)}
+          <div key={label} className={label === total ? styles.marked : undefined}><dt>{label}</dt><dd><bdi>{number.format(value)}</bdi> {t("قطعة", "units")}</dd></div>)}
         {spec.notes && <div className={styles.notes}><dt>{t("ملاحظات التاجر", "Merchant notes")}</dt><dd dir="auto">{spec.notes}</dd></div>}
       </dl>
     </section>

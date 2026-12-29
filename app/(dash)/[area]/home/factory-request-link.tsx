@@ -9,7 +9,7 @@ import { listManufacturing, readManufacturing, readRequestFiles, type FactoryReq
 import { listNotices, openNotice, subjectChecks } from "../../../../lib/server/notifications";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { permits } from "../../../../lib/membership";
-import { FactoryAccess, FactoryAccessStatus, FactoryProtected, FactoryProtectedRequest, FactoryRequestPanel } from "./factory-protected-request";
+import { FactoryAccess, FactoryAccessStatus, FactoryLoadRetry, FactoryProtected, FactoryProtectedRequest, FactoryRequestPanel } from "./factory-protected-request";
 import { FactoryRequestDetail } from "./factory-request-detail";
 import drawer from "./factory-request-drawer.module.css";
 
@@ -85,11 +85,12 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const listHref = address(store, "", filters.get("page"), "requests");
   const workTitle = t("طلبات التصنيع", "Manufacturing requests");
   const notificationsTitle = t("الإشعارات", "Notifications");
+  const overviewTitle = t("لوحة المصنع", "Factory overview");
   const noticeTarget = "factory-notification-result";
 
   const presentation = (content: React.ReactNode) => (
     <FactoryRequestsPresentation lang={lang} heading={
-      <div className={styles.listTitle}><FactoryPresentationHeading title={notificationTab ? notificationsTitle : workTitle} /></div>
+      <div className={styles.listTitle}><FactoryPresentationHeading title={overview ? overviewTitle : notificationTab ? notificationsTitle : workTitle} /></div>
     }><div className={styles.listPage}>{content}</div></FactoryRequestsPresentation>
   );
   const frame = (content: React.ReactNode) => <main className={`overview ${styles.home}`}>{presentation(content)}</main>;
@@ -97,9 +98,12 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const failed = t("تعذّر تحميل طلبات التصنيع.", "Couldn’t load manufacturing requests.");
   const denied = t("لا يمكنك عرض طلبات هذا المصنع.", "You can’t view requests for this factory.");
   const alertTarget = id ? "factory-linked-request" : notificationTab && query.notice !== undefined ? noticeTarget : undefined;
-  const notices = (message: string) => frame(
-    <p role="alert" id={alertTarget} tabIndex={alertTarget ? -1 : undefined} className={styles.empty}>{message}</p>,
-  );
+  /** Retry only for what could not be loaded: asking again does not change a refusal. */
+  const problem = (message: string, target: string | undefined, retry: boolean) => <div className={styles.empty}>
+    <p role="alert" id={target} tabIndex={target ? -1 : undefined}>{message}</p>
+    {retry && <FactoryLoadRetry lang={lang} />}
+  </div>;
+  const notices = (message: string) => frame(problem(message, alertTarget, message === failed));
   const signIn = () => redirect("/sign-in?next=" + encodeURIComponent(currentAddress()) +
     (jar.getAll().some(({ name }) => name.startsWith("souqak-session")) ? "&ended=1" : ""));
 
@@ -160,34 +164,37 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       return "failed";
     }
   };
+  /** The place stays without the name, so that the links beside it do not move. */
+  const factoryName = <bdi><FactoryProtected>{factory.name[lang]}</FactoryProtected></bdi>;
   if (notificationTab) {
     const back = <a className={styles.protected} href={listHref}>{t("العودة إلى الطلبات", "Back to requests")}</a>;
-    const failedNotice = (message: string) => frame(<>
+    const failedNotice = (message: string, retry = false) => frame(<>
       {back}
-      <p role="alert" id={noticeTarget} tabIndex={-1} className={styles.empty}>{message}</p>
+      {problem(message, noticeTarget, retry)}
     </>);
     const loadFailed = t("تعذّر تحميل الإشعارات.", "Couldn’t load notifications.");
     const missingNotice = t("الطلب المرتبط بهذا الإشعار غير متاح.", "The request linked to this notification is unavailable.");
     if (query.notice !== undefined) {
       const opened = await openNotice(member, notice, { manufacturing: subjectChecks.manufacturing }).catch(() => undefined);
-      if (!opened || (!opened.ok && (opened.code === "unavailable" || opened.code === "unconfirmed"))) return failedNotice(loadFailed);
+      if (!opened || (!opened.ok && (opened.code === "unavailable" || opened.code === "unconfirmed"))) return failedNotice(loadFailed, true);
       if (!opened.ok || opened.value.type !== "manufacturing") return failedNotice(missingNotice);
       redirect(address(store, opened.value.id, filters.get("page"), "requests") + "#factory-linked-request");
     }
     const found = await listNotices(member, before ? { before } : {});
-    if (!found.ok) return failedNotice(found.code === "denied" ? denied : loadFailed);
+    if (!found.ok) return failedNotice(found.code === "denied" ? denied : loadFailed, found.code === "unavailable" || found.code === "unconfirmed");
     const items = found.value.items.filter(item => /^factory\.(?:request|quote|production|batch)\./.test(item.kind));
     return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess(null)}>
-      <div className={styles.bar}><bdi>{factory.name[lang]}</bdi>{back}</div>
+      <div className={styles.bar}>{factoryName}{back}</div>
       <FactoryProtected>{items.length ? <ul className={styles.noticeList}>{items.map(item => (
         <li key={item.id}>
           <a className={styles.protected} href={notificationsHref(item.id) + "#" + noticeTarget}>{lang === "ar" ? item.titleAr : item.titleEn}</a>
           <p>{lang === "ar" ? item.textAr : item.textEn}</p>
         </li>
-      ))}</ul> : <p className={styles.empty}>{t("لا توجد إشعارات تصنيع.", "No manufacturing notifications.")}</p>}</FactoryProtected>
-      {found.value.next && <a className={styles.protected} href={notificationsHref("", found.value.next)}>
-        {t("الإشعارات الأقدم", "Older notifications")}
-      </a>}
+      ))}</ul> : <p className={styles.empty}>{t("لا توجد إشعارات تصنيع.", "No manufacturing notifications.")}</p>}
+        {found.value.next && <a className={styles.protected} href={notificationsHref("", found.value.next)}>
+          {t("الإشعارات الأقدم", "Older notifications")}
+        </a>}
+      </FactoryProtected>
     </FactoryAccess>);
   }
   const [list, selected] = await Promise.all([
@@ -199,16 +206,21 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
 
   const { items, page, pageSize, total, counts } = list.value as RequestPage;
   if (overview) {
-    return <main className={`overview ${styles.home}`}>
-      <FactoryOverviewPresentation lang={lang} heading={
-        <FactoryPresentationHeading title={t("لوحة المصنع", "Factory overview")} description={<bdi>{factory.name[lang]}</bdi>} />
-      } quickActions={<div className={styles.requestNeighbours}>
-        <a className={styles.protected} href={listHref}>{workTitle}</a>
-        <a className={styles.protected} href={notificationsHref()}>{notificationsTitle}</a>
-      </div>}
-      recentRequests={<FactoryAccess lang={lang} verifyAction={verifyAccess(null)}><FactoryProtected><dl className={styles.detail}>{(["new", "progress", "completed", "cancelled"] as const).map(key => (
-        <div key={key}><dt>{states[key][lang]}</dt><dd><bdi>{counts[key]}</bdi></dd></div>
-      ))}</dl></FactoryProtected></FactoryAccess>} />
+    return <main className={`overview ${styles.home} ${styles.overviewPage}`}>
+      <FactoryAccess lang={lang} verifyAction={verifyAccess(null)} status={false}>
+        <FactoryOverviewPresentation lang={lang} heading={
+          <FactoryPresentationHeading title={overviewTitle} description={factoryName} />
+        } quickActions={<div className={styles.requestNeighbours}>
+          <a className={styles.protected} href={listHref}>{workTitle}</a>
+          <a className={styles.protected} href={notificationsHref()}>{notificationsTitle}</a>
+        </div>}
+        recentRequests={<>
+          <FactoryAccessStatus lang={lang} />
+          <FactoryProtected><dl className={styles.detail}>{(["new", "progress", "completed", "cancelled"] as const).map(key => (
+            <div key={key}><dt>{states[key][lang]}</dt><dd><bdi>{counts[key]}</bdi></dd></div>
+          ))}</dl></FactoryProtected>
+        </>} />
+      </FactoryAccess>
     </main>;
   }
   const request = selected?.ok ? selected.value : null;
@@ -265,11 +277,14 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
         <h2 id="factory-linked-request" tabIndex={-1}>{unavailable}</h2>
       </header>}
       {!request && <FactoryAccessStatus lang={lang} />}
-      {selected && !selected.ok && selected.code === "unavailable" && <p role="alert">{failed}</p>}
+      {selected && !selected.ok && selected.code === "unavailable" && <div>
+        <p role="alert">{failed}</p>
+        <FactoryLoadRetry lang={lang} />
+      </div>}
     </section>
   </FactoryRequestPanel>;
   const requests = <>
-    <div className={styles.bar}><bdi>{factory.name[lang]}</bdi>
+    <div className={styles.bar}>{factoryName}
       <a className={styles.protected} href={overviewHref}>{t("العودة إلى لوحة المصنع", "Back to factory overview")}</a>
       <a className={styles.protected} href={notificationsHref()}>{notificationsTitle}</a>
     </div>
@@ -292,11 +307,11 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
         </a></td>
         <td data-label={t("الحالة", "Status")}>{states[item.status][lang]}</td>
       </tr>)}</tbody>
-    </table></div> : <p className={styles.empty}>{t("لا توجد طلبات مطابقة.", "No matching requests.")}</p>}</FactoryProtected>
+    </table></div> : <p className={styles.empty}>{t("لا توجد طلبات مطابقة.", "No matching requests.")}</p>}
     {(page > 1 || page * pageSize < total) && <nav className={styles.bar} aria-label={t("صفحات الطلبات", "Request pages")}>
       {page > 1 && <a className={styles.protected} href={address(store, "", String(page - 1))}>{t("السابق", "Previous")}</a>}
       {page * pageSize < total && <a className={styles.protected} href={address(store, "", String(page + 1))}>{t("التالي", "Next")}</a>}
-    </nav>}
+    </nav>}</FactoryProtected>
   </>;
   const verify = verifyAccess(request?.status ?? null, JSON.stringify(files));
   if (!panel) return frame(<FactoryAccess lang={lang} verifyAction={verify}>{requests}</FactoryAccess>);

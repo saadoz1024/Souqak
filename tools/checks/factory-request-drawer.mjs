@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
+import { within } from "./cases.mjs";
 
 const label = (ar, en) => ({ ar, en });
 const product = label("هودي تجريبي", "Sample hoodie");
@@ -13,6 +14,21 @@ const read = ["factory.request.read", "factory.request.quote"];
 const withFiles = [...read, "factory.attachment.read"];
 // In the order they are recorded. The page shows the newest first.
 const steps = [["send", "2026-12-08T08:20:00Z"], ["review", "2026-12-08T11:05:00Z"], ["ready", "2026-12-09T05:30:00Z"]];
+
+/** Runs in the page: how readable the text of these elements is under the dimming. */
+const readContrasts = all => {
+  const numbers = color => color.match(/[\d.]+/g).map(Number);
+  const [r, g, b, alpha] = numbers(getComputedStyle(document.getElementById("factory-request-panel").parentElement, "::before").backgroundColor);
+  const light = color => [0, 1, 2].map(at => (color[at] * (1 - alpha) + [r, g, b][at] * alpha) / 255)
+    .map(part => part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)
+    .reduce((sum, part, at) => sum + part * [.2126, .7152, .0722][at], 0);
+  return all.filter(one => !one.closest("#factory-request-panel")).map(one => {
+    let under = one;
+    while (under && numbers(getComputedStyle(under).backgroundColor)[3] === 0) under = under.parentElement;
+    const pair = [light(numbers(getComputedStyle(one).color)), light(under ? numbers(getComputedStyle(under).backgroundColor) : [255, 255, 255])];
+    return { text: one.textContent.slice(0, 30), alpha, ratio: (Math.max(...pair) + .05) / (Math.min(...pair) + .05) };
+  });
+};
 
 export default async function check({ origin, as, addPerson }) {
   async function request(requester, factory, files) {
@@ -26,14 +42,22 @@ export default async function check({ origin, as, addPerson }) {
     for (const [action, at] of steps) await as(null, `INSERT INTO manufacturing.events
       (request_id, offer_id, merchant_id, side, actor, action, at) VALUES ($1,$2,'test-one','factory','fixture-maker',$3,$4)`,
     [id, offer.id, action, at]);
-    for (const [position, [name, bytes]] of files.entries()) await as(null, `INSERT INTO souqak.files (id, merchant_id, purpose,
-        parent_id, position, name, media_type, bytes, sha256, storage_key, scan, uploaded_by, upload_key)
-      VALUES ($1,'test-three','manufacturing-attachment',$2,$3,$4,'application/pdf',$5,$6,$7,'clean','fixture',$8)`,
-    [`f-${randomUUID()}`, id, position + 1, name, bytes, "a".repeat(64), randomUUID(), randomUUID()]);
+    for (const [position, [name, bytes]] of files.entries()) await attach(id, position + 1, name, bytes);
     return offer.id;
   }
+  const attach = (parent, position, name, bytes) => as(null, `INSERT INTO souqak.files (id, merchant_id, purpose,
+        parent_id, position, name, media_type, bytes, sha256, storage_key, scan, uploaded_by, upload_key)
+      VALUES ($1,'test-three','manufacturing-attachment',$2,$3,$4,'application/pdf',$5,$6,$7,'clean','fixture',$8)`,
+    [`f-${randomUUID()}`, parent, position, name, bytes, "a".repeat(64), randomUUID(), randomUUID()]);
   const full = await request(trader, { minimumUnits: 200 }, [["pattern-sample.pdf", 3_355_443], ["print-sample.pdf", 20_480]]);
   const bare = await request(null, {}, []);
+  // Three pages of requests, in a store of their own so that the other checks keep their short list.
+  await as(null, `WITH made AS (INSERT INTO manufacturing.requests
+      (merchant_id, status, sent_at, factories, category, product_type, quantity, speed, packaging)
+      SELECT 'test-three','sent',now(),ARRAY['test-two'],$1::jsonb,$1::jsonb,12,'normal','basic' FROM generate_series(1, 45) RETURNING id)
+    INSERT INTO manufacturing.offers (request_id, factory_id, factory, status, sent_at)
+    SELECT id, 'test-two', '{}', 'ready', timestamptz '2026-12-08T08:20:00Z' - row_number() OVER () * interval '1 hour' FROM made`, [product]);
+  const [{ id: middle }] = await as(null, "SELECT id FROM manufacturing.offers WHERE factory_id='test-two' ORDER BY sent_at DESC OFFSET 25 LIMIT 1");
   const home = "/factory/home?view=protected&tab=requests&store=test-one";
   const browser = await chromium.launch();
   const shots = process.env.SOUQAK_SHOTS;
@@ -41,7 +65,8 @@ export default async function check({ origin, as, addPerson }) {
 
   async function run(lang, width) {
     const person = await addPerson(`factoryDrawer${lang}${width}`);
-    await as(null, "INSERT INTO souqak.memberships VALUES ($1,'test-one',true,$2)", [person.accountId, withFiles]);
+    for (const store of ["test-one", "test-two"])
+      await as(null, "INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [person.accountId, store, withFiles]);
     const may = permissions => as(null, "UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1", [person.accountId, permissions]);
     const context = await browser.newContext({
       viewport: { width, height: width === 390 ? 844 : 900 }, isMobile: width === 390, hasTouch: width === 390,
@@ -135,19 +160,7 @@ export default async function check({ origin, as, addPerson }) {
       assert.ok(texts.length && texts.every(clear), "The panel covers text of the list");
       // Dimmed, and still readable.
       const contrasts = await page.locator("main select, main input[type=month], main form button, main label, main th, main td, main a")
-        .evaluateAll(all => {
-          const numbers = color => color.match(/[\d.]+/g).map(Number);
-          const [r, g, b, alpha] = numbers(getComputedStyle(document.getElementById("factory-request-panel").parentElement, "::before").backgroundColor);
-          const light = color => [0, 1, 2].map(at => (color[at] * (1 - alpha) + [r, g, b][at] * alpha) / 255)
-            .map(part => part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)
-            .reduce((sum, part, at) => sum + part * [.2126, .7152, .0722][at], 0);
-          return all.filter(one => !one.closest("#factory-request-panel")).map(one => {
-            let under = one;
-            while (under && numbers(getComputedStyle(under).backgroundColor)[3] === 0) under = under.parentElement;
-            const pair = [light(numbers(getComputedStyle(one).color)), light(under ? numbers(getComputedStyle(under).backgroundColor) : [255, 255, 255])];
-            return { text: one.textContent.slice(0, 30), alpha, ratio: (Math.max(...pair) + .05) / (Math.min(...pair) + .05) };
-          });
-        });
+        .evaluateAll(readContrasts);
       assert.ok(contrasts.length > 8 && contrasts[0].alpha > 0, "The list is not dimmed");
       assert.deepEqual(contrasts.filter(({ ratio }) => ratio < 4.5), [], "Dimmed text is hard to read");
     }
@@ -245,6 +258,22 @@ export default async function check({ origin, as, addPerson }) {
     await expect(total).toHaveValue("78.25");
     await expect(files.getByRole("heading")).toBeFocused();
 
+    // After that Retry the page still notices one file that is removed, and then the right to see the rest that ends.
+    await fileChange("DELETE FROM souqak.files WHERE parent_id=$1 AND name='print-sample.pdf'", [parent], 1);
+    try {
+      await expect(files).toContainText("pattern-sample.pdf");
+      await expect(page.locator("main")).not.toContainText("print-sample.pdf");
+      await may(read);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(files).toHaveCount(0);
+      await expect(page.locator("main")).not.toContainText("pattern-sample.pdf");
+      await expect(part("مواصفات الطلب", "Request specifications")).toContainText("24,500");
+      await expect(history.locator("time")).toHaveCount(steps.length);
+    } finally {
+      await may(withFiles);
+      await attach(parent, 2, "print-sample.pdf", 20_480);
+    }
+
     // Nothing is made up for what the server does not have.
     await page.goto(`${origin}${home}&request=${bare}#factory-linked-request`);
     await expect(files).toContainText(t("لا توجد ملفات مرفقة.", "No files attached."));
@@ -302,6 +331,66 @@ export default async function check({ origin, as, addPerson }) {
     await expect(panel).toHaveCount(0);
     await expect(page.locator(`#factory-request-row-${bare}`)).toBeFocused();
 
+    // Over a list with more pages, at both desktop sizes: every control and every text behind the drawer.
+    if (width === 1366) for (const [wide, high] of [[1366, 900], [1440, 1472]]) {
+      await page.setViewportSize({ width: wide, height: high });
+      await page.goto(`${origin}${home.replace("test-one", "test-two")}&page=2&request=${middle}`);
+      await expect(start).toBeVisible();
+      const behind = await page.evaluate(() => {
+        const panel = document.getElementById("factory-request-panel"), edge = panel.getBoundingClientRect();
+        const rtl = getComputedStyle(panel).direction === "rtl";
+        // Room for the focus ring too, which is 3px wide and 3px away.
+        const clear = ({ left, right }, room = 0) => rtl ? left - room >= edge.right && right + room <= innerWidth
+          : right + room <= edge.left && left - room >= 0;
+        const controls = window.behindDrawer = [...document.body.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")]
+          .filter(one => !panel.contains(one) && one.type !== "hidden" && one.getClientRects().length > 0);
+        const names = controls.map(one => one.id || one.name || one.textContent.trim());
+        const covered = [], unhit = [], coveredText = [], elements = new Set();
+        controls.forEach((one, at) => {
+          one.scrollIntoView({ block: "center", behavior: "instant" });
+          const box = one.getBoundingClientRect();
+          if (!clear(box, 6)) covered.push(names[at]);
+          if (!one.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) unhit.push(names[at]);
+        });
+        scrollTo(0, 0);
+        const range = document.createRange(), walk = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const text = walk.currentNode;
+          if (panel.contains(text) || !text.data.trim()) continue;
+          range.selectNodeContents(text);
+          const boxes = [...range.getClientRects()].filter(({ width }) => width > 0);
+          if (!boxes.length) continue;
+          elements.add(text.parentElement);
+          if (!boxes.every(box => clear(box))) coveredText.push(text.data);
+        }
+        elements.forEach(one => one.setAttribute("data-behind", ""));
+        return { names, covered, unhit, coveredText, texts: elements.size, rows: controls.filter(one => one.id.startsWith("factory-request-row-")).length,
+          pages: controls.filter(one => one.closest("nav")).length };
+      });
+      const at = `at ${wide}`;
+      assert.deepEqual([behind.rows, behind.pages], [20, 2], `The list behind the drawer is not paginated ${at}`);
+      assert.ok(behind.names.length >= 27 && behind.texts >= 50, `Too little was looked at ${at}: ${behind.names.length}, ${behind.texts}`);
+      assert.deepEqual([behind.covered, behind.unhit, behind.coveredText], [[], [], []], `The drawer covers something ${at}`);
+      const contrasts = await page.locator("[data-behind]").evaluateAll(readContrasts);
+      assert.equal(contrasts.length, behind.texts);
+      assert.deepEqual(contrasts.filter(({ alpha, ratio }) => !alpha || ratio < 4.5), [], `Dimmed text is hard to read ${at}`);
+      await start.focus();
+      const reached = new Map();
+      for (let press = 0; press < behind.names.length + 12 && reached.size < behind.names.length; press++) {
+        await page.keyboard.press("Tab");
+        const [index, focus] = await page.evaluate(() => {
+          const one = document.activeElement, { x, y, width, height } = one.getBoundingClientRect(), { outlineStyle, outlineWidth } = getComputedStyle(one);
+          return [window.behindDrawer.indexOf(one), `${one.contains(document.elementFromPoint(x + width / 2, y + height / 2))} ${outlineStyle} ${outlineWidth}`];
+        });
+        // The first stop of each: a month field has more, and its calendar button shows the focus by itself.
+        if (index >= 0 && !reached.has(behind.names[index])) reached.set(behind.names[index], focus);
+      }
+      assert.deepEqual(behind.names.filter(name => reached.get(name) !== "true solid 3px").map(name => `${name}: ${reached.get(name) ?? "not reached"}`), [], `Not reached, or focus is hidden ${at}`);
+      await page.evaluate(() => { scrollTo(0, 0); });
+      if (shots) await page.screenshot({ caret: "initial", path: `${shots}/paginated-${lang}-${wide}.png` });
+      console.log(`Behind the drawer · ${lang} · ${wide}: ${behind.names.length} controls, ${behind.texts} texts`);
+    }
+
     if (shots && width === 1366) {
       // The size of the drawing.
       await page.setViewportSize({ width: 1440, height: 1472 });
@@ -315,7 +404,7 @@ export default async function check({ origin, as, addPerson }) {
   }
 
   try {
-    for (const lang of ["ar", "en"]) for (const width of [1366, 390]) await run(lang, width);
+    for (const lang of ["ar", "en"]) for (const width of [1366, 390]) await within(90, `Factory request drawer · ${lang} · ${width}`, run(lang, width));
   } finally {
     await browser.close();
   }
