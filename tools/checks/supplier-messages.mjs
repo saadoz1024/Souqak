@@ -33,6 +33,8 @@ export default async function check({ origin, as, database, addPerson }) {
   const { open, sound, shot, run } = await openBrowser({ origin, world });
   const messages = async () => (await admin("SELECT count(*)::int AS n FROM messaging.messages"))[0].n;
   const written = await messages();
+  /** What the cases below let a trader write. */
+  let said = 0;
 
   /** Everything the page asks for. Only reading, the read mark and the star may leave it. */
   function watch({ page, errors }) {
@@ -257,6 +259,7 @@ export default async function check({ origin, as, database, addPerson }) {
       await go(list);
       await marks(page, 3, 1, 0, "before");
       await say(actor(trader, "trader-3"), chats.none, "One more question.");
+      said++;
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await until(page, [[chats.none, 1], [chats.three, 3], [chats.one, 1]], () => rows(page), "it moves up with its mark");
       return at;
@@ -313,6 +316,6 @@ export default async function check({ origin, as, database, addPerson }) {
         return at;
       } finally { process.env.SOUQAK_MESSAGES = "1"; }
     },
-    async "no case wrote a message besides the one above"() { assert.equal(await messages(), written + (process.env.SOUQAK_STEPS ? await messages() - written : 1)); },
+    async "no case wrote a message besides that trader"() { assert.equal(await messages(), written + said); },
   });
 }
