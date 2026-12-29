@@ -120,6 +120,10 @@
   font: inherit;
 }
 
+/* In line with the bar and the filters below. */
+.listTitle,
+.listPage > :is([role="status"], .accessFailed) { padding-inline: 18px; }
+
 /* The number of a request stays whole beside a long name. */
 .records .protected bdi {
   flex-shrink: 0;
@@ -353,7 +357,9 @@
 
 @media (max-width: 740px) {
   .home { gap: 14px; }
-  .bar { padding-inline: 13px; }
+  .bar,
+  .listTitle,
+  .listPage > :is([role="status"], .accessFailed, .empty) { padding-inline: 13px; }
   .filters { padding-inline: 13px; }
   .pagination { padding-inline: 13px; }
   .chips { gap: 6px; }

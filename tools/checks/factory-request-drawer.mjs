@@ -208,6 +208,43 @@ export default async function check({ origin, as, addPerson }) {
     await fileChange("DELETE FROM souqak.files WHERE id=$1", [added], 2);
     assert.equal((await page.content()).includes("added-sample.pdf"), false);
 
+    // The files cannot be loaded: the rest stays, and Retry loads them without losing an open quote draft.
+    const total = panel.getByLabel(t("إجمالي العرض (ر.س)", "Total quote amount (SAR)"), { exact: true });
+    const retry = files.getByRole("button", { name: t("إعادة المحاولة", "Retry"), exact: true });
+    const says = files.getByRole("alert");
+    await as(null, "ALTER FUNCTION souqak.open_file(text) RENAME TO open_file_off");
+    try {
+      await page.goto(`${origin}${home}&request=${full}`);
+      await expect(says).toHaveText(t("تعذّر تحميل الملفات. أعد المحاولة لتحميلها.", "Couldn’t load the files. Retry to load them."));
+      await expect(history.locator("time")).toHaveCount(steps.length);
+      const size = await retry.boundingBox();
+      assert.ok(size.height >= 44 && size.width >= 44, "Retry is too small to tap");
+      await files.evaluate(part => part.scrollIntoView({ block: "center" }));
+      await shoot("files-failed");
+      if (shots && width === 1366) {
+        await page.setViewportSize({ width: 1440, height: 1472 });
+        await page.screenshot({ caret: "initial", path: `${shots}/files-failed-${lang}-1440.png` });
+        await page.setViewportSize({ width, height: 900 });
+      }
+      await start.click();
+      await total.fill("78.25");
+      const asked = page.waitForResponse(answer => answer.request().method() === "GET" && answer.url().includes("/factory/home"));
+      await retry.click();
+      await (await asked).finished();
+      await expect(retry).toBeVisible();
+      await expect(says).toBeVisible();
+    } finally {
+      await as(null, "ALTER FUNCTION souqak.open_file_off(text) RENAME TO open_file");
+    }
+    // They could be loaded again now, but a recheck by itself must not discard the draft.
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(total).toHaveValue("78.25");
+    await retry.press("Enter");
+    await expect(files.getByRole("listitem")).toHaveCount(2);
+    await expect(says).toHaveCount(0);
+    await expect(total).toHaveValue("78.25");
+    await expect(files.getByRole("heading")).toBeFocused();
+
     // Nothing is made up for what the server does not have.
     await page.goto(`${origin}${home}&request=${bare}#factory-linked-request`);
     await expect(files).toContainText(t("لا توجد ملفات مرفقة.", "No files attached."));
@@ -223,11 +260,35 @@ export default async function check({ origin, as, addPerson }) {
     await page.goBack();
     await expect(history).toBeVisible();
 
+    // The browser's Back too, however the row was opened, and from a request that was open before.
+    const { otherRow, row } = controls;
+    for (const [from, opened, open] of [
+      ["", otherRow, () => otherRow.click()],
+      ["", row, () => row.press("Enter")],
+      [`&request=${full}`, otherRow, () => otherRow.click()],
+    ]) {
+      await page.goto(`${origin}${home}${from}`);
+      await open();
+      await expect(page).toHaveURL(/#factory-linked-request$/);
+      await expect(history).toBeVisible();
+      await page.goBack();
+      await expect(opened).toBeFocused();
+      await expect(panel).toHaveCount(from ? 1 : 0);
+    }
+    // The title starts where the filters below it start.
+    const edges = await page.locator("main h1, main form label:first-of-type").evaluateAll((all, right) => all.map(one => {
+      const range = document.createRange();
+      range.selectNodeContents(one);
+      return Math.round(right ? innerWidth - range.getBoundingClientRect().right : range.getBoundingClientRect().left);
+    }), lang === "ar");
+    assert.deepEqual(edges, Array(2).fill(width === 390 ? 13 : 18));
+    await page.goto(`${origin}${home}&request=${bare}`);
+    await expect(history).toBeVisible();
+
     // Escape closes like the link, but not from a field and not with a quote draft open, which closing discards.
     await controls.status.focus();
     await page.keyboard.press("Escape");
     await start.click();
-    const total = panel.getByLabel(t("إجمالي العرض (ر.س)", "Total quote amount (SAR)"), { exact: true });
     await total.fill("78.25");
     await page.keyboard.press("Escape");
     await panel.getByRole("button", { name: t("مراجعة المسودة", "Review draft"), exact: true }).focus();

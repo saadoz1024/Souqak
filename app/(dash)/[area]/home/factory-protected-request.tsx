@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
 import FactoryQuoteDraft from "../../../../components/dashboards/factory-quote-draft";
 import styles from "../../../../components/dashboards/factory-home.module.css";
 import drawer from "./factory-request-drawer.module.css";
@@ -79,9 +80,16 @@ export function FactoryAccess({ lang, verifyAction, children, status = true }: {
     function restored(event: PageTransitionEvent) {
       if (event.persisted) location.reload();
     }
+    /** Back returns to the row that was opened, the same way as closing the request: by its address. */
+    function opening(event: MouseEvent) {
+      if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const row = event.target instanceof Element && event.target.closest("a[id^=factory-request-row-]");
+      if (row) history.replaceState(history.state, "", `#${row.id}`);
+    }
     const poll = window.setInterval(() => {
       if (!document.hidden) void recheck();
     }, 60_000);
+    document.addEventListener("click", opening);
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("focus", returned);
     window.addEventListener("pagehide", leaving);
@@ -91,6 +99,7 @@ export function FactoryAccess({ lang, verifyAction, children, status = true }: {
       generation.current++;
       pending.current = null;
       window.clearInterval(poll);
+      document.removeEventListener("click", opening);
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("focus", returned);
       window.removeEventListener("pagehide", leaving);
@@ -146,11 +155,30 @@ export function FactoryAccessStatus({ lang }: { lang: "ar" | "en" }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   return <>
     {(access === "starting" || access === "checking") && <p role="status">{t("جارٍ التحقق من الجلسة…", "Checking session…")}</p>}
-    {access === "failed" && <div>
+    {access === "failed" && <div className={styles.accessFailed}>
       <p role="alert">{t("تعذّر التحقق من الجلسة.", "Couldn’t verify the session.")}</p>
       <button type="button" className={`${styles.protected} ${styles.retry}`} onClick={() => void recheck()}>{t("إعادة المحاولة", "Retry")}</button>
     </div>}
   </>;
+}
+
+/** Asks the server for the page again, which keeps a quote draft that is open. */
+export function FactoryFilesRetry({ lang, headingId }: { lang: "ar" | "en"; headingId: string }) {
+  const router = useRouter();
+  const [loading, startLoading] = useTransition();
+  const button = useRef<HTMLButtonElement>(null);
+  const focused = useRef(false);
+  // This goes when the files are there. The keyboard then goes on from their heading.
+  useLayoutEffect(() => {
+    focused.current = loading && document.activeElement === button.current;
+  }, [loading]);
+  useEffect(() => () => {
+    if (focused.current && document.activeElement === document.body) document.getElementById(headingId)?.focus();
+  }, [headingId]);
+  return <button ref={button} type="button" className={`${styles.protected} ${styles.retry}`} aria-disabled={loading}
+    onClick={() => { if (!loading) startLoading(() => router.refresh()); }}>
+    {loading ? lang === "ar" ? "جارٍ التحميل…" : "Loading…" : lang === "ar" ? "إعادة المحاولة" : "Retry"}
+  </button>;
 }
 
 /** In the page only while access is confirmed. */

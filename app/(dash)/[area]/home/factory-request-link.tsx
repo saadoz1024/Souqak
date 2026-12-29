@@ -89,8 +89,8 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
 
   const presentation = (content: React.ReactNode) => (
     <FactoryRequestsPresentation lang={lang} heading={
-      <FactoryPresentationHeading title={notificationTab ? notificationsTitle : workTitle} />
-    }>{content}</FactoryRequestsPresentation>
+      <div className={styles.listTitle}><FactoryPresentationHeading title={notificationTab ? notificationsTitle : workTitle} /></div>
+    }><div className={styles.listPage}>{content}</div></FactoryRequestsPresentation>
   );
   const frame = (content: React.ReactNode) => <main className={`overview ${styles.home}`}>{presentation(content)}</main>;
   const unavailable = t("الطلب غير متاح.", "Request unavailable.");
@@ -150,9 +150,11 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       const offer = await readManufacturing("factory", actor, id);
       if (!offer.ok) return offer.code === "unavailable" ? "failed" : "ended";
       if (offer.value.status !== openedStatus || mayDraft(actor) !== canQuote) return "ended";
+      // Nothing old can be on the page, and a reload would discard a quote draft. Retry on the page loads them.
+      if (openedFiles === undefined) return "allowed";
       // A file that was removed must not stay on the page, and a new one belongs on it.
       const files = await readRequestFiles(actor, offer.value.specification).catch(() => undefined);
-      if (files === undefined && openedFiles !== undefined) return "failed";
+      if (files === undefined) return "failed";
       return JSON.stringify(files) === openedFiles ? "allowed" : "ended";
     } catch {
       return "failed";

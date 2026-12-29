@@ -1,5 +1,6 @@
 import { FileText, Star } from "lucide-react";
 import type { FactoryRequest, Label } from "../../../../lib/server/manufacturing";
+import { FactoryFilesRetry } from "./factory-protected-request";
 import styles from "./factory-request-drawer.module.css";
 
 const timelineActions: Record<string, Label> = {
@@ -92,8 +93,11 @@ export function FactoryRequestDetail({ request, files, lang }: {
       </dl>
     </section>
     {files !== null && <section className={styles.part} aria-labelledby="factory-request-files">
-      <h3 id="factory-request-files">{t("الملفات المرفقة", "Attached files")}{files && files.length > 0 && <> <bdi>({files.length})</bdi></>}</h3>
-      {files === undefined ? <p role="alert">{t("تعذّر تحميل الملفات.", "Couldn’t load the files.")}</p>
+      <h3 id="factory-request-files" tabIndex={-1}>{t("الملفات المرفقة", "Attached files")}{files && files.length > 0 && <> <bdi>({files.length})</bdi></>}</h3>
+      {files === undefined ? <div className={styles.filesFailed}>
+        <p role="alert">{t("تعذّر تحميل الملفات. أعد المحاولة لتحميلها.", "Couldn’t load the files. Retry to load them.")}</p>
+        <FactoryFilesRetry lang={lang} headingId="factory-request-files" />
+      </div>
         : files.length === 0 ? <p>{t("لا توجد ملفات مرفقة.", "No files attached.")}</p> : <>
           <ul className={styles.files} role="list">{files.map(file => <li key={file.id}>
             <FileText size={24} aria-hidden="true" />

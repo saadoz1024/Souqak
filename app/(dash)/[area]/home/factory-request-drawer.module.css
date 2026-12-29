@@ -130,6 +130,12 @@
   font-size: .875rem;
 }
 
+.filesFailed {
+  padding-inline: 8px;
+  color: #686e7d;
+  font-size: .875rem;
+}
+
 .rows,
 .history {
   margin: 0;
