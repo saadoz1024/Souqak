@@ -24,6 +24,7 @@ test("VEN-013 finds products by period on native PostgreSQL", { timeout: 120_000
   assert.match(native.version, /^17\./);
   const { a, b } = customers();
   await prepare(native, a.id, b.id);
+  await native.query("UPDATE souqak.memberships SET permissions = permissions || '{vendor.order.read}'");
 
   // In Riyadh it is already March 3. The first product was made just before the seven days begin, the second as they begin.
   const now = Date.parse("2026-03-02T21:30:00Z");

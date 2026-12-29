@@ -238,7 +238,7 @@ export type FoundProducts = Pick<ProductList, "total" | "page" | "size"> & {
 };
 
 /** Finds the store's products by name, status and the period they were created in: 7d, 30d, 90d or
- * all. Without a period: all time. */
+ * all. Without a period: all time. It is for the vendor home, so the database also asks for the right to orders. */
 export async function findProducts(actor: Actor, input: Record<string, unknown> = {}, now = Date.now()): Promise<Result<FoundProducts>> {
   const { period = "all", ...rest } = input;
   const checked = validateList(rest);

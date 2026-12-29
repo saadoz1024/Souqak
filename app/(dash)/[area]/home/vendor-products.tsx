@@ -121,7 +121,7 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
           <td data-label={t("السعر", "Price")}><bdi>{money(item.priceMinor, lang)}</bdi></td>
           <td data-label={t("الحالة", "Status")}><span className={own.status} data-status={item.status}>{statuses[item.status][lang]}</span></td>
         </tr>)}</tbody>
-      </table> : <p className={styles.empty}>{chosen
+      </table> : <p className={styles.empty}>{chosen || counts.archived
         ? t("لا توجد منتجات مطابقة.", "No matching products.") : t("لا توجد منتجات في هذا المتجر.", "This store has no products.")}</p>}
       {last > 1 && <nav className={page.links} aria-label={t("صفحات المنتجات", "Product pages")}>
         {at > 1 && <a href={address(store, { number: at - 1 })}>{t("السابق", "Previous")}</a>}

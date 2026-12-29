@@ -73,13 +73,15 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
+  // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
+  let writes = false;
   const frame = (content: ReactNode) => <main className="overview">
     <title>{`${title} | ${t("سوقك", "Souqak")}`}</title>
     <div className={`${styles.home} ${page.page}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
       <nav className={page.links} aria-label={t("التنقل في لوحة التاجر", "Vendor dashboard navigation")}>
         {links(store).map(({ key, href, ar, en }) =>
           <a key={key} href={href} aria-current={key === tab ? "page" : undefined}>{t(ar, en)}</a>)}
-        <a href={`/vendor/conversations?lang=${lang}${store && "&store=" + store}`}>{t("الرسائل", "Messages")}</a>
+        <a href={`/vendor/conversations?lang=${lang}${writes ? "&store=" + store : ""}`}>{t("الرسائل", "Messages")}</a>
       </nav>
       <h1>{title}</h1>
       {content}
@@ -113,6 +115,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
   const business = store ? choices.find(({ id }) => id === store) : choices[0];
   if (!business) return closed(denied());
   if (!store) redirect(here(business.id));
+  writes = business.permissions.includes("business.message.read");
 
   const member = await running.who.member(sent, business.id).catch(() => undefined);
   if (member === undefined) return closed(failed());
