@@ -6,7 +6,8 @@ import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { permits } from "../../../../lib/membership";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
-import { FactoryAccess, FactoryLoadRetry, FactoryProtected } from "./factory-protected-request";
+import { FactoryAccess, FactoryLoadRetry } from "./factory-protected-request";
+import { KeepTyped } from "./vendor-keep-typed";
 import page from "./vendor-notifications.module.css";
 import { vendorPages } from "./vendor-pages";
 import type { VendorTab } from "./vendor-tabs";
@@ -23,8 +24,8 @@ export type VendorPage =
     /** Its name in both languages, and what the person may do there. */
     business: Business;
     member: Member;
-    /** The page in its frame, under the name of the store. It is hidden while the session is checked again, and gone
-     * when the session or a right has ended. */
+    /** The page in its frame, under the name of the store. It is hidden while the session is checked again, which
+     * keeps what was typed, and gone when the session or a right has ended. */
     show: (content: ReactNode) => ReactNode;
     /** The same without the name, for a form that has to keep what was typed. It uses FactoryProtected itself. */
     showForm: (content: ReactNode) => ReactNode;
@@ -139,10 +140,10 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
   const showForm = (content: ReactNode) => frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{content}</FactoryAccess>);
   return {
     open: true, store, business, member, failed, denied, showForm,
-    show: content => showForm(<FactoryProtected>
+    show: content => showForm(<KeepTyped>
       <p className={styles.caption}><bdi>{business.name[lang]}</bdi></p>
       {content}
-    </FactoryProtected>),
+    </KeepTyped>),
   };
 }
 
