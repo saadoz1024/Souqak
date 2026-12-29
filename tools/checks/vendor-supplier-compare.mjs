@@ -188,8 +188,8 @@ export default async function check({ origin, as, addPerson }) {
     page.on("response", response => {
       const url = response.url();
       if (url === origin + signInPath) return;
-      // Fixed files of the build and of the public folder, such as the icon of the tab. They are the same for everybody.
-      if (!url.startsWith(origin + "/") || ["/_next/static/", "/design/"].some(path => url.startsWith(origin + path))) return;
+      // The fixed files of the build, and the icon of the tab. Only that file: /design/home would be a page.
+      if (!url.startsWith(origin + "/") || url.startsWith(origin + "/_next/static/") || url === origin + "/design/logo.svg") return;
       if (response.status() === 204 || (response.status() >= 300 && response.status() < 400)) return;
       person.heard.push(hear(response, { url, listed: [...listedNow], closed: person.closed }));
     });
