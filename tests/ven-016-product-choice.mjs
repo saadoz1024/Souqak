@@ -89,7 +89,9 @@ test("VEN-016 reads a choice of products", async t => {
     assert.notEqual((await read([], everything, member(b, "shop-b"))).holder, holder);
     assert.notEqual((await read([], everything, member(a, "shop-a", ["vendor.catalog.read", "vendor.order.read", "vendor.catalog.write"]))).holder, holder);
     assert.equal((await read([], everything, member(a, "shop-a", ["vendor.order.read", "vendor.catalog.read"]))).holder, holder);
-    const version = to => admin("UPDATE team_private.state SET payload = jsonb_set(payload, '{members,0,1,membershipVersion}', to_jsonb($1::text)) WHERE merchant_id='shop-a'", [to]);
+    // A change of the team record gives the membership the rights that stand in the record, so both are written, as the team does.
+    const version = to => admin("UPDATE team_private.state SET payload = jsonb_set(payload, '{members,0,1}', $1::jsonb) WHERE merchant_id='shop-a'",
+      [JSON.stringify({ membershipVersion: to, permissions: ["vendor.catalog.read", "vendor.order.read"] })]);
     await version("shop-a-v2");
     assert.notEqual((await read([])).holder, holder);
     // Somebody else in the same store with the same rights.
