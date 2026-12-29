@@ -27,6 +27,7 @@ const byMinimum = ["sprout-lantern", "reed-canvas", "paper-orbit", "cloud-whisk"
 
 export default async function check({ origin, as, addPerson }) {
   const finder = await addPerson("supplierFinder");
+  const reader = await addPerson("supplierReader");
   const homeOnly = await addPerson("supplierHomeOnly");
   const outsider = await addPerson("supplierOutsider");
 
@@ -44,9 +45,11 @@ export default async function check({ origin, as, addPerson }) {
   const allow = ({ accountId }, store) =>
     as(null, "INSERT INTO directory.entitlements VALUES ($1,$2,$3)", [accountId, store, action]);
   await join(finder, "test-one");
+  await join(reader, "test-one");
   await join(homeOnly, "test-one");
   await join(outsider, "test-two");
   await allow(finder, "test-one");
+  await allow(reader, "test-one");
   await allow(outsider, "test-two");
 
   for (const [n, profile] of supplierProfiles.entries()) {
@@ -68,9 +71,10 @@ export default async function check({ origin, as, addPerson }) {
   if (shots) await mkdir(shots, { recursive: true });
   const step = text => console.log("ok - " + text);
 
-  async function visitor() {
-    const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
-    await context.addCookies([{ url: origin, name: "souqak-lang", value: "ar" }]);
+  const phone = { viewport: { width, height: 844 }, isMobile: true, hasTouch: true };
+  async function visitor(lang = "ar", screen = phone) {
+    const context = await browser.newContext(screen);
+    await context.addCookies([{ url: origin, name: "souqak-lang", value: lang }]);
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
     page.setDefaultNavigationTimeout(60_000);
@@ -125,6 +129,7 @@ export default async function check({ origin, as, addPerson }) {
   }
 
   async function fits(page, what) {
+    const { width } = page.viewportSize();
     const layout = await page.evaluate(limit => {
       const controls = [...document.querySelectorAll("main a, main button, main select, main textarea, main input:not([type=hidden])")]
         .filter(node => node.checkVisibility()).map(node => ({ box: node.getBoundingClientRect(), html: node.outerHTML.slice(0, 120) }));
@@ -154,7 +159,7 @@ export default async function check({ origin, as, addPerson }) {
   }
 
   try {
-    const journeys = await Promise.allSettled([find(), withoutDirectory(), ofAnotherStore()]);
+    const journeys = await Promise.allSettled([find(), inEnglish(), withoutDirectory(), ofAnotherStore()]);
     for (const { status, reason } of journeys) if (status === "rejected") throw reason;
   } finally {
     await browser.close();
@@ -291,6 +296,28 @@ export default async function check({ origin, as, addPerson }) {
     await shows(page, byRating, "after the membership came back");
     step("an inactive membership is refused");
     assert.deepEqual(problems, []);
+  }
+
+  async function inEnglish() {
+    const { page, problems } = await visitor("en", { viewport: { width: 1366, height: 900 } });
+    await page.goto(origin + address);
+    await signIn(page, reader);
+    await shows(page, byRating, "in English on a computer");
+    await expect(page.locator("main > [lang=en]")).toHaveAttribute("dir", "ltr");
+    await expect(results(page).first()).toContainText(supplierProfiles.find(({ id }) => id === byRating[0]).name.en);
+    await fits(page, "in English on a computer");
+    await shot(page, "english-computer");
+    // From the keyboard alone.
+    await field(page, "q").fill("tabuk");
+    await field(page, "q").press("Enter");
+    await shows(page, ["pebble-compass"], "an English city, sent with Enter");
+    await page.goBack();
+    await shows(page, byRating, "after going back");
+    await page.setViewportSize({ width, height: 844 });
+    await fits(page, "in English on a phone");
+    await shot(page, "english-phone");
+    assert.deepEqual(problems, []);
+    step("the page also works in English, on a computer and at phone width");
   }
 
   async function withoutDirectory() {

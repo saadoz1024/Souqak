@@ -93,7 +93,7 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
       </div>
     </form>
     {!problem && <p className={styles.muted}>{t("عدد النتائج", "Results")} · <bdi data-testid="supplier-count">{number(items.length)}</bdi></p>}
-    {!problem && !items.length && <div className={styles.empty} data-testid="supplier-empty">
+    {!problem && !items.length && <div className={`${styles.empty} ${page.none}`} data-testid="supplier-empty">
       <p>{t("لا توجد نتائج مطابقة.", "No matching results.")}</p>
       {clear}
     </div>}
