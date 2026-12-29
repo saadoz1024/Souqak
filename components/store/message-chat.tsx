@@ -494,7 +494,8 @@ function Composer({ lang, desk, draft, change, rules, name, write, post }: {
             // On a phone the key makes a new line, because Shift is far away there.
             if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || matchMedia("(pointer: coarse)").matches) return;
             event.preventDefault();
-            event.currentTarget.form!.requestSubmit();
+            // A key held on "Keep writing" goes on in this field. Only a press of its own sends.
+            if (!event.repeat) event.currentTarget.form!.requestSubmit();
           }} />
         <button type="submit" className={css.send} aria-disabled={empty || draft.state === "sending" || undefined}><Send size={22} strokeWidth={1.25} aria-hidden="true" /><span className="spoken">{draft.state === "sending" ? t("جارٍ الإرسال…", "Sending…") : draft.state === "lost" ? t("إرسال مرة أخرى", "Send again") : t("إرسال", "Send")}</span></button>
       </div>
