@@ -116,14 +116,18 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, orders, dra
     if (why === "failed" && (pages.has(chat) || start)) order.show(true);
     else setProblem(why);
   }
-  function keep(got: Page, more?: boolean, answer?: number) {
+  function keep(got: Page, more?: boolean, answer?: number, reconcile = false) {
     if (gone.current) return;
     const old = pages.get(chat), stale = answer !== undefined && answer < order.kept;
     // An older answer can still contain messages, but its chat details precede the last read or favourite that counts.
     const details = stale && old ? old : got;
+    // While a star is being saved, only its own answer or recovery read can settle it.
+    const favorite = reconcile ? got.conversation.favorite
+      : order.marking && old ? old.conversation.favorite : details.conversation.favorite;
+    const conversation = { ...details.conversation, favorite };
     const known = old?.messages ?? [];
     const messages = stale ? merge(got.messages, known) : merge(known, got.messages);
-    const next = { ...details, messages, more: more ?? (old ?? got).more };
+    const next = { ...details, conversation, messages, more: more ?? (old ?? got).more };
     pages.set(chat, next);
     order.show();
     if (stale) return;
@@ -131,7 +135,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, orders, dra
     setProblem(null);
     setCut(false);
     // Shown at the end of an open page is read, whatever the server still counts.
-    onNews(reading() ? { ...got.conversation, unread: 0 } : got.conversation);
+    onNews(reading() ? { ...conversation, unread: 0 } : conversation);
   }
 
   const reading = () => !finding && atEnd.current && !document.hidden;
@@ -148,7 +152,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, orders, dra
     });
   }
 
-  async function look() {
+  async function look(reconcile = false) {
     if (!chat) {
       if (start || !about) return;
       const got = await lookUpChat(desk, about);
@@ -170,7 +174,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, orders, dra
       const got = await readChat(desk, chat, last ? { after: last } : {});
       if (!got.value) return fail(got.problem, answer);
       const arrived = last ? got.value.messages.filter(({ number, direction }) => number > last && direction === "incoming") : [];
-      keep(got.value, undefined, answer);
+      keep(got.value, undefined, answer, reconcile);
       if (arrived.length) setNews(arrived.map(({ text, files }) => lastWords({ text, files: files.length, direction: "incoming", at: "" }, lang)).join(" "));
       if (arrived.length && !atEnd.current) setBelow(true);
       // After a number `more` means still newer ones, otherwise older ones.
@@ -209,7 +213,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, orders, dra
     const old = pages.get(chat)!, favorite = !old.conversation.favorite;
     const put = (favorite: boolean) => {
       const page = pages.get(chat);
-      if (page) keep({ ...page, conversation: { ...page.conversation, favorite } }, undefined, ++order.asked);
+      if (page) keep({ ...page, conversation: { ...page.conversation, favorite } }, undefined, ++order.asked, true);
     };
     order.marking = true;
     order.show();
@@ -222,7 +226,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, orders, dra
       }
       if (problem === "lost") {
         // It may have been saved. Only the server knows, and it may also refuse to say.
-        await look();
+        await look(true);
         if (pages.get(chat)?.conversation.favorite === !favorite) order.show(true);
         return onRead();
       }

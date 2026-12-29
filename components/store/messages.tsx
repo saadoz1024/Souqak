@@ -65,25 +65,26 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   }
   const live = <T extends unknown[]>(work: (...given: T) => void) => (...given: T) => { if (pages === room.current) work(...given); };
   /** Even an older refusal can stop the inbox. Otherwise the newest answer counts, also when it says that something did not work. */
-  function fail(why: Problem, answer: number) {
+  function fail(why: Problem, answer: number, mine: number) {
     const end = stops.find(one => one === why);
     if (end) return stop(end);
-    if (answer < kept.current) return;
+    if (mine !== turn.current || answer < kept.current) return;
     kept.current = answer;
     setProblem(why);
   }
   /** `anew`: another list was chosen. Otherwise the same one once more. `again`: somebody wants to go on after a stop. */
   async function read(anew = false, again = false) {
     if (ended.current && !again) return;
-    const mine = anew ? ++turn.current : turn.current, { show, find } = here.current;
+    const mine = anew ? ++turn.current : turn.current, inbox = room.current, { show, find } = here.current;
     const answer = ++asked.current;
     if (anew) setWaiting(true);
     const got = await listChats(desk, { show, find });
-    if (mine !== turn.current) return;
+    if (inbox !== room.current) return;
     const first = listed.current !== mine, stale = answer < kept.current;
     // Once the list is there, "waiting" can only belong to the older chats that somebody asked for.
-    if (first && (anew || got.value)) setWaiting(false);
-    if (!got.value) return fail(got.problem, answer);
+    if (mine === turn.current && first && (anew || got.value)) setWaiting(false);
+    if (!got.value) return fail(got.problem, answer, mine);
+    if (mine !== turn.current) return;
     // Older list data cannot replace a newer count. But rows of the list before are worse, so there only the words of a newer failure stay.
     if (stale && !first) return;
     listed.current = mine;
@@ -166,12 +167,14 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   }
   async function more() {
     if (waiting || !list.next) return;
-    const mine = turn.current, { show, find } = here.current;
+    const mine = turn.current, inbox = room.current, { show, find } = here.current;
+    const answer = ++asked.current;
     setWaiting(true);
     const got = await listChats(desk, { show, find, before: list.next });
+    if (inbox !== room.current) return;
+    if (mine === turn.current) setWaiting(false);
+    if (!got.value) return fail(got.problem, answer, mine);
     if (mine !== turn.current) return;
-    setWaiting(false);
-    if (!got.value) return fail(got.problem, ++asked.current);
     const { conversations, next } = got.value, there = new Set(list.conversations.map(({ id }) => id));
     focus.current = conversations.find(({ id }) => !there.has(id))?.id ?? "";
     setList(old => ({ ...old, next, conversations: [...old.conversations, ...conversations.filter(({ id }) => !old.conversations.some(chat => chat.id === id))] }));

@@ -447,3 +447,77 @@ for (const refused of [false, true])
     // No look at this chat works here, so only the answer itself can open the lock.
     await page.locator(`main button[aria-pressed="${!refused}"]:enabled`).waitFor({ timeout: 3000 });
   }));
+
+for (const [problem, status] of [["denied", 403], ["other_account", 409]])
+  test(`review: a superseded filter reports ${problem} while a successful star reply is held`, () => inbox({}, async ({ page, context, cleared }) => {
+    const saved = Promise.withResolvers(), starReply = Promise.withResolvers();
+    const refused = Promise.withResolvers(), filterReply = Promise.withResolvers();
+    const otherReads = Promise.withResolvers();
+    let changed = false;
+    await page.route(url => thread(url) || list(url), async route => {
+      const request = route.request(), url = new URL(request.url());
+      if (request.method() === "PATCH" && thread(url) && "favorite" in request.postDataJSON()) {
+        const response = await route.fetch();
+        saved.resolve(response.status());
+        await starReply.promise;
+        return route.fulfill({ response }).catch(() => {});
+      }
+      if (!changed || request.method() !== "GET") return route.fallback();
+      if (favourites(url)) {
+        const response = await route.fetch();
+        refused.resolve({ status: response.status(), error: (await response.json()).error });
+        await filterReply.promise;
+        return route.fulfill({ response }).catch(() => {});
+      }
+      await otherReads.promise;
+      return route.abort().catch(() => {});
+    });
+    try {
+      await page.getByRole("button", { name: say.star.en }).click();
+      await pressed(page, true);
+      assert.equal(await saved.promise, 200);
+      await reopened(page);
+      assert.ok(await page.getByRole("button", { name: say.star.en }).isDisabled());
+      if (problem === "denied") await allow(send);
+      else await context.addCookies(await shopper.cookies());
+      changed = true;
+      await page.getByRole("link", { name: /^Favourites/ }).click();
+      assert.deepEqual(await refused.promise, { status, error: problem });
+      await page.getByRole("link", { name: /^All \(/ }).click();
+      const filterArrives = page.waitForResponse(response => favourites(new URL(response.url())) && response.status() === status);
+      filterReply.resolve();
+      await filterArrives;
+      await cleared(problem, "the refused filter stopped the inbox");
+      const starArrives = page.waitForResponse(response => thread(new URL(response.url())) && response.request().method() === "PATCH");
+      starReply.resolve();
+      assert.equal((await starArrives).status(), 200);
+      await cleared(problem, "the saved star did not restore the inbox");
+    } finally {
+      starReply.resolve();
+      filterReply.resolve();
+      otherReads.resolve();
+    }
+  }));
+
+test("review: reopening keeps the pending star while the server still reports the earlier value", () => inbox({}, async ({ page }) => {
+  const save = Promise.withResolvers();
+  await page.route(thread, async route => {
+    if (route.request().method() === "PATCH" && "favorite" in route.request().postDataJSON()) await save.promise;
+    return route.fallback().catch(() => {});
+  });
+  const star = page.getByRole("button", { name: say.star.en });
+  try {
+    await star.click();
+    await pressed(page, true);
+    await page.locator(`a[data-chat="${B}"]`).click();
+    await page.locator("ol").getByText("PRIVATE words 2").waitFor();
+    const refreshed = page.waitForResponse(response => thread(new URL(response.url())) && response.request().method() === "GET");
+    await page.locator(`a[data-chat="${A}"]`).click();
+    assert.equal((await (await refreshed).json()).result.conversation.favorite, false);
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual([await star.isDisabled(), await star.getAttribute("aria-pressed")], [true, "true"]);
+    save.resolve();
+    await page.locator('main button[aria-pressed="true"]:enabled').waitFor();
+    await starred(page, 1);
+  } finally { save.resolve(); }
+}));
