@@ -203,5 +203,9 @@
   [
     "2026-12-29-store-orders-by-day.sql",
     "5e96a8f35d3d1e79dea4840dea2c730c7d81b2ca5d076f49e1b835fb72a54d94"
+  ],
+  [
+    "2026-12-29-writers-read-supplier-stock.sql",
+    "7d253fed9965c9d3a364155791f8024815a8f5deba9a2341765dfe035487acb3"
   ]
 ]
