@@ -41,6 +41,8 @@ export default async function check({ origin, as, database, addPerson }) {
   await shop("twice", { twice: {} });
   await shop("switch", { before: {}, next: {} });
   await shop("open", { ends: {}, stops: {} });
+  await shop("load", { unread: {}, unsaved: {} });
+  await shop("sends", { sends: {} });
 
   const facts = async store => (await admin(`SELECT (SELECT units FROM souqak.stock_thresholds WHERE merchant_id=$1) AS units,
     (SELECT revision::int FROM souqak.stock_thresholds WHERE merchant_id=$1) AS revision`, [store]))[0];
@@ -50,7 +52,7 @@ export default async function check({ origin, as, database, addPerson }) {
     assert.equal(answer.outcome, "ok", JSON.stringify(answer));
   };
   const stored = async () => JSON.stringify([await admin("SELECT * FROM inventory.stock ORDER BY product_id"), await admin("SELECT id, revision::text, published FROM souqak.products ORDER BY id"),
-    await admin("SELECT * FROM souqak.memberships WHERE merchant_id NOT IN ('stk-open') ORDER BY 1,2")]);
+    await admin("SELECT * FROM souqak.memberships WHERE merchant_id NOT IN ('stk-open','stk-load') ORDER BY 1,2")]);
   const before = await stored();
 
   const { open, sound, shot, run, settle } = await openBrowser({ origin, world: { people } });
@@ -61,6 +63,24 @@ export default async function check({ origin, as, database, addPerson }) {
   const counts = async page => Object.fromEntries(await page.locator("[data-count]").evaluateAll(all => all.map(one => [one.dataset.count, one.textContent])));
   const comesBack = page => page.evaluate(() => dispatchEvent(new Event("focus")));
   const list = page => page.locator("tr[data-product]").first().waitFor();
+  /** What a filter or a link of the list leads to: its address, and then exactly these rows. */
+  const leads = async (page, where, wanted) => {
+    await page.waitForURL(url => Object.entries(where).every(([key, value]) => (url.searchParams.get(key) ?? "") === value));
+    await page.waitForFunction(wanted => JSON.stringify([...document.querySelectorAll("tr[data-product]")].map(one => one.dataset.product.split("-").at(-1) + " " + one.dataset.state)) === wanted, JSON.stringify(wanted));
+  };
+  /** Holds the first check of the session back until `change` is done. The page has been read by then, and shows nothing yet. */
+  async function beforeShown(page, path, change) {
+    let held = false;
+    await page.route("**/vendor/home**", async route => {
+      if (held || route.request().method() !== "POST" || !route.request().headers()["next-action"]) return route.fallback();
+      held = true;
+      assert.equal(await page.locator("tr[data-product], [data-count], #low-now, #low-units").count(), 0, "nothing is shown before the check");
+      await change();
+      await route.fallback();
+    });
+    await page.goto(origin + path);
+    return () => assert.ok(held, "the check of the session was held back");
+  }
   /** A refused save is also written down by the browser itself. Nothing else may be. */
   const expected = seen => { assert.deepEqual(seen.errors.filter(one => !/^Failed to load resource/.test(one)), []); seen.errors.length = 0; };
   /** The page, what stays in it and what the server sends hold no product and no number of the store. */
@@ -105,8 +125,23 @@ export default async function check({ origin, as, database, addPerson }) {
     await page.waitForURL(url => url.searchParams.get("page") === "2");
     await list(page);
     assert.deepEqual(await rows(page), ["1 in", "0 in"]);
+    const firstPage = ["11 out", "10 in", "9 in", "8 in", "7 unknown", "6 in", "5 in", "4 in", "3 in", "2 in"];
     await page.goBack();
-    await list(page);
+    await leads(page, { tab: "stock", page: "", stock: "", search: "" }, firstPage);
+    // The keyboard stays on a link of the list while the session is checked.
+    for (const id of ["stock-filter-out", "stock-next"]) {
+      await settle(page);
+      await page.locator("#" + id).focus();
+      await comesBack(page);
+      await page.waitForFunction(id => document.activeElement?.id === id, id);
+    }
+    // An old address with the low filter, while nothing counts as low.
+    await page.goto(origin + stockPage(store, "&stock=low"));
+    await page.getByText(t("لا توجد منتجات مطابقة.", "No matching products.")).waitFor();
+    assert.equal(await page.locator('span[data-count="low"]').getAttribute("aria-current"), "true");
+    assert.equal(await page.locator("a:has([data-count])[aria-current]").count(), 0);
+    await page.locator("#stock-clear").click();
+    await leads(page, { stock: "", search: "" }, firstPage);
     await page.goto(origin + stockPage(store, "&page=9"));
     await list(page);
     assert.deepEqual(await rows(page), ["1 in", "0 in"], "a page past the end shows the last one");
@@ -142,16 +177,25 @@ export default async function check({ origin, as, database, addPerson }) {
     assert.deepEqual(await counts(page), { all: "12", in: "8", low: "2", out: "1", unknown: "1" });
     await sound(page, width, "main");
     await picture("stock");
-    for (const [name, wanted] of [[t("مخزون منخفض", "Low stock"), ["10 low", "9 low"]], [t("نفد المخزون", "Out of stock"), ["11 out"]], [missing[lang], ["7 unknown"]]]) {
+    for (const [stock, name, wanted] of [["low", t("مخزون منخفض", "Low stock"), ["10 low", "9 low"]], ["out", t("نفد المخزون", "Out of stock"), ["11 out"]], ["unknown", missing[lang], ["7 unknown"]]]) {
       await filter(name).click();
-      await page.waitForFunction(n => document.querySelectorAll("tr[data-product]").length === n, wanted.length);
-      assert.deepEqual(await rows(page), wanted);
+      await leads(page, { stock }, wanted);
+      assert.equal(await page.locator("#stock-filter-" + stock).getAttribute("aria-current"), "true");
     }
+    await page.goBack();
+    await leads(page, { stock: "out" }, ["11 out"]);
+    await page.goForward();
+    await leads(page, { stock: "unknown" }, ["7 unknown"]);
+    const whole = page.getByText(t("الأعداد بجانب الفلاتر لكل منتجات المتجر", "The numbers beside the filters count the whole store"));
+    assert.equal(await whole.count(), 0);
     await page.locator("#stock-search").fill(t("سلعة 7", "ITEM 7"));
     await page.press("#stock-search", "Enter");
     await page.waitForURL(url => url.searchParams.get("search") === t("سلعة 7", "ITEM 7") && url.searchParams.get("stock") === "unknown");
     await list(page);
     assert.deepEqual(await rows(page), ["7 unknown"]);
+    await whole.waitFor();
+    await page.locator("#stock-clear").click();
+    await leads(page, { stock: "", search: "" }, ["11 out", "10 low", "9 low", "8 in", "7 unknown", "6 in", "5 in", "4 in", "3 in", "2 in"]);
     await page.goto(origin + stockPage(store, "&search=nothing-like-it"));
     await page.getByText(t("لا توجد منتجات مطابقة.", "No matching products.")).waitFor();
     await picture("stock-empty");
@@ -270,6 +314,33 @@ export default async function check({ origin, as, database, addPerson }) {
       expected(seen);
       return seen;
     },
+    "two presses save once, and an answer that got lost is read back": async () => {
+      const store = "stk-sends", seen = await open("sends", "en", 390), { page } = seen;
+      let sent = 0, lose = false;
+      await page.route("**" + api(store), async route => {
+        if (route.request().method() !== "POST") return route.fallback();
+        sent++;
+        const answer = await route.fetch();
+        if (lose) return route.abort();
+        await new Promise(done => setTimeout(done, 400));
+        await route.fulfill({ response: answer });
+      });
+      await page.goto(origin + settingsPage(store));
+      await shownNow(page, "none");
+      await settle(page);
+      await box(page).fill("4");
+      await page.locator('main form button[type="submit"]').evaluate(button => { button.click(); button.click(); });
+      await shownNow(page, 4);
+      assert.deepEqual([sent, await facts(store)], [1, { units: 4, revision: 1 }]);
+      lose = true;
+      await box(page).fill("9");
+      await press(page, "submit");
+      await shownNow(page, 9);
+      await page.getByRole("status").filter({ hasText: "The number is saved." }).waitFor();
+      assert.deepEqual([sent, await facts(store)], [2, { units: 9, revision: 2 }]);
+      expected(seen);
+      return seen;
+    },
   }, {
     // Last and alone: the database and the rights belong to every case.
     "the right to change ends before saving": async () => {
@@ -288,6 +359,25 @@ export default async function check({ origin, as, database, addPerson }) {
       await shot(page, "settings-denied-ar-390", true);
       expected(seen);
       return seen;
+    },
+    "a right that ends after the page was read and before it is shown": async () => {
+      const store = "stk-load";
+      let two;
+      const one = await open("unsaved", "en", 390), wasHeld = await beforeShown(one.page, settingsPage(store), () =>
+        admin("UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1", [people.unsaved.accountId, home]));
+      await one.page.getByText("You can see this setting but not change it.").waitFor();
+      wasHeld();
+      assert.equal(await one.page.locator("main :is(form, input, button)").count(), 0, "nothing offers the change");
+      for (const [path, n] of [[stockPage(store), 0], [settingsPage(store), 1]]) {
+        if (n) await admin("INSERT INTO inventory.entitlements VALUES ($1,$2,'v1','inventory.read')", [people.unread.accountId, store]);
+        const page = n ? await two.context.newPage() : (two = await open("unread", "en", 1366)).page;
+        const held = await beforeShown(page, path, () => admin("DELETE FROM inventory.entitlements WHERE user_id=$1", [people.unread.accountId]));
+        await page.getByRole("alert").filter({ hasText: refusal.en }).waitFor();
+        held();
+        await nothingOf({ ...two, page }, path, [store + "-1", "Item 1 "]);
+      }
+      await one.context.close();
+      return two;
     },
     "a failed read, and the way back": async () => {
       const seen = await open("ends", "en", 390), { page } = seen, name = "souqak.list_vendor_stock";

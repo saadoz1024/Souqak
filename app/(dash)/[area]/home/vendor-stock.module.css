@@ -1,4 +1,5 @@
-/* What the vendor's products do not have: the states of the stock, and the line about the low-stock number. */
+/* What the vendor's products do not have: the states of the stock, and the line about the low-stock number.
+   Taken from 21st.dev: the number in the filter (@preetsuthar17/task-filters), the icon in the state (@serafimcloud/status-badge). */
 .unset {
   display: inline-flex;
   align-items: center;
@@ -9,10 +10,15 @@
   color: var(--muted);
   font-size: .875rem;
 }
+.unset[aria-current] { border-style: solid; border-color: var(--purple); color: var(--ink); font-weight: 550; }
+.count { min-width: 24px; margin-inline-start: 4px; padding: 1px 7px; border-radius: 99px; background: white; color: var(--ink); font-size: .8125rem; text-align: center; }
+.whole { color: var(--muted); font-size: .875rem; }
 
 .limit { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--muted); font-size: .875rem; }
 .name { display: grid; gap: 2px; }
 .name small { color: var(--muted); font-size: .8125rem; }
+.state { display: inline-flex; align-items: center; gap: 5px; }
+.state svg { flex: none; }
 .state[data-state="in"] { border-color: #abefc6; background: #ecfdf3; color: #067647; }
 .state[data-state="low"] { border-color: #f9dbaf; background: #fef6ee; color: #b54708; }
 .state[data-state="out"] { border-color: #f3c6d2; background: #fdf8f9; color: #b92f55; }

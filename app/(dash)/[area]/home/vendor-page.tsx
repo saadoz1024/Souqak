@@ -6,7 +6,7 @@ import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { permits } from "../../../../lib/membership";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
-import { readVendorThreshold } from "../../../../lib/server/vendor-stock";
+import { maySaveVendorThreshold, readVendorThreshold } from "../../../../lib/server/vendor-stock";
 import { FactoryAccess, FactoryLoadRetry } from "./factory-protected-request";
 import { KeepTyped } from "./vendor-keep-typed";
 import page from "./vendor-notifications.module.css";
@@ -71,7 +71,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   failure: string;
   /** This page's own address for a store, with everything the person chose. Sign-in comes back to it. */
   here: (store: string) => string;
-  /** The page shows stock numbers, whose own right is then checked again with the session. */
+  /** The page shows stock numbers. Their own right, and the right to change them, are then checked again with the session. */
   stock?: boolean;
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -125,7 +125,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   const signed = running.cookie.read(sent);
   if (member === null || !signed) return signIn();
   if (!mayRead(member)) return closed(denied());
-  const openedFor = member.accountId;
+  const openedFor = member.accountId, maySave = maySaveVendorThreshold(member);
   const binding = sessionBinding(signed);
   async function verifyAccess(): Promise<Access> {
     "use server";
@@ -140,7 +140,8 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
       if (!held?.some(item => item.id === store && mayOpen(item))) return "ended";
       if (!stock) return "allowed";
       const reader = await now.who.member(incoming, store);
-      if (!reader) return "ended";
+      // Loaded again when the right to change came or went, so that the page never offers what is refused.
+      if (!reader || maySaveVendorThreshold(reader) !== maySave) return "ended";
       const read = await readVendorThreshold(reader);
       return read.ok ? "allowed" : read.code === "denied" ? "ended" : "failed";
     } catch {
