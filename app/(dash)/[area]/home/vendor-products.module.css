@@ -36,7 +36,8 @@
 .pick { display: flex; align-items: center; }
 .pick > label { flex: none; margin-inline-start: -13px; }
 :is(.pageBox, .pick) input:disabled { cursor: not-allowed; }
-:is(.pageBox, .pick) input:disabled + span { border-color: #c5c7d0; background: #eceef2; color: #686e7d; }
+/* :not(:checked) outweighs the purple of the shared mixed box. */
+:is(.pageBox, .pick) input:disabled:not(:checked) + span { border-color: #c5c7d0; background: #eceef2; color: #686e7d; }
 .count { min-width: 0; font-size: .9375rem; }
 .count strong { font-weight: 600; }
 .count span { color: var(--muted); }

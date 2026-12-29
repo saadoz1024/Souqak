@@ -1,7 +1,8 @@
-// VEN-013. After a build, run through tools/app-local.mjs on an unused loopback port. Needs Chrome. With
+// VEN-013, and choosing several products (VEN-016). After a build, run through tools/app-local.mjs on an unused loopback port. Needs Chrome. With
 // SOUQAK_TEST_PG_BIN it runs on a temporary native PostgreSQL. SOUQAK_SHOTS=<folder> keeps pictures.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
 import { chromium, expect } from "@playwright/test";
 
 const store = "test-one";
@@ -14,9 +15,9 @@ const statusWords = { all: "الكل", published: "منشور", waiting: "بان
 const periodWords = { all: "كل الوقت", "7d": "7 أيام", "30d": "30 يومًا", "90d": "90 يومًا" };
 const longName = "طقم أكواب خزفية مصنوعة يدويًا ".repeat(6).trim();
 
-function address({ search, status, period, page } = {}) {
-  const params = new URLSearchParams({ tab: "products", store });
-  for (const [key, value] of Object.entries({ search, status, period, page })) if (value) params.set(key, value);
+function address({ search, status, period, page, product, choose } = {}, shop = store) {
+  const params = new URLSearchParams({ tab: "products", store: shop });
+  for (const [key, value] of Object.entries({ search, status, period, page, product, choose })) if (value) params.set(key, value);
   return "/vendor/home?" + params;
 }
 
@@ -39,6 +40,22 @@ export default async function check({ origin, as, addPerson, people }) {
   for (const [person, shop, names] of [[catalogOnly, store, [rights[1]]], [ordersOnly, store, [rights[0]]],
     [split, store, [rights[0]]], [split, "test-two", [rights[1]]]])
     await as(null, "INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [person.accountId, shop, names]);
+
+  // Two people of the same store. The first also has a store with more products than can be chosen, and a place in its team.
+  const many = "test-many";
+  const chooser = await addPerson("productsChooser");
+  const colleague = await addPerson("productsColleague");
+  await as(null, "INSERT INTO souqak.stores VALUES ($1,true)", [many]);
+  for (const [person, shop] of [[chooser, store], [chooser, many], [colleague, store]])
+    await as(null, "INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [person.accountId, shop, rights]);
+  await as(null, "INSERT INTO team_private.state (merchant_id, payload) VALUES ($1,$2)", [many,
+    JSON.stringify({ members: [[chooser.accountId, { membershipVersion: "v1", permissions: rights }]], pending: [], events: [] })]);
+  /** As the team does it: every change of a right has a new version. */
+  const giveRights = (version, permissions) => as(null, "UPDATE team_private.state SET payload=jsonb_set(payload,'{members,0,1}',$2::jsonb) WHERE merchant_id=$1",
+    [many, JSON.stringify({ membershipVersion: version, permissions })]);
+  await as(null, `INSERT INTO souqak.products SELECT 'many-' || n, $1, 'many-' || n, true, 'منتج كثير ' || n, 'Many product ' || n,
+    'وصف تجريبي', 'Test description', 'home', 'brand', 1000, 1500, 4, 'store', 1 FROM generate_series(1,112) n ORDER BY n`, [many]);
+  const numbers = Object.fromEntries((await as(null, "SELECT id, number::integer FROM souqak.products")).map(row => [row.id, row.number]));
 
   const stored = async () => JSON.stringify(await as(null, `SELECT
     (SELECT jsonb_agg(p ORDER BY p.id) FROM souqak.products p) AS products,
@@ -95,7 +112,7 @@ export default async function check({ origin, as, addPerson, people }) {
   });
 
   try {
-    const outcomes = await Promise.allSettled([find(), english(), refuse()]);
+    const outcomes = await Promise.allSettled([find(), english(), refuse(), choose()]);
     for (const { status, reason } of outcomes) if (status === "rejected") throw reason;
     await withdraw();
     assert.equal(await stored(), before, "products, history or stock changed");
@@ -208,9 +225,11 @@ export default async function check({ origin, as, addPerson, people }) {
     await shows(page, { rows: [12], counts: { all: 1, draft: 1 } });
     step("words that were typed but not sent stay when the window loses focus and comes back");
 
-    // The stored rows are no way to the sample product, and nothing on the page can change one.
+    // The stored rows are no way to the sample product, and nothing on the page can change one. Each has the box that chooses it.
     await page.goto(origin + address());
-    assert.deepEqual(await page.locator("[data-product] :is(a, button, input)").count(), 0);
+    await shows(page, { rows: everything.slice(0, 10), total: 11, counts: all });
+    assert.equal(await page.locator("[data-product] :is(a, button, select, textarea, input:not([type=checkbox]))").count(), 0);
+    assert.equal(await page.locator("[data-product] input[type=checkbox]").count(), 10);
     assert.deepEqual(await page.locator("main a").evaluateAll(links => links.map(link => new URL(link.href).pathname).filter(path => path === "/vendor")), []);
     assert.deepEqual(await page.locator("main form").evaluateAll(forms => forms.map(form => form.method)), ["get"]);
     step("no stored row leads to the sample product or offers a change");
@@ -248,6 +267,233 @@ export default async function check({ origin, as, addPerson, people }) {
     await fits(page, "the computer page in Arabic");
     if (shots) await page.screenshot({ path: `${shots}/products-computer-ar.png`, fullPage: true });
     step("the page also fits a phone in English and a computer in Arabic");
+    assert.deepEqual(problems, []);
+    await context.close();
+  }
+
+  async function choose() {
+    const word = { page: "اختر كل ما في الصفحة", clear: "إلغاء الاختيار", hidden: "يخفيها البحث أو الفلتر", most: "هذا أقصى عدد يمكن اختياره" };
+    const { context, page, problems } = await visitor("ar", { width: 1366, height: 900 });
+    const shot = (target, name) => shots && target.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+    const tick = (key, target = page) => target.locator(`[data-product="${key}"] input[type=checkbox]`);
+    const pageBox = (target = page) => target.locator("#choose-page");
+    const clear = (target = page) => target.getByTestId("choice-clear");
+    const inAddress = target => (new URL(target.url()).searchParams.get("choose") ?? "").split(".").slice(1).map(Number);
+    /** The number, how many of them are hidden, the words for both, the address and the boxes of this page say the same. */
+    async function chosen(keys, hidden = 0, target = page) {
+      const count = target.getByTestId("choice-count");
+      await expect(count).toHaveAttribute("data-chosen", String(keys.length), { timeout: 30_000 });
+      await expect(count).toHaveAttribute("data-hidden", String(hidden));
+      await expect(count).toHaveRole("status");
+      const text = await count.innerText();
+      assert.ok(text.startsWith(String(keys.length)), text);
+      assert.equal(/يخفيها البحث|hidden by the search/.test(text), hidden > 0, text);
+      assert.deepEqual(inAddress(target).sort(), keys.map(key => numbers[key]).sort());
+      const boxes = await target.locator("[data-product]").evaluateAll(rows => rows.map(row => [row.dataset.product, row.querySelector("input").checked]));
+      assert.deepEqual(boxes.filter(([, on]) => on).map(([key]) => key).sort(), boxes.map(([key]) => key).filter(key => keys.includes(key)).sort());
+      await expect(clear(target)).toHaveCount(keys.length ? 1 : 0);
+      if (boxes.length) {
+        const on = boxes.filter(([, on]) => on).length;
+        assert.deepEqual(await pageBox(target).evaluate(node => [node.checked, node.indeterminate]), [on === boxes.length, on > 0 && on < boxes.length]);
+      } else await expect(pageBox(target)).toHaveCount(0);
+    }
+    async function accessible(target, what) {
+      const { violations } = await new AxeBuilder({ page: target }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      assert.deepEqual(violations.map(({ id, nodes }) => [id, nodes[0].html.slice(0, 160)]), [], what);
+    }
+    const status = name => page.getByRole("navigation", { name: "تصفية حسب الحالة" }).getByRole("link", { name: statusWords[name] });
+    const field = page.getByLabel(words.search, { exact: true });
+
+    await page.goto(origin + address());
+    await signIn(page, chooser);
+    await chosen([]);
+    assert.deepEqual(await page.locator("main button").allInnerTexts(), [words.submit], "with nothing chosen there is no action");
+    await fits(page, "the page with nothing chosen");
+    await shot(page, "choice-none-computer");
+    await page.getByRole("checkbox", { name: "منتج تجريبي 12", exact: true }).check();
+    await tick(id(10)).check();
+    await chosen([id(12), id(10)]);
+    assert.deepEqual(await page.locator("main button").allInnerTexts(), [words.submit, word.clear], "a choice offers only its end");
+    await accessible(page, "two chosen");
+    await shot(page, "choice-two-computer");
+    step("a product is chosen by the box with its name, and a choice offers no action but its end");
+
+    await status("published").click();
+    await chosen([id(12), id(10)], 2);
+    await tick(id(9)).check();
+    await chosen([id(12), id(10), id(9)], 2);
+    await expect(page.getByTestId("choice-count")).toContainText("2 منها " + word.hidden);
+    await fits(page, "the page with hidden ones");
+    await shot(page, "choice-hidden-computer");
+    await field.fill("PRODUCT 1");
+    await field.press("Enter");
+    await expect(page.locator("[data-product]")).toHaveCount(1);
+    await chosen([id(12), id(10), id(9)], 3);
+    await page.getByRole("link", { name: words.clear }).click();
+    await expect(page.locator("[data-product]")).toHaveCount(10);
+    await chosen([id(12), id(10), id(9)]);
+    step("the choice stays through a status and a search, and the page says how many of it they hide");
+
+    await page.getByRole("link", { name: words.next, exact: true }).click();
+    await expect(page.locator("[data-product]")).toHaveCount(1);
+    await chosen([id(12), id(10), id(9)]);
+    await pageBox().check();
+    const four = [id(12), id(10), id(9), id(1)];
+    await chosen(four);
+    await page.getByRole("link", { name: words.previous, exact: true }).click();
+    await expect(page.locator("[data-product]")).toHaveCount(10);
+    await chosen(four);
+    await page.goBack();
+    await expect(page.locator("[data-product]")).toHaveCount(1);
+    await chosen(four);
+    await page.reload();
+    await chosen(four);
+    await tick(id(1)).focus();
+    assert.equal(await comesBack(page), false, "the page was not taken away for the check");
+    await chosen(four);
+    await expect(tick(id(1))).toBeFocused();
+    await page.goto(origin + address({ page: "9", choose: new URL(page.url()).searchParams.get("choose") }));
+    await expect(page).toHaveURL(url => url.searchParams.get("page") === "2");
+    await chosen(four);
+    step("it stays through pages, Back, a reload and another window, and another page does not count as hidden");
+
+    const written = new URL(page.url()).searchParams.get("choose");
+    const holder = written.split(".")[0];
+    await page.goto(origin + address({ product: "nothing", choose: written }));
+    await page.getByTestId("back").click();
+    await chosen(four);
+
+    await page.goto(origin + address({ search: "nothing like this", choose: written }));
+    await expect(page.getByText(words.empty, { exact: true })).toBeVisible();
+    await chosen(four, 4);
+    await shot(page, "choice-no-results-computer");
+    await clear().focus();
+    await page.keyboard.press("Enter");
+    await chosen([]);
+    await expect(page.getByTestId("choice-count")).toBeFocused();
+    await page.goto(origin + address({ search: "a\u0001b", choose: written }));
+    await expect(page.getByRole("alert").filter({ hasText: "احذف الرموز" })).toBeVisible();
+    await chosen(four, 4);
+    await page.goto(origin + address());
+    await pageBox().focus();
+    await page.keyboard.press("Space");
+    const first = everything.slice(0, 10).map(id);
+    await chosen(first);
+    await tick(first[3]).press("Space");
+    await chosen(first.filter(key => key !== first[3]));
+    await pageBox().press("Space");
+    await chosen(first);
+    await pageBox().press("Space");
+    await chosen([]);
+    await tick(first[0]).press("Space");
+    await clear().press("Enter");
+    await chosen([]);
+    await expect(pageBox()).toBeFocused();
+    step("without a result the choice still shows and can be ended, and the keyboard alone does all of it");
+
+    // What this person did not choose here: numbers of another store, unknown ones, another store's address, broken ones.
+    for (const [what, where] of [["a number of another store", address({ choose: `${holder}.${numbers["many-1"]}.999999` })],
+      ["the choice in another store", address({ choose: written }, many)], ["another holder", address({ choose: written.replace(holder, "0123456789abcdef") })],
+      ["two choices", address({ choose: written }) + "&choose=" + written], ["no choice", address({ choose: "1,2" })]]) {
+      await page.goto(origin + where);
+      await expect(page.getByTestId("choice-count"), what).toHaveAttribute("data-chosen", "0", { timeout: 30_000 });
+      await expect(page.locator("[data-product] input:checked"), what).toHaveCount(0);
+      await expect(clear(), what).toHaveCount(0);
+    }
+    await page.goto(origin + address({ choose: `${holder}.${numbers["many-1"]}.${numbers[id(8)]}` }));
+    await expect(page.getByTestId("choice-count")).toHaveAttribute("data-chosen", "1", { timeout: 30_000 });
+    const other = await visitor();
+    await other.page.goto(origin + address({ choose: written }));
+    await signIn(other.page, colleague);
+    await expect(other.page.getByTestId("choice-count")).toHaveAttribute("data-chosen", "0", { timeout: 30_000 });
+    assert.deepEqual(other.problems, []);
+    await other.context.close();
+    step("a product of another store, another store and another person of the same store have no part in it");
+
+    // The same person signs in on a phone with the address, in both languages.
+    const phone = await visitor();
+    await phone.page.goto(origin + address({ status: "published", choose: written }));
+    await signIn(phone.page, chooser);
+    await chosen(four, 2, phone.page);
+    for (const lang of ["ar", "en"]) {
+      await phone.context.addCookies([{ url: origin, name: "souqak-lang", value: lang }]);
+      await phone.page.goto(origin + address({ status: "published", choose: written }));
+      await chosen(four, 2, phone.page);
+      if (lang === "en") for (const text of ["Select all on this page", "4 selected", "2 of them hidden by the search or filter", "Clear selection"])
+        await expect(phone.page.getByTestId("choice-bar")).toContainText(text);
+      await fits(phone.page, "the phone page with a choice, " + lang);
+      await accessible(phone.page, "the phone page with a choice, " + lang);
+      const [count, end] = [await phone.page.getByTestId("choice-count").boundingBox(), await clear(phone.page).boundingBox()];
+      assert.ok(count.y < end.y + end.height && end.y < count.y + count.height, "the number and the end of the choice share a line");
+      await shot(phone.page, "choice-hidden-phone-" + lang);
+    }
+    await tick(id(8), phone.page).tap();
+    await chosen([...four, id(8)], 2, phone.page);
+    await clear(phone.page).tap();
+    await chosen([], 0, phone.page);
+    assert.deepEqual(phone.problems, []);
+    await phone.context.close();
+    step("sign-in brings the choice back, and it fits a phone in Arabic and English");
+
+    await context.addCookies([{ url: origin, name: "souqak-lang", value: "en" }]);
+    await page.goto(origin + address({ status: "published", choose: written }));
+    await chosen(four, 2);
+    await fits(page, "the computer page in English with a choice");
+    await accessible(page, "the computer page in English with a choice");
+    await shot(page, "choice-hidden-computer-en");
+    await context.addCookies([{ url: origin, name: "souqak-lang", value: "ar" }]);
+
+    // The newest of the 112 come first. 93 are chosen, and page 11 has ten others.
+    const of = (from, to) => Array.from({ length: to - from + 1 }, (_, n) => "many-" + (113 - from - n));
+    await page.goto(origin + address({}, many));
+    await tick("many-112").check();
+    const here = new URL(page.url()).searchParams.get("choose").split(".")[0];
+    const at = keys => address({ page: "11", choose: [here, ...keys.map(key => numbers[key])].join(".") }, many);
+    await page.goto(origin + at(of(1, 93)));
+    await chosen(of(1, 93));
+    await pageBox().click();
+    await expect(page.getByTestId("choice-count")).toContainText("لم نضف شيئًا");
+    await chosen(of(1, 93));
+    await shot(page, "choice-page-refused-computer");
+    for (const key of of(101, 107)) await tick(key).check();
+    const full = [...of(1, 93), ...of(101, 107)];
+    await expect(page.getByTestId("choice-count")).toContainText("100 محدد · " + word.most);
+    await expect(page.getByTestId("choice-count")).not.toContainText("لم نضف شيئًا");
+    await chosen(full);
+    for (const key of of(108, 110)) await expect(tick(key)).toBeDisabled();
+    await expect(pageBox()).toBeDisabled();
+    // The mark of a closed box is grey, also with the dash of a page that is chosen in part.
+    await expect(page.locator("#choose-page + span")).toHaveCSS("background-color", "rgb(236, 238, 242)");
+    await accessible(page, "at the limit");
+    await shot(page, "choice-full-computer");
+    await tick("many-12").uncheck();
+    await chosen(full.filter(key => key !== "many-12"));
+    await expect(page.getByTestId("choice-count")).not.toContainText(word.most);
+    for (const key of of(108, 110)) await expect(tick(key)).toBeEnabled();
+    await expect(pageBox()).toBeEnabled();
+    await page.goto(origin + at(of(1, 110)));
+    await chosenAtMost();
+    step("a hundred can be chosen, the page box adds all of its page or nothing and says so, and one less opens the boxes again");
+
+    /** An address with more than the limit counts its first hundred. The address itself is written again with the next change. */
+    async function chosenAtMost() {
+      await expect(page.getByTestId("choice-count")).toHaveAttribute("data-chosen", "100", { timeout: 30_000 });
+      await expect(page.locator("[data-product] input:checked")).toHaveCount(0);
+    }
+
+    // A right is taken away while the page is open, and given back.
+    await page.goto(origin + at(of(1, 3)));
+    await chosen(of(1, 3));
+    const before = page.url();
+    await giveRights("v2", rights.slice(1));
+    assert.equal(await comesBack(page), false, "the page was not taken away for the check");
+    await expect(page.getByRole("alert").filter({ hasText: words.denied })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-product], [data-testid=choice-bar]")).toHaveCount(0);
+    await giveRights("v3", rights);
+    await page.goto(before);
+    await expect(page.getByTestId("choice-count")).toHaveAttribute("data-chosen", "0", { timeout: 30_000 });
+    await expect(page.locator("[data-product] input:checked")).toHaveCount(0);
+    step("the choice ends when a right is withdrawn, and does not come back with the right");
     assert.deepEqual(problems, []);
     await context.close();
   }
