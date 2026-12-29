@@ -11,7 +11,8 @@ export type AlertsDoor =
   | { kind: "open"; member: Member; business: Business };
 
 /** Whether this is a supplier's store. The app is not told the kind of a store, so the names of the rights that the person
- * holds there say it. No right opens the alerts: which of them a person sees is decided by the notification service. */
+ * holds there say it. This only identifies the kind of store and grants nothing: which alerts a person sees, counts and opens
+ * is decided by the notification service, for each alert by its own right. */
 export const isSupplier = ({ active, permissions }: Business) => active && permissions.some(name => name.startsWith("supplier."));
 
 /** Who is here, and for which of their supplier stores. openSupplier() asks for one right, and the alerts have none of their own. */

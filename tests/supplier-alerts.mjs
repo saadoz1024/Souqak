@@ -136,10 +136,27 @@ test("supplier alerts", async t => {
       [true, false, false, false, false]);
   });
 
+  await t.test("a person with only an unrelated supplier's right has no order alert, even a stored one", async () => {
+    const person = "alerts-unrelated", held = ["supplier.stock.write"];
+    await admin("INSERT INTO souqak.identities (user_id) VALUES ($1)", [person]);
+    await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [person, store, held]);
+    assert.equal(await tell({ ...order, person }), 0);
+    const [{ id }] = await admin(`INSERT INTO souqak.notifications (person_id, merchant_id, permission, kind, subject_id, vals, step, caused_by, at)
+      SELECT $2, merchant_id, permission, kind, subject_id, vals, step, caused_by, at FROM souqak.notifications WHERE id = $1 RETURNING id`, [atMidnight, person]);
+    const unrelated = member(person, store, held);
+    assert.equal(isSupplier({ id: store, name: { ar: "", en: "" }, active: true, permissions: held }), true);
+    assert.deepEqual(await good(listNotices(unrelated)), { items: [], next: null, unread: 0 });
+    assert.equal((await good(countNotices(unrelated))).unread, 0);
+    assert.equal(await findAlert(unrelated, id), null);
+    assert.equal(await subjectOf(unrelated, id), null);
+  });
+
   await t.test("without the right to orders, their alerts are gone and none are added", async () => {
     await admin("UPDATE souqak.memberships SET permissions = array_remove(permissions, $3::text) WHERE user_id = $1 AND merchant_id = $2", [reader, store, orderRead]);
     // The same member as before: the database looks at the rights of now.
     await check({}, [latest, quoteAlert, read], 2);
+    assert.equal((await good(countNotices(actor))).unread, 2);
+    assert.equal(await subjectOf(actor, atMidnight), null);
     assert.equal(await findAlert(actor, atMidnight), null);
     assert.equal(await tell({ ...order, subject: "after-withdrawal" }), 0);
   });

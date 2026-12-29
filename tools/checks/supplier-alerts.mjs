@@ -1,7 +1,7 @@
 // SUP-013. The supplier filters stored alerts by read, unread and period, and opens one, which stays unread.
 // After a build: node tools/app-local.mjs <free port> tools/checks/supplier-alerts.mjs
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { addSuppliers } from "../../tests/fixtures/supplier-people.mjs";
 import { openBrowser } from "./supplier-browser.mjs";
 
@@ -11,14 +11,22 @@ const list = "/supplier/notifications?store=sup-one";
 export default async function check({ origin, as, database, addPerson }) {
   const world = await addSuppliers({ as, database });
   const admin = (sql, values) => as(null, sql, values);
-  const cast = { alerts: rights, colleague: rights, leaver: rights, blank: rights, stock: [rights[2]] };
+  // A real order and a real quote, so that their alerts lead somewhere. Before our people come,
+  // because accepting a quote already tells everybody who may see orders.
+  const quote = await world.quote("requested"), accepted = await world.quote("accepted", 1);
+  const { orderId } = await world.readQuote(accepted);
+  assert.ok(orderId);
+  const cast = { alerts: rights, colleague: rights, leaver: rights, blank: rights, stock: [rights[2]],
+    // A supplier's right that no alert asks for, and rights that are not a supplier's.
+    unrelated: ["supplier.stock.write"], bare: ["business.message.read"], both: rights };
   for (const [name, held] of Object.entries(cast)) {
     world.people[name] = await addPerson("alert" + name);
     await admin("INSERT INTO souqak.memberships VALUES ($1,'sup-one',true,$2)", [world.people[name].accountId, held]);
   }
   await admin("INSERT INTO souqak.memberships VALUES ($1,'sup-empty',true,$2)", [world.people.colleague.accountId, rights]);
-  // The same person also works in a vendor's store.
-  await admin("INSERT INTO souqak.memberships VALUES ($1,'trader-3',true,'{vendor.order.read}')", [world.people.alerts.accountId]);
+  await admin("INSERT INTO souqak.memberships VALUES ($1,'sup-empty',true,$2)", [world.people.both.accountId, rights]);
+  // These also work in a vendor's store.
+  for (const name of ["alerts", "both"]) await admin("INSERT INTO souqak.memberships VALUES ($1,'trader-3',true,'{vendor.order.read}')", [world.people[name].accountId]);
 
   /** One stored alert for one person, `days` old. The number tells the texts apart on the page. */
   async function alert(name, days, { kind = "supplier.order.new", right = rights[1], vals = {}, subject = randomUUID(), read = false, store = "sup-one" } = {}) {
@@ -28,10 +36,6 @@ export default async function check({ origin, as, database, addPerson }) {
     await admin("UPDATE souqak.notifications SET at = now() - make_interval(days => $2), read_at = CASE WHEN $3 THEN now() END WHERE id = $1", [id, days, read]);
     return id;
   }
-  // A real order and a real quote, so that their alerts lead somewhere.
-  const quote = await world.quote("requested"), accepted = await world.quote("accepted", 1);
-  const { orderId } = await world.readQuote(accepted);
-  assert.ok(orderId);
   // From the oldest to the newest, because the bell is in the order in which alerts were made.
   const old = [];
   for (let n = 1; n <= 21; n++) old.unshift(await alert("alerts", 200, { vals: { number: String(5000 + n) } }));
@@ -48,11 +52,20 @@ export default async function check({ origin, as, database, addPerson }) {
   const hidden = await alert("stock", 0, { vals: { number: "8003" } });
   await admin("UPDATE souqak.memberships SET permissions = $2 WHERE user_id = $1", [world.people.stock.accountId, [rights[2]]]);
   await alert("leaver", 0, { vals: { number: "8004" } });
+  // Nobody without the right is told. So these two get a stored alert written for them, as if something had gone wrong before.
+  const never = {};
+  for (const [name, number] of [["unrelated", "8006"], ["bare", "8007"]]) {
+    const { accountId } = world.people[name];
+    const [{ told }] = await admin("SELECT souqak.notify('supplier.order.new',$1,person => $2,business => 'sup-one',permission => $3,vals => $4::jsonb) AS told", [randomUUID(), accountId, rights[1], JSON.stringify({ number })]);
+    assert.equal(told, 0, name + " is not told about orders");
+    [{ id: never[name] }] = await admin(`INSERT INTO souqak.notifications (person_id, merchant_id, permission, kind, subject_id, vals, step, caused_by, at)
+      SELECT $2, merchant_id, permission, kind, subject_id, $3::jsonb, step, caused_by, at FROM souqak.notifications WHERE id = $1 RETURNING id`, [ordered, accountId, JSON.stringify({ number })]);
+  }
   await alert("blank", 200, { vals: { number: "8005" } });
 
   const { open, rest, sound, shot, run } = await openBrowser({ origin, world });
   // Signing in stores an alert of its own. Those are taken away, so that the counts below are exact.
-  for (const name of [...Object.keys(cast)]) await (await open(name)).context.close();
+  for (const name of [...Object.keys(cast), "trader"]) await (await open(name)).context.close();
   await admin("DELETE FROM souqak.simulated_outbox WHERE notification_id IN (SELECT id FROM souqak.notifications WHERE merchant_id IS NULL)");
   await admin("DELETE FROM souqak.notifications WHERE merchant_id IS NULL");
   const marks = async () => JSON.stringify(await admin("SELECT id, read_at::text FROM souqak.notifications ORDER BY id"));
@@ -144,7 +157,7 @@ export default async function check({ origin, as, database, addPerson }) {
     await drawer.locator("a").click();
     await page.waitForURL(url => url.pathname === "/supplier/orders");
     await seen.ready();
-    assert.ok((await drawer.innerText()).includes(orderId));
+    assert.ok((await drawer.innerText()).includes("#" + orderId.toUpperCase()), "the order page writes the number its own way");
     return seen;
   };
 
@@ -216,6 +229,44 @@ export default async function check({ origin, as, database, addPerson }) {
       await page.getByText("This alert is not available in your store.").waitFor();
       assert.equal(await drawer.count(), 0);
       assert.doesNotMatch(await page.content(), /8003/);
+      return at;
+    },
+    async "a person with only an unrelated supplier's right opens the page and sees nothing of an order"() {
+      const at = await open("unrelated", "en"), { page, go, drawer } = at;
+      watch(at);
+      for (const filter of ["", "&status=unread", "&period=1"]) {
+        await go(list + filter);
+        await shows(page, [], "no alert" + filter);
+        assert.equal(await count(page), "0");
+        assert.doesNotMatch(await page.content(), /8006/);
+      }
+      await go(`${list}&alert=${never.unrelated}`);
+      await page.getByText("This alert is not available in your store.").waitFor();
+      assert.equal(await drawer.count(), 0);
+      assert.equal(await count(page), "0");
+      const content = await page.content();
+      assert.ok(!content.includes("8006") && !content.includes(orderId));
+      await shot(page, "unrelated-right", true);
+      return at;
+    },
+    async "a supplier's store in which the person holds no supplier's right is refused"() {
+      const at = await open("bare", "en"), { page, go } = at;
+      for (const path of ["/supplier/notifications", list, `${list}&alert=${never.bare}`]) {
+        await go(path);
+        assert.match(await page.locator("main").innerText(), /do not have the right/);
+        assert.doesNotMatch(await page.content(), /unread-count|data-read|8007/);
+      }
+      return at;
+    },
+    async "with stores of both kinds only the supplier's stores are offered"() {
+      const at = await open("both", "en"), { page, go } = at;
+      await go("/supplier/notifications");
+      const offered = await page.locator('main a[href*="store="]').evaluateAll(all => all.map(one => one.getAttribute("href")).sort());
+      assert.deepEqual(offered, ["sup-empty", "sup-one"].map(id => "/supplier/notifications?store=" + id));
+      assert.ok(!(await page.content()).includes("trader-3"));
+      await shot(page, "choice", true);
+      await go("/supplier/notifications?store=trader-3");
+      assert.match(await page.locator("main").innerText(), /do not have the right/);
       return at;
     },
     async "nobody signed in, and a person without a supplier store, are refused"() {
