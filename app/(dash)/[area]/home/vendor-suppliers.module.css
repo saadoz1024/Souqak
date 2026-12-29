@@ -1,4 +1,6 @@
 /* The filter form and the list, over the shared vendor dashboard styles. */
+.keep { display: contents; }
+
 .form {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

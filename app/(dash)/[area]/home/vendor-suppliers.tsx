@@ -5,8 +5,9 @@ import { createDirectoryService } from "../../../../lib/server/directories";
 import type { Member } from "../../../../lib/server/request";
 import type { SupplierDirectory } from "../../../../lib/demo-contract";
 import { findSuppliers, supplierFilter, supplierParams } from "./vendor-suppliers-filter";
-import { openVendorPage, storeOf, vendorLang, type VendorQuery } from "./vendor-page";
+import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
 import page from "./vendor-suppliers.module.css";
+import { KeepTyped } from "./vendor-suppliers-typed";
 
 /** The listed suppliers, or null for a person without the directory's own right. The database checks that right, and
  * leaves out every unlisted profile, in one read. Throws when the directory could not be read. */
@@ -18,7 +19,8 @@ async function readDirectory({ accountId, merchantId }: Member): Promise<Supplie
   const selected = { accountId, merchantId, membershipVersion: "request" };
   const service = createDirectoryService({ resolveSelection: () => selected }, database);
   const read = () => service("request", "request", { action: "vendor.suppliers.read" }) as Promise<SupplierDirectory | null>;
-  // It also answers null when a supplier changed in the middle of the read, so only a second null is a refusal.
+  // It also answers null when a supplier or this person's rights changed in the middle of the read, so it is asked twice.
+  // Changes during both reads still look like a refusal. That is rare, shows nothing, and ends with the next load.
   return await read() ?? await read();
 }
 
@@ -34,7 +36,7 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
     title: t("استكشاف المورّدين", "Discover suppliers"),
     here: store => address(store, supplierParams(filter)) });
   if (!opened.open) return opened.view;
-  const { store, member, show, failed } = opened;
+  const { store, business, member, show, showForm, failed } = opened;
 
   const directory = await readDirectory(member).catch(() => undefined);
   if (directory === undefined) return failed();
@@ -53,22 +55,23 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
   const minimum = t("الحد الأدنى للطلب", "Minimum order");
   const errorId = "supplier-amount-error";
   const amount = (name: "min" | "max", label: string) => <label>{label}
-    <input name={name} defaultValue={filter[name]} inputMode="decimal" autoComplete="off" dir="ltr"
+    <input id={"supplier-" + name} name={name} defaultValue={filter[name]} inputMode="decimal" autoComplete="off" dir="ltr"
       aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined} />
   </label>;
   const clear = <a className={styles.secondary} data-testid="clear-filters" href={address(store)}>
     {t("مسح البحث والفلاتر", "Clear search and filters")}</a>;
   const chosen = Boolean(filter.q || category || filter.min || filter.max);
 
-  return show(<>
+  return showForm(<KeepTyped>
+    <p className={styles.caption}><bdi>{business.name[lang]}</bdi></p>
     <form method="get" action="/vendor/home" role="search" className={`${styles.panel} ${page.form}`}>
       <input type="hidden" name="tab" value="suppliers" />
       <input type="hidden" name="store" value={store} />
       <label>{t("المورّد أو المدينة أو المنتج", "Supplier, city or product")}
-        <input type="search" name="q" defaultValue={filter.q} autoComplete="off" />
+        <input id="supplier-q" type="search" name="q" defaultValue={filter.q} autoComplete="off" />
       </label>
       <label>{t("الفئة", "Category")}
-        <select name="category" defaultValue={category}>
+        <select id="supplier-category" name="category" defaultValue={category}>
           <option value="">{t("كل الفئات", "All categories")}</option>
           {categories.map(option => <option key={option.en} value={option.en}>{option[lang]}</option>)}
         </select>
@@ -82,7 +85,7 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
           : t("يجب ألا يزيد مبلغ «من» على مبلغ «إلى».", "“From” can’t be more than “To”.")}</p>}
       </fieldset>
       <label>{t("ترتيب النتائج", "Sort results")}
-        <select name="sort" defaultValue={filter.sort}>
+        <select id="supplier-sort" name="sort" defaultValue={filter.sort}>
           <option value="rating">{t("الأعلى تقييمًا", "Highest rating")}</option>
           <option value="minimum">{t("الأقل حدًا للطلب", "Lowest minimum")}</option>
         </select>
@@ -108,5 +111,5 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
           : t("لا توجد منتجات مدرجة.", "No products listed.")}</p>
         <p className={styles.minimum}>{minimum} <strong>{money(supplier.minimumHalalas)}</strong></p>
       </li>)}</ul>}
-  </>);
+  </KeepTyped>);
 }

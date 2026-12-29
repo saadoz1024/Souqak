@@ -160,7 +160,8 @@ export default async function check({ origin, as, addPerson }) {
 
   try {
     const journeys = await Promise.allSettled([find(), inEnglish(), withoutDirectory(), ofAnotherStore()]);
-    for (const { status, reason } of journeys) if (status === "rejected") throw reason;
+    const failures = journeys.filter(({ status }) => status === "rejected").map(({ reason }) => reason);
+    if (failures.length) throw failures.length === 1 ? failures[0] : new AggregateError(failures, "Several journeys failed");
   } finally {
     await browser.close();
   }
@@ -233,6 +234,24 @@ export default async function check({ origin, as, addPerson }) {
     await shows(page, ["pebble-compass"], "all filters together");
     await keeps(page, together);
     await shot(page, "together");
+    // Another window comes in between, before anything is sent. The session is checked, and the page is empty meanwhile.
+    const unsent = { q: "مغزل", category: "Sewing supplies", min: "500", max: "700", sort: "rating" };
+    for (const name of ["category", "sort"]) await field(page, name).selectOption(unsent[name]);
+    for (const name of ["min", "max", "q"]) await field(page, name).fill(unsent[name]);
+    const during = await page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+      return document.querySelectorAll('main form, main [data-testid^="supplier-"]').length;
+    });
+    assert.equal(during, 0, "the page stays while the session is checked");
+    await expect(page.getByTestId("apply-filters")).toBeVisible();
+    await keeps(page, unsent);
+    await expect(field(page, "q")).toBeFocused();
+    await shows(page, ["pebble-compass"], "unsent text does not search");
+    await page.getByTestId("apply-filters").click();
+    await shows(page, ["indigo-spindle"], "what was kept is what is sent");
+    await keeps(page, unsent);
+    step("what was typed but not sent is still there after another window");
+
     // Each condition counts: with only one of them changed, nothing is left.
     for (const change of [{ q: "تغليف" }, { category: "Paper packaging" }, { min: "1320.01", max: "2000" }, { max: "1319.99" }]) {
       await apply(page, { ...together, ...change });
@@ -307,7 +326,7 @@ export default async function check({ origin, as, addPerson }) {
     await expect(results(page).first()).toContainText(supplierProfiles.find(({ id }) => id === byRating[0]).name.en);
     await fits(page, "in English on a computer");
     await shot(page, "english-computer");
-    // From the keyboard alone.
+    // Sent with Enter.
     await field(page, "q").fill("tabuk");
     await field(page, "q").press("Enter");
     await shows(page, ["pebble-compass"], "an English city, sent with Enter");
@@ -329,8 +348,25 @@ export default async function check({ origin, as, addPerson }) {
     await allow(homeOnly, "test-one");
     await page.reload();
     await shows(page, byRating, "with the directory right");
-    assert.deepEqual(problems, []);
     step("the home right without the directory right shows no supplier");
+
+    // Now the other way round: the directory right stays, and one right of the home at a time is missing.
+    const { accountId } = homeOnly;
+    await as(null, "DELETE FROM dashboard.entitlements WHERE user_id=$1 AND merchant_id='test-one'", [accountId]);
+    await page.reload();
+    await refused(page, "without the vendor home", noDirectory);
+    await as(null, "INSERT INTO dashboard.entitlements VALUES ($1,'test-one','vendor','home')", [accountId]);
+    const holding = names => as(null, "UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1 AND merchant_id='test-one'", [accountId, names]);
+    for (const missing of rights) {
+      await holding(rights.filter(name => name !== missing));
+      await page.reload();
+      await refused(page, "without " + missing);
+    }
+    await holding(rights);
+    await page.reload();
+    await shows(page, byRating, "with every right again");
+    assert.deepEqual(problems, []);
+    step("the directory right without any one of the home rights shows no supplier");
   }
 
   async function ofAnotherStore() {

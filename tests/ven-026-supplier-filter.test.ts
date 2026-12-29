@@ -43,6 +43,13 @@ test("all filters together narrow, then sort", () => {
   assert.deepEqual(ids({ q: "الخبر", category: "Bakeware" }), []);
 });
 
+test("a category stored with outer spaces can be chosen", () => {
+  const spaced = listed.map(profile => profile.id === "cloud-whisk"
+    ? { ...profile, category: { ...profile.category, en: "Bakeware " } } : profile);
+  assert.deepEqual(findSuppliers(spaced, supplierFilter({ category: "Bakeware " })).items.map(({ id }) => id), ["cloud-whisk"]);
+  assert.equal(supplierParams(supplierFilter({ category: "Bakeware " })).get("category"), "Bakeware ");
+});
+
 test("an unknown or repeated value counts as not chosen, and the address keeps the rest", () => {
   assert.equal(find({ category: "Test samples" }).category, "");
   assert.equal(ids({ category: "Test samples" }).length, 8);

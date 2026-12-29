@@ -11,7 +11,9 @@ export function supplierFilter(query: Query): SupplierFilter {
     const value = query[name];
     return typeof value === "string" ? value.trim() : "";
   };
-  return { q: text("q"), category: text("category"), min: text("min"), max: text("max"),
+  // A category is one of the stored names, spaces included.
+  const category = typeof query.category === "string" ? query.category : "";
+  return { q: text("q"), category, min: text("min"), max: text("max"),
     sort: query.sort === "minimum" ? "minimum" : "rating" };
 }
 
