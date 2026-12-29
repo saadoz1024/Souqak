@@ -68,13 +68,14 @@ export async function openBrowser({ origin, world }) {
   }
   /** Longer than the pause of question.ts. */
   const rest = page => page.waitForTimeout(900);
-  async function sound(page, width, where) {
+  /** `shortened`: the only words that the drawing itself ends with "…". Everything else has to be there whole. */
+  async function sound(page, width, where, shortened = "") {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
     // In a page from the right, what runs out at the left does not always make it scroll.
     assert.deepEqual(await page.evaluate(where => [...document.querySelectorAll(`${where} a, ${where} button, ${where} select, ${where} input, ${where} textarea`)]
       .filter(e => e.checkVisibility()).filter(e => { const { left, right } = e.getBoundingClientRect(); return left < 0 || right > innerWidth; }).map(e => e.outerHTML.slice(0, 90)), where), [], "every control lies in the window");
-    const cut = await page.evaluate(where => [...document.querySelectorAll(where + " *")].filter(e => e.checkVisibility() && !e.children.length && e.textContent.trim() && !e.closest(".spoken, thead, select")
-      && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map(e => e.textContent), where);
+    const cut = await page.evaluate(([where, shortened]) => [...document.querySelectorAll(where + " *")].filter(e => !(shortened && e.matches(shortened)) && e.checkVisibility() && !e.children.length && e.textContent.trim() && !e.closest(".spoken, thead, select")
+      && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map(e => e.textContent), [where, shortened]);
     assert.deepEqual(cut, [], "nothing is cut");
     // Where the table became cards, its head is one hidden pixel.
     assert.deepEqual(await page.evaluate(where => [...document.querySelectorAll(where + " thead")].filter(e => e.clientWidth > 1).flatMap(e => [...e.querySelectorAll("th")])
