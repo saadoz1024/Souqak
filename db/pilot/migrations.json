@@ -189,6 +189,10 @@
     "674e44676295af450f33a454aabfb5d944ead715808f9fcc57c11c07cc9d3779"
   ],
   [
+    "2026-12-29-find-vendor-products.sql",
+    "bcd82d50b72790a68303565071268a68c3e0b960745469e35ad25bf237c2ccab"
+  ],
+  [
     "2026-12-29-save-supplier-stock-threshold.sql",
     "0dba36c81f18b65cc1aa26ea1710d6f8a63f9e3cdd84e250a507e05906b9dd64"
   ]

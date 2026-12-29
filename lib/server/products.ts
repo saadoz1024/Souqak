@@ -224,6 +224,39 @@ export async function listProducts(actor: Actor, input: unknown = {}): Promise<R
       ({ store, items, total, page: Number(page), size: Number(size), counts, categories }) as ProductList);
 }
 
+/** Days in Riyadh, today included. */
+const periodDays: Readonly<Record<string, number | null>> = { "7d": 7, "30d": 30, "90d": 90, all: null };
+
+export type FoundProducts = Pick<ProductList, "total" | "page" | "size"> & {
+  /** Newest first, without the stock. An archived product appears only when `status` asks for it. */
+  items: Omit<ListedProduct, "stock">[];
+  /** These follow the period and the search, whatever status is chosen. `all` leaves out archived products. */
+  counts: Omit<ProductList["counts"], "outOfStock">;
+  /** How many products match the search and the status but have no recorded creation time. They are
+   * in all time and in no period. */
+  undated: number;
+};
+
+/** Finds the store's products by name, status and the period they were created in: 7d, 30d, 90d or
+ * all. Without a period: all time. It is for the vendor home, so the database also asks for the right to orders. */
+export async function findProducts(actor: Actor, input: Record<string, unknown> = {}, now = Date.now()): Promise<Result<FoundProducts>> {
+  const { period = "all", ...rest } = input;
+  const checked = validateList(rest);
+  const errors: Record<string, FieldError> = "errors" in checked ? { ...checked.errors } : {};
+  for (const name of ["category", "stock"]) if (Object.hasOwn(rest, name)) errors[name] = "not_supported";
+  if (typeof period !== "string" || !Object.hasOwn(periodDays, period)) errors.period = "invalid";
+  if ("errors" in checked || Object.keys(errors).length) return invalid(errors);
+  if (!may(actor, "read")) return refuse("denied");
+  const days = periodDays[period as string];
+  // Riyadh is three hours ahead of UTC all year.
+  const from = days === null ? null : new Date(now + 3 * 3_600_000 - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const { search = null, status = null, page = "1", size = "10" } = checked.filter as Partial<Record<string, string>>;
+  return call(actor, "SELECT souqak.find_products($1,$2,$3::date,$4::integer,$5::integer) AS answer",
+    [search, status, from, page, size],
+    ({ items, total, counts, undated }) =>
+      ({ items, total, page: Number(page), size: Number(size), counts, undated }) as FoundProducts);
+}
+
 /** `product` is null for a deleted draft. `history` has the newest 100 lines of `historyTotal`. */
 export async function readProduct(actor: Actor, id: unknown):
   Promise<Result<{ product: Product | null; history: HistoryLine[]; historyTotal: number }>> {
