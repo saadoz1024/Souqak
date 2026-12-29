@@ -25,6 +25,14 @@ export function supplierParams({ sort, ...fields }: SupplierFilter) {
   return params;
 }
 
+/** The address of the list with its filter. `more` opens something from it, such as a supplier. */
+export function supplierAddress(store: string, filter?: SupplierFilter, more: readonly (readonly [string, string])[] = []) {
+  const params = new URLSearchParams({ tab: "suppliers" });
+  if (store) params.set("store", store);
+  for (const [name, value] of [...(filter ? supplierParams(filter) : []), ...more]) params.append(name, value);
+  return "/vendor/home?" + params;
+}
+
 // Arabic is written with and without marks, and often with ه for ة or ي for ى. As in the sample home.
 function normal(value: string) {
   return value.normalize("NFKD").toLowerCase().replace(/[\p{M}ـ]/gu, "").replace(/ى/g, "ي").replace(/ة/g, "ه").trim();
