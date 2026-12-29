@@ -1,0 +1,64 @@
+/* What the shared vendor dashboard styles do not have: links as filters, and a list of notices. */
+.page { padding: 20px 18px 44px; }
+
+.page a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.links a[aria-current] { color: var(--ink); font-weight: 600; text-decoration: none; }
+
+.filters a {
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.filters a:hover { background: #f1eafa; color: var(--purple); }
+.filters a[aria-current] { background: var(--purple); color: white; }
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding-block: 10px;
+}
+
+.list li + li { border-block-start: 1px solid var(--line); }
+.list :is(p, time) { grid-column: 1 / -1; }
+.list time { color: var(--muted); font-size: .875rem; }
+.page .open { font-weight: 600; text-decoration: none; }
+.page .open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.page [data-read="true"] > .open { font-weight: 500; }
+.page span[data-read="true"] { background: var(--soft); color: var(--muted); }
+
+.head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.page .close { flex: none; justify-content: center; color: var(--ink); }
+
+@media (max-width: 740px) {
+  .page { padding: 14px 13px 32px; }
+}
