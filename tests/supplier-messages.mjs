@@ -37,10 +37,11 @@ test("a supplier's store reads its own chats with its true unread counts", async
       await refused(markConversation(reader, id, { read: 1 }), "missing");
     }
     assert.deepEqual(await unread(actor("chat-reader", "sup-empty", held.reader)), { [chats.otherStore]: 1 });
+    assert.deepEqual(await good(countUnread(actor("chat-reader", "sup-empty", held.reader))), { conversations: 1, messages: 1 });
     await refused(readConversation(actor("chat-reader", "sup-empty", held.reader), chats.three), "missing");
     assert.deepEqual((await good(listConversations(actor("chat-reader", "sup-blank", held.reader)))).counts, { all: 0, unread: 0, favorite: 0, messages: 0 });
     // A store in which the person does not work, whatever the app believes.
-    await refused(listConversations(actor("chat-colleague", "sup-empty", held.reader)), "denied");
+    for (const asked of [listConversations, countUnread]) await refused(asked(actor("chat-colleague", "sup-empty", held.reader)), "denied");
   });
 
   await t.test("the right to alerts opens nothing, even with a stored alert about the chat", async () => {

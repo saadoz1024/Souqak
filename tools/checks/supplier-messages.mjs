@@ -7,6 +7,8 @@ import { addSuppliers } from "../../tests/fixtures/supplier-people.mjs";
 import { openBrowser } from "./supplier-browser.mjs";
 
 const path = "/supplier/messages", list = path + "?store=sup-one";
+/** S008 draws one line of the last message on a computer, and the whole message on a phone. */
+const preview = width => width < 900 ? "" : "[data-chat] > span > span > bdi";
 const secrets = /SECRET-OTHER-STORE|SECRET-NO-PART/;
 
 export default async function check({ origin, as, database, addPerson }) {
@@ -40,8 +42,9 @@ export default async function check({ origin, as, database, addPerson }) {
   function watch({ page, errors }) {
     const seen = [];
     page.on("request", sent => {
-      const { pathname } = new URL(sent.url()), method = sent.method();
-      seen.push(method + " " + pathname);
+      const { pathname, searchParams } = new URL(sent.url()), method = sent.method();
+      seen.push([method, pathname, sent.postData()].filter(Boolean).join(" "));
+      if (pathname === "/api/messages" && (searchParams.has("kind") || searchParams.has("id"))) errors.push("This screen looked up a subject: " + sent.url());
       if (pathname.startsWith("/api/files")) errors.push("This screen asked about files: " + pathname);
       if (method === "GET" || method === "HEAD") return;
       const body = method === "PATCH" && /^\/api\/messages\/[0-9a-f-]{36}$/.test(pathname) ? sent.postDataJSON() : null;
@@ -80,11 +83,12 @@ export default async function check({ origin, as, database, addPerson }) {
     await page.locator("#side-menu").getByRole("link", { name: ["الرسائل", "Messages"][side], exact: true }).click();
     await page.waitForURL(origin + list);
     await at.ready();
-    const title = page.locator("main h1 + p");
+    const title = page.locator("main h1 + p"), tabs = () => page.locator("main nav a b").allInnerTexts();
     await marks(page, 3, 1, 0, "the unread marks of this person");
     assert.equal(await title.innerText(), ["لديك 4 رسائل غير مقروءة", "You have 4 unread messages"][side]);
+    assert.deepEqual(await tabs(), ["(3)", "(2)", "(0)"], "all, unread and favourite chats");
     assert.deepEqual((await api(page, "unread")).result, { conversations: 2, messages: 4 });
-    await sound(page, width, "main");
+    await sound(page, width, "main", preview(width));
     await shot(page, `list-${lang}-${width}`);
 
     // Open the chat with three unread messages.
@@ -111,7 +115,8 @@ export default async function check({ origin, as, database, addPerson }) {
     // Read to its end, so the marks go away: in the title, in the list and in the thread.
     await until(page, ["لديك رسالة واحدة غير مقروءة", "You have 1 unread message"][side], () => title.textContent(), "the title");
     await marks(page, 0, 1, 0, "the list after reading");
-    await sound(page, width, "main");
+    await until(page, ["(3)", "(1)", "(0)"], tabs, "the tabs after reading");
+    await sound(page, width, "main", preview(width));
     await shot(page, `thread-${lang}-${width}`);
     await page.reload();
     await at.ready();
@@ -120,6 +125,14 @@ export default async function check({ origin, as, database, addPerson }) {
     assert.equal(await title.textContent(), ["لديك رسالة واحدة غير مقروءة", "You have 1 unread message"][side]);
     assert.equal((await api(page, chats.three)).result.conversation.unread, 0);
     assert.deepEqual((await api(page, "unread")).result, { conversations: 1, messages: 1 });
+
+    // A second person of the same store has read nothing yet.
+    const colleague = await open("colleague", lang, width);
+    await colleague.go(list);
+    await marks(colleague.page, 3, 1, 0, "the marks of a colleague stay");
+    assert.deepEqual((await api(colleague.page, "unread")).result, { conversations: 2, messages: 4 });
+    assert.deepEqual(colleague.errors, []);
+    await colleague.context.close();
 
     // The star is the person's own mark.
     const star = page.getByRole("button", { name: ["محادثة مفضلة", "Favourite chat"][side] });
@@ -132,7 +145,7 @@ export default async function check({ origin, as, database, addPerson }) {
     await tab.click();
     await until(page, [[chats.one, 1]], () => rows(page), "only the unread chat");
     await shot(page, `unread-${lang}-${width}`);
-    assert.ok(asked.some(line => line === "PATCH /api/messages/" + chats.three), "the read mark was sent");
+    assert.ok(asked.includes(`PATCH /api/messages/${chats.three} {"read":4}`), "the read mark was sent");
     assert.ok(!asked.some(line => line.startsWith("POST")), "nothing was posted");
     assert.equal(await page.getByText("SECRET").count(), 0);
     return at;
