@@ -9,8 +9,9 @@ export { isDraftId };
 export const draftRights = ["supplier.manufacturing.read", "supplier.manufacturing.write"] as const;
 export const mayDraft = (business: Business | undefined) => !!business?.active && draftRights.every(right => business.permissions.includes(right));
 
-/** GET: whether an open page may stay open. It says nothing about any draft. */
-export function createDraftAccess(businesses: (headers: Headers) => Promise<readonly Business[] | null>, origin: string) {
+/** GET: whether an open page may stay open. It says nothing about any draft. With `?factory=`, for a new draft that began with one,
+ * the right to see the factories counts too. A factory that closed meanwhile, or a failed read, takes nothing away. */
+export function createDraftAccess(businesses: (headers: Headers) => Promise<readonly Business[] | null>, origin: string, find = factoryForDraft) {
   return async function access(request: Request, store: string): Promise<Response> {
     const stopped = stop(request, origin, ["GET"]);
     if (stopped) return stopped;
@@ -18,6 +19,8 @@ export function createDraftAccess(businesses: (headers: Headers) => Promise<read
       const mine = await businesses(request.headers);
       if (!mine) return refuse(401, "signed_out");
       if (!mayDraft(mine.find(({ id }) => id === store))) return refuse(403, "denied");
+      const factory = new URL(request.url).searchParams.get("factory");
+      if (factory && await find(request.headers, store, factory) === "denied") return refuse(403, "denied");
       return Response.json({ result: { open: true } }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       return failed(error);

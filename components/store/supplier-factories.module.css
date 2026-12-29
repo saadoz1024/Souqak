@@ -3,7 +3,7 @@
 }
 
 .estimate {
-  color: var(--muted);
+  color: var(--grey);
 }
 
 .field {
@@ -19,4 +19,15 @@
 
 .reset {
   align-self: end;
+}
+
+/* The place for actions is 185 px wide: with less room at the sides the words take two lines and not three. */
+a.start {
+  padding-inline: 12px;
+}
+
+.unsent {
+  color: var(--grey);
+  font-size: 12px;
+  line-height: 18px;
 }
