@@ -306,3 +306,144 @@ for (const [lang, width] of [["ar", 390], ["en", 1366]])
     assert.equal(await page.locator("a[data-chat]").count(), 2);
     assert.equal(await page.locator("#message-text").inputValue(), "My draft");
   }));
+
+const names = page => page.locator("a[data-chat]").evaluateAll((rows, A) => rows.map(({ dataset }) => dataset.chat === A ? "A" : "B").join(), A);
+const favourites = url => list(url) && url.searchParams.get("show") === "favorite";
+const chatB = `${origin}/api/messages/${B}?business=${store}`;
+const listCut = page => page.locator("section").filter({ has: page.locator("nav") }).getByRole("alert");
+const reopened = async page => {
+  await page.locator(`a[data-chat="${B}"]`).click();
+  await page.locator("ol").getByText("PRIVATE words 2").waitFor();
+  await page.locator(`a[data-chat="${A}"]`).click();
+  await page.locator("ol").getByText("PRIVATE words 1").waitFor();
+};
+/** Reads of `which` that start from now on end without an answer, until the returned function is called. */
+async function breaking(page, which) {
+  let on = true;
+  await page.route(which, route => on && route.request().method() === "GET" ? route.abort("connectionreset") : route.fallback());
+  return () => { on = false; };
+}
+
+for (const full of [false, true])
+  test(`a refresh overtakes the filter that was chosen: only its own chats are shown (${full ? "more chats follow, which is synthetic" : "a chat is open"})`, () => inbox({ chat: full ? "" : A }, async ({ page, context, holding, look, release }) => {
+    assert.ok((await context.request.patch(chatB, { headers, data: { favorite: full } })).ok());
+    try {
+      if (full) await page.route(favourites, async route => {
+        // The late answer waits in the route of `holding`, so only the ones in time are changed here.
+        if (!overtakes) return route.fallback();
+        const response = await route.fetch(), json = await response.json();
+        json.result.next = "1";
+        await route.fulfill({ response, json });
+      });
+      let overtakes = false;
+      await holding(favourites, () => page.locator("nav a").nth(2).click());
+      overtakes = true;
+      const again = async () => {
+        const answer = page.waitForResponse(response => favourites(new URL(response.url())));
+        await look(); await answer; await page.waitForTimeout(300);
+      };
+      const wanted = full ? "B" : "", seen = [];
+      await again();
+      seen.push(await names(page), await page.locator("[aria-busy]").count());
+      await release();
+      seen.push(await names(page));
+      await again();
+      seen.push(await names(page));
+      assert.deepEqual(seen, [wanted, 0, wanted, wanted], "after the refresh, after the late answer, and after one more refresh");
+    } finally { await context.request.patch(chatB, { headers, data: { favorite: false } }); }
+  }));
+
+test("the filter that was chosen fails, and the next refresh works: no chat of the list before stays", () => inbox({}, async ({ page, look }) => {
+  const mend = await breaking(page, favourites);
+  await page.locator("nav a").nth(2).click();
+  await listCut(page).waitFor({ timeout: 3000 });
+  mend();
+  await look();
+  await listCut(page).waitFor({ state: "detached", timeout: 3000 });
+  assert.equal(await names(page), "");
+}));
+
+test("a refresh fails before the filter answers: its chats are shown, and so are the words about the failure", () => inbox({ favorite: true }, async ({ page, holding, look, release }) => {
+  await holding(favourites, () => page.locator("nav a").nth(2).click());
+  const mend = await breaking(page, favourites);
+  await look();
+  await listCut(page).waitFor({ timeout: 3000 });
+  await release();
+  assert.deepEqual([await names(page), await listCut(page).count()], ["A", 1]);
+  mend();
+  await look();
+  await listCut(page).waitFor({ state: "detached", timeout: 3000 });
+  assert.equal(await names(page), "A");
+}));
+
+test("a list from before does not hide that a newer one failed", () => inbox({}, async ({ page, holding, look, release }) => {
+  await holding(list, look);
+  const mend = await breaking(page, list);
+  // The saved star asks for the list again.
+  await page.getByRole("button", { name: say.star.en }).click();
+  await listCut(page).waitFor({ timeout: 3000 });
+  await release();
+  assert.equal(await listCut(page).count(), 1, "the failure is still said");
+  mend();
+  await look();
+  await listCut(page).waitFor({ state: "detached", timeout: 3000 });
+  await starred(page, 1);
+}));
+
+test("an older look at a chat does not hide that a newer one failed", () => inbox({}, async ({ page, holding, look, release }) => {
+  // The first look of a chat that is opened again and the one when somebody comes back to the tab are on their way together.
+  await holding(thread, () => reopened(page));
+  const mend = await breaking(page, thread);
+  await look();
+  await cut(page).waitFor({ timeout: 3000 });
+  await release();
+  assert.equal(await cut(page).count(), 1, "the failure is still said");
+  assert.ok(await page.locator("ol").getByText("PRIVATE words 1").isVisible());
+  mend();
+  await cut(page).waitFor({ state: "detached", timeout: 6000 });
+}));
+
+test("a look from before a chat was opened again does not take back its saved star", () => inbox({}, async ({ page, holding, look, release }) => {
+  await holding(thread, look);
+  const fresh = page.waitForResponse(response => thread(new URL(response.url())) && response.request().method() === "GET");
+  await reopened(page);
+  await fresh;
+  await page.waitForTimeout(300);
+  const sent = [], waiting = [];
+  page.on("request", request => { if (thread(new URL(request.url())) && request.method() === "PATCH" && "favorite" in request.postDataJSON()) sent.push(request.postDataJSON().favorite); });
+  // Keeps the next looks away, so that none of them can repair the star first.
+  await page.route(thread, async route => {
+    if (route.request().method() === "GET") await new Promise(done => waiting.push(done));
+    await route.fallback().catch(() => {});
+  });
+  const star = page.getByRole("button", { name: say.star.en });
+  await star.click();
+  await pressed(page, true);
+  await starred(page, 1);
+  await release();
+  assert.equal(await star.getAttribute("aria-pressed"), "true");
+  await star.click();
+  await pressed(page, false);
+  for (const done of waiting) done();
+  assert.deepEqual(sent, [true, false], "the second press takes the star away");
+}));
+
+for (const refused of [false, true])
+  test(`a star that is still being saved stays locked when its chat is opened again, then shows what the server ${refused ? "refused" : "saved"}`, () => inbox({}, async ({ page }) => {
+    let answer;
+    const waits = new Promise(done => { answer = done; });
+    await page.route(thread, async route => {
+      if (route.request().method() === "GET") return route.abort("connectionreset").catch(() => {});
+      if (!("favorite" in route.request().postDataJSON())) return route.fallback();
+      await waits;
+      return refused ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fallback();
+    });
+    const star = page.getByRole("button", { name: say.star.en });
+    await star.click();
+    await pressed(page, true);
+    await reopened(page);
+    assert.deepEqual([await star.isDisabled(), await star.getAttribute("aria-pressed")], [true, "true"], "one press at a time");
+    answer();
+    // No look at this chat works here, so only the answer itself can open the lock.
+    await page.locator(`main button[aria-pressed="${!refused}"]:enabled`).waitFor({ timeout: 3000 });
+  }));

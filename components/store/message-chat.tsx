@@ -15,6 +15,9 @@ type Upload = { key: string; source: File; done?: Attachment; problem?: FileProb
 /** What is being written in one chat. It waits while another chat is open. `lost`: nobody knows whether it arrived, so it cannot be changed. */
 export type Draft = { key: string; text: string; files: Upload[]; state: "open" | "sending" | "lost"; problem: string };
 export const blank: Draft = { key: "", text: "", files: [], state: "open", problem: "" };
+/** The order of the answers about one chat, and whether its star is being saved. It stands beside `pages`, because a chat can be left and
+ * opened again while an answer is on its way. `show` draws the chat that is open now, `broken` with the words about the connection. */
+export type Order = { asked: number; kept: number; marking: boolean; show: (broken?: boolean) => void };
 type Change = (from: (draft: Draft) => Partial<Draft>) => void;
 
 /** After one of these nothing on this page may be read any more. "denied" is one only when something was read or marked:
@@ -49,14 +52,14 @@ export function Avatar({ name, id = "", online = false }: { name: string; id?: s
   return <span className={css.avatar} data-tone={id ? tone : undefined} aria-hidden="true">{[...name.trim()][0]?.toUpperCase()}{online && <i />}</span>;
 }
 
-export function Chat({ lang, desk, own, chat, about, opening, pages, draft, change, rules, now, quote, land, onNews, onRead, onOpen, onStop, onGone, onBack }: {
+export function Chat({ lang, desk, own, chat, about, opening, pages, orders, draft, change, rules, now, quote, land, onNews, onRead, onOpen, onStop, onGone, onBack }: {
   lang: Locale; desk: Desk;
   /** The name of the business that writes. */
   own: Text;
   /** Empty while there is only a subject: the first message starts the chat. */
   chat: string; about: About | null; opening: Opening | null;
   /** What was read of each chat, so that it opens at once the second time. */
-  pages: Map<string, Page>;
+  pages: Map<string, Page>; orders: Map<string, Order>;
   draft: Draft; change: Change;
   rules: { open: boolean; limits: Limits } | null;
   now: number; quote?: string;
@@ -71,19 +74,37 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
   /** The last look at the server did not work, so something may be missing. */
   const [cut, setCut] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [marking, setMarking] = useState(false);
   const [below, setBelow] = useState(false);
   const [news, setNews] = useState("");
   const [finding, setFinding] = useState(false);
   const panel = useRef<HTMLElement>(null), stream = useRef<HTMLDivElement>(null), finder = useRef<HTMLButtonElement>(null), atEnd = useRef(true), marked = useRef(0), typed = useRef(0);
   /** The server gave this chat away: an answer from before that must not bring it back. */
   const gone = useRef(false);
-  const asked = useRef(0), kept = useRef(0);
+  const [order] = useState(() => {
+    const order: Order = orders.get(chat) ?? { asked: 0, kept: 0, marking: false, show: () => {} };
+    // A subject without a chat has nothing to share.
+    if (chat) orders.set(chat, order);
+    return order;
+  });
+  const [marking, setMarking] = useState(order.marking);
+  useEffect(() => {
+    order.show = broken => {
+      setPage(pages.get(chat) ?? null);
+      setMarking(order.marking);
+      if (broken) setCut(true);
+    };
+    order.show();
+    return () => { order.show = () => {}; };
+  }, []);
 
   function fail(why: Problem, answer?: number) {
     const stop = stops.find(one => one === why);
     if (stop) return onStop(stop);
-    if (why !== "missing" && answer !== undefined && answer < kept.current) return;
+    if (why !== "missing" && answer !== undefined) {
+      if (answer < order.kept) return;
+      // An older answer that is still on its way must not hide that a newer look did not work.
+      order.kept = answer;
+    }
     if (why === "missing") {
       gone.current = true;
       pages.delete(chat);
@@ -92,21 +113,21 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
       setNews("");
       if (chat) onGone(chat);
     }
-    if (why === "failed" && (pages.has(chat) || start)) setCut(true);
+    if (why === "failed" && (pages.has(chat) || start)) order.show(true);
     else setProblem(why);
   }
   function keep(got: Page, more?: boolean, answer?: number) {
     if (gone.current) return;
-    const old = pages.get(chat), stale = answer !== undefined && answer < kept.current;
-    // An older answer can still contain messages, but its chat details precede the last accepted read or favourite.
+    const old = pages.get(chat), stale = answer !== undefined && answer < order.kept;
+    // An older answer can still contain messages, but its chat details precede the last read or favourite that counts.
     const details = stale && old ? old : got;
     const known = old?.messages ?? [];
     const messages = stale ? merge(got.messages, known) : merge(known, got.messages);
     const next = { ...details, messages, more: more ?? (old ?? got).more };
     pages.set(chat, next);
-    setPage(next);
+    order.show();
     if (stale) return;
-    if (answer !== undefined) kept.current = answer;
+    if (answer !== undefined) order.kept = answer;
     setProblem(null);
     setCut(false);
     // Shown at the end of an open page is read, whatever the server still counts.
@@ -138,14 +159,14 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     const waiting = pages.get(chat)?.messages.find(isWaiting)?.number;
     // The state of a file changes after its message was read.
     if (waiting) {
-      const answer = ++asked.current;
+      const answer = ++order.asked;
       const got = await readChat(desk, chat, { after: waiting - 1 });
       if (got.value) keep(got.value, undefined, answer);
       else if (got.problem === "missing" || stops.some(stop => stop === got.problem)) return fail(got.problem, answer);
     }
     for (let more = true; more;) {
       const last = pages.get(chat)?.messages.at(-1)?.number;
-      const answer = ++asked.current;
+      const answer = ++order.asked;
       const got = await readChat(desk, chat, last ? { after: last } : {});
       if (!got.value) return fail(got.problem, answer);
       const arrived = last ? got.value.messages.filter(({ number, direction }) => number > last && direction === "incoming") : [];
@@ -169,7 +190,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     const first = page?.messages[0]?.number;
     if (busy || !first) return;
     setBusy(true);
-    const answer = ++asked.current;
+    const answer = ++order.asked;
     const got = await readChat(desk, chat, { before: first });
     setBusy(false);
     if (got.value) keep(got.value, got.value.more, answer); else fail(got.problem, answer);
@@ -188,9 +209,10 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     const old = pages.get(chat)!, favorite = !old.conversation.favorite;
     const put = (favorite: boolean) => {
       const page = pages.get(chat);
-      if (page) keep({ ...page, conversation: { ...page.conversation, favorite } }, undefined, ++asked.current);
+      if (page) keep({ ...page, conversation: { ...page.conversation, favorite } }, undefined, ++order.asked);
     };
-    setMarking(true);
+    order.marking = true;
+    order.show();
     try {
       put(favorite);
       const { problem } = await markChat(desk, chat, { favorite });
@@ -201,13 +223,14 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
       if (problem === "lost") {
         // It may have been saved. Only the server knows, and it may also refuse to say.
         await look();
-        if (pages.get(chat)?.conversation.favorite === !favorite) setCut(true);
+        if (pages.get(chat)?.conversation.favorite === !favorite) order.show(true);
         return onRead();
       }
       put(!favorite);
       fail(problem);
     } finally {
-      setMarking(false);
+      order.marking = false;
+      order.show();
     }
   }
 

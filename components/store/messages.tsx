@@ -8,7 +8,7 @@ import {
   type ChatAddress, type Desk, type Limits, type Problem, type Show,
 } from "../../lib/messages";
 import type { Conversation, List, Opening, Page } from "../../lib/server/messages";
-import { Avatar, blank, Chat, stops, useRepeat, type Draft, type Stop } from "./message-chat";
+import { Avatar, blank, Chat, stops, useRepeat, type Draft, type Order, type Stop } from "./message-chat";
 import { moved } from "./question";
 import shared from "./products.module.css";
 import css from "./messages.module.css";
@@ -41,6 +41,8 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   // What an answer that comes later has to go by, not what was drawn when it was asked for.
   const here = useRef(first), turn = useRef(0), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const asked = useRef(0), kept = useRef(0);
+  /** The turn whose own list is drawn. Until one of its answers is there, the rows still belong to the list before. */
+  const listed = useRef(0), orders = useRef(new Map<string, Order>());
   const land = useRef<"title" | "field" | null>(null), rows = useRef<HTMLUListElement>(null), focus = useRef("");
   /** Set at once, while the drawing follows. `room`: the pages that count. A chat drawn before the stop writes into the old ones. */
   const ended = useRef(false), room = useRef(pages);
@@ -51,6 +53,7 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
     turn.current++;
     clearTimeout(timer.current);
     room.current = new Map();
+    orders.current = new Map();
     setPages(room.current);
     setList(nothing);
     setOpening(null);
@@ -61,9 +64,13 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
     setStopped(why);
   }
   const live = <T extends unknown[]>(work: (...given: T) => void) => (...given: T) => { if (pages === room.current) work(...given); };
-  function fail(why: Problem) {
+  /** Even an older refusal can stop the inbox. Otherwise the newest answer counts, also when it says that something did not work. */
+  function fail(why: Problem, answer: number) {
     const end = stops.find(one => one === why);
-    if (end) stop(end); else setProblem(why);
+    if (end) return stop(end);
+    if (answer < kept.current) return;
+    kept.current = answer;
+    setProblem(why);
   }
   /** `anew`: another list was chosen. Otherwise the same one once more. `again`: somebody wants to go on after a stop. */
   async function read(anew = false, again = false) {
@@ -73,19 +80,22 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
     if (anew) setWaiting(true);
     const got = await listChats(desk, { show, find });
     if (mine !== turn.current) return;
-    if (anew) setWaiting(false);
-    // Even an older refusal can stop the inbox. Older list data cannot replace a newer count.
-    if (!got.value) {
-      if (answer >= kept.current || stops.some(stop => stop === got.problem)) fail(got.problem);
-      return;
-    }
-    if (answer < kept.current) return;
-    kept.current = answer;
+    const first = listed.current !== mine, stale = answer < kept.current;
+    // Once the list is there, "waiting" can only belong to the older chats that somebody asked for.
+    if (first && (anew || got.value)) setWaiting(false);
+    if (!got.value) return fail(got.problem, answer);
+    // Older list data cannot replace a newer count. But rows of the list before are worse, so there only the words of a newer failure stay.
+    if (stale && !first) return;
+    listed.current = mine;
     ended.current = false;
     setStopped(null);
-    setProblem(null);
+    if (!stale) {
+      kept.current = answer;
+      setProblem(null);
+    }
     setNow(Date.now());
-    setList(old => anew ? got.value : renew(old, got.value, here.current.chat));
+    // Whichever read of this turn answers first replaces the rows. The ones after it renew them.
+    setList(old => first ? got.value : renew(old, got.value, here.current.chat));
   }
   useRepeat(read, 15_000, !stopped);
 
@@ -161,7 +171,7 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
     const got = await listChats(desk, { show, find, before: list.next });
     if (mine !== turn.current) return;
     setWaiting(false);
-    if (!got.value) return fail(got.problem);
+    if (!got.value) return fail(got.problem, ++asked.current);
     const { conversations, next } = got.value, there = new Set(list.conversations.map(({ id }) => id));
     focus.current = conversations.find(({ id }) => !there.has(id))?.id ?? "";
     setList(old => ({ ...old, next, conversations: [...old.conversations, ...conversations.filter(({ id }) => !old.conversations.some(chat => chat.id === id))] }));
@@ -222,7 +232,7 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
             {list.next && <button type="button" className={css.earlier} aria-disabled={waiting || undefined} onClick={() => void more()}>{waiting ? t("جارٍ التحميل…", "Loading…") : t("محادثات أقدم", "Earlier chats")}</button>}
           </div>
         </section>
-        {name ? <Chat key={name} {...{ lang, desk, own, chat, about, pages, rules, now, change }} opening={about && opening} draft={drafts[name] ?? blank} quote={quote} land={land.current}
+        {name ? <Chat key={name} {...{ lang, desk, own, chat, about, pages, rules, now, change }} orders={orders.current} opening={about && opening} draft={drafts[name] ?? blank} quote={quote} land={land.current}
           onNews={live((one: Conversation) => setList(old => old.conversations.some(({ id }) => id === one.id) ? { ...old, conversations: touch(old.conversations, one) } : old))}
           onRead={live(() => void read())} onOpen={live(started)} onStop={live(stop)} onGone={live(gone)} onBack={close} />
           : <section className={css.panel + " " + css.idle} aria-label={t("محادثة", "Chat")}><MessageCircle size={32} strokeWidth={1.25} aria-hidden="true" />

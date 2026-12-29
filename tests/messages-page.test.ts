@@ -267,7 +267,7 @@ test("a file opens only after the virus check, and a picture is shown", () => {
   assert.doesNotMatch(html, /api\/files\/f-[34]/);
 });
 
-const field = (more = {}, place = {}) => draw(Chat, { lang: "en", desk, own, chat: "c-1", about: null, opening: null, pages: new Map([["c-1", shown(place)]]), draft: blank, change() {}, rules: { open: true, limits }, now, paused: false, land: null,
+const field = (more = {}, place = {}) => draw(Chat, { lang: "en", desk, own, chat: "c-1", about: null, opening: null, pages: new Map([["c-1", shown(place)]]), orders: new Map(), draft: blank, change() {}, rules: { open: true, limits }, now, paused: false, land: null,
   onNews() {}, onRead() {}, onOpen() {}, onStop() {}, onBack() {}, ...more });
 
 test("the field to answer says what holds a message back, and keeps what was written", () => {
