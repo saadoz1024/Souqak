@@ -211,5 +211,9 @@
   [
     "2026-12-29-vendor-stock.sql",
     "e7fa24eed0177618ec7006d5ffdf9cbb8254d645421c3de393e03179583ca1c1"
+  ],
+  [
+    "2026-12-29-writers-read-supplier-stock.sql",
+    "e38b4bed08f0c3ff07f0c414519aa32e78fb7d17e3f0d42fef647b38943fec6f"
   ]
 ]
