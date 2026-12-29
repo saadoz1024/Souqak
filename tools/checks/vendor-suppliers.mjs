@@ -569,6 +569,8 @@ export default async function check({ origin, as, addPerson }) {
         await page.goto(origin + address);
         await shows(page, byRating, "the list with this supplier");
         await fits(page, `the list with ${what}, ${lang}, ${screen}`);
+        const { height } = await page.getByTestId("supplier-" + first).boundingBox();
+        assert.ok(height < 700, `the card with ${what} is ${height} px high`);
         await shot(page, `list-${what}-${lang}-${screen}`);
       }
     }

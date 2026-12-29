@@ -63,6 +63,14 @@
 /* The pin stays beside a long text. */
 p.place { flex-wrap: nowrap; }
 
+/* A long list of products ends in "…". The supplier's own page has them all. */
+.labels {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 /* The choice for the comparison and the way into the supplier share a line. Alone, the link fills it. */
 .ways {
   display: flex;

@@ -126,7 +126,7 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
           <span className={styles.rating}><Star aria-hidden="true" size={16} />{t("التقييم", "Rating")} {number(supplier.rating)}</span>
         </div>
         <p className={`${styles.place} ${page.place}`}><MapPin aria-hidden="true" size={16} />{supplier.city[lang]} · {supplier.category[lang]}</p>
-        <p>{supplier.products.length ? supplier.products.map(product => product[lang]).join(t("، ", ", "))
+        <p className={page.labels}>{supplier.products.length ? supplier.products.map(product => product[lang]).join(t("، ", ", "))
           : noProducts}</p>
         <p className={styles.minimum}>{minimum} <strong>{money(supplier.minimumHalalas)}</strong></p>
         <div className={page.ways}>
