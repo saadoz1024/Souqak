@@ -170,7 +170,7 @@ test("vendor stock", async t => {
     assert.deepEqual(await kept(), start);
   });
 
-  await t.test("reading needs all three rights, on the server and in the database", async () => {
+  await t.test("reading needs both home rights on the server and in the database, and the stock right in the database", async () => {
     const noOrders = await person("ven-one", [reads[1], "vendor.stock.write"]), noProducts = await person("ven-one", [reads[0], "vendor.stock.write"]);
     const noStock = await person("ven-one", reads, { entitled: null }), older = await person("ven-one", reads, { entitled: "v0" });
     const gone = await person("ven-one", writes);
@@ -182,6 +182,24 @@ test("vendor stock", async t => {
     await listed(late);
     await admin("UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1", [late.accountId, [reads[1]]]);
     assert.deepEqual([await listVendorStock(late, all), await readVendorThreshold(late)], [refused, refused]);
+  });
+
+  await t.test("the server refuses a missing right of the membership before it asks the database", async () => {
+    // A database that would answer anything. Only the server can refuse here.
+    let asked = 0;
+    const open = permissions => ({ ...as("anybody", "ven-one", permissions), query: async () => {
+      asked++;
+      return { rows: [{ answer: { outcome: "ok", threshold: { units: 1, revision: "1" }, items: [], total: 0, counts: {} } }] };
+    } });
+    for (const permissions of [[], [reads[0]], [reads[1]], ["vendor.stock.write"]]) {
+      const who = open(permissions);
+      assert.deepEqual([await listVendorStock(who, all), await readVendorThreshold(who)], [refused, refused], permissions.join());
+    }
+    for (const permissions of [[], reads]) assert.deepEqual(await saveVendorThreshold(open(permissions), { units: 9, revision: "1" }), refused);
+    assert.equal(asked, 0, "the database was not asked");
+    const who = open(writes);
+    for (const answer of [await listVendorStock(who, all), await readVendorThreshold(who), await saveVendorThreshold(who, { units: 9, revision: "1" })]) assert.equal(answer.ok, true);
+    assert.equal(asked, 3);
   });
 
   await t.test("saving needs vendor.stock.write, also when it was withdrawn between opening and saving", async () => {
