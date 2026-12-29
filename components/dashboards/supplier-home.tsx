@@ -11,7 +11,6 @@ import Drawer from "./drawer";
 import SupplierOrdersTable from "./supplier-orders-table";
 import SupplierQuoteJourney from "./supplier-quote-journey";
 import SupplierQuotePreview from "./supplier-quote-preview";
-import { SupplierQuotesLink } from "./supplier-quotes-link";
 import { supplierPreviewQuoteId } from "../../lib/supplier-quote-preview-contract";
 import styles from "./supplier-home.module.css";
 
@@ -423,7 +422,6 @@ function Content(props: DashboardHomeProps) {
   return (
     <div className={styles.root} data-testid="supplier-home" lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
       <div hidden={quoteJourney} inert={quoteJourney}>
-        <SupplierQuotesLink lang={lang} />
         <div className={styles.heading}>
           <div>
             {current && (
