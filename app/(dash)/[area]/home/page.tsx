@@ -37,7 +37,8 @@ export default async function DashboardHome({
   }
   const conversations = area === "investor" && messagesOpen(process.env) &&
     await canOpenInvestorConversations();
-  return <Workspace area={area} overview conversations={conversations}
+  const lang = area === "investor" && (other.lang === "ar" || other.lang === "en") ? other.lang : undefined;
+  return <Workspace area={area} overview conversations={conversations} initialLang={lang}
     appearance={area === "vendor" && localAppearanceEnabled()} />;
 }
 

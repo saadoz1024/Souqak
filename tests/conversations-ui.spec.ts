@@ -1,3 +1,9 @@
+import { registerInvestorRefreshSuccessChecks } from "./fixtures/investor-refresh-success";
+import { registerInvestorRefreshFailureChecks } from "./fixtures/investor-refresh-failure";
+import { registerInvestorRefreshRaceChecks } from "./fixtures/investor-refresh-races";
+import { checkUnreadCopy } from "./fixtures/unread-copy.mjs";
+import { unreadCases } from "./fixtures/unread-copy-fixture.mjs";
+import { registerInvestorRefreshChecks } from "./fixtures/investor-refresh";
 import { expect, test, type Page } from "@playwright/test";
 import {
   FACTORY_CONTACT_UNAVAILABLE_REASON,
@@ -108,7 +114,7 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     };
   }
 
-  async function mockInvestorReads(page: Page) {
+  async function mockInvestorReads(page: Page, extraRows = 0) {
     const lists: [string, string][] = [];
     let signedIn = true;
     let detailAvailable = true;
@@ -134,24 +140,31 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
       if (!signedIn) return route.fulfill({ status: 401 });
       if (failed) return route.fulfill({ status: 503 });
       if (pathname !== "/api/messages") {
-        expect(pathname).toBe(`/api/messages/${boxes.id}`);
+        const item = [boxes, fabrics].find(entry => pathname === `/api/messages/${entry.id}`);
+        expect(item).toBeDefined();
+        if (!item) return route.fulfill({ status: 404 });
         if (!detailAvailable) return route.fulfill({ status: 404 });
         if (route.request().method() === "PATCH") return route.fulfill({ json: { result: {} } });
         return route.fulfill({ json: { result: {
-          conversation: stored(boxes), more: false, online: false, typing: false, canSend: false,
-          messages: [{ number: 1, direction: "incoming", text: "Sample shipment is ready.",
+          conversation: stored(item), more: false, online: false, typing: false, canSend: false,
+          messages: [{ number: 1, direction: "incoming", text: item === boxes ? "Sample shipment is ready." : "Sample fabric details.",
             at: "2026-12-29T09:00:00Z", files: [] }],
         } } });
       }
       const find = searchParams.get("find") ?? "";
       const show = searchParams.get("show") ?? "all";
       lists.push([find, show]);
-      const items = [boxes, fabrics].filter(item =>
+      const padding = Array.from({ length: extraRows }, (_, index) => ({
+        ...fabrics, id: "synthetic-extra-" + index,
+        subject: { ar: "محادثة تجريبية " + index, en: "Sample conversation " + index },
+      }));
+      const items = [...padding, boxes, fabrics].filter(item =>
         (show !== "unread" || item.unread) &&
+        (show !== "favorite" || item.favorite) &&
         Object.values(item.subject).some(name => name.toLowerCase().includes(find.toLowerCase())),
       );
       return route.fulfill({ json: { result: { conversations: items.map(stored), next: null,
-        counts: { all: 2, unread: 1, favorite: 1, messages: 1 } } } });
+        counts: { all: 2 + extraRows, unread: 1, favorite: 1 + extraRows, messages: 1 } } } });
     });
     return {
       lists,
@@ -160,6 +173,21 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
       removeDetail: () => { detailAvailable = false; },
     };
   }
+
+  test.describe("INV-015 desktop behavior", () => {
+    registerInvestorRefreshChecks(mockInvestorReads);
+    registerInvestorRefreshRaceChecks(mockInvestorReads, boxes, fabrics);
+    registerInvestorRefreshFailureChecks(mockInvestorReads, boxes, fabrics);
+    registerInvestorRefreshSuccessChecks(mockInvestorReads);
+    for (const lang of ["ar", "en"] as const) {
+      for (const unreadCase of unreadCases) {
+        test(`INV-015 unread summary (${lang}, ${unreadCase.total})`, async ({ page }) => {
+          await page.setViewportSize({ width: 1366, height: 900 });
+          await checkUnreadCopy(page, lang, unreadCase);
+        });
+      }
+    }
+  });
 
   test("VEN-032 and VEN-033 filter, open, review, edit and cancel using the keyboard", async ({
     page,
@@ -310,7 +338,12 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     ).toBeVisible();
     await expect(unreadRows).toHaveCount(1);
 
-    await unreadFilter.click();
+    const filtered = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/messages" && url.searchParams.get("show") === "unread" && !url.searchParams.has("find");
+    });
+    const [filteredResponse] = await Promise.all([filtered, unreadFilter.click()]);
+    expect(filteredResponse.status()).toBe(200);
     await expect(page.getByRole("button", { name: /صناديق تجريبية.*غير مقروءة/ })).toBeVisible();
     await search.fill("أقمشة");
     await expect(page.getByRole("status")).toHaveText("لا توجد محادثات تطابق البحث أو التصفية.");
@@ -332,7 +365,7 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     const initialList = page.waitForResponse(response => new URL(response.url()).pathname === "/api/messages");
     const [listResponse] = await Promise.all([initialList, page.goto("/investor/conversations?lang=en")]);
     expect(listResponse.status()).toBe(200);
-    await expect(page.getByText("1 unread messages")).toBeVisible();
+    await expect(page.getByText("You have 1 unread message")).toBeVisible();
     await expect(page.getByText("Sample shipment is ready.")).toBeVisible();
     await page.getByRole("button", { name: /Sample boxes/ }).click();
     await expect(page.getByRole("heading", { name: "Sample boxes" })).toBeFocused();
@@ -343,6 +376,63 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     await page.getByRole("button", { name: "Back to conversations" }).click();
     await expect(page.getByText("Conversations could not load.")).toBeVisible();
     await expect(page.getByText("Sample shipment is ready.")).toHaveCount(0);
+  });
+
+  test("INV-015 keeps the list mounted while opening another row", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await mockInvestorReads(page);
+    await page.goto("/investor/conversations?lang=en");
+    const first = page.getByRole("button", { name: /Sample boxes/ });
+    const other = page.getByRole("button", { name: /Sample fabrics/ });
+    await first.click();
+    await expect(first).toHaveAttribute("aria-current", "true");
+
+    const pending = Promise.withResolvers<void>();
+    const arrived = Promise.withResolvers<void>();
+    await page.route("**/api/messages/synthetic-fabrics?*", async route => {
+      arrived.resolve();
+      await pending.promise;
+      await route.fallback();
+    });
+    try {
+      await Promise.all([arrived.promise, other.click()]);
+      await expect(first).toBeVisible();
+      await expect(other).toBeVisible();
+      await expect(first).toHaveAttribute("aria-current", "true");
+    } finally {
+      pending.resolve();
+    }
+    await expect(other).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("region", { name: "Open conversation" }).getByText("Sample fabric details.")).toBeVisible();
+  });
+
+  test("INV-015 phone Back restores the list position and selected-row focus", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockInvestorReads(page, 26);
+    await page.goto("/investor/conversations?lang=en");
+    const row = page.getByRole("button", { name: /Sample fabrics/ });
+    const list = page.getByRole("main").locator("ul").first();
+    await row.scrollIntoViewIfNeeded();
+    const offset = await list.evaluate(element => element.scrollTop);
+    expect(offset).toBeGreaterThan(0);
+    await row.click();
+    await expect(page.getByRole("region", { name: "Open conversation" })).toBeVisible();
+    await expect(row).toBeHidden();
+    await page.getByRole("button", { name: "Back to conversations" }).click();
+    await expect(row).toBeFocused();
+    await expect.poll(() => list.evaluate(element => element.scrollTop)).toBe(offset);
+  });
+
+  test("INV-015 language switch keeps the Messages destination and localizes Overview", async ({ page }) => {
+    await mockInvestorReads(page);
+    await page.goto("/investor/conversations?lang=ar");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: "English" }).click();
+    await expect(main).toHaveAttribute("dir", "ltr");
+    await expect(page).toHaveURL(/\/investor\/conversations/);
+    const rail = main.getByRole("complementary");
+    await expect(rail.getByRole("link", { name: /Messages/ })).toHaveAttribute("href", "/investor/conversations?lang=en");
+    await expect(rail.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/investor/home?lang=en");
   });
 
   test("INV-016 refuses unavailable details and conceals a prior thread on renewed access checks", async ({

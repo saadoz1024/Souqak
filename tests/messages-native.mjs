@@ -1,4 +1,4 @@
-// Two messages at the same moment. The embedded database has one connection and cannot show this.
+// Native PostgreSQL checks for concurrent messages and conversation paging.
 // Synthetic data only.
 //
 // Starts its own disposable PostgreSQL 17, so it runs on GitHub's machine and not on the demo PC:
@@ -15,6 +15,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { createDatabase } from "../lib/server/db.ts";
+import { listConversations } from "../lib/server/messages.ts";
 import { customers, prepare } from "./fixtures/app-database.mjs";
 
 const bin = process.env.SOUQAK_PG_BIN;
@@ -134,5 +135,76 @@ test("messages at the same moment", { timeout: 120_000 }, async t => {
       assert.ok(["ok", "denied"].includes(answer.outcome), answer.outcome);
       assert.equal((await send(store, conversation, randomUUID(), "after")).outcome, "denied");
     }
+  });
+});
+
+test("native conversation paging", { timeout: 120_000 }, async t => {
+  const { a, b, db, admin } = await startServer(t);
+  const permission = "business.message.read";
+  await admin("UPDATE souqak.memberships SET permissions = array_append(permissions, $2) WHERE user_id = $1",
+    [a.id, permission]);
+  await admin("INSERT INTO souqak.memberships VALUES ($1, 'shop-b', true, ARRAY[$2]::text[])",
+    [a.id, permission]);
+
+  await admin("INSERT INTO souqak.identities (user_id) VALUES ('paging-buyer')");
+  const rows = await admin(`INSERT INTO messaging.conversations
+    (subject_kind, subject_id, title_en, asker_person, answerer, search, last_at)
+    SELECT 'sample', 'pagination-' || n, 'Pagination fixture ' || n, 'paging-buyer', 'shop-a',
+           CASE WHEN n <= 61 THEN 'tied batch' ELSE 'other batch' END,
+           '2026-12-24 10:00:00.123456+00'
+    FROM generate_series(1, 65) n
+    RETURNING id, search`);
+
+  const actor = (accountId, merchantId) => ({
+    accountId,
+    merchantId,
+    memberships: merchantId ? [{ userId: accountId, merchantId, active: true, permissions: [permission] }] : [],
+    query: (sql, values) => db.query({ personId: accountId, businessId: merchantId }, sql, values),
+  });
+  const reader = actor(a.id, "shop-a");
+  const list = async (who, options) => {
+    const result = await listConversations(who, options);
+    assert.ok(result.ok, JSON.stringify(result));
+    return result.value;
+  };
+  const login = await reader.query("SELECT session_user AS login");
+  assert.equal(login.rows[0].login, "souqak_app");
+
+  await t.test("tied microsecond timestamps keep every conversation in order across three pages", async () => {
+    for (const find of [undefined, "tied batch"]) {
+      const expected = rows.filter(row => find === undefined || row.search === find)
+        .map(row => row.id).sort().reverse();
+      const first = await list(reader, { find });
+      assert.equal(first.conversations.length, 30);
+      assert.ok(first.next);
+      const second = await list(reader, { find, before: first.next });
+      assert.equal(second.conversations.length, 30, "The second page must keep rows sharing the cursor timestamp");
+      assert.ok(second.next);
+      const last = await list(reader, { find, before: second.next });
+      const ids = [first, second, last].flatMap(page => page.conversations.map(row => row.id));
+      assert.deepEqual(ids, expected);
+      assert.equal(last.next, null);
+    }
+  });
+
+  await t.test("a valid cursor shows no rows to another person or business", async () => {
+    const first = await list(reader);
+    assert.ok(first.next);
+    for (const outsider of [actor(b.id), actor(a.id, "shop-b")]) {
+      for (const before of [undefined, first.next]) {
+        const page = await list(outsider, { before });
+        assert.deepEqual(page.conversations, []);
+        assert.equal(page.next, null);
+      }
+    }
+  });
+
+  await t.test("withdrawing the read right between pages refuses the next page", async () => {
+    const first = await list(reader);
+    assert.ok(first.next);
+    await admin(`UPDATE souqak.memberships SET permissions = array_remove(permissions, $2)
+      WHERE user_id = $1 AND merchant_id = 'shop-a'`, [a.id, permission]);
+    // The app still holds its earlier membership snapshot, so PostgreSQL must check again.
+    assert.deepEqual(await listConversations(reader, { before: first.next }), { ok: false, code: "denied" });
   });
 });

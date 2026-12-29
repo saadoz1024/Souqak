@@ -14,6 +14,7 @@ export default defineConfig({
     { name: "desktop", use: { viewport: { width: 1366, height: 900 } } },
     {
       name: "phone",
+      grepInvert: /INV-015 desktop behavior/,
       use: {
         viewport: { width: 390, height: 844 },
         isMobile: true,

@@ -144,9 +144,10 @@ export function createInvestorConversationReader(
     listPage = undefined;
   }
 
-  async function read(command: InvestorRequest): Promise<InvestorView | undefined> {
+  async function read(command: InvestorRequest, retain = false): Promise<InvestorView | undefined> {
     if (closed) return;
-    hide();
+    if (retain) current?.abort();
+    else hide();
     const request = new AbortController();
     current = request;
     const valid = () => current === request && !closed;
@@ -156,7 +157,7 @@ export function createInvestorConversationReader(
     const cursor = command.action === "list" ? command.before : undefined;
     const before = cursor && listPage?.find === find && listPage.show === show &&
       (listPage.before === cursor || listPage.next === cursor) ? cursor : undefined;
-    if (!before) listPage = undefined;
+    if (command.action === "list" && !before) listPage = undefined;
 
     async function ask(path: string, asker?: Scope, change?: object): Promise<{ value: unknown } | Refusal> {
       const headers = new Headers(asker && { [accountHeader]: asker.accountId });
