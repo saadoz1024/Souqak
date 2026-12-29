@@ -184,6 +184,36 @@ export async function listStoreOrders(member: Member, input: Record<string, unkn
   return ask(member.query, "SELECT souqak.list_store_orders($1,$2,$3) AS answer", checked.values, "page");
 }
 
+/** The states a store searches by. processing: accepted or shipped. */
+export const orderStates = ["new", "processing", "completed", "cancelled"] as const;
+export type OrderState = typeof orderStates[number];
+/** Days in Riyadh, today included. */
+const periodDays: Readonly<Record<string, number | null>> = { "7d": 7, "30d": 30, "90d": 90, all: null };
+/** The counts follow the period and the search, whatever state is chosen. */
+export type FoundOrders = Page<StoreOrder> & { counts: Record<"all" | OrderState, number> };
+
+/** Finds paid parts of one store by order number or product name, period and state. Without a period: all time.
+ * For the vendor's home, which needs the right to the products too. */
+export async function findStoreOrders(member: Member, input: Record<string, unknown>, now = Date.now()): Promise<Answer<FoundOrders>> {
+  if (!mayReadStore(member) || !permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships,
+    "vendor.catalog.read", member.merchantId)) return refuse("denied");
+  const { search: typed = "", period = "all", status = null, ...rest } = input;
+  const paged = readPage(rest);
+  const errors: Errors = "errors" in paged ? { ...paged.errors } : {};
+  if (status !== null && !(orderStates as readonly unknown[]).includes(status)) errors.status = "invalid";
+  if (typeof period !== "string" || !Object.hasOwn(periodDays, period)) errors.period = "invalid";
+  // PostgreSQL text cannot hold a NUL.
+  if (typeof typed !== "string" || typed.includes("\0")) errors.search = "invalid";
+  else if (typed.trim().length > 100) errors.search = "too_long";
+  if ("errors" in paged || Object.keys(errors).length) return refuse("invalid", { errors });
+  const days = periodDays[period as string] ?? null;
+  // Riyadh is three hours ahead of UTC all year.
+  const from = days === null ? null : new Date(now + 3 * 3_600_000 - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const [, page, size] = paged.values;
+  return ask(member.query, "SELECT souqak.find_store_orders($1,$2,$3::date,$4,$5) AS answer",
+    [status, (typed as string).trim() || null, from, page, size], "page");
+}
+
 export async function readStoreOrder(member: Member, id: unknown): Promise<Answer<StoreOrder>> {
   if (!mayReadStore(member)) return refuse("denied");
   if (!isOrderId(id)) return refuse("missing");
