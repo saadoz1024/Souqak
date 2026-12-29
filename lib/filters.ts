@@ -17,6 +17,10 @@ function bounds(value: string | null) {
   const n = Number(whole + decimal.padEnd(2, "0"));
   return Number.isSafeInteger(n) ? n : NaN;
 }
+/** The home page and the search page share one address. Any parameter but a product means search. */
+export function showsSearch(query: Pick<URLSearchParams, "size" | "has">) {
+  return query.size > 0 && !query.has("product");
+}
 export function priceRange(query: URLSearchParams) {
   const min = bounds(query.get("min")),
     max = bounds(query.get("max"));

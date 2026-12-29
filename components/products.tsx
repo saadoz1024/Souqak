@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CircleAlert, Heart, LayoutGrid, List, LoaderCircle, RotateCw, Star, ShoppingBag } from "lucide-react";
+import { CircleAlert, Heart, LayoutGrid, List, LoaderCircle, MoveLeft, MoveRight, RotateCw, Star, ShoppingBag } from "lucide-react";
 import type { Product, Locale } from "../lib/catalog";
 import {
   filterProducts,
@@ -625,18 +625,18 @@ function ResultPages({ ar, params, page, pages }: {
     ? <a className={styles.pageStep} role="link" aria-disabled="true">{children}</a>
     : <a id={id} className={styles.pageStep} href={resultPageHref(params, target)}>{children}</a>;
   // The arrows point to the outer edges in both directions of reading.
-  const [Back, Forward] = ar ? [ArrowRight, ArrowLeft] : [ArrowLeft, ArrowRight];
+  const [Back, Forward] = ar ? [MoveRight, MoveLeft] : [MoveLeft, MoveRight];
   return (
     <nav className={styles.resultPages} aria-label={ar ? "صفحات النتائج" : "Result pages"}>
-      {step("results-previous", page - 1, <><Back size={16} aria-hidden="true" />{ar ? "السابق" : "Previous"}</>)}
+      {step("results-previous", page - 1, <><Back size={12} strokeWidth={2.5} aria-hidden="true" />{ar ? "السابق" : "Previous"}</>)}
       <div className={styles.pageNumbers}>
         {pageNumbers(page, pages).map((number, index) => !number
-          ? <span key={"gap-" + index} aria-hidden="true">…</span>
+          ? <span key={"gap-" + index} aria-hidden="true">...</span>
           : number === page
             ? <span key={number} aria-current="page">{number}</span>
             : <a key={number} id={"results-page-" + number} href={resultPageHref(params, number)}>{number}</a>)}
       </div>
-      {step("results-next", page + 1, <>{ar ? "التالي" : "Next"}<Forward size={16} aria-hidden="true" /></>)}
+      {step("results-next", page + 1, <>{ar ? "التالي" : "Next"}<Forward size={12} strokeWidth={2.5} aria-hidden="true" /></>)}
     </nav>
   );
 }

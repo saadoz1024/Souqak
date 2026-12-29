@@ -8,13 +8,17 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { isProduct, type Product } from "../lib/catalog";
+import { showsSearch } from "../lib/filters";
+import { TryAgain } from "./try-again";
 
 type Update = { revision: string; products: Product[] };
 type DiscountHistoryView = { top: number; focus?: string };
 /** Where the shopper was when a link opened another document. Its history entry keeps it, because Back
- * can bring the frozen page or load a new one. The first thing the shopper does after Back ends it. */
-type LinkView = { top: number; focus: string };
+ * can bring the frozen page or load a new one. The first thing the shopper does after Back ends it.
+ * `failed`: the list showed its error since. Until Retry brings the list, the place waits. */
+type LinkView = { top: number; focus: string; failed?: boolean };
 const actions = ["pointerdown", "keydown", "wheel"];
 export const CatalogUpdate = createContext<Update | null>(null);
 /** Checks the open catalog again. Null outside the database mode. It is a new object after each check
@@ -49,24 +53,37 @@ export function LocalCatalog({
     listWait.current?.disconnect();
     listWait.current = null;
   }
+  /** The error that the list shows instead of its products, with Retry. */
+  const listError = () => view.current?.querySelector('[data-testid="retry"]')?.parentElement;
   function showLinkView() {
     const root = view.current;
     const saved = linkView.current;
     if (!root || root.hidden || !saved) return;
+    const main = root.querySelector<HTMLElement>("#main");
     const link = document.getElementById(saved.focus);
+    const error = listError();
     // After a change the server may still be reading the list that holds the link.
-    if (!link && root.querySelector('[data-testid="loading"]')) {
+    if (error || (!link && root.querySelector('[data-testid="loading"]'))) {
       if (!listWait.current) {
         listWait.current = new MutationObserver(showLinkView);
         listWait.current.observe(root, { childList: true, subtree: true });
       }
+      if (error && !saved.failed) {
+        linkView.current = { ...saved, failed: true };
+        if (document.activeElement === document.body) main?.focus({ preventScroll: true });
+        // The browser may have scrolled this shorter page towards the old place.
+        error.scrollIntoView({ block: "nearest" });
+      }
       return;
     }
     endLinkView();
+    const active = document.activeElement;
+    // After an error the focus waits where this code or Retry put it.
+    const free = active === document.body ||
+      (saved.failed && (active === main || active?.id === "results-title"));
     // A page that was loaded again can already be at its place.
-    if (!window.scrollY) window.scrollTo(0, saved.top);
-    if (document.activeElement === document.body)
-      (link ?? root.querySelector<HTMLElement>("#main"))?.focus({ preventScroll: true });
+    if (saved.failed ? free : !window.scrollY) window.scrollTo(0, saved.top);
+    if (free) (link ?? main)?.focus({ preventScroll: true });
   }
   const checkAgain = useRef<() => void>(() => {});
   const [recheck, setRecheck] = useState<CatalogCheck>(() => ({
@@ -130,8 +147,8 @@ export function LocalCatalog({
         history.replaceState({ ...history.state, linkView: { top: scrollY, focus: link.id } }, "");
     }
     function acted(event?: Event) {
-      // The keys of the browser's own Back are not an action on this page, and neither is Try again.
-      if (leaving || failed || (event instanceof KeyboardEvent && (event.altKey || event.metaKey))) return;
+      // The keys of the browser's own Back are not an action on this page, and neither is Try again or Retry.
+      if (leaving || failed || (linkView.current && listError()) || (event instanceof KeyboardEvent && (event.altKey || event.metaKey))) return;
       endLinkView();
       if (history.state?.linkView)
         history.replaceState({ ...history.state, linkView: undefined }, "");
@@ -307,31 +324,23 @@ export function LocalCatalog({
     };
   }, [revision, available, canonicalSlug]);
   const ar = state !== "ready" && document.documentElement.lang === "ar";
+  const params = useSearchParams();
+  const page = !canonicalSlug && showsSearch(params) ? "wrap searchPage" : "wrap";
   return (
     <>
       {state === "checking" && (
-        <p className="wrap" role="status">
+        <p className={page} role="status">
           {ar ? "جارٍ تحميل المنتجات…" : "Loading products…"}
         </p>
       )}
       {state === "failed" && (
-        <main className="wrap">
+        <main className={page}>
           <p role="alert">
             {ar
               ? "تعذّر تحميل المنتجات الآن."
               : "Products are temporarily unavailable."}
           </p>
-          {/* A reload keeps the history entry, and with it the place to return to. */}
-          <a
-            className="outline"
-            href=""
-            onClick={(event) => {
-              event.preventDefault();
-              location.reload();
-            }}
-          >
-            {ar ? "حاول مرة أخرى" : "Try again"}
-          </a>
+          <TryAgain ar={ar} className="outline" />
         </main>
       )}
       <div ref={view}>

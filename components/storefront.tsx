@@ -12,7 +12,7 @@ import { HeaderLanguage } from "./header-language";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
-import { filterProducts, hasOnlyDiscountChange, priceRange } from "../lib/filters";
+import { filterProducts, hasOnlyDiscountChange, priceRange, showsSearch } from "../lib/filters";
 import { selectedSpecs, type SpecFilters } from "../lib/spec-filters";
 import { Home } from "./home";
 import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
@@ -369,6 +369,7 @@ export function Storefront({
   );
   return (
     <div
+      className={!canonicalSlug && showsSearch(params) ? "searchPage" : undefined}
       lang={canonicalSlug ? lang : undefined}
       dir={canonicalSlug ? (ar ? "rtl" : "ltr") : undefined}
       onClick={(e) => {

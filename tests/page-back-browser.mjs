@@ -19,6 +19,7 @@ const all = Array.from({ length: 60 }, (_, index) => ({
 let entries = all;
 let revision = "a";
 let broken = false;
+let factsFail = false;
 let gate = null;
 let last;
 const publish = (next, items) => {
@@ -51,7 +52,11 @@ before(async () => {
     return { revision, query: (params) => queryCatalog(items, params) };
   };
   globalThis.souqakDatabase = Promise.resolve({ transaction: unused, forAccount: () => unused, close: async () => {},
-    query: async (_person, sql) => sql.includes("public_filter_facts") ? { rows: [{ answer: facts() }] } : unused() });
+    query: async (_person, sql) => {
+      if (!sql.includes("public_filter_facts")) return unused();
+      if (factsFail) throw new Error("Synthetic read failure");
+      return { rows: [{ answer: facts() }] };
+    } });
   const { default: next } = await import("next");
   app = next({ dev: false, hostname: "127.0.0.1", port, httpServer: server, quiet: true });
   await app.prepare();
@@ -93,6 +98,7 @@ after(() => cleanUp([
 async function open(cache, lang, width, query) {
   publish("a", all);
   broken = false;
+  factsFail = false;
   gate = null;
   await last?.close(); // A failed case leaves its pages open.
   const phone = width === 390;
@@ -269,6 +275,60 @@ for (const cache of ["on", "off"]) for (const [lang, width] of screens) {
     await shop.page.waitForLoadState("networkidle");
     await expect(shop.link(shop.next)).toBeFocused();
     await shop.at(top);
+    await shop.done();
+  });
+
+  // Only a new load can meet this: a page from the cache is already there and checks itself.
+  if (cache === "off") test(name + "a page that failed during Back and Try again still return to the place", { timeout: 40000 }, async () => {
+    const shop = await open(cache, lang, width, "shop=1&page=2");
+    const { top, from } = await shop.use(shop.link(shop.next));
+    broken = true;
+    await shop.back(from);
+    const again = shop.page.getByRole("link", { name: shop.again, exact: true });
+    await again.waitFor();
+    assert.equal(await shop.page.locator("#main").count(), 0, "the server sent the plain page");
+    broken = false;
+    const loaded = shop.page.waitForEvent("load");
+    if (width === 390) await again.tap();
+    else await again.press("Enter");
+    await loaded;
+    await shop.page.waitForLoadState("networkidle");
+    await expect(shop.page.getByTestId("product-link")).toHaveCount(18);
+    await expect(shop.link(shop.next)).toBeFocused();
+    await shop.at(top);
+    await shop.done();
+  });
+
+  test(name + "a list that failed and its Retry still return to the place", { timeout: 40000 }, async () => {
+    const shop = await open(cache, lang, width, "spec=color:blue&page=2");
+    const { page } = shop;
+    const { top, from } = await shop.use(shop.link(shop.next));
+    // From the cache the list is only read again after a change.
+    publish("b", all);
+    factsFail = true;
+    await shop.back(from);
+    const retry = page.getByTestId("retry");
+    await retry.waitFor();
+    assert.equal(await page.getByTestId("product-link").count(), 0);
+    await page.waitForTimeout(400);
+    const seen = await page.locator('.catalogNotice[role="alert"]').evaluate((notice) => {
+      const { top, bottom } = notice.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    });
+    // Looking for the button is not moving on, and a second failure changes nothing.
+    if (width !== 390) await page.keyboard.press("Tab");
+    for (const fails of [true, false]) {
+      factsFail = fails;
+      const answer = page.waitForResponse((response) => response.url().includes("/api/catalog?"));
+      if (width === 390) await retry.tap();
+      else await retry.press("Enter");
+      assert.equal((await answer).status(), fails ? 503 : 200);
+      if (fails) await retry.waitFor();
+    }
+    await expect(page.getByTestId("product-link")).toHaveCount(18);
+    await expect(shop.link(shop.next)).toBeFocused();
+    await shop.at(top);
+    assert.ok(seen, "the error was in view after Back");
     await shop.done();
   });
 

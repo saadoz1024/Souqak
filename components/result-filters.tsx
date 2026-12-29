@@ -372,7 +372,7 @@ export function SpecFilter({
         <section className={styles.specs} aria-labelledby={id}>
           <h3 id={id}>{title}</h3>
           <div className={styles.search}>
-            <Search size={18} aria-hidden="true" />
+            <Search size={16} strokeWidth={2} aria-hidden="true" />
             <input
               type="search"
               aria-label={hint}
@@ -409,7 +409,7 @@ export function SpecFilter({
                     onClick={() => setToggled({ ...toggled, [group.slug]: !expanded })}
                   >
                     {ar ? group.nameAr : group.nameEn}
-                    <ChevronDown size={18} aria-hidden="true" />
+                    <ChevronDown size={20} strokeWidth={1.8} aria-hidden="true" />
                   </button>
                 </legend>
                 <div id={valuesId} className={styles.values} hidden={!expanded}>

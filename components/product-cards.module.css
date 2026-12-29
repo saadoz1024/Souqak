@@ -517,12 +517,20 @@
 .resultPages .pageStep {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-block-size: 40px;
   padding-inline: 16px;
   border-radius: 20px;
   background: var(--soft);
-  font-weight: 500;
+  font-weight: 450;
+}
+
+.pageStep svg {
+  margin-inline-start: 2px;
+}
+
+.pageStep svg:last-child {
+  margin-inline: 0 2px;
 }
 
 .resultPages [aria-disabled="true"] {
@@ -542,6 +550,12 @@
   min-block-size: 40px;
   border: 1px solid var(--line);
   border-radius: 20px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.pageNumbers [aria-hidden] {
+  letter-spacing: 2px;
 }
 
 .pageNumbers [aria-current="page"] {
