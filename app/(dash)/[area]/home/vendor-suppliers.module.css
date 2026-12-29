@@ -1,0 +1,75 @@
+/* The filter form and the list, over the shared vendor dashboard styles. */
+.form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.form label, .form fieldset { font-size: .875rem; font-weight: 550; }
+
+.form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.form :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #9294a1;
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.form input[dir="ltr"] { text-align: start; }
+.form input[aria-invalid] { border-color: #b42318; }
+
+.form fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form legend { margin-bottom: 6px; padding: 0; }
+.form fieldset label { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.form fieldset p { grid-column: 1 / -1; color: #b42318; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 10px;
+}
+
+.list { margin: 0; padding: 0; list-style: none; }
+
+.list li {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+/* The card has no button below the amount, so its own edge closes it. */
+.list li > p:last-child { padding-bottom: 0; border-bottom: 0; }
+
+.none a { margin-top: 12px; }
+
+@media (max-width: 1100px) {
+  .form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .form { grid-template-columns: minmax(0, 1fr); }
+  .actions > * { flex: 1 1 auto; }
+}
