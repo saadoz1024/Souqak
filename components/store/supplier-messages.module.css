@@ -1,0 +1,3 @@
+/* The supplier's frame has a header above the chats, so they start lower than on the vendor's page. See `--above` in messages.module.css. */
+.room { display: contents; }
+.room > div { --above: 192px; }
