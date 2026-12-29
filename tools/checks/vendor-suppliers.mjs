@@ -159,7 +159,7 @@ export default async function check({ origin, as, addPerson }) {
   }
 
   try {
-    const journeys = await Promise.allSettled([find(), inEnglish(), withoutDirectory(), ofAnotherStore()]);
+    const journeys = await Promise.allSettled([find(), onOtherScreens(), withoutDirectory(), ofAnotherStore()]);
     const failures = journeys.filter(({ status }) => status === "rejected").map(({ reason }) => reason);
     if (failures.length) throw failures.length === 1 ? failures[0] : new AggregateError(failures, "Several journeys failed");
   } finally {
@@ -317,7 +317,7 @@ export default async function check({ origin, as, addPerson }) {
     assert.deepEqual(problems, []);
   }
 
-  async function inEnglish() {
+  async function onOtherScreens() {
     const { page, problems } = await visitor("en", { viewport: { width: 1366, height: 900 } });
     await page.goto(origin + address);
     await signIn(page, reader);
@@ -335,8 +335,15 @@ export default async function check({ origin, as, addPerson }) {
     await page.setViewportSize({ width, height: 844 });
     await fits(page, "in English on a phone");
     await shot(page, "english-phone");
+    await page.context().addCookies([{ url: origin, name: "souqak-lang", value: "ar" }]);
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.reload();
+    await expect(page.locator("main > [lang=ar]")).toHaveAttribute("dir", "rtl");
+    await shows(page, byRating, "in Arabic on a computer");
+    await fits(page, "in Arabic on a computer");
+    await shot(page, "arabic-computer");
     assert.deepEqual(problems, []);
-    step("the page also works in English, on a computer and at phone width");
+    step("the page also works in English, on a computer and at phone width, and in Arabic on a computer");
   }
 
   async function withoutDirectory() {
