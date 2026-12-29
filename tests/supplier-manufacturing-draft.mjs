@@ -12,14 +12,14 @@ test("a manufacturing draft", async t => {
   const { join, addFile } = await addManufacturing(admin);
   const maker = "fab-sand-loom", work = ["factory.request.read", "factory.request.quote", "factory.attachment.read"];
   await join(a.id);
-  await join(b.id, maker, work, false);
+  for (const store of [maker, "fab-palm-stitch"]) await join(b.id, store, work, false);
   const member = (accountId, merchantId, permissions) => ({ accountId, merchantId, memberships: [{ userId: accountId, merchantId, active: true, permissions }],
     query: (sql, values) => db.query({ personId: accountId, businessId: merchantId }, sql, values) });
-  const supplier = member(a.id, shop, rights), factory = member(b.id, maker, work);
+  const supplier = member(a.id, shop, rights), factories = [maker, "fab-palm-stitch"].map(store => member(b.id, store, work));
   const good = result => { assert.ok(result.ok, JSON.stringify(result)); return result.value; };
   const untouched = async () => {
     assert.deepEqual((await admin(factoryWork))[0], noWork);
-    assert.deepEqual(good(await listManufacturing("factory", factory, new URLSearchParams())).items, []);
+    for (const factory of factories) assert.deepEqual(good(await listManufacturing("factory", factory, new URLSearchParams())).items, []);
   };
   const [picture, other] = [await addFile(a.id), await addFile(a.id)];
 
@@ -27,7 +27,10 @@ test("a manufacturing draft", async t => {
     color: { ar: "كحلي", en: "Navy" }, print: { ar: "تطريز", en: "Embroidery" }, fabric: { ar: "قطن", en: "Cotton" }, sku: "HD-1", quantity: "٥٠٠", sizes: "S, M", notes: "سطر\nLine",
     wishedOn: "2027-03-01", speed: "fast", packaging: "custom", requirements: "صناديق" };
   let saved = good(await changeManufacturing("supplier", supplier, null, { key: randomUUID(), ...draftInput(form, null), picture, files: [other] }));
-  assert.deepEqual([saved.status, saved.specification.quantity, saved.specification.picture, saved.specification.files], ["draft", 500, picture, [other]]);
+  // Against what was typed, not against the answer: a field that the database drops would be missing in both answers.
+  const { factories: chosen, quantity: _, ...typed } = form;
+  assert.deepEqual([saved.status, saved.specification], ["draft", { ...typed, quantity: 500, picture, files: [other] }]);
+  assert.deepEqual(saved.factories.map(({ id }) => id), chosen);
   await untouched();
 
   // One change through the page's own function. Everything else is as before: the other step, both factories, the picture and the file.
@@ -52,6 +55,13 @@ test("a manufacturing draft", async t => {
   }
   assert.equal((await changeManufacturing("supplier", supplier, saved.id, { action: "edit", key: randomUUID(), revision: before.revision, ...changed })).code, "stale");
   assert.equal((await changeManufacturing("supplier", supplier, null, { key: randomUUID(), ...changed, picture: null, category: { ar: "ملابس" } })).code, "invalid");
+  for (const [wrong, errors] of [[{ color: { ar: "كحلي", en: "\u200f" } }, { "color.en": "required" }], [{ sku: "😀".repeat(65) }, { sku: "too_long" }], [{ sku: "a\nb" }, { sku: "invalid" }],
+    [{ fabric: { ar: "قطن", en: "\u00a0" } }, { "fabric.en": "required" }]])
+    assert.deepEqual((await changeManufacturing("supplier", supplier, saved.id, { action: "edit", key: randomUUID(), revision: saved.revision, ...changed, ...wrong })).errors, errors);
   assert.deepEqual(await rows(), was);
+  // The longest texts, in characters that JavaScript counts twice.
+  const face = n => "😀".repeat(n), longest = { sku: face(64), sizes: face(120), notes: face(2000), requirements: face(2000), fabric: { ar: face(120), en: face(120) } };
+  saved = good(await changeManufacturing("supplier", supplier, saved.id, { action: "edit", key: randomUUID(), revision: saved.revision, ...changed, ...longest }));
+  assert.deepEqual(saved.specification, { ...before.specification, quantity: 750, ...longest });
   await untouched();
 });

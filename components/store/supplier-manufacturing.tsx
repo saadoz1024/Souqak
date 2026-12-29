@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, ArrowRight, Bookmark } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, CircleCheck, PencilLine } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale, Text } from "../../lib/catalog";
 import type { FieldError, SupplierRequest } from "../../lib/server/manufacturing";
@@ -44,6 +44,8 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
   const [saving, setSaving] = useState(false);
   // No answer came back: until it is known what was saved, only the very same request may go out again.
   const [open, setOpen] = useState<Attempt | null>(null);
+  /** Something half-typed that the form itself cannot hold. */
+  const [partial, setPartial] = useState(false);
   const [lost, setLost] = useState<Loss | null>(null);
   const busy = useRef(false), dirty = useRef(false), started = useRef(false), reported = useRef<DraftErrors>({});
   const heading = useRef<HTMLHeadingElement>(null), alert = useRef<HTMLParagraphElement>(null);
@@ -57,6 +59,7 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
   function drop(loss: Loss) {
     dirty.current = false;
     reported.current = {};
+    setPartial(false);
     setLost(loss);
     setSaved(null);
     setForm(formOf(null));
@@ -102,6 +105,7 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
   }
   function report(field: string, code: FieldError | null) {
     if (code) { reported.current[field] = code; dirty.current = true; } else delete reported.current[field];
+    setPartial(Object.keys(reported.current).length > 0);
   }
   const check = () => ({ ...checkDraft(form, dayNow()), ...reported.current });
 
@@ -170,6 +174,9 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
   if (lost) return <DraftNotice lang={lang} store={store} kind={lost} />;
   const Back = lang === "ar" ? ArrowRight : ArrowLeft, On = lang === "ar" ? ArrowLeft : ArrowRight;
   const locked = !!open || saving, at = steps.indexOf(step), before = steps[at - 1], after = steps[at + 1];
+  // Typed and taken back again is no change.
+  const unsaved = partial || JSON.stringify(form) !== JSON.stringify(formOf(saved, factory));
+  const unsent = t("هذه المسودة لم تُرسل، ولا يراها أي مصنع.", "This draft is not sent, and no factory sees it.");
   const props = { lang, form, errors, day, edit, report };
   const known = new Map<string, Partial<DraftFactory> & { id: string; available?: boolean }>([...(factory ? [factory] : []), ...(saved?.factories ?? [])].map(one => [one.id, one]));
   const chosen = form.factories.map(id => known.get(id) ?? { id });
@@ -180,9 +187,13 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
         <nav aria-label={t("مسار الصفحة", "Breadcrumb")}><a href={draftAddress(store)}>{t("مسودات التصنيع", "Manufacturing drafts")}</a><span aria-hidden="true">/</span>
           <span aria-current="page">{saved ? <bdi>#{saved.number}</bdi> : t("مسودة جديدة", "New draft")}</span></nav>
       </div>
-      <p className={css.unsent}>{t("هذه مسودة لم تُرسل، ولا يراها أي مصنع. لا يُحفظ شيء قبل أن تضغط «حفظ كمسودة».", "This draft is not sent, and no factory sees it. Nothing is stored until you press “Save as a draft”.")}</p>
+      {/* While an answer is missing nobody knows whether it is saved, so this says neither. */}
+      <p className={css.unsent} data-saved={open || !saved ? undefined : unsaved ? "changed" : "whole"}>
+        {!open && saved && (unsaved ? <PencilLine size={20} strokeWidth={1.5} aria-hidden="true" /> : <CircleCheck size={20} strokeWidth={1.5} aria-hidden="true" />)}
+        <span>{!open && saved && <><b>{unsaved ? t("لديك تعديلات لم تُحفظ بعد.", "You have changes that are not saved yet.") : t("المسودة محفوظة.", "The draft is saved.")}</b> </>}
+          {unsent}{!open && !saved && " " + t("لا يُحفظ شيء قبل أن تضغط «حفظ كمسودة».", "Nothing is stored until you press “Save as a draft”.")}</span></p>
 
-      <ol className={base.steps + " " + css.steps} style={{ "--steps": steps.length } as React.CSSProperties} aria-label={t("خطوات المسودة", "Steps of the draft")}>
+      <ol className={base.steps} style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label={t("خطوات المسودة", "Steps of the draft")}>
         {steps.map((one, n) => <li key={one} data-state={n < at ? "past" : n === at ? "now" : undefined} aria-current={n === at ? "step" : undefined}><b>{n + 1}</b><span>{t(...stepWords[one])}</span></li>)}
       </ol>
 
@@ -195,7 +206,8 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
             {steps.map(one => (
               <section key={one} className={base.card} hidden={one !== step} aria-labelledby={"step-" + one}>
                 <div className={base.cardHead}><h2 id={"step-" + one} ref={one === step ? heading : undefined} tabIndex={-1}>{t(...stepWords[one])}</h2>
-                  {one === "review" && <p>{t("راجع ما كتبته قبل الحفظ.", "Check what you wrote before you save it.")}</p>}</div>
+                  {one === "review" && <p>{!saved ? t("راجع ما كتبته قبل الحفظ.", "Check what you wrote before you save it.")
+                    : unsaved ? t("راجع تعديلاتك قبل حفظها.", "Check your changes before you save them.") : t("هذا هو المحفوظ في المسودة.", "This is what the draft holds.")}</p>}</div>
                 {one === "needs" ? <NeedsStep {...props} /> : one === "delivery" ? <DeliveryStep {...props} />
                   : <dl className={css.review}><NeedsReview lang={lang} form={form} />{deliveryOpen && <DeliveryReview {...props} />}</dl>}
               </section>
@@ -213,8 +225,8 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
       </fieldset>
 
       <div className={base.foot}>
-        <p ref={alert} tabIndex={-1} className={base.said} data-bad={said?.refusal ? "" : undefined} role={said?.refusal ? "alert" : "status"}>
-          {said && (said.refusal ? refusalWords(said.refusal, lang) : t("حُفظت المسودة. لم تُرسل، ولا يراها أي مصنع.", "The draft is saved. It is not sent, and no factory sees it."))}{said?.more && " " + said.more}
+        <p ref={alert} tabIndex={-1} className={base.said + " " + css.said} data-bad={said?.refusal ? "" : undefined} role={said?.refusal ? "alert" : "status"}>
+          {said && (said.refusal ? refusalWords(said.refusal, lang) : t("تم حفظ المسودة.", "Draft saved."))}{said?.more && " " + said.more}
           {/* In a new window, so that what was typed here can be compared. */}
           {saved && (said?.refusal === "stale" || said?.refusal === "status" || said?.more) && <> <a target="_blank" href={draftAddress(store, { draft: saved.id })}>{t("افتح المسودة كما هي الآن في نافذة جديدة", "Open the draft as it is now, in a new window")}</a></>}</p>
         <div className={base.buttons}>

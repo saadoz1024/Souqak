@@ -1,6 +1,8 @@
 /* The manufacturing draft. Steps, cards, boxes and the foot are those of supplier-quote-form.module.css, the buttons those of supplier-quotes.module.css. */
-.steps { grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); }
-.unsent { margin-block-end: 20px; padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+.unsent { display: flex; align-items: flex-start; gap: 10px; margin-block-end: 20px; padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+.unsent b { font-weight: 500; }
+.unsent svg { flex: none; }
+.unsent[data-saved="whole"] { border-color: #abefc6; color: #067647; background: #ecfdf3; }
 .side { display: grid; gap: 4px; margin-block-start: 12px; overflow-wrap: anywhere; }
 .side small { color: var(--grey); font-size: 12px; line-height: 18px; }
 .side li + li { margin-block-start: 8px; }
@@ -23,6 +25,8 @@
 .pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin-block-start: 20px; }
 
 @media (max-width: 640px) {
+  /* The buttons fill the line there, so the message begins where they begin. */
+  p.said { text-align: start; }
   .drafts a { grid-template-columns: minmax(0, 1fr) auto; }
   .drafts a > span:first-child { grid-column: 1 / -1; }
   .review > div { grid-template-columns: minmax(0, 1fr); }

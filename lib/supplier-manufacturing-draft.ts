@@ -2,6 +2,7 @@
 // the form, its checks, the complete input for the server, the calls, and what the person reads. Nothing here sends a request.
 import type { Locale } from "./catalog.ts";
 import { forAccount } from "./for-account.ts";
+import { lengthOf, readable } from "./manufacturing-text.ts";
 import type { FieldError, Label, Offer, Specification, SupplierRequest } from "./server/manufacturing.ts";
 import { checkDelivery } from "./supplier-manufacturing-delivery.ts";
 
@@ -79,6 +80,7 @@ export function readQuantity(typed: string): number | "invalid" | "too_high" {
 
 /** As the server cleans it. */
 const clean = (text: string) => text.replace(/\r\n?/g, "\n").trim();
+const named = (text: string) => readable(text) ? clean(text) : "";
 
 /** The server's own rules, so that the person reads them before a request. It checks again. */
 export function checkDraft(form: DraftForm, day: DraftDay): DraftErrors {
@@ -86,13 +88,13 @@ export function checkDraft(form: DraftForm, day: DraftDay): DraftErrors {
   const text = (field: string, value: string, limit: number, lines = false) => {
     const given = clean(value);
     if (/[\p{Cc}\p{Cs}\ufffd]/u.test(lines ? given.replaceAll("\n", "") : given)) errors[field] = "invalid";
-    else if (given.length > limit) errors[field] = "too_long";
+    else if (lengthOf(given) > limit) errors[field] = "too_long";
   };
   for (const name of labelFields) {
     const { ar, en } = form[name];
     // One language alone cannot be saved, and it is never copied into the other.
-    if (!clean(ar) && clean(en)) errors[`${name}.ar`] = "required"; else text(`${name}.ar`, ar, 120);
-    if (!clean(en) && clean(ar)) errors[`${name}.en`] = "required"; else text(`${name}.en`, en, 120);
+    if (!named(ar) && named(en)) errors[`${name}.ar`] = "required"; else text(`${name}.ar`, ar, 120);
+    if (!named(en) && named(ar)) errors[`${name}.en`] = "required"; else text(`${name}.en`, en, 120);
   }
   text("sku", form.sku, 64);
   if (form.quantity.trim()) { const count = readQuantity(form.quantity); if (typeof count === "string") errors.quantity = count; }
@@ -110,7 +112,7 @@ export type DraftInput = { factories: string[] } & Omit<Specification, "files">;
 export function draftInput(form: DraftForm, saved: SupplierRequest | null): DraftInput | null {
   if (saved && saved.specification.files === null) return null;
   const text = (value: string) => clean(value) || null;
-  const label = ({ ar, en }: Label) => clean(ar) || clean(en) ? { ar: clean(ar), en: clean(en) } : null;
+  const label = ({ ar, en }: Label) => named(ar) || named(en) ? { ar: named(ar), en: named(en) } : null;
   const count = form.quantity.trim() ? readQuantity(form.quantity) : null;
   if (typeof count === "string") throw new Error("A wrong quantity never leaves the form");
   return {

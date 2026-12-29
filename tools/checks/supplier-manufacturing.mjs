@@ -38,11 +38,34 @@ export default async function check({ origin, people, addPerson, as }) {
       await button(t("التالي", "Next")).click();
       await page.getByRole("heading", { name: t("المراجعة", "Review"), exact: true }).waitFor();
       await look("4-review");
+      const banner = page.locator("main p[class*=unsent]"), before = t("لا يُحفظ شيء قبل", "Nothing is stored until"), review = page.locator("section[aria-labelledby=step-review]");
+      assert.match(await banner.innerText(), RegExp(before));
       await button(t("حفظ كمسودة", "Save as a draft")).click();
-      await page.getByText(t("حُفظت المسودة", "The draft is saved")).waitFor();
+      await page.getByText(t("تم حفظ المسودة.", "Draft saved."), { exact: true }).waitFor();
       assert.equal(posts.length, 1);
+      // Saved: no words from before the save are left.
+      const whole = async () => { assert.equal(await banner.getAttribute("data-saved"), "whole"); assert.match(await banner.innerText(), RegExp(t("^المسودة محفوظة", "^The draft is saved"))); };
+      await whole();
+      assert.doesNotMatch(await page.locator("main").innerText(), RegExp(before));
+      assert.doesNotMatch(await review.innerText(), RegExp(t("قبل", "before")));
+      // The steps stand in the middle, and on a phone the message begins where the buttons begin.
+      const middle = await page.locator("main ol b").evaluateAll(all => { const at = e => { const { left, right } = e.getBoundingClientRect(); return (left + right) / 2; }; return Math.abs(at(all[0]) + at(all.at(-1)) - 2 * at(all[0].closest("ol"))); });
+      assert.ok(middle < 2, "the steps are off the middle by " + middle);
+      if (width === 390) assert.equal(await page.locator("main p[class*=said]").evaluate(e => getComputedStyle(e).textAlign), "start");
       await look("5-saved");
+      // A change after the save is seen at once, in every step, and taking it back is no change.
+      await button(t("العودة", "Back")).click(); await rest(page);
+      await page.fill("#draft-quantity", "750");
+      assert.equal(await banner.getAttribute("data-saved"), "changed");
+      await look("6-changed");
+      await button(t("التالي", "Next")).click(); await rest(page);
+      assert.match(await review.innerText(), RegExp(t("راجع تعديلاتك قبل حفظها", "Check your changes before you save them")));
+      await look("7-changed-review");
+      await button(t("العودة", "Back")).click(); await rest(page);
+      await page.fill("#draft-quantity", typed.quantity);
+      await whole();
       await page.reload(); await at.ready();
+      await whole();
       assert.deepEqual(await values(), typed, "loaded again as it was saved");
       // Signing in tells the person so. Those notices belong to the account; one about a factory's work would belong to a store.
       const [{ offers, batches, steps }] = await admin(factoryWork);

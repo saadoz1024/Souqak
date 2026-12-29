@@ -29,8 +29,8 @@ export function NeedsStep({ lang, form, errors, edit }: StepProps) {
     </DraftField>
   );
   return <>
-    <p className={css.hint}>{t("كل الحقول اختيارية في المسودة. اكتب الأسماء باللغتين، فلا تُترجم ولا تُنسخ من لغة إلى أخرى.",
-      "Every field is optional in a draft. Write the names in both languages: they are not translated, and not copied from one to the other.")}</p>
+    <p className={css.hint}>{t("كل الحقول اختيارية في المسودة. لكل اسم خانتان، بالعربية وبالإنجليزية: املأهما معًا أو اتركهما فارغتين معًا. لا يُترجم الاسم ولا يُنسخ من لغة إلى أخرى.",
+      "Every field is optional in a draft. Each name has two boxes, Arabic and English: fill in both, or leave both empty. Names are not translated, and not copied from one to the other.")}</p>
     <div className={base.terms}>
       {pair("category")}{pair("productType")}
       {line("sku", { dir: "auto" })}{line("quantity", { inputMode: "numeric" })}

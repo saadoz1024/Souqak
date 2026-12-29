@@ -64,6 +64,16 @@ test("each wrong field is named, and the others are not", () => {
   const form: DraftForm = { ...empty, quantity: "0", category: label("ملابس", " "), color: label("", "Navy"), fabric: label("x".repeat(121), "ok"),
     sku: "a".repeat(65), sizes: "a\nb", notes: "bell\u0007", productType: label("هودي", "Hoodie") };
   assert.deepEqual(checkDraft(form, day), { quantity: "invalid", "category.en": "required", "color.ar": "required", "fabric.ar": "too_long", sku: "too_long", sizes: "invalid", notes: "invalid" });
+  for (const blank of ["\u200f", " \u200e\u00a0", "\u200b"]) {
+    assert.deepEqual(checkDraft({ ...empty, category: label("ملابس", blank), color: label(blank, blank) }, day), { "category.en": "required" });
+    assert.equal(draftInput({ ...empty, color: label(blank, blank) }, null)!.color, null, "a mark alone is nothing");
+  }
+  assert.deepEqual(draftInput({ ...empty, color: label("\u200fكحلي", "Navy") }, null)!.color, label("\u200fكحلي", "Navy"), "beside a name it stays");
+  // An emoji is one character, as in the database.
+  const faces = (n: number) => "😀".repeat(n), at = (more: number) => ({ ...empty, sku: faces(64 + more), sizes: faces(120 + more), notes: faces(2000 + more), fabric: label(faces(120 + more), "ok") });
+  assert.deepEqual(checkDraft(at(0), day), {});
+  assert.deepEqual(checkDraft(at(1), day), { sku: "too_long", sizes: "too_long", notes: "too_long", "fabric.ar": "too_long" });
+  assert.deepEqual(checkDraft({ ...empty, color: label("\u0007", "") }, day), { "color.ar": "invalid" }, "what cannot be saved is not dropped in silence");
   assert.deepEqual(checkDraft({ ...empty, sku: " " + "a".repeat(64) + " ", notes: "a\r\nb" }, day), {});
   for (const field of [...labelFields.flatMap(name => [`${name}.ar`, `${name}.en`]), "sku", "quantity", "sizes", "notes"]) assert.equal(stepOf(field), "needs");
   assert.deepEqual([stepOf("wishedOn"), stepOf("picture"), stepOf("factories.0")], ["delivery", null, null]);
