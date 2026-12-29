@@ -74,7 +74,7 @@ export function SupplierQuotes({ lang, store, storeName, address, list, figures,
     <div className={shared.page}>
       <div className={shared.head}>
         <div>
-          <h1 ref={top} tabIndex={-1}>{t("عروض الأسعار", "Quotes")}</h1>
+          <h1 ref={top} className={css.title} tabIndex={-1}>{t("عروض الأسعار", "Quotes")}</h1>
           <p><bdi className={shared.storeName}>{storeName[lang]}</bdi> · {t("طلبات التجار وعروض الأسعار التي أرسلتها إليهم", "The traders' requests and the quotes you sent them")}</p>
         </div>
       </div>

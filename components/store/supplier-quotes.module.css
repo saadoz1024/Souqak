@@ -10,6 +10,7 @@
 .main:focus-visible, .second:focus-visible, .line:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
 
 /* S002 */
+.title:focus { outline: 0; }
 .status { inline-size: 210px; }
 .month { inline-size: 170px; }
 .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-inline: 16px; border: 1px solid #f1f3f7; border-block-end: 0; border-radius: 16px 16px 0 0; background: #fff; }
