@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { changeManufacturing, type SupplierRequest } from "../lib/server/manufacturing.ts";
 import { createDraftAccess } from "../lib/server/manufacturing-draft-page.ts";
 import type { Business, Member } from "../lib/server/request.ts";
-import { askAccess, checkDraft, draftInput, errorWords, formOf, holds, labelFields, readQuantity, saveDraft, stepOf, type DraftForm } from "../lib/supplier-manufacturing-draft.ts";
+import { askAccess, checkDraft, draftInput, errorWords, formOf, holds, labelFields, readQuantity, saveDraft, stepOf, unsettled, type DraftForm } from "../lib/supplier-manufacturing-draft.ts";
 
 const id = "11111111-1111-4111-8111-111111111111", key = "22222222-2222-4222-8222-222222222222";
 const file = (n: number) => `f-${String(n).padStart(8, "0")}-1111-4111-8111-111111111111`;
@@ -83,16 +83,29 @@ test("a save says what is known, and nothing more", async () => {
   assert.equal(await refusal(says(200, { result: { ...full, specification: { ...full.specification, quantity: 9 } } })), "stale", "somebody changed it after a repeated click");
   assert.equal(await refusal(says(200, { result: { id, number: "1001", status: "draft", revision: "4" } })), "denied");
   assert.equal(await refusal(says(200)), "unconfirmed");
+  assert.equal(await refusal(says(200, { result: null })), "missing", "saved before, and deleted since");
   assert.equal(await refusal(says(502)), "unconfirmed");
   assert.equal(await refusal(async () => { throw new TypeError("offline"); }), "unconfirmed");
   assert.equal(await refusal(says(503, { error: "unavailable" })), "failed");
-  for (const error of ["signed_out", "denied", "other_account", "stale", "missing", "status", "unconfirmed"]) assert.equal(await refusal(says(409, { error })), error);
+  for (const error of ["signed_out", "denied", "other_account", "stale", "missing", "status", "reused", "unconfirmed"]) assert.equal(await refusal(says(409, { error })), error);
+});
+
+test("after a lost answer, only an answer about that very attempt settles it", () => {
+  const all = ["signed_out", "denied", "other_account", "missing", "stale", "status", "invalid", "files_hidden"] as const;
+  for (const again of [false, true]) {
+    for (const refusal of all) assert.equal(unsettled(refusal, again), null, refusal);
+    assert.deepEqual([unsettled("unconfirmed", again), unsettled("reused", again)], ["unconfirmed", "reused"]);
+  }
+  assert.deepEqual([unsettled("failed", false), unsettled("failed", true)], [null, "unconfirmed"]);
 });
 
 test("an open page closes only when the server says why", async () => {
-  for (const error of ["signed_out", "denied", "other_account"] as const) assert.equal(await askAccess("a", "s", says(403, { error })), error);
+  const asked: string[] = [], note = async (address: string) => { asked.push(address); return new Response(); };
+  await askAccess("a", "s", null, note); await askAccess("a", "s", "x&y", note);
+  assert.deepEqual(asked, ["/api/supplier/manufacturing/s/access", "/api/supplier/manufacturing/s/access?factory=x%26y"]);
+  for (const error of ["signed_out", "denied", "other_account"] as const) assert.equal(await askAccess("a", "s", null, says(403, { error })), error);
   for (const send of [says(200, { result: { open: true } }), says(502), says(503, { error: "unavailable" }), async () => { throw new TypeError("offline"); }])
-    assert.equal(await askAccess("a", "s", send), null);
+    assert.equal(await askAccess("a", "s", null, send), null);
 
   const rights = ["supplier.manufacturing.read", "supplier.manufacturing.write"];
   const ask = async (mine: Partial<Business>[] | null, method = "GET") => (await createDraftAccess(async () => mine as Business[] | null, "http://127.0.0.1:3000")(

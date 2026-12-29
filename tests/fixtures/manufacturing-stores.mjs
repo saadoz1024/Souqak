@@ -20,7 +20,10 @@ export async function addManufacturing(admin) {
   /** The person works in the store with these rights, and may see the factories unless `directory` is false. */
   const join = async (accountId, store = shop, permissions = rights, directory = true) => {
     await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [accountId, store, permissions]);
-    if (directory) await admin("INSERT INTO directory.entitlements VALUES ($1,$2,'supplier.factories.read')", [accountId, store]);
+    if (!directory) return;
+    // The directory opens only for somebody who may also see the store's home page.
+    await admin("INSERT INTO dashboard.entitlements VALUES ($1,$2,'supplier','home')", [accountId, store]);
+    await admin("INSERT INTO directory.entitlements VALUES ($1,$2,'supplier.factories.read')", [accountId, store]);
   };
   const addFile = async (accountId, store = shop) => {
     const id = "f-" + randomUUID();

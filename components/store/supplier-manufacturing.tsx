@@ -3,8 +3,9 @@ import { ArrowLeft, ArrowRight, Bookmark } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale, Text } from "../../lib/catalog";
 import type { FieldError, SupplierRequest } from "../../lib/server/manufacturing";
-import { askAccess, checkDraft, draftAddress, draftInput, errorWords, factoriesAddress, formOf, lossOf, refusalWords, saveDraft, stepOf, steps as allSteps,
-  type Attempt, type DraftErrors, type DraftFactory, type DraftForm, type Loss, type Refusal, type Step } from "../../lib/supplier-manufacturing-draft";
+import { askAccess, behind, checkDraft, draftAddress, draftInput, errorWords, factoriesAddress, formOf, lossOf, refusalWords, saveDraft, stepOf, steps as allSteps, unsettled,
+  type Attempt, type DraftErrors, type DraftFactory, type DraftForm, type Loss, type Refusal, type Saved, type Step } from "../../lib/supplier-manufacturing-draft";
+import { today } from "../../lib/supplier-quotes";
 import { changed } from "./question";
 import { DeliveryReview, DeliveryStep, deliveryOpen } from "./supplier-manufacturing-delivery";
 import { NeedsReview, NeedsStep } from "./supplier-manufacturing-needs";
@@ -23,7 +24,7 @@ const stepWords: Record<Step, readonly [ar: string, en: string]> = {
 
 /** One state for all steps, so going to and fro and changing the language lose nothing. Nothing is stored before "Save as a draft",
  * and nothing on this page sends a request, asks a price or promises a day. */
-export function SupplierManufacturing({ lang, owner, store, storeName, saved: given, factory, today }: {
+export function SupplierManufacturing({ lang, owner, store, storeName, saved: given, factory, now }: {
   lang: Locale;
   /** The account that this page was drawn for. */
   owner: string;
@@ -32,8 +33,8 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
   saved: SupplierRequest | null;
   /** The checked factory that a new draft begins with (SUP-016). */
   factory: DraftFactory | null;
-  /** In Riyadh, by the server's clock. */
-  today: string;
+  /** The server's clock when it drew this page, in milliseconds. */
+  now: number;
 }) {
   const [saved, setSaved] = useState(given);
   const [form, setForm] = useState<DraftForm>(() => formOf(given, factory));
@@ -47,7 +48,10 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
   const busy = useRef(false), dirty = useRef(false), started = useRef(false), reported = useRef<DraftErrors>({});
   const heading = useRef<HTMLHeadingElement>(null), alert = useRef<HTMLParagraphElement>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  const day = { today, savedWish: saved?.specification.wishedOn ?? null };
+  // The page may stay open past midnight in Riyadh, and the clock of this device may be wrong: only the time that passed is taken from it.
+  const [drawn] = useState(() => Date.now());
+  const dayNow = () => ({ today: today(now + Math.max(0, Date.now() - drawn)), savedWish: saved?.specification.wishedOn ?? null });
+  const day = dayNow(), beginning = saved ? null : factory?.id ?? null;
 
   /** What was typed and loaded goes, on the screen and in memory. */
   function drop(loss: Loss) {
@@ -72,7 +76,7 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
     const back = async () => {
       if (asking || document.visibilityState === "hidden") return;
       asking = true;
-      const loss = await askAccess(owner, store);
+      const loss = await askAccess(owner, store, beginning);
       asking = false;
       if (loss && !gone) drop(loss);
     };
@@ -81,7 +85,7 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
     addEventListener("pageshow", kept);
     document.addEventListener("visibilitychange", back);
     return () => { gone = true; removeEventListener("focus", back); removeEventListener("pageshow", kept); document.removeEventListener("visibilitychange", back); };
-  }, [lost, owner, store]);
+  }, [lost, owner, store, beginning]);
   // "Next" and "Save" stand near each other, so a double click must not do both.
   useLayoutEffect(() => {
     if (!started.current) { started.current = true; return; }
@@ -99,7 +103,7 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
   function report(field: string, code: FieldError | null) {
     if (code) { reported.current[field] = code; dirty.current = true; } else delete reported.current[field];
   }
-  const check = () => ({ ...checkDraft(form, day), ...reported.current });
+  const check = () => ({ ...checkDraft(form, dayNow()), ...reported.current });
 
   function show(found: DraftErrors) {
     const names = Object.keys(found), first = steps.find(one => names.some(name => stepOf(name) === one));
@@ -133,16 +137,23 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
     busy.current = true;
     setSaving(true);
     setSaid(null);
-    const answer = await saveDraft(owner, store, attempt);
+    // Saving asks no right to see the factories, so a new draft that began with one asks here.
+    const gone = beginning && await askAccess(owner, store, beginning);
+    const answer: Saved = gone ? { ok: false, refusal: gone } : await saveDraft(owner, store, attempt);
     busy.current = false;
     setSaving(false);
     changed();
     if (!answer.ok) {
       const loss = lossOf(answer.refusal);
       if (loss) return drop(loss);
-      setOpen(answer.refusal === "unconfirmed" ? attempt : null);
+      const still = unsettled(answer.refusal, !!open);
+      setOpen(still ? attempt : null);
+      if (answer.now && !saved) {
+        setSaved(behind(answer.now));
+        history.replaceState(history.state, "", draftAddress(store, { draft: answer.now.id }));
+      }
       if (answer.refusal === "invalid" && answer.fields && Object.keys(answer.fields).length) return show(answer.fields);
-      setSaid({ refusal: answer.refusal });
+      setSaid({ refusal: still ?? answer.refusal });
       return alert.current?.focus();
     }
     setOpen(null);
@@ -186,7 +197,7 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
                 <div className={base.cardHead}><h2 id={"step-" + one} ref={one === step ? heading : undefined} tabIndex={-1}>{t(...stepWords[one])}</h2>
                   {one === "review" && <p>{t("راجع ما كتبته قبل الحفظ.", "Check what you wrote before you save it.")}</p>}</div>
                 {one === "needs" ? <NeedsStep {...props} /> : one === "delivery" ? <DeliveryStep {...props} />
-                  : <dl className={css.review}><NeedsReview lang={lang} form={form} />{deliveryOpen && <DeliveryReview lang={lang} form={form} />}</dl>}
+                  : <dl className={css.review}><NeedsReview lang={lang} form={form} />{deliveryOpen && <DeliveryReview {...props} />}</dl>}
               </section>
             ))}
           </div>
@@ -207,7 +218,8 @@ export function SupplierManufacturing({ lang, owner, store, storeName, saved: gi
           {/* In a new window, so that what was typed here can be compared. */}
           {saved && (said?.refusal === "stale" || said?.refusal === "status" || said?.more) && <> <a target="_blank" href={draftAddress(store, { draft: saved.id })}>{t("افتح المسودة كما هي الآن في نافذة جديدة", "Open the draft as it is now, in a new window")}</a></>}</p>
         <div className={base.buttons}>
-          {open ? <button type="button" className={quotes.main} aria-disabled={saving || undefined} onClick={() => void save()}>{saving ? t("جارٍ الحفظ…", "Saving…") : t("أعد المحاولة", "Try again")}</button> : <>
+          {open && said?.refusal === "reused" ? <a className={quotes.main} target="_blank" href={draftAddress(store)}>{t("افتح المسودات في نافذة جديدة", "Open the drafts in a new window")}</a>
+            : open ? <button type="button" className={quotes.main} aria-disabled={saving || undefined} onClick={() => void save()}>{saving ? t("جارٍ الحفظ…", "Saving…") : t("أعد المحاولة", "Try again")}</button> : <>
             {before ? <button type="button" className={quotes.line} aria-disabled={locked || undefined} onClick={() => { if (!locked) go(before); }}><Back size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("العودة", "Back")}</span></button>
               : <a className={quotes.line} href={factory && !saved ? factoriesAddress(store, factory.id) : draftAddress(store)}>{t("إلغاء", "Cancel")}</a>}
             <button type="button" className={after ? quotes.second : quotes.main} aria-disabled={locked || undefined} onClick={() => void save()}><Bookmark size={20} strokeWidth={1.5} aria-hidden="true" /><span>{saving ? t("جارٍ الحفظ…", "Saving…") : t("حفظ كمسودة", "Save as a draft")}</span></button>

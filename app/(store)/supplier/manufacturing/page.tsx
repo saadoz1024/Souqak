@@ -10,7 +10,6 @@ import { listManufacturing, readManufacturing } from "../../../../lib/server/man
 import { draftRights, factoryForDraft, mayDraft } from "../../../../lib/server/manufacturing-draft-page";
 import { openSupplier } from "../../../../lib/server/supplier-page";
 import { draftAddress } from "../../../../lib/supplier-manufacturing-draft";
-import { today } from "../../../../lib/supplier-quotes";
 
 export const dynamic = "force-dynamic";
 const path = "/supplier/manufacturing";
@@ -52,7 +51,7 @@ async function Content({ lang, asked }: { lang: Locale; asked: Asked | null }) {
   const notice = (kind: "closed" | "denied" | "failed") => frame(<SupplierNotice lang={lang} kind={kind} title={heading} />);
   if (door.kind === "choose") return frame(<SupplierChoice lang={lang} title={heading} href={path} stores={door.stores} />);
   if (door.kind !== "open") return notice(door.kind);
-  const { member, business } = door, { draft, factory, page } = asked!, store = business.id;
+  const { member, business } = door, { draft, factory, page } = asked!, store = business.id, now = Date.now();
   if (!mayDraft(business)) return notice("denied");
   if (!asked!.store) redirect(draftAddress(store));
 
@@ -60,14 +59,14 @@ async function Content({ lang, asked }: { lang: Locale; asked: Asked | null }) {
     const read = await readManufacturing("supplier", member, draft);
     if (!read.ok) return read.code === "missing" ? frame(<DraftNotice lang={lang} store={store} kind="missing" />, store) : notice(read.code === "denied" ? "denied" : "failed");
     if (read.value.status !== "draft") return frame(<DraftNotice lang={lang} store={store} kind="status" />, store);
-    return frame(<SupplierManufacturing lang={lang} owner={member.accountId} store={store} storeName={business.name} saved={read.value} factory={null} today={today()} />, store);
+    return frame(<SupplierManufacturing lang={lang} owner={member.accountId} store={store} storeName={business.name} saved={read.value} factory={null} now={now} />, store);
   }
   if (factory) {
     // SUP-016 gives the factory in here.
     const found = await factoryForDraft(await headers(), store, factory);
     if (found === "unavailable") return frame(<DraftNotice lang={lang} store={store} kind="factory" />, store);
     if (typeof found === "string") return notice(found);
-    return frame(<SupplierManufacturing lang={lang} owner={member.accountId} store={store} storeName={business.name} saved={null} factory={found} today={today()} />, store);
+    return frame(<SupplierManufacturing lang={lang} owner={member.accountId} store={store} storeName={business.name} saved={null} factory={found} now={now} />, store);
   }
   const list = await listManufacturing("supplier", member, new URLSearchParams({ status: "draft", page }));
   if (!list.ok) return notice(list.code === "denied" ? "denied" : "failed");

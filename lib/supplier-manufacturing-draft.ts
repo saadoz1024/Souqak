@@ -131,10 +131,25 @@ export type Attempt = { id: string | null; input: DraftInput; key: string; revis
 /** The page may not stay open: what was typed and loaded leaves the screen. */
 const losses = ["signed_out", "denied", "other_account"] as const;
 export type Loss = typeof losses[number];
-const refusals = [...losses, "missing", "stale", "status", "invalid", "unconfirmed"] as const;
+const refusals = [...losses, "missing", "stale", "status", "invalid", "reused", "unconfirmed"] as const;
 export type Refusal = typeof refusals[number] | "failed" | "files_hidden";
-export type Saved = { ok: true; request: SupplierRequest } | { ok: false; refusal: Refusal; fields?: DraftErrors };
+/** `now`: the draft as the server has it, when our save went in but something else followed. */
+export type Saved = { ok: true; request: SupplierRequest } | { ok: false; refusal: Refusal; fields?: DraftErrors; now?: SupplierRequest };
 export const lossOf = (refusal: Refusal) => losses.find(one => one === refusal) ?? null;
+
+/** What to say while an attempt stays open, or null when the answer settles it. `again`: an answer to this attempt was lost before.
+ * Open means that the same attempt, with its key, is the only thing that may go out: a new key could make a second draft.
+ * - failed: the first time nothing was saved. After a lost answer it says nothing about the earlier try, so that one stays open.
+ * - reused: the key was used, so an earlier try went in, but not as it stands here. It stays open, and the person looks at the drafts.
+ * - stale, status, missing: the server looks for the key first, so either this never went in and no longer can, or it did and `now` shows the draft.
+ * - invalid: refused before anything was written. The same input was judged the same way before.
+ * - a loss closes the page. */
+export const unsettled = (refusal: Refusal, again: boolean): Refusal | null =>
+  refusal === "unconfirmed" || refusal === "reused" ? refusal : again && refusal === "failed" ? "unconfirmed" : null;
+
+/** The draft of `now` for a page that had none yet. No change has the version 1 after it, so a further save is refused as stale
+ * and replaces nobody's change. Without this the next save would start a second draft. */
+export const behind = (now: SupplierRequest): SupplierRequest => ({ ...now, revision: "1" });
 type Send = (address: string, init: RequestInit) => Promise<Response>;
 
 /** Creates or edits, and never anything else. */
@@ -144,15 +159,17 @@ export async function saveDraft(account: string, store: string, { id, input, key
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", ...forAccount(account) },
       body: JSON.stringify({ ...(id && { action: "edit", revision }), key, ...input }), signal: AbortSignal.timeout(20_000),
     });
-    const answer = await response.json().catch(() => null) as { result?: SupplierRequest; error?: string; fields?: DraftErrors } | null;
+    const answer = await response.json().catch(() => null) as { result?: SupplierRequest | null; error?: string; fields?: DraftErrors } | null;
     if (response.ok) {
       const request = answer?.result;
+      // Ours, and empty: this click was saved before, and the draft was deleted since.
+      if (answer && request === null) return { ok: false, refusal: "missing" };
       // Without an answer of ours, as from the sign-in page of a hotel, nobody knows whether it was saved.
       if (!request || !isDraftId(request.id) || (id && request.id !== id)) return { ok: false, refusal: "unconfirmed" };
       // Saved, but the right to read was withdrawn meanwhile: the server gives no more than the number.
       if (!request.specification) return { ok: false, refusal: "denied" };
-      if (request.status !== "draft") return { ok: false, refusal: "status" };
-      return holds(request, input) ? { ok: true, request } : { ok: false, refusal: "stale" };
+      if (request.status !== "draft") return { ok: false, refusal: "status", now: request };
+      return holds(request, input) ? { ok: true, request } : { ok: false, refusal: "stale", now: request };
     }
     const known = refusals.find(one => one === answer?.error);
     return { ok: false, refusal: known ?? (response.status >= 500 && !answer?.error ? "unconfirmed" : "failed"), ...(answer?.fields && { fields: answer.fields }) };
@@ -161,10 +178,11 @@ export async function saveDraft(account: string, store: string, { id, input, key
   }
 }
 
-/** Whether the page may stay open. Null when it may, and also when nobody could say: a lost connection takes nothing away. */
-export async function askAccess(account: string, store: string, send: Send = fetch): Promise<Loss | null> {
+/** Whether the page may stay open. Null when it may, and also when nobody could say: a lost connection takes nothing away.
+ * `factory`: the one that a draft not saved yet begins with. Such a draft also needs the right to see the factories. */
+export async function askAccess(account: string, store: string, factory: string | null = null, send: Send = fetch): Promise<Loss | null> {
   try {
-    const response = await send(`/api/supplier/manufacturing/${store}/access`, { credentials: "same-origin", cache: "no-store",
+    const response = await send(`/api/supplier/manufacturing/${store}/access${factory ? "?" + new URLSearchParams({ factory }) : ""}`, { credentials: "same-origin", cache: "no-store",
       headers: forAccount(account), signal: AbortSignal.timeout(20_000) });
     if (response.ok) return null;
     const answer = await response.json().catch(() => null) as { error?: string } | null;
@@ -185,6 +203,7 @@ export function refusalWords(refusal: Refusal, lang: Locale): string {
     status: ["لم يعد هذا الطلب مسودة، فلا يمكن تغييره هنا.", "This request is no longer a draft, so it cannot be changed here."],
     invalid: ["لم يُحفظ شيء. صحّح الحقول المحددة.", "Nothing was saved. Correct the marked fields."],
     unconfirmed: ["لم يصلنا رد، وقد تكون المسودة حُفظت. تحقّق من اتصالك ثم أعد المحاولة: لن تُحفظ مرتين.", "No answer came back, and the draft may be saved. Check your connection, then try again: it is not saved twice."],
+    reused: ["وصلتنا هذه المسودة من قبل، لكن ليس كما هي هنا. انظر إلى مسوداتك قبل أن تكتبها من جديد.", "This draft reached us before, but not as it stands here. Look at your drafts before you write it again."],
     files_hidden: ["لم يُحفظ شيء: لا يمكنك رؤية ملفات هذه المسودة، وقد يحذف الحفظ صورتها الرئيسية.", "Nothing was saved: you may not see this draft's files, and saving could remove its main picture."],
     failed: ["لم يُحفظ شيء. حاول مرة أخرى بعد قليل.", "Nothing was saved. Try again in a moment."],
   };
