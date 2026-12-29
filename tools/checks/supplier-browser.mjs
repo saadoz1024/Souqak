@@ -3,12 +3,24 @@
 // side by side on ports of their own. SOUQAK_TIMES=<n> runs each of them n times.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { get } from "node:http";
 import AxeBuilder from "@axe-core/playwright";
-import { launch, settle } from "../frames/gallery.mjs";
+import { chromium } from "@playwright/test";
 
 export const out = process.env.SOUQAK_SHOTS;
-export const widths = [1440, 1366, 1280, 1024, 768, 390, 360];
+
+/** Fonts are there, and React has taken over the page: a press before that would be lost. */
+async function settle(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const marked = () => [...document.querySelectorAll("main *")].filter(e => Object.keys(e).some(k => k.startsWith("__reactFiber"))).length;
+    for (let before = -1, now = 0, tries = 0; tries < 60 && (now === 0 || now !== before); tries++) {
+      before = now;
+      await new Promise(done => setTimeout(done, 60));
+      now = marked();
+    }
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+}
 
 /** The controls in `where` that take a press on less than 44 x 44 px, with the size. Runs in the page. It asks the browser what a press hits,
  * from the middle outwards, because the drawn size says too little: a switch also takes the press around it, and what lies over a control takes its place. */
@@ -27,15 +39,12 @@ export function smallPresses(where) {
   return small;
 }
 
-export async function openBrowser({ origin, world, backForwardCache = false }) {
+export async function openBrowser({ origin, world }) {
   if (out) mkdirSync(out, { recursive: true });
-  const browser = await launch(backForwardCache ? {
-    ignoreDefaultArgs: ["--disable-back-forward-cache"],
-    args: ["--enable-features=CacheControlNoStoreEnterBackForwardCache"],
-  } : undefined), sessions = new Map();
+  const browser = await chromium.launch({ channel: "chrome" }), sessions = new Map();
 
   async function open(name, lang = "ar", width = 1440) {
-    const context = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, reducedMotion: "reduce", acceptDownloads: true, ...(width < 500 && { isMobile: true, hasTouch: true }) });
+    const context = await browser.newContext({ viewport: { width, height: width > 500 ? 900 : 844 }, reducedMotion: "reduce", acceptDownloads: true, ...(width < 500 && { isMobile: true, hasTouch: true }) });
     if (name && !sessions.has(name)) {
       const page = await context.newPage();
       await page.goto(origin + "/sign-in", { waitUntil: "load" });
@@ -75,15 +84,6 @@ export async function openBrowser({ origin, world, backForwardCache = false }) {
     assert.deepEqual(violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
   }
   const shot = async (page, name, fullPage = false) => { if (out) await page.screenshot({ path: `${out}/${name}.png`, fullPage }); };
-  /** The first bytes of a page. Not fetch: Next replaces it in this process, and its copy of the body never ends. */
-  async function firstBytes(context, path) {
-    const cookie = (await context.cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
-    return new Promise((done, failed) => {
-      const asked = get(origin + path, { headers: { cookie } }, answer => answer.once("data", part => { done(String(part)); asked.destroy(); }));
-      asked.once("error", failed);
-    });
-  }
-
   /** Two at a time: each case has a browser window and data of its own. `last` runs alone at the end. */
   async function run(cases, last = {}) {
     const wanted = new RegExp(process.env.SOUQAK_STEPS ?? ""), failures = [];
@@ -111,5 +111,5 @@ export async function openBrowser({ origin, world, backForwardCache = false }) {
     console.log(`${count} passed, ${failures.length} failed`);
     assert.deepEqual(failures, []);
   }
-  return { open, rest, sound, shot, firstBytes, run, sessions };
+  return { open, rest, sound, shot, run, settle };
 }

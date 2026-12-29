@@ -1,17 +1,15 @@
-// Invented suppliers, traders and wholesale orders in every stage. They join the people of test-people.mjs, for tests
-// and local screen checks. The orders come from the app's own functions. The public profile of a supplier is written
-// straight into the test database, because the app cannot make one yet.
+// Invented suppliers, traders and quotes in every state. They join the people of test-people.mjs, for tests and local
+// screen checks. The quotes come from the app's own functions. The public profile of a supplier is written straight into
+// the test database, because the app cannot make one yet.
 import { randomBytes, randomUUID } from "node:crypto";
 import { createPostgresAccountStore } from "../../lib/server/account-store.ts";
 import { createStoredAuth } from "../../lib/server/auth.ts";
-import { receivePurchase, readPurchase } from "../../lib/server/fulfilment.ts";
-import { changeSellerOrder, readSellerOrder } from "./sellers.mjs";
 import { changeQuote, readQuote } from "../../lib/server/quotes.ts";
 import { form, value } from "./product-options.mjs";
 
-const all = ["supplier.order.read", "supplier.order.accept", "supplier.order.ship", "supplier.order.export",
+const all = ["supplier.order.read", "supplier.order.accept", "supplier.order.ship",
   "supplier.quote.read", "supplier.quote.write", "supplier.quote.send", "supplier.quote.decline"];
-const buying = ["vendor.order.read", "vendor.order.receive", "vendor.quote.read", "vendor.quote.request", "vendor.quote.accept", "vendor.supplier.read", "vendor.favorite.own"];
+const buying = ["vendor.order.read", "vendor.order.receive", "vendor.quote.read", "vendor.quote.request", "vendor.quote.accept", "vendor.favorite.own"];
 const cast = {
   supplier: { "sup-one": all }, supplierReads: { "sup-one": ["supplier.order.read"] },
   supplierEmpty: { "sup-empty": all }, supplierTwo: { "sup-one": all, "sup-empty": all }, supplierWithout: { "sup-one": ["supplier.quote.read"] },
@@ -23,12 +21,9 @@ const traders = { "trader-1": "متجر الخليج للأثاث المنزلي
   ...Object.fromEntries(Array.from({ length: 11 }, (_, n) => [`trader-${n + 4}`, `متجر تجريبي ${n + 4}`])) };
 cast.trader = Object.fromEntries(Object.keys(traders).map(id => [id, buying]));
 const goods = { "oak-chair": ["كرسي خشب بلوط", "Oak chair", 24000], "linen-sheet": ["ملاءة كتان", "Linen sheet", 9050], "desk-lamp": ["مصباح مكتب", "Desk lamp", 11900] };
-/** Newest first in the list, so the last one made stands on top. */
-export const plan = ["completed", "completed", "cancelled", "shipped", "shipped", "ready_to_ship", "being_prepared", "being_prepared", "new", "new", "new", "new"];
-export const notes = "يرجى التغليف بعناية\nالتسليم صباحًا";
-
+const notes = "يرجى التغليف بعناية\nالتسليم صباحًا";
 const day = shift => new Date(Date.now() + shift * 86_400_000 + 3 * 3_600_000).toISOString().slice(0, 10);
-const good = result => { if (!result.ok) throw Error("Test order: " + JSON.stringify(result)); return result.value; };
+const good = result => { if (!result.ok) throw Error("Test quote: " + JSON.stringify(result)); return result.value; };
 
 export async function addSuppliers({ as, database }) {
   let code;
@@ -59,36 +54,7 @@ export async function addSuppliers({ as, database }) {
     await as(null, `INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en, description_ar, description_en, category,
       brand, price_halalas, original_halalas, rating, store_label, cost_halalas) VALUES ($1,'sup-one',$1,true,$2,$3,'وصف','Text','home','brand',$4,$4,4,'store',100)`, [id, ar, en, price]);
 
-  const seller = member("supplier", "sup-one"), slugs = Object.keys(goods);
-  async function order(n = 0) {
-    const buyer = member("trader", `trader-${n % 3 + 1}`);
-    const lines = slugs.slice(0, n % 3 + 1).map((productId, i) => ({ productId, quantity: 5 + n * 7 + i * 20 }));
-    let quote = good(await changeQuote(buyer, "vendor", null, { action: "send", key: randomUUID(), supplierId: "north-supply",
-      request: { lines, wantedBy: day(20), deliveryAddress: `مستودع ${n + 1}، شارع المثال\nالرياض 12345`, notes: n % 2 ? notes : "" } })).quote;
-    quote = good(await readQuote(seller, "supplier", quote.id)).quote;
-    good(await changeQuote(seller, "supplier", quote.id, { action: "send", key: randomUUID(), revision: quote.revision, offer: {
-      lines: lines.map(line => ({ ...line, unitPriceMinor: goods[line.productId][2] - 500 })), currency: "SAR", discountMinor: n % 2 ? 9500 : 0,
-      shippingMinor: n % 3 ? 15000 : 0, validUntil: day(7), deliveryDaysMin: 2, deliveryDaysMax: 4, notes: "" } }));
-    quote = good(await readQuote(buyer, "vendor", quote.id)).quote;
-    return good(await changeQuote(buyer, "vendor", quote.id, { action: "accept", key: randomUUID(), revision: quote.revision })).quote.orderId;
-  }
-  const read = async id => good(await readSellerOrder(seller, "supplier", id));
-  const move = async (id, action, more = {}) => good(await changeSellerOrder(seller, "supplier", id, { action, key: randomUUID(), revision: (await read(id)).revision, ...more }));
-  const orders = [];
-  for (const [n, stage] of plan.entries()) {
-    const id = await order(n);
-    orders.push({ id, stage });
-    if (stage === "new") continue;
-    if (stage === "cancelled") { await move(id, "decline", { reason: "المنتج غير متوفر" }); continue; }
-    await move(id, "accept");
-    if (stage === "being_prepared") continue;
-    await move(id, "pack");
-    if (stage === "ready_to_ship") continue;
-    await move(id, "ship");
-    if (stage === "shipped") continue;
-    const buyer = member("trader", `trader-${n % 3 + 1}`);
-    good(await receivePurchase(buyer, id, { revision: good(await readPurchase(buyer, id)).revision }));
-  }
+  const seller = member("supplier", "sup-one");
   /** A quote that stands where `state` says. `n` chooses the trader. */
   async function quote(state, n = 0, lines = [{ productId: "oak-chair", quantity: 12 }, { productId: "linen-sheet", quantity: 30 }]) {
     const buyer = member("trader", `trader-${n % 14 + 1}`), offer = { lines: lines.map(line => ({ ...line, unitPriceMinor: 20000 + n })), currency: "SAR", discountMinor: 0, shippingMinor: 5000, validUntil: day(9), deliveryDaysMin: 5, deliveryDaysMax: 7, notes: "" };
@@ -98,6 +64,7 @@ export async function addSuppliers({ as, database }) {
     const step = async (who, side, action, more = {}) => good(await changeQuote(who, side, id, { action, key: randomUUID(), revision: good(await readQuote(who, side, id)).quote.revision, ...more }));
     if (state === "declined") { await step(seller, "supplier", "decline"); return id; }
     await step(seller, "supplier", "send", { offer });
+    if (state === "accepted") await step(buyer, "vendor", "accept");
     // Only time does this in the app.
     if (state === "expired") await expire(id);
     return id;
@@ -105,7 +72,7 @@ export async function addSuppliers({ as, database }) {
   // The database refuses any change of what was sent, so the test steps around its triggers.
   const expire = id => as(null, `DO $$ BEGIN SET LOCAL session_replication_role = replica;
     UPDATE sourcing.versions SET valid_until = valid_until - 30 WHERE quote_id = '${id}' AND version > 0; END $$`);
-  /** More products, some with options, stock and minimums, and quotes in the states that are not orders yet. */
+  /** More products, some with options, stock and minimums, and quotes in every state. */
   async function addQuotes() {
     for (let n = 1; n <= 24; n++) {
       const id = `lamp-${String(n).padStart(2, "0")}`;
@@ -123,9 +90,9 @@ export async function addSuppliers({ as, database }) {
     if (made.outcome !== "ok") throw Error("Test options: " + JSON.stringify(made));
     const quotes = {};
     for (let n = 0; n < 14; n++) quotes.requested = await quote("requested", n);
-    for (const state of ["offered", "expired", "declined", "draft"]) quotes[state] = await quote(state, 1);
+    for (const state of ["offered", "accepted", "expired", "declined", "draft"]) quotes[state] = await quote(state, 1);
     return quotes;
   }
   const change = async (id, body) => good(await changeQuote(seller, "supplier", id, { key: randomUUID(), ...body }));
-  return { people, orders, order, read, move, member, quote, change, addQuotes, readQuote: async id => good(await readQuote(seller, "supplier", id)).quote };
+  return { people, member, quote, change, addQuotes, readQuote: async id => good(await readQuote(seller, "supplier", id)).quote };
 }
