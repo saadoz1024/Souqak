@@ -15,6 +15,7 @@ const dayLength = 86_400_000;
 export async function countOrdersByDay(member: Member, length: number, now = Date.now()): Promise<Answer<OrderDay[]>> {
   const { accountId, merchantId, memberships } = member;
   if (!permits({ userId: accountId, merchantId }, memberships, "vendor.order.read", merchantId)) return refuse("denied");
+  if (!Number.isInteger(length) || length < 1 || length > 92) return refuse("invalid");
   const today = riyadh.format(now);
   // Riyadh has no summer time, so whole days can be taken off.
   const first = new Date(Date.parse(today) - (length - 1) * dayLength).toISOString().slice(0, 10);

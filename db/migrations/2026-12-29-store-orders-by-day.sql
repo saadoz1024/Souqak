@@ -10,8 +10,10 @@ BEGIN
     IF souqak.allowed(store, 'vendor.order.read') IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
-    -- 92 days hold any three months. The comparison is also not true for a missing or endless day.
-    IF (isfinite(from_day) AND isfinite(to_day) AND to_day - from_day BETWEEN 0 AND 91) IS NOT TRUE THEN
+    -- Only days of this century, and at most 92, which hold any three months. CASE does the subtraction last, when both
+    -- days are known to be ordinary ones: it fails on an endless day. A missing day makes no comparison true.
+    IF (CASE WHEN from_day >= DATE '2000-01-01' AND to_day <= DATE '2099-12-31' AND from_day <= to_day
+             THEN to_day - from_day < 92 END) IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'invalid');
     END IF;
     RETURN (

@@ -86,10 +86,18 @@ test("stored vendor order days", async t => {
       [fromDay, "infinity"],
       [toDay, fromDay],
       ["2026-01-01", "2026-04-03"],
+      ["infinity", "infinity"],
+      ["-infinity", "infinity"],
+      ["1999-12-31", "2000-01-01"],
+      ["2099-12-31", "2100-01-01"],
+      // The largest day there is, and one that is a date but too late for a time.
+      ["5874897-12-31", "5874897-12-31"],
+      ["300000-01-01", "300000-01-01"],
     ]) {
       assert.deepEqual(await read(shopA, from, to), { outcome: "invalid" }, `${from} to ${to}`);
     }
     assert.deepEqual(await read(shopA, "2026-01-01", "2026-04-02"), series("2026-01-01", Array(92).fill(0)));
+    for (const day of ["2000-01-01", "2099-12-31"]) assert.deepEqual(await read(shopA, day, day), series(day, [0]));
   });
 
   await t.test("permission is required on the active membership for the selected store", async () => {
@@ -162,6 +170,11 @@ test("the last 30 days of orders made through the app", async t => {
   const next = await countOrdersByDay(member, 30, midnight);
   assert.deepEqual(next.value.slice(0, -1), expected.perDay.slice(1));
   assert.equal(next.value.at(-1).orders, 0);
+
+  for (const length of [0, 93, -1, 1.5, NaN, Infinity, "30"])
+    assert.equal((await countOrdersByDay(member, length, midnight)).code, "invalid", String(length));
+  assert.deepEqual((await countOrdersByDay(member, 1, midnight - 60_000)).value, expected.perDay.slice(-1));
+  assert.equal((await countOrdersByDay(member, 92, midnight)).value.length, 92);
 
   const refused = await countOrdersByDay({ ...member, memberships: [{ ...member.memberships[0], permissions: [] }] }, 30);
   assert.equal(refused.code, "denied");
