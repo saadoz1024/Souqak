@@ -4,9 +4,10 @@ import { redirect } from "next/navigation";
 import { X } from "lucide-react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import { permits } from "../../../../lib/membership";
-import { listNotices, openNotice, type Notice, type NoticeList } from "../../../../lib/server/notifications";
+import { listNotices, openNotice, readSettings, type Notice, type NoticeList } from "../../../../lib/server/notifications";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { FactoryAccess, FactoryLoadRetry, FactoryProtected } from "./factory-protected-request";
+import { VendorNotificationSettings } from "./vendor-notification-settings";
 import page from "./vendor-notifications.module.css";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -68,7 +69,8 @@ export async function canOpenVendorNotifications() {
   }
 }
 
-/** The stored notices of one store. Nothing here marks a notice as read. */
+/** The stored notices of one store, or with `view=settings` what the person wants to be told. Nothing here marks a
+ * notice as read. */
 export async function VendorNotifications({ query }: { query: Search }) {
   const jar = await cookies();
   const sent = await headers();
@@ -79,6 +81,7 @@ export async function VendorNotifications({ query }: { query: Search }) {
   const state = query.status === "unread" || query.status === "read" ? query.status : "all";
   const before = idOf(query.before);
   const notice = idOf(query.notice);
+  const preferences = query.view === "settings";
 
   function address({ business = store, status = state, cursor = "", open = "" }:
     { business?: string; status?: string; cursor?: string; open?: string }) {
@@ -89,15 +92,21 @@ export async function VendorNotifications({ query }: { query: Search }) {
     if (open) params.set("notice", open);
     return `/vendor/home?${params}`;
   }
-  const current = (business = store) => address({ business, cursor: before, open: notice });
+  // Settings belong to the person. The store only says which notifications page they came from.
+  const settingsAddress = (business = store) => address({ business, status: "all" }) + "&view=settings";
+  const current = (business = store) => preferences ? settingsAddress(business)
+    : address({ business, cursor: before, open: notice });
 
-  const title = t("الإشعارات", "Notifications");
+  const listTitle = t("الإشعارات", "Notifications");
+  const settingsTitle = t("تفضيلات الإشعارات", "Notification preferences");
+  const title = preferences ? settingsTitle : listTitle;
   const frame = (content: React.ReactNode) => <main className="overview">
     <title>{`${title} | ${t("سوقك", "Souqak")}`}</title>
     <div className={`${styles.home} ${page.page}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
       <nav className={page.links} aria-label={t("التنقل في لوحة التاجر", "Vendor dashboard navigation")}>
         <a href="/vendor/home">{t("نظرة عامة", "Overview")}</a>
-        <a href={address({ status: "all" })} aria-current="page">{title}</a>
+        <a href={address({ status: "all" })} aria-current={preferences ? undefined : "page"}>{listTitle}</a>
+        <a href={settingsAddress()} aria-current={preferences ? "page" : undefined}>{settingsTitle}</a>
         <a href={"/vendor/conversations?lang=" + lang}>{t("الرسائل", "Messages")}</a>
       </nav>
       <h1>{title}</h1>
@@ -135,11 +144,6 @@ export async function VendorNotifications({ query }: { query: Search }) {
   const signed = running.cookie.read(sent);
   if (member === null || !signed) return signIn();
   if (!mayRead(member)) return denied();
-  const found = await listNotices(member, { ...(state !== "all" && { state }), ...(before && { before }) });
-  if (!found.ok) return found.code === "denied" ? denied()
-    : found.code === "missing" ? redirect(address({ open: notice })) : failed();
-  const { items, next, unread } = found.value;
-
   const openedFor = member.accountId;
   const binding = sessionBinding(signed);
   async function verifyAccess(): Promise<"allowed" | "ended" | "failed"> {
@@ -157,6 +161,21 @@ export async function VendorNotifications({ query }: { query: Search }) {
       return "failed";
     }
   }
+
+  if (preferences) {
+    const settings = await readSettings(member);
+    if (!settings.ok) return settings.code === "denied" ? denied() : failed();
+    // The account's own notices and a vendor's. The person can have others, for shopping or another business.
+    const kinds = settings.value.kinds.filter(({ area }) => area === "account" || area === "vendor");
+    return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>
+      <VendorNotificationSettings lang={lang} settings={{ ...settings.value, kinds }} accountId={openedFor} />
+    </FactoryAccess>);
+  }
+
+  const found = await listNotices(member, { ...(state !== "all" && { state }), ...(before && { before }) });
+  if (!found.ok) return found.code === "denied" ? denied()
+    : found.code === "missing" ? redirect(address({ open: notice })) : failed();
+  const { items, next, unread } = found.value;
 
   const when = (at: string) => new Intl.DateTimeFormat(lang === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB",
     { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date(at));

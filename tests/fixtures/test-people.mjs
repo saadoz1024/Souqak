@@ -4,9 +4,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { createPostgresAccountStore } from "../../lib/server/account-store.ts";
 import { createStoredAuth } from "../../lib/server/auth.ts";
-import { createDatabase } from "../../lib/server/db.ts";
+import { appDatabase, createDatabase } from "../../lib/server/db.ts";
 import { prepare } from "./app-database.mjs";
 import { embeddedPool } from "./embedded-pool.mjs";
+import { openNativePostgres } from "./native-postgres.mjs";
 
 const stores = { "test-one": true, "test-two": true, "test-three": true, "test-closed": false };
 
@@ -40,16 +41,15 @@ async function fillStore(as, person, store) {
  * The store test-one has products, and its vendor may see their stock. The other stores are empty.
  * With `origin`, the app's own routes and pages in this same process use this database too. The
  * database lives in memory, so a server in another process cannot reach it.
+ * With `native`, the bin folder of a PostgreSQL 17, a temporary one takes the place of the embedded database, and the
+ * app makes its own connections to it. That needs `origin` too.
  */
-export async function openTestPeople({ origin } = {}) {
+export async function openTestPeople({ origin, native } = {}) {
+  if (native && !origin) throw Error("A native database needs an origin");
   if (origin && (process.env.SOUQAK_DATABASE_URL || globalThis.souqakDatabase))
     throw Error("Test people need a process without a database");
-  const pglite = new PGlite();
+  const { database, as, end } = native ? await onNative(native) : await onEmbedded();
   try {
-    await prepare({ exec: sql => pglite.exec(sql), query: (sql, values) => pglite.query(sql, values) },
-      randomUUID(), randomUUID());
-    const { pool, as } = embeddedPool(pglite, "souqak_app");
-    const database = createDatabase(pool);
     let code;
     const auth = createStoredAuth(Date.now, (_to, _purpose, proof) => { code = proof; },
       createPostgresAccountStore((sql, values) => database.query(null, sql, values)));
@@ -77,12 +77,12 @@ export async function openTestPeople({ origin } = {}) {
     await fillStore(as, people.vendor.accountId, "test-one");
 
     const earlier = process.env.SOUQAK_ORIGIN;
-    if (origin) {
+    if (origin && !native) {
       globalThis.souqakDatabase = Promise.resolve(database);
       // Never dialled: the app takes the database above. It only has to be set.
       process.env.SOUQAK_DATABASE_URL = "embedded";
-      process.env.SOUQAK_ORIGIN = origin;
     }
+    if (origin) process.env.SOUQAK_ORIGIN = origin;
     return {
       people, database, as, addPerson,
       async close() {
@@ -92,11 +92,45 @@ export async function openTestPeople({ origin } = {}) {
           if (earlier === undefined) delete process.env.SOUQAK_ORIGIN;
           else process.env.SOUQAK_ORIGIN = earlier;
         }
-        await pglite.close();
+        await end();
       },
     };
   } catch (error) {
+    await end();
+    throw error;
+  }
+}
+
+async function onEmbedded() {
+  const pglite = new PGlite();
+  try {
+    await prepare({ exec: sql => pglite.exec(sql), query: (sql, values) => pglite.query(sql, values) },
+      randomUUID(), randomUUID());
+    const { pool, as } = embeddedPool(pglite, "souqak_app");
+    return { database: createDatabase(pool), as, end: () => pglite.close() };
+  } catch (error) {
     await pglite.close();
+    throw error;
+  }
+}
+
+/** The app opens this one itself, from its address, as it does where it runs. */
+async function onNative(bin) {
+  const { exec, query, as, password, url, version, close } = await openNativePostgres(bin);
+  try {
+    await prepare({ exec, query, password }, randomUUID(), randomUUID());
+    process.env.SOUQAK_DATABASE_URL = url("souqak_app");
+    const database = await appDatabase();
+    console.log("Temporary native PostgreSQL " + version);
+    return { database, as, async end() {
+      delete globalThis.souqakDatabase;
+      delete process.env.SOUQAK_DATABASE_URL;
+      await database.close();
+      await close();
+    } };
+  } catch (error) {
+    delete process.env.SOUQAK_DATABASE_URL;
+    await close();
     throw error;
   }
 }

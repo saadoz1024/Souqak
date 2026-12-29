@@ -1,0 +1,112 @@
+/* The preferences form. Panels, buttons and badges come from the shared vendor dashboard styles. */
+.form { display: grid; gap: 14px; min-width: 0; }
+
+.event {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-weight: 600; }
+.always { color: var(--muted); font-size: .8125rem; font-weight: 500; }
+
+.kinds { display: grid; margin: 0; padding: 0; list-style: none; }
+.kinds > li { padding-block: 10px; }
+.kinds > li + li { border-block-start: 1px solid var(--line); }
+
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 0 12px; }
+
+.ways label { display: flex; align-items: center; gap: 4px; min-height: 44px; font-size: .9375rem; cursor: pointer; }
+.ways label > span { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.form label:has(input:disabled) { cursor: default; }
+.ways label:has(input:disabled) { color: var(--muted); }
+
+.form input[type="checkbox"] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 10px;
+  background: none;
+  appearance: none;
+  cursor: inherit;
+  /* The save bar stays over the end of the page. */
+  scroll-margin-block: 14px 120px;
+}
+
+.ways input::before {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--muted);
+  border-radius: 5px;
+  background: white;
+  color: white;
+  content: "";
+  font: 700 14px/1 Arial, sans-serif;
+}
+
+.ways input:checked::before { border-color: var(--purple); background: var(--purple); content: "✓"; }
+
+.form .switch { direction: ltr; }
+
+.switch::before {
+  width: 42px;
+  height: 24px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 12px 50%, white 8.5px, transparent 9px) #767986;
+  content: "";
+}
+
+.switch:checked::before { background: radial-gradient(circle at 30px 50%, white 8.5px, transparent 9px) var(--purple); }
+
+/* What cannot be changed keeps its state readable. */
+.form input:disabled::before { opacity: .55; }
+
+.times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 420px; margin-block: 8px; }
+.times label { display: grid; gap: 4px; min-width: 0; font-size: .9375rem; }
+
+.times input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #9294a1;
+  border-radius: 10px;
+  background: white;
+  font-size: 1rem;
+}
+
+.form [aria-invalid="true"] { border-color: #a3232e; }
+.form .problem { color: #a3232e; font-weight: 600; }
+.note { display: grid; gap: 4px; margin-block-start: 8px; color: var(--muted); font-size: .875rem; }
+
+.save {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: white;
+}
+
+.save p:empty { display: none; }
+.form .save [aria-disabled="true"] { background: var(--soft); color: var(--muted); cursor: default; }
+
+@media (min-width: 1100px) {
+  .kinds > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 24px; }
+}
+
+@media (forced-colors: active) {
+  .form input[type="checkbox"]::before { border: 1px solid ButtonText; background: Canvas; forced-color-adjust: none; }
+  .form input[type="checkbox"]:checked::before { border-color: Highlight; background: Highlight; }
+}
