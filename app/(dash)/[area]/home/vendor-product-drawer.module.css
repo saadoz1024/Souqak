@@ -1,0 +1,40 @@
+/* What V054 has beside the shared drawer (components/store/supplier-drawer.module.css and vendor-order-drawer.module.css). */
+.name { display: grid; justify-items: start; gap: 4px; }
+.name h3 { margin: 0; }
+
+.facts dd { color: #1f242e; }
+.facts > :first-child dd { color: var(--purple); }
+
+.text p { margin: 0; color: #4e5663; }
+.text p[data-open="false"] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.text button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--purple);
+  font: inherit;
+  cursor: pointer;
+}
+/* The line that the frame draws after the words. */
+.text button::after { flex: 1; border-block-start: 1px solid #e9ebf0; content: ""; }
+
+@media (max-width: 640px) {
+  .text button[aria-expanded] { min-block-size: 46px; }
+}
+
+/* The eye of V056. */
+a.open {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid #e9ebf0;
+  border-radius: 10px;
+  color: #7444a4;
+}
+a.open:hover { background: rgb(116 68 164 / 5%); }

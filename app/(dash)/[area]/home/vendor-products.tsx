@@ -135,7 +135,7 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
         <thead><tr>
           <th scope="col">{t("المنتج", "Product")}</th><th scope="col">{t("الرقم", "Number")}</th>
           <th scope="col">{t("السعر", "Price")}</th><th scope="col">{t("الحالة", "Status")}</th>
-          {ProductLink && <th scope="col">{t("الإجراءات", "Actions")}</th>}
+          <th scope="col">{t("الإجراءات", "Actions")}</th>
         </tr></thead>
         <tbody>{items.map(item => <tr key={item.id} data-product={item.id}>
           <td><div className={own.pick}>
@@ -145,11 +145,11 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
           <td data-label={t("الرقم", "Number")}><bdi>#{item.number}</bdi></td>
           <td data-label={t("السعر", "Price")}><bdi>{money(item.priceMinor, lang)}</bdi></td>
           <td data-label={t("الحالة", "Status")}><span className={own.status} data-status={item.status}>{statuses[item.status][lang]}</span></td>
-          {ProductLink && <td><ProductLink lang={lang} id={item.id} nameId={"name-" + item.id} href={address(store, { number: at, product: item.id })} /></td>}
+          <td><ProductLink lang={lang} id={item.id} nameId={"name-" + item.id} href={address(store, { number: at, product: item.id })} /></td>
         </tr>)}</tbody>
       </table> : <p className={styles.empty}>{narrowed || counts.archived
         ? t("لا توجد منتجات مطابقة.", "No matching products.") : t("لا توجد منتجات في هذا المتجر.", "This store has no products.")}</p>}
-      {last > 1 && <nav className={page.links} aria-label={t("صفحات المنتجات", "Product pages")}>
+      {last > 1 && <nav className={`${page.links} ${own.pagination}`} aria-label={t("صفحات المنتجات", "Product pages")}>
         {at > 1 && <ProductChoiceLink href={address(store, { number: at - 1 })}>{t("السابق", "Previous")}</ProductChoiceLink>}
         <span className={own.pages}>{t(`صفحة ${at} من ${last}`, `Page ${at} of ${last}`)}</span>
         {at < last && <ProductChoiceLink href={address(store, { number: at + 1 })}>{t("التالي", "Next")}</ProductChoiceLink>}

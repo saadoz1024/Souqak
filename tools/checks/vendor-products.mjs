@@ -96,6 +96,23 @@ export default async function check({ origin, as, addPerson, people }) {
     else await expect(page.getByTestId("undated")).toHaveCount(0);
     if (!rows.length) await expect(page.getByText(words.empty, { exact: true })).toBeVisible();
   }
+  async function detailsLinks(page) {
+    const current = new URL(page.url());
+    const rows = await page.locator("[data-product]").evaluateAll(nodes => nodes.map(row => ({
+      product: row.dataset.product,
+      links: [...row.querySelectorAll("a")].map(link => link.href),
+    })));
+    for (const { product, links } of rows) {
+      assert.equal(links.length, 1, product);
+      const expected = new URL(current);
+      expected.hash = "";
+      expected.searchParams.set("product", product);
+      const actual = new URL(links[0]);
+      actual.searchParams.sort();
+      expected.searchParams.sort();
+      assert.equal(actual.href, expected.href, product);
+    }
+  }
   async function fits(page, label) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(wide, 0, label + " scrolls sideways");
@@ -225,11 +242,12 @@ export default async function check({ origin, as, addPerson, people }) {
     await shows(page, { rows: [12], counts: { all: 1, draft: 1 } });
     step("words that were typed but not sent stay when the window loses focus and comes back");
 
-    // The stored rows are no way to the sample product, and nothing on the page can change one. Each has the box that chooses it.
+    // Each stored row offers the selection checkbox and a read-only details link.
     await page.goto(origin + address());
     await shows(page, { rows: everything.slice(0, 10), total: 11, counts: all });
-    assert.equal(await page.locator("[data-product] :is(a, button, select, textarea, input:not([type=checkbox]))").count(), 0);
+    assert.equal(await page.locator("[data-product] :is(button, select, textarea, input:not([type=checkbox]))").count(), 0);
     assert.equal(await page.locator("[data-product] input[type=checkbox]").count(), 10);
+    await detailsLinks(page);
     assert.deepEqual(await page.locator("main a").evaluateAll(links => links.map(link => new URL(link.href).pathname).filter(path => path === "/vendor")), []);
     assert.deepEqual(await page.locator("main form").evaluateAll(forms => forms.map(form => form.method)), ["get"]);
     step("no stored row leads to the sample product or offers a change");
@@ -329,6 +347,7 @@ export default async function check({ origin, as, addPerson, people }) {
     await field.press("Enter");
     await expect(page.locator("[data-product]")).toHaveCount(1);
     await chosen([id(12), id(10), id(9)], 3);
+    await detailsLinks(page);
     await page.getByRole("link", { name: words.clear }).click();
     await expect(page.locator("[data-product]")).toHaveCount(10);
     await chosen([id(12), id(10), id(9)]);
@@ -340,6 +359,7 @@ export default async function check({ origin, as, addPerson, people }) {
     await pageBox().check();
     const four = [id(12), id(10), id(9), id(1)];
     await chosen(four);
+    await detailsLinks(page);
     await page.getByRole("link", { name: words.previous, exact: true }).click();
     await expect(page.locator("[data-product]")).toHaveCount(10);
     await chosen(four);

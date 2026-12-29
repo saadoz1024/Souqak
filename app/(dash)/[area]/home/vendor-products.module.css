@@ -67,6 +67,7 @@
   .bar { border-block-start: 1px solid var(--line); }
   .pageBox { flex-basis: 100%; }
   .count { flex: 1 1 0; }
+  .bar > .clear, .pagination > a[href] { min-block-size: 46px; }
   .products tr { margin-inline: -16px; padding-inline: 16px; }
   .products tr:has(input:checked) { background: #f8f4fc; }
 }
