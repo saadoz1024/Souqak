@@ -63,9 +63,17 @@
 /* The pin stays beside a long text. */
 p.place { flex-wrap: nowrap; }
 
-/* The way into one supplier, across the whole card. */
+/* The choice for the comparison and the way into the supplier share a line. Alone, the link fills it. */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .list a.view {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: center;
   gap: 8px;

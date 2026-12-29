@@ -129,9 +129,11 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
         <p>{supplier.products.length ? supplier.products.map(product => product[lang]).join(t("، ", ", "))
           : noProducts}</p>
         <p className={styles.minimum}>{minimum} <strong>{money(supplier.minimumHalalas)}</strong></p>
-        {supplierComparison && <supplierComparison.Choice lang={lang} supplier={supplier} />}
-        <a className={page.view} id={"open-" + supplier.id} data-testid={"open-" + supplier.id} aria-labelledby={`open-${supplier.id} name-${supplier.id}`}
-          href={supplierAddress(store, filter, [["supplier", supplier.id]])}><Package aria-hidden="true" size={18} />{t("عرض المنتجات", "View products")}</a>
+        <div className={page.ways}>
+          {supplierComparison && <supplierComparison.Choice lang={lang} supplier={supplier} />}
+          <a className={page.view} id={"open-" + supplier.id} data-testid={"open-" + supplier.id} aria-labelledby={`open-${supplier.id} name-${supplier.id}`}
+            href={supplierAddress(store, filter, [["supplier", supplier.id]])}><Package aria-hidden="true" size={18} />{t("عرض المنتجات", "View products")}</a>
+        </div>
       </li>)}</ul>}
   </>);
 }
