@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, Globe, MessageCircle, ReceiptText } from "lucide-react";
+import { Bell, ChevronDown, Globe, MessageCircle, ReceiptText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Locale, Text } from "../../lib/catalog";
@@ -15,6 +15,7 @@ const places: Place[] = [
   { key: "orders", icon: "box", ar: "الطلبات", en: "Orders", href: "/supplier/orders" },
   { key: "products", icon: "bag", ar: "المنتجات", en: "Products" },
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes", href: "/supplier/quotes" },
+  { key: "notifications", icon: Bell, ar: "التنبيهات", en: "Alerts", href: "/supplier/notifications" },
   { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages" },
   { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
   { key: "factories", icon: "factory", ar: "المصانع", en: "Factories" },
