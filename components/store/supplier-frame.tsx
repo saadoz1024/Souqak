@@ -12,7 +12,7 @@ type Place = { key: string; icon: MenuIconName | typeof MessageCircle; ar: strin
 /** As drawn in S010. A place without an address has no real page yet. */
 const places: Place[] = [
   { key: "home", icon: "home", ar: "الرئيسية", en: "Home", href: "/supplier/home" },
-  { key: "orders", icon: "box", ar: "الطلبات", en: "Orders" },
+  { key: "orders", icon: "box", ar: "الطلبات", en: "Orders", href: "/supplier/orders" },
   { key: "products", icon: "bag", ar: "المنتجات", en: "Products" },
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes", href: "/supplier/quotes" },
   { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages" },
