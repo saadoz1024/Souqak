@@ -4,6 +4,8 @@ import { VendorNotifications } from "./vendor-notifications";
 import { VendorOrders } from "./vendor-orders";
 import { VendorOverview } from "./vendor-overview";
 import { VendorProducts } from "./vendor-products";
+import { VendorStock } from "./vendor-stock";
+import { VendorStoreSettings } from "./vendor-store-settings";
 import { VendorSuppliers } from "./vendor-suppliers";
 import { pageOfTab, type VendorTab } from "./vendor-tabs";
 
@@ -16,8 +18,10 @@ export function vendorPages(): Record<VendorTab, StoredVendorPage | null> {
     home: VendorOverview,
     orders: VendorOrders,
     products: VendorProducts,
+    stock: VendorStock,
     suppliers: VendorSuppliers,
     notifications: VendorNotifications,
+    settings: VendorStoreSettings,
   };
 }
 

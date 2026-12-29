@@ -1,4 +1,4 @@
-const vendorTabs = ["home", "orders", "products", "suppliers", "notifications"] as const;
+const vendorTabs = ["home", "orders", "products", "stock", "suppliers", "notifications", "settings"] as const;
 export type VendorTab = typeof vendorTabs[number];
 
 /** The stored page of an address, or null for the sample home. Without a database there is no stored page. A name
