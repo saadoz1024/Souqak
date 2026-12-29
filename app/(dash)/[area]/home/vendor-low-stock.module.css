@@ -3,6 +3,8 @@
 .card .now { margin-block: 4px 16px; color: var(--muted); }
 .card label { font-weight: 500; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 8px; }
+/* 44 px that start between two pixels take a press on 43 only. */
+.card .row :is(input, button) { min-height: 46px; }
 .row input { width: 160px; padding: 8px 13px; border: 1px solid #8d93a2; border-radius: 10px; background: white; color: var(--ink); font-size: 1rem; }
 .row input[aria-invalid] { border-color: #b92f55; }
 .card .save { padding: 9px 15px; border-radius: 10px; background: var(--purple); color: white; font-size: .9375rem; font-weight: 600; }
