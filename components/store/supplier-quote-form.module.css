@@ -54,11 +54,13 @@
 .lineTotal { font-weight: 500; overflow-wrap: anywhere; }
 .nothing { color: #b54708; font-weight: 500; }
 .error { color: #c93527; font-size: 12px; line-height: 18px; }
+.warning { color: #b54708; font-size: 12px; line-height: 18px; }
 .card > .error { margin-block-start: 12px; font-size: 14px; }
 
 .terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; padding: 19px; border: 1px solid #f1f3f7; border-radius: 16px; }
 .terms > div { display: grid; align-content: start; gap: 6px; min-inline-size: 0; }
 .terms label, .label { font-weight: 500; }
+.terms[hidden] { display: none; }
 .wide { grid-column: 1 / -1; }
 .box { position: relative; display: flex; align-items: center; min-block-size: 48px; }
 .box input, .box select, .terms textarea { inline-size: 100%; block-size: 48px; padding: 0 12px; border: 1px solid #8d93a2; border-radius: 12px; color: #1f242e; background: #fff; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }

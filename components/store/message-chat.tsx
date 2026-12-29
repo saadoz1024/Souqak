@@ -404,6 +404,16 @@ function Composer({ lang, desk, draft, change, rules, name, write, post }: {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const field = useRef<HTMLTextAreaElement>(null), any = useRef<HTMLInputElement>(null), pictures = useRef<HTMLInputElement>(null);
   const locked = draft.state !== "open", empty = !draft.text.trim() && !draft.files.length, limits = rules?.limits;
+  const [review, setReview] = useState(false), [cancelled, setCancelled] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null), reviewed = useRef(false);
+  /** Only a draft that nobody has sent yet can be reviewed or cancelled. */
+  const ready = !locked && !empty, reviewing = review && ready;
+  useEffect(() => {
+    if (reviewing) title.current?.focus();
+    // The field is hidden during the review, so it can only take the keyboard back once it is drawn again.
+    else if (reviewed.current) field.current?.focus();
+    reviewed.current = reviewing;
+  }, [reviewing]);
 
   const put = (key: string, news: Partial<Upload>) => change(({ files }) => ({ files: files.map(file => file.key === key ? { ...file, ...news } : file), problem: "" }));
   function upload({ key, source }: Upload) {
@@ -420,14 +430,27 @@ function Composer({ lang, desk, draft, change, rules, name, write, post }: {
     const chosen = [...input.files ?? []], room = Math.max(0, (limits!.maxFiles ?? Infinity) - draft.files.length);
     // The same file can be chosen again after it was taken out.
     input.value = "";
+    setCancelled(false);
     const taken = chosen.slice(0, room).map((source): Upload => ({ key: crypto.randomUUID(), source, problem: misfit(source, limits!) ?? undefined }));
     change(({ files }) => ({ files: [...files, ...taken], problem: chosen.length > room ? t(`يمكن إرسال ${limits!.maxFiles} ملفات في الرسالة الواحدة.`, `One message can carry ${limits!.maxFiles} files.`) : "" }));
     for (const file of taken) if (!file.problem) upload(file);
     field.current?.focus();
   }
-  function remove({ key, done }: Upload) {
+  function drop({ key, done }: Upload) {
     dropped.add(key);
     if (done) void dropFile(desk, done);
+  }
+  /** The whole draft goes, with the files that were already uploaded for it. A later message gets a key of its own. */
+  function cancel() {
+    draft.files.forEach(drop);
+    change(() => ({ ...blank, key: crypto.randomUUID() }));
+    setReview(false);
+    setCancelled(true);
+    field.current?.focus();
+  }
+  function remove(file: Upload) {
+    const { key } = file;
+    drop(file);
     change(({ files }) => ({ files: files.filter(file => file.key !== key), problem: "" }));
     field.current?.focus();
   }
@@ -437,7 +460,19 @@ function Composer({ lang, desk, draft, change, rules, name, write, post }: {
   </>;
 
   return (
-    <form className={css.composer} onSubmit={event => { event.preventDefault(); post(); field.current?.focus(); }}>
+    <form className={css.composer} onSubmit={event => { event.preventDefault(); setReview(false); post(); field.current?.focus(); }}>
+      {reviewing && (
+        <section className={css.review} aria-labelledby="message-review-title" onKeyDown={event => { if (event.key === "Escape") setReview(false); }}>
+          <h3 id="message-review-title" ref={title} tabIndex={-1}>{t("مراجعة قبل الإرسال", "Review before sending")}</h3>
+          <p>{t("إلى: ", "To: ")}<bdi>{name}</bdi></p>
+          {draft.text.trim() && <div id="message-review-text" role="group" aria-label={t("نص الرسالة", "Message text")} tabIndex={0} dir="auto">{draft.text}</div>}
+          <div className={css.choices}>
+            <button type="submit" className={css.go}>{t("إرسال", "Send")}</button>
+            <button type="button" onClick={() => setReview(false)}>{t("متابعة الكتابة", "Keep writing")}</button>
+            <button type="button" onClick={cancel}>{t("إلغاء المسودة", "Cancel draft")}</button>
+          </div>
+        </section>
+      )}
       {draft.files.length > 0 && (
         <ul className={css.uploads}>
           {draft.files.map(file => (
@@ -450,19 +485,27 @@ function Composer({ lang, desk, draft, change, rules, name, write, post }: {
           ))}
         </ul>
       )}
-      <div className={css.box}>
+      <div className={css.box} hidden={reviewing}>
         {attach(any, FileText, t("إرفاق ملفات", "Attach files"), limits?.mediaTypes ?? [])}
         {attach(pictures, Camera, t("إرفاق صورة", "Attach a picture"), limits?.mediaTypes.filter(type => type.startsWith("image/")) ?? [], true)}
         <textarea ref={field} id="message-text" rows={1} dir="auto" aria-label={t(`رسالتك إلى ${name}`, `Your message to ${name}`)} aria-describedby="message-keys message-problem" placeholder={t("اكتب رسالتك…", "Write your message…")}
-          readOnly={locked} value={draft.text} onChange={event => write(event.target.value)}
+          readOnly={locked} value={draft.text} onChange={event => { setCancelled(false); write(event.target.value); }}
           onKeyDown={event => {
             // On a phone the key makes a new line, because Shift is far away there.
             if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || matchMedia("(pointer: coarse)").matches) return;
             event.preventDefault();
-            event.currentTarget.form!.requestSubmit();
+            // A key held on "Keep writing" goes on in this field. Only a press of its own sends.
+            if (!event.repeat) event.currentTarget.form!.requestSubmit();
           }} />
         <button type="submit" className={css.send} aria-disabled={empty || draft.state === "sending" || undefined}><Send size={22} strokeWidth={1.25} aria-hidden="true" /><span className="spoken">{draft.state === "sending" ? t("جارٍ الإرسال…", "Sending…") : draft.state === "lost" ? t("إرسال مرة أخرى", "Send again") : t("إرسال", "Send")}</span></button>
       </div>
+      {ready && !reviewing && (
+        <div className={css.choices}>
+          <button type="button" onClick={() => setReview(true)}>{t("مراجعة الرسالة", "Review message")}</button>
+          <button type="button" onClick={cancel}>{t("إلغاء المسودة", "Cancel draft")}</button>
+        </div>
+      )}
+      <p className={css.cancelled} id="message-draft-status" role="status">{cancelled && empty && t("أُلغيت المسودة. لم يُرسل شيء.", "Draft cancelled. Nothing was sent.")}</p>
       <p className="spoken" id="message-keys">{t("مفتاح الإدخال يرسل، ومع Shift يبدأ سطرًا جديدًا.", "Enter sends. Shift and Enter start a new line.")}</p>
       <div className={css.under} id="message-problem">
         {draft.problem ? <p role="alert">{draft.problem}</p> : rules && !rules.open && <p className={css.hint}>{fileWords("closed", lang, rules.limits)}</p>}
