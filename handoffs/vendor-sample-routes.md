@@ -14,8 +14,9 @@ With the account database on (`SOUQAK_DATABASE_URL`), `/vendor` showed the sampl
 - Hosted addresses answered 404 at `/vendor/conversations` with messages off, because the sample reader is local only. With a database they now show the notice.
 
 ## Checks
-- `tests/vendor-sample-routes-native.mjs`: what the server sends, in CI (job database-app). On main's code 5 of its 7 tests fail; messages on and demo mode pass there.
+- `tests/vendor-sample-routes-native.mjs`: what the server sends, in CI (job database-app). On main's code 6 of its 8 tests fail; messages on and demo mode pass there.
 - `tools/checks/vendor-sample-routes.mjs`: the same visitors in Chrome, by hand. `SOUQAK_CHECK_LANG=ar` or `en` runs one language.
+- Review of 4e289c84: no fault in the code, three gaps in that test, closed in the next commit.
 
 ## Known, not changed here
 - The stored vendor home takes its language from the `souqak-lang` cookie alone (`vendorLang` in vendor-page.tsx, not to be touched now). The address carries `lang`, but a link in another language than the cookie opens the home in the cookie's language.

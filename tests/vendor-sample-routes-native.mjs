@@ -50,6 +50,7 @@ async function visit(who, address, lang = "ar") {
     const html = await answer.text(), to = answer.headers.get("location");
     for (const sample of samples) assert.ok(!html.includes(sample), `${who} at ${at} gets the sample ${sample}`);
     hops.push({ at, status: answer.status, html });
+    if (to) assert.equal(new URL(to, origin).origin, origin, "no way out of the app");
     at = to && new URL(to, origin).href.slice(origin.length);
   }
   const { at, status, html } = hops.at(-1);
@@ -113,8 +114,12 @@ test("with messages switched on the stored inbox opens", async t => {
   process.env.SOUQAK_MESSAGES = "1";
   t.after(() => { delete process.env.SOUQAK_MESSAGES; });
   const { main } = await visit("vendor", `/vendor/conversations?store=${store}&lang=en`);
-  assert.ok(main.includes('aria-label="List of chats"'));
-  for (const who of ["nobody", "shopper"]) assert.ok((await visit(who, `/vendor/conversations?store=${store}&lang=en`)).main.includes("<h1>Chats</h1>"));
+  const list = 'aria-label="List of chats"';
+  assert.ok(main.includes(list));
+  for (const [who, words] of [["nobody", "Your session has ended."], ["shopper", "You do not have the right to do this."], ["withoutOrders", "You do not have the right to do this."]]) {
+    const page = await visit(who, `/vendor/conversations?store=${store}&lang=en`);
+    assert.ok(page.main.includes(words) && !page.main.includes(list), who);
+  }
 });
 
 test("a database that does not answer brings no samples either", async t => {
@@ -127,6 +132,14 @@ test("a database that does not answer brings no samples either", async t => {
     await visit("vendor", "/vendor");
     assert.ok((await visit("vendor", "/vendor/conversations?lang=en")).main.includes(on ? "This did not work just now" : closed.en));
   }
+});
+
+test("chats that answer closed although the database is set bring no samples", async t => {
+  const working = globalThis.souqakDatabase;
+  t.after(() => { globalThis.souqakDatabase = working; delete process.env.SOUQAK_MESSAGES; });
+  globalThis.souqakDatabase = Promise.resolve(null);
+  process.env.SOUQAK_MESSAGES = "1";
+  assert.ok((await visit("vendor", "/vendor/conversations?lang=en")).main.includes(closed.en));
 });
 
 test("without a database both samples stay as they are, whatever the switch says", async t => {
