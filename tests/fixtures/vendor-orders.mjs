@@ -22,7 +22,8 @@ const now = Date.parse("2026-03-02T21:30:00Z");
 const first = day => day + "T00:00:00+03:00";
 const last = day => day + "T23:59:59.999999+03:00";
 
-export async function addVendorOrders({ admin, db, auth, a, b }) {
+/** `older`: when to place more new orders of shop-a. Their ids come back in the same order. */
+export async function addVendorOrders({ admin, db, auth, a, b, older = [] }) {
   for (const [person, shop] of [[a, shopA], [b, shopB]]) {
     await admin(`UPDATE souqak.memberships SET permissions = permissions || $3::text[]
       WHERE user_id = $1 AND merchant_id = $2`, [person.id, shop, rights]);
@@ -97,6 +98,9 @@ export async function addVendorOrders({ admin, db, auth, a, b }) {
     return order.id;
   }
 
+  // Before the unpaid order below, which keeps the basket.
+  const olderIds = [];
+  for (const placedAt of older) olderIds.push(await place(placedAt, [oak]));
   const orders = {
     completed: await place(last("2026-03-03"), [oak]),
     multi: await place(first("2026-03-03"), [oak, foreign]),
@@ -138,5 +142,5 @@ export async function addVendorOrders({ admin, db, auth, a, b }) {
     SET permissions=array_remove(permissions,'vendor.order.read') WHERE user_id=$1 AND merchant_id=$2`,
   [a.id, shopA]);
   const stillSignedIn = () => auth.resolve(a.session)?.accountId === a.id;
-  return { now, orders, place, oak, seller, otherSeller, snapshot, revoke, stillSignedIn };
+  return { now, orders, older: olderIds, seller, otherSeller, snapshot, revoke, stillSignedIn };
 }

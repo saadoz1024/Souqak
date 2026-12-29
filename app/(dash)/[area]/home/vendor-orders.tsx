@@ -66,8 +66,8 @@ export async function VendorOrders({ query }: { query: VendorQuery }) {
     total: t("الإجمالي", "Total"), status: t("الحالة", "Status") };
   const find = t("ابحث برقم الطلب أو اسم المنتج", "Search by order number or product");
 
-  return opened.show(<section className={styles.panel} aria-label={title}>
-    <form className={styles.tools} role="search" action="/vendor/home">
+  return opened.show(<section className={`${styles.panel} ${own.panel}`} aria-label={title}>
+    <form className={`${styles.tools} ${own.form}`} role="search" action="/vendor/home">
       <input type="hidden" name="tab" value="orders" />
       <input type="hidden" name="store" value={opened.store} />
       {status !== "all" && <input type="hidden" name="status" value={status} />}
@@ -98,7 +98,7 @@ export async function VendorOrders({ query }: { query: VendorQuery }) {
           <td data-label={words.products}><ul>{order.lines.map(line => {
             const option = lang === "ar" ? line.optionAr : line.optionEn;
             return <li key={line.line}><bdi>{lang === "ar" ? line.nameAr : line.nameEn}</bdi>
-              {option && <> · <bdi>{option}</bdi></>} <bdi>× {line.quantity}</bdi></li>;
+              {option && <> · <bdi>{option}</bdi></>} <bdi dir={lang === "ar" ? "rtl" : "ltr"}>× {line.quantity}</bdi></li>;
           })}</ul></td>
           <td data-label={words.date}><time dateTime={order.placedAt}>{day(order.placedAt, lang)}</time></td>
           <td data-label={words.total}><bdi>{money(order.totalMinor, lang)}</bdi></td>
@@ -110,7 +110,7 @@ export async function VendorOrders({ query }: { query: VendorQuery }) {
         <span>{t(`صفحة ${number} من ${last}`, `Page ${number} of ${last}`)}</span>
         {number < last && <a href={address({ page: number + 1 })}>{t("التالي", "Next")}</a>}
       </nav>}
-    </> : <div className={styles.empty}>
+    </> : <div className={`${styles.empty} ${own.none}`}>
       <p role="status">{filtered ? t("لا توجد طلبات مطابقة.", "No matching orders.") : t("لا توجد طلبات بعد.", "No orders yet.")}</p>
       {clear}
     </div>}
