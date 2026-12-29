@@ -88,6 +88,12 @@ export default async function check({ origin, as, addPerson, people }) {
     assert.deepEqual(small, [], label + " has buttons that are too small");
   }
 
+  /** The person comes back to the window. Answers whether the search is still in the page at that moment. */
+  const comesBack = page => page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    return document.getElementById("product-search") !== null;
+  });
+
   try {
     const outcomes = await Promise.allSettled([find(), english(), refuse()]);
     for (const { status, reason } of outcomes) if (status === "rejected") throw reason;
@@ -189,6 +195,19 @@ export default async function check({ origin, as, addPerson, people }) {
     await expect(page.locator("[data-product]")).toHaveCount(0);
     step("search finds names in both languages, keeps the period, and refuses unreadable characters with a message");
 
+    // Coming back to the window takes the page away until the session is checked. What was typed must come back with it.
+    await page.goto(origin + address({ search: "PRODUCT 1" }));
+    await field.fill("not sent yet");
+    assert.equal(await comesBack(page), false, "the page was not taken away for the check");
+    await expect(field).toHaveValue("not sent yet");
+    await expect(field).toBeFocused();
+    await shows(page, { rows: [12, 10, 1], counts: { all: 3 } });
+    await field.fill("PRODUCT 12");
+    await field.press("Enter");
+    await at({ search: "PRODUCT 12" });
+    await shows(page, { rows: [12], counts: { all: 1, draft: 1 } });
+    step("words that were typed but not sent stay when the window loses focus and comes back");
+
     // The stored rows are no way to the sample product, and nothing on the page can change one.
     await page.goto(origin + address());
     assert.deepEqual(await page.locator("[data-product] :is(a, button, input)").count(), 0);
@@ -237,11 +256,13 @@ export default async function check({ origin, as, addPerson, people }) {
     await page.goto(origin + address());
     await signIn(page, people.vendor);
     await expect(page.locator("[data-product]")).toHaveCount(10, { timeout: 30_000 });
+    await page.locator("#product-search").fill("not sent yet");
     await as(null, "UPDATE souqak.memberships SET permissions=array_remove(permissions,$2) WHERE user_id=$1", [people.vendor.accountId, rights[0]]);
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    assert.equal(await comesBack(page), false, "the page was not taken away for the check");
     await expect(page.getByRole("alert").filter({ hasText: words.denied })).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator("[data-product]")).toHaveCount(0);
-    step("a grant withdrawn while the page is open removes the products");
+    await expect(page.locator("[data-product], #product-search")).toHaveCount(0);
+    assert.equal(await page.evaluate(() => document.documentElement.outerHTML.includes("not sent yet")), false);
+    step("a grant withdrawn while the page is open removes the products and the typed words");
     await context.close();
   }
 }
