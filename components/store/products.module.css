@@ -170,7 +170,8 @@ tr[aria-busy="true"] .acts { opacity: .6; }
   .find, .pick, .size .pick { block-size: 46px; }
   .more, .bulks button, .step { block-size: 44px; }
   .step { border-radius: 22px; }
-  .num, .act { inline-size: 44px; block-size: 44px; }
+  .act { inline-size: 44px; block-size: 44px; }
+  .num { inline-size: 45px; block-size: 44px; } /* it is centred on part of a pixel, where 44 would take a press on 43.5 */
   .tick { min-block-size: 44px; }
   .hit { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; margin-inline-start: -14px; cursor: pointer; }
   .acts .hit { margin-inline-start: -3px; }
