@@ -84,11 +84,64 @@ BEGIN
 END
 $$;
 
+-- Whether anybody counted this size or colour. A new one starts with 0 pieces, which is no count: false.
+-- Null: it is older than this mark, and nobody can tell. Without a default first, so that old rows stay null.
+ALTER TABLE souqak.product_combinations ADD COLUMN stock_counted boolean;
+ALTER TABLE souqak.product_combinations ALTER COLUMN stock_counted SET DEFAULT false;
+
+-- As in 2026-12-24-17-product-options.sql, and it marks the number as counted. A first count is a change
+-- even when the number is the one that stood there, so the 0 of a new size becomes a confirmed 0.
+CREATE OR REPLACE FUNCTION souqak.count_option_stock(target text, counted bigint, seen bigint, field text) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    goods souqak.product_combinations%ROWTYPE;
+BEGIN
+    IF NOT (SELECT o.stock_per_option FROM souqak.option_settings o) THEN
+        PERFORM souqak.refuse_field(field, 'not_supported');
+    END IF;
+    SELECT * INTO goods FROM souqak.product_combinations c WHERE c.id = target FOR UPDATE;
+    -- A sale in between has changed the number that the person corrected.
+    IF goods.stock_revision IS DISTINCT FROM seen THEN
+        PERFORM souqak.refuse_change(jsonb_build_object('outcome', 'stock_changed',
+            'errors', jsonb_build_object(field, 'changed')));
+    ELSIF counted < goods.held THEN
+        PERFORM souqak.refuse_field(field, 'below_held');
+    END IF;
+    UPDATE souqak.product_combinations c SET on_hand = counted, stock_revision = c.stock_revision + 1, stock_counted = true
+    WHERE c.id = target AND (c.on_hand <> counted OR c.stock_counted IS NOT TRUE);
+END
+$$;
+
+-- The mark follows what other functions do to the row. They do not know it.
+CREATE FUNCTION souqak.keep_stock_counted() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF OLD.retired_at IS NOT NULL AND NEW.retired_at IS NULL THEN
+        -- Offered again it starts empty, so what was counted before says nothing.
+        NEW.stock_counted := false;
+    ELSIF OLD.retired_at IS NULL AND NEW.retired_at IS NULL AND NEW.stock_counted IS NULL
+        AND OLD.on_hand > 0 AND NEW.on_hand = 0 THEN
+        -- An older number above 0 was entered by somebody. Sold out, its 0 is known too.
+        NEW.stock_counted := true;
+    END IF;
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER keep_stock_counted BEFORE UPDATE ON souqak.product_combinations
+    FOR EACH ROW EXECUTE FUNCTION souqak.keep_stock_counted();
+
 -- How many of a product a supplier's stock page shows. No row or null: not known, which is never a zero.
--- The one place where that page gets a quantity from: whoever later marks which sizes and colours were
--- really counted replaces only this view, with the same two columns, and souqak.product_stock stays as it is.
+-- One size or colour on offer that nobody counted makes the whole product unknown, because a sum of the
+-- others would look complete. An older row above 0 was counted, an older 0 may be either.
+-- The only place where that page gets a quantity from. souqak.product_stock stays as it is.
 CREATE VIEW souqak.supplier_stock_units AS
-    SELECT s.product_id, s.on_hand AS units FROM souqak.product_stock s;
+    SELECT s.product_id, CASE WHEN NOT EXISTS (
+            SELECT FROM souqak.product_combinations c
+            WHERE c.product_id = s.product_id AND c.retired_at IS NULL
+              AND (SELECT o.stock_per_option FROM souqak.option_settings o)
+              AND (c.stock_counted IS FALSE OR (c.stock_counted IS NULL AND c.on_hand = 0))
+        ) THEN s.on_hand END AS units
+    FROM souqak.product_stock s;
 REVOKE ALL ON souqak.supplier_stock_units FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
 
 -- One page of the supplier's stock, newest product first, with the threshold and the figures above it.
@@ -146,7 +199,7 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION souqak.reads_supplier_stock(text), souqak.read_stock_threshold(),
+REVOKE ALL ON FUNCTION souqak.keep_stock_counted(), souqak.reads_supplier_stock(text), souqak.read_stock_threshold(),
     souqak.save_stock_threshold(bigint,bigint), souqak.list_supplier_stock(text,text,integer,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.read_stock_threshold(), souqak.save_stock_threshold(bigint,bigint),
     souqak.list_supplier_stock(text,text,integer,integer) TO sq_app;
