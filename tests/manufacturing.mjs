@@ -63,6 +63,10 @@ test("manufacturing requests, quotes, production and receipt", async t => {
   for (const [name, [store, , permissions]] of Object.entries(people)) {
     await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
     await db.query("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [name, store, permissions]);
+    // Who names a factory in a draft must also be allowed to see the factories. tests/supplier-factory-create.mjs is about that.
+    if (!permissions.includes("supplier.manufacturing.write")) continue;
+    await db.query("INSERT INTO dashboard.entitlements VALUES ($1,$2,'supplier','home')", [name, store]);
+    await db.query("INSERT INTO directory.entitlements VALUES ($1,$2,'supplier.factories.read')", [name, store]);
   }
   for (const letter of ["a", "b", "c", "d"])
     await db.query("INSERT INTO directory.profiles (merchant_id,kind,profile,active) VALUES ($1,'factory',$2,true)",

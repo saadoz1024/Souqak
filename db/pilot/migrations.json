@@ -219,5 +219,9 @@
   [
     "2026-12-30-chosen-vendor-products.sql",
     "38f7e996219ff79716b07fce1c5d48944bd1fa50a7994b93781fc18c323fa408"
+  ],
+  [
+    "2026-12-30-draft-factory-right.sql",
+    "861f540d8852bedf93b40034621aab7d5b56665dc0e2a7189a15b4a0591dc345"
   ]
 ]
