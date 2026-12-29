@@ -1,0 +1,94 @@
+// VEN-002. What the server answers at every address of the vendor's settings: the two sections that are stored, and those
+// that are not built. After a build: node tools/app-local.mjs <free port> tools/checks/vendor-settings.mjs
+// SOUQAK_TEST_PG_BIN=<folder> uses native PostgreSQL.
+import assert from "node:assert/strict";
+import { openBrowser } from "./supplier-browser.mjs";
+
+const home = ["vendor.order.read", "vendor.catalog.read"], store = "set-one", other = "set-two";
+const at = (tab, id = store, more = "") => `/vendor/home?tab=${tab}&store=${id}${more}`;
+const preferences = (id = store) => at("notifications", id, "&view=settings");
+const refused = "You can’t view this dashboard.", noStock = "You can’t see this store’s stock.";
+
+export default async function check({ origin, as, addPerson }) {
+  const admin = (sql, values) => as(null, sql, values), people = {};
+  async function shop(id, cast) {
+    const members = [];
+    await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ($1,true,'vendor',$2)", [id, "متجر " + id]);
+    for (const [who, { rights = home, entitled = true }] of Object.entries(cast)) {
+      const { accountId } = people[who] = await addPerson(who);
+      await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [accountId, id, rights]);
+      if (entitled) await admin("INSERT INTO inventory.entitlements VALUES ($1,$2,'v1','inventory.read')", [accountId, id]);
+      members.push([accountId, { membershipVersion: "v1" }]);
+    }
+    await admin("INSERT INTO team_private.state (merchant_id, payload) VALUES ($1,$2)", [id, JSON.stringify({ members, pending: [], events: [] })]);
+  }
+  await shop(store, { reader: {}, unentitled: { entitled: false }, ordersOnly: { rights: [home[0]] } });
+  await shop(other, { stranger: {} });
+
+  const { open, run } = await openBrowser({ origin, world: { people } });
+  const get = async (seen, path) => {
+    const answer = await seen.context.request.get(origin + path, { maxRedirects: 0 });
+    return { status: answer.status(), to: answer.headers().location ?? "", text: await answer.text() };
+  };
+  const formless = (text, path) => { for (const mark of ["low-units", "mayEdit", '"revision"']) assert.ok(!text.includes(mark), `${path} holds ${mark}`); };
+
+  await run({
+    "signed out: both sections ask for sign-in": async () => {
+      const seen = await open(null, "en", 1366);
+      for (const path of [at("settings"), preferences()]) {
+        const { status, to, text } = await get(seen, path);
+        assert.ok(to.includes("/sign-in") || text.includes("/sign-in"), `${path} ${status}`);
+        formless(text, path);
+      }
+      return seen;
+    },
+    "each section opens with the rights it asks for today": async () => {
+      const seen = await open("reader", "en", 1366);
+      for (const [path, title] of [[at("settings"), "Store settings"], [preferences(), "Notification preferences"]]) {
+        const { status, text } = await get(seen, path);
+        assert.equal(status, 200);
+        assert.ok(text.includes(title) && !text.includes(refused), path);
+      }
+      return seen;
+    },
+    "without the right to stock the store settings are refused, and the preferences open": async () => {
+      const seen = await open("unentitled", "en", 1366), { text } = await get(seen, at("settings"));
+      assert.ok(text.includes(noStock));
+      formless(text, "settings");
+      assert.ok(!(await get(seen, preferences())).text.includes(refused));
+      return seen;
+    },
+    ...Object.fromEntries(["ordersOnly", "stranger"].map(who => [`${who}: both sections are refused`, async () => {
+      const seen = await open(who, "en", 1366);
+      for (const path of [at("settings"), preferences()]) {
+        const { text } = await get(seen, path);
+        assert.ok(text.includes(refused), path);
+        formless(text, path);
+      }
+      return seen;
+    }])),
+    "sections that are not built: no page and no answer to a change": async () => {
+      const seen = await open("reader", "en", 1366), account = { origin, "x-souqak-account": people.reader.accountId };
+      for (const path of ["/vendor/appearance", "/vendor/appearance?store=living", "/vendor/onboarding"]) assert.equal((await get(seen, path)).status, 404, path);
+      // The services for the store's page and for shipping exist without a screen. They have rights of their own, which nobody here holds.
+      for (const [path, data, wanted] of [
+        [`/api/vendor/store/${store}`, { action: "publish", revision: "1" }, 403],
+        [`/api/vendor/store/${store}/shipping`, { revision: "0", shipping: {} }, 403],
+        ["/api/vendor/appearance/living", { action: "publish", revision: 1 }, 403],
+      ]) for (const method of ["GET", "POST"]) {
+        const answer = await seen.context.request.fetch(origin + path, { method, headers: account, ...(method === "POST" && { data }) });
+        assert.equal(answer.status(), wanted, `${method} ${path} ${await answer.text()}`);
+      }
+      return seen;
+    },
+    "a section that is no tab shows the overview and no form": async () => {
+      const seen = await open("reader", "en", 1366);
+      for (const tab of ["appearance", "security", "shipping", "payment", "investment"]) {
+        const { text } = await get(seen, at(tab));
+        assert.ok(text.includes("Overview"), tab);
+        formless(text, tab);
+      }
+      return seen;
+    },
+  });
+}
