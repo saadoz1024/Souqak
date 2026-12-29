@@ -9,7 +9,7 @@ import { listManufacturing, readManufacturing, readRequestFiles, type FactoryReq
 import { listNotices, openNotice, subjectChecks } from "../../../../lib/server/notifications";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { permits } from "../../../../lib/membership";
-import { FactoryAccess, FactoryProtected, FactoryProtectedRequest, FactoryRequestPanel } from "./factory-protected-request";
+import { FactoryAccess, FactoryAccessStatus, FactoryProtected, FactoryProtectedRequest, FactoryRequestPanel } from "./factory-protected-request";
 import { FactoryRequestDetail } from "./factory-request-detail";
 import drawer from "./factory-request-drawer.module.css";
 
@@ -132,8 +132,8 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const openedFor = member.accountId;
   const binding = sessionBinding(signed);
   const canQuote = mayDraft(member);
-  /** `openedStatus` is null when the page shows no request. `openedFiles` says whether it shows the files of one. */
-  const verifyAccess = (openedStatus: FactoryRequest["status"] | null, openedFiles = false) => async (): Promise<"allowed" | "ended" | "failed"> => {
+  /** `openedStatus` is null when the page shows no request. `openedFiles` is what it shows of the files of one. */
+  const verifyAccess = (openedStatus: FactoryRequest["status"] | null, openedFiles?: string) => async (): Promise<"allowed" | "ended" | "failed"> => {
     "use server";
     try {
       const current = await accounts();
@@ -149,8 +149,11 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       if (!actor) return "ended";
       const offer = await readManufacturing("factory", actor, id);
       if (!offer.ok) return offer.code === "unavailable" ? "failed" : "ended";
-      return offer.value.status === openedStatus && mayDraft(actor) === canQuote
-        && (offer.value.specification.files !== null) === openedFiles ? "allowed" : "ended";
+      if (offer.value.status !== openedStatus || mayDraft(actor) !== canQuote) return "ended";
+      // A file that was removed must not stay on the page, and a new one belongs on it.
+      const files = await readRequestFiles(actor, offer.value.specification).catch(() => undefined);
+      if (files === undefined && openedFiles !== undefined) return "failed";
+      return JSON.stringify(files) === openedFiles ? "allowed" : "ended";
     } catch {
       return "failed";
     }
@@ -239,7 +242,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
     <X size={22} aria-hidden="true" /><span>{t("العودة إلى الطلبات", "Back to requests")}</span>
   </a>;
   const drafting = request !== null && canQuote && draftStatus(request.status);
-  const panel = query.request !== undefined && <FactoryRequestPanel lang={lang}>
+  const panel = query.request !== undefined && <FactoryRequestPanel lang={lang} closeHref={rowHref}>
     <section aria-labelledby="factory-linked-request" className={`${styles.detail} ${drawer.request}`}>
       {request ? <FactoryProtectedRequest key={request.id} lang={lang} draft={drafting} listHref={rowHref} back={back}
         status={<span className={styles.badge} data-state={request.status}>{states[request.status][lang]}</span>}
@@ -259,6 +262,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
         {back}
         <h2 id="factory-linked-request" tabIndex={-1}>{unavailable}</h2>
       </header>}
+      {!request && <FactoryAccessStatus lang={lang} />}
       {selected && !selected.ok && selected.code === "unavailable" && <p role="alert">{failed}</p>}
     </section>
   </FactoryRequestPanel>;
@@ -292,14 +296,14 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       {page * pageSize < total && <a className={styles.protected} href={address(store, "", String(page + 1))}>{t("التالي", "Next")}</a>}
     </nav>}
   </>;
-  const verify = verifyAccess(request?.status ?? null, Boolean(request?.specification.files));
+  const verify = verifyAccess(request?.status ?? null, JSON.stringify(files));
   if (!panel) return frame(<FactoryAccess lang={lang} verifyAction={verify}>{requests}</FactoryAccess>);
   // The request comes first, so that a phone, a keyboard and a screen reader meet it before the list.
   return <main className={`overview ${styles.home}`}>
     <FactoryAccess lang={lang} verifyAction={verify} status={false}>
-      <div className={drawer.beside} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+      <div className={drawer.over} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
         {panel}
-        {presentation(requests)}
+        {presentation(<div className={drawer.list}>{requests}</div>)}
       </div>
     </FactoryAccess>
   </main>;

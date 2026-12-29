@@ -1,5 +1,6 @@
-/* F003: the open request beside the list. The list and its filters stay in use, so nothing covers them. */
-.beside {
+/* F003: the open request over the dimmed list. The list runs on under it, but stays in use, so nothing that can be
+   used or read lies under the panel. Without room for both, the request comes first in one column. */
+.over {
   --panel: clamp(400px, 32vw, 455px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -210,6 +211,21 @@
 .history span { display: block; font-weight: 600; }
 .history time { color: #686e7d; font-size: .8125rem; }
 
+/* The actions stay in reach under a long history. An open quote draft is a form, and scrolls with the rest. */
+.foot {
+  display: grid;
+  gap: 8px;
+  background: white;
+}
+
+.foot:empty { display: none; }
+
+.foot:not(:has(form, section)) {
+  position: sticky;
+  inset-block-end: 0;
+  padding-block-end: 12px;
+}
+
 .actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -233,18 +249,29 @@
 }
 
 @media (min-width: 981px) {
-  .beside { padding-inline-end: var(--panel); }
+  /* Only to look at: the pointer goes through it. */
+  .over::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: #0c0a2033;
+    pointer-events: none;
+  }
+
+  .list > :is(div:first-child, form, nav) { padding-inline-end: calc(var(--panel) + 18px); }
+  .list table :is(th, td):last-child { padding-inline-end: calc(var(--panel) + 16px); }
 
   .panel {
     position: fixed;
     inset-block: 0;
     inset-inline-end: 0;
-    z-index: 1;
+    z-index: 2;
     inline-size: var(--panel);
     overflow: auto;
     overscroll-behavior: contain;
-    border-inline-start: 1px solid #e9ebf0;
-    box-shadow: 0 0 30px #16152412;
+    border-start-start-radius: 16px;
+    border-end-start-radius: 16px;
   }
 }
 

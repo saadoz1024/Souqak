@@ -120,6 +120,22 @@
   font: inherit;
 }
 
+/* The number of a request stays whole beside a long name. */
+.records .protected bdi {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.protected.retry {
+  margin-block-start: 8px;
+  padding: 7px 16px;
+  border: 1px solid var(--purple);
+  color: var(--purple);
+  font-weight: 600;
+}
+
+.protected.retry:hover { background: var(--violet); }
+
 .requestNeighbours {
   display: flex;
   flex-wrap: wrap;
