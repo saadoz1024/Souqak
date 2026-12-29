@@ -22,7 +22,7 @@
 }
 
 .orders li + li { margin-top: 4px; }
-.orders th:first-child { width: 25%; }
+section.panel .orders th:first-child { width: 25%; }
 .orders th:nth-child(2) { width: 30%; }
 .orders th:nth-child(3) { width: 18%; }
 
