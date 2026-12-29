@@ -114,6 +114,30 @@ test("the checks of the built pieces answer for this person only", async () => {
   await assert.rejects(subjectChecks.application!(down, "app-1"), /could not be checked/);
 });
 
+test("a manufacturing notice must resolve an offer for the checked factory", async () => {
+  const subject = { type: "manufacturing", id };
+  const { member, person } = open({ outcome: "ok", subject });
+  const calls: unknown[][] = [];
+  const factory: Member = {
+    ...member,
+    memberships: [{ userId: member.accountId, merchantId: member.merchantId, active: true, permissions: ["factory.request.read"] }],
+    async query(sql, values = []) {
+      if (sql.includes("open_notification")) return { rows: [{ answer: { outcome: "ok", subject } }], rowCount: 1 };
+      assert.match(sql, /manufacturing\.read_offer/);
+      calls.push(values);
+      const answer = values[0] === member.merchantId ? { outcome: "ok", request: { id } } : { outcome: "missing" };
+      return { rows: [{ answer }], rowCount: 1 };
+    },
+  };
+  assert.deepEqual(await openNotice(factory, id), { ok: true, value: subject });
+  assert.deepEqual(await openNotice({ ...factory, memberships: [] }, id), { ok: false, code: "missing" });
+  assert.deepEqual(await openNotice({
+    ...factory, merchantId: "shop-b", memberships: factory.memberships.map(right => ({ ...right, merchantId: "shop-b" })),
+  }, id), { ok: false, code: "missing" });
+  assert.deepEqual(await openNotice(person, id), { ok: false, code: "missing" });
+  assert.deepEqual(calls, [[member.merchantId, id], ["shop-b", id]]);
+});
+
 test("another site, no session and no database", async () => {
   const { who, calls } = open();
   const handle = createNotifications(who, origin);

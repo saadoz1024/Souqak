@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import Workspace from "../../../../components/dashboards/workspace";
 import { localAppearanceEnabled } from "../../../../lib/dashboard-server";
+import { FactoryRequestLink, isFactoryRequestLink } from "./factory-request-link";
 
 export default async function DashboardHome({
   params,
@@ -19,6 +20,9 @@ export default async function DashboardHome({
     notFound();
   // Normalize before hydration so the first history entry keeps its router state.
   const { period, ...other } = await searchParams;
+  if (area === "factory" && isFactoryRequestLink(other)) {
+    return <FactoryRequestLink query={other} />;
+  }
   if (
     period !== undefined &&
     (typeof period !== "string" ||

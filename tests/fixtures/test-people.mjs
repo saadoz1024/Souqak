@@ -36,7 +36,7 @@ async function fillStore(as, person, store) {
 }
 
 /**
- * Answers { people, database, as, close }. Each person has email, password, accountId and stores.
+ * Answers { people, database, as, addPerson, close }. Each person has email, password, accountId and stores.
  * The store test-one has products, and its vendor may see their stock. The other stores are empty.
  * With `origin`, the app's own routes and pages in this same process use this database too. The
  * database lives in memory, so a server in another process cannot reach it.
@@ -60,7 +60,7 @@ export async function openTestPeople({ origin } = {}) {
     const rights = { all, read: ["vendor.catalog.read"] };
 
     const people = {};
-    for (const [name, works] of Object.entries(cast)) {
+    async function addPerson(name, works = {}) {
       const email = `${name.toLowerCase()}@example.test`;
       const password = randomBytes(24).toString("hex");
       if (!(await auth.register(email, password)).ok || !(await auth.confirm(code, password)).ok) throw Error(`Test person ${name}`);
@@ -70,8 +70,9 @@ export async function openTestPeople({ origin } = {}) {
       await as(null, "INSERT INTO souqak.identities (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [accountId]);
       for (const [store, kind] of Object.entries(works))
         await as(null, "INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [accountId, store, rights[kind]]);
-      people[name] = { email, password, accountId, stores: Object.keys(works) };
+      return people[name] = { email, password, accountId, stores: Object.keys(works) };
     }
+    for (const [name, works] of Object.entries(cast)) await addPerson(name, works);
 
     await fillStore(as, people.vendor.accountId, "test-one");
 
@@ -83,7 +84,7 @@ export async function openTestPeople({ origin } = {}) {
       process.env.SOUQAK_ORIGIN = origin;
     }
     return {
-      people, database, as,
+      people, database, as, addPerson,
       async close() {
         if (origin) {
           delete globalThis.souqakDatabase;
