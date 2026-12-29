@@ -137,7 +137,7 @@ export async function changeSellerOrder(member: Member, side: Side, id: unknown,
 /** The supplier's wholesale orders: search, filter by stage, pages and a count for each stage. */
 export async function listSupplyOrders(member: Member, input: Row): Promise<Answer<unknown>> {
   if (!may(member, "supplier.order.read")) return refuse("denied");
-  const errors: [string, FieldError][] = unexpected(input, ["stage", "search", "page", "size"]);
+  const errors: [string, FieldError][] = unexpected(input, ["stage", "search", "from", "to", "product", "page", "size"]);
   const number = (name: string, preset: number, most: number) => {
     const value = input[name] ?? String(preset);
     if (typeof value === "string" && /^[1-9][0-9]{0,5}$/.test(value) && Number(value) <= most) return Number(value);
@@ -150,8 +150,25 @@ export async function listSupplyOrders(member: Member, input: Row): Promise<Answ
   if (stage !== null && !(stages as readonly unknown[]).includes(stage)) errors.push(["stage", "invalid"]);
   const search = typeof input.search === "string" ? input.search.trim() || null : null;
   if (search && search.length > 100) errors.push(["search", "too_long"]);
+  const day = (name: "from" | "to") => {
+    const value = input[name];
+    if (value === undefined) return null;
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith("0000-")) {
+      const date = new Date(value + "T00:00:00Z");
+      if (!Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value) return value;
+    }
+    errors.push([name, "invalid"]);
+    return null;
+  };
+  const from = day("from");
+  const to = day("to");
+  if (from && to && from > to) errors.push(["to", "invalid"]);
+  const product = typeof input.product === "string" ? input.product.trim() || null : null;
+  if (input.product !== undefined && typeof input.product !== "string") errors.push(["product", "invalid"]);
+  if (product && product.length > 100) errors.push(["product", "too_long"]);
   if (errors.length) return invalid(Object.fromEntries(errors));
-  return ask(member.query, "SELECT souqak.list_wholesale($1,$2,$3,$4) AS answer", [stage, search, page, size],
+  return ask(member.query, "SELECT souqak.find_wholesale($1,$2,$3::date,$4::date,$5,$6,$7) AS answer",
+    [stage, search, from, to, product, page, size],
     answer => answer.page);
 }
 

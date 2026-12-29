@@ -1,0 +1,23 @@
+/* S010. The list and its filters are those of products.module.css, the drawer (S011) that of supplier-drawer.module.css. */
+.title:focus { outline: 0; }
+.row { flex-wrap: wrap; }
+.text { flex: 1 0 calc(50% - 8px); }
+.choice { flex: 1 1 0; inline-size: auto; }
+.date input { flex: 1; align-self: stretch; min-inline-size: 0; margin: 0; padding: 0 4px; padding-inline-end: 28px; border: 0; border-radius: 8px; outline: 0; color: #1f242e; background: none; font: 14px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+/* The whole field opens the calendar. The drawn icon replaces the browser's own. */
+.date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; inline-size: auto; block-size: auto; opacity: 0; cursor: pointer; }
+.date:has([aria-invalid]) { border-color: #c93527; }
+.error { margin-block-start: 8px; color: #c93527; font-size: 12px; line-height: 18px; }
+.list th:nth-child(1) { inline-size: 15%; }
+.list th:nth-child(2) { inline-size: 17%; }
+.list th:nth-child(5) { inline-size: 14%; }
+.list th:nth-child(7) { inline-size: 14%; }
+.list th:nth-child(8) { inline-size: 9%; }
+.list td { font-size: 14px; line-height: 20px; }
+.list th, .list td { padding-inline: 12px; }
+.list td b { font-weight: 500; white-space: nowrap; }
+.list td button:last-child { color: var(--purple); }
+
+@container (max-width: 1000px) {
+  .list td, .list td > * { overflow-wrap: anywhere; }
+}

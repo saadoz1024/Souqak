@@ -183,5 +183,9 @@
   [
     "2026-12-25-message-list-cursors.sql",
     "421d5e72e79b16904e2f45bffe2f1cee41a044421e88e2efaddec03f28a8777e"
+  ],
+  [
+    "2026-12-29-find-supplier-orders.sql",
+    "674e44676295af450f33a454aabfb5d944ead715808f9fcc57c11c07cc9d3779"
   ]
 ]

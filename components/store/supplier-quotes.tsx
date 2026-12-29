@@ -41,7 +41,7 @@ export function SupplierQuotes({ lang, store, storeName, address, list, figures,
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { quotes, total, page, size, counts } = list;
   const href = (now: QuoteAddress, change: Partial<QuoteAddress>) => quotesAddress(store, now, change);
-  const { router, waiting, chosen, words, setWords, panel, go, type } = useList({ lang, address, list, page, rows: quotes.map(({ id }) => id).join(), href, read: readQuotes, say: setMessage });
+  const { router, waiting, chosen, words, clear, panel, go, type } = useList({ lang, address, list, page, rows: quotes.map(({ id }) => id).join(), href, read: readQuotes, say: setMessage });
   const wanted = address.quote === shut ? "" : address.quote, shown = quote?.id === wanted ? quote : null;
   const lost = !!wanted && !shown;
 
@@ -92,7 +92,7 @@ export function SupplierQuotes({ lang, store, storeName, address, list, figures,
       <form className={shared.filters} role="search" aria-label={t("البحث والتصفية", "Search and filter")} onSubmit={event => { event.preventDefault(); go({}, true); }}>
         <div className={shared.row}>
           <label className={shared.find}><Search size={20} strokeWidth={1.5} aria-hidden="true" />
-            <input type="search" value={words} maxLength={100} enterKeyHint="search" onChange={event => type(event.target.value)}
+            <input type="search" value={words.search} maxLength={100} enterKeyHint="search" onChange={event => type("search", event.target.value)}
               aria-label={t("ابحث باسم التاجر أو رقم العرض", "Search by trader or quote number")} placeholder={t("ابحث باسم التاجر أو رقم العرض", "Search by trader or quote number")} /></label>
           <label className={shared.pick + " " + css.status}><span>{t("الحالة:", "Status:")}</span>
             <select value={chosen.status} onChange={event => { const status = event.target.value as Status | ""; go({ status, ...(status && { tab: tabOf(status) }) }); }}>
@@ -136,7 +136,7 @@ export function SupplierQuotes({ lang, store, storeName, address, list, figures,
           </table>
         ) : filtered ? (
           <div className={shared.empty}><p>{t("لا يوجد عرض مطابق هنا. انظر في الأقسام الأخرى، أو غيّر البحث.", "No quote matches here. Look in the other tabs, or change the search.")}</p>
-            <button type="button" className={drawer.clear} onClick={() => { setWords(""); go({ search: "", status: "", month: "" }); top.current?.focus(); }}>{t("إزالة البحث والتصفية", "Clear the search and filters")}</button></div>
+            <button type="button" className={drawer.clear} onClick={() => { clear({ status: "", month: "" }); top.current?.focus(); }}>{t("إزالة البحث والتصفية", "Clear the search and filters")}</button></div>
         ) : <p className={shared.empty}>{some ? t("لا توجد عروض في هذا القسم الآن.", "There are no quotes in this tab now.")
           : t("لا توجد عروض بعد. يظهر طلب التاجر هنا عندما يطلب منك عرض سعر.", "No quotes yet. A trader's request appears here when they ask you for a quote.")}</p>}
       </section>
