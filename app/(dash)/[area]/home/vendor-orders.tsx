@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
-import { findStoreOrders, orderStates, type OrderState, type StoreOrder } from "../../../../lib/server/orders";
+import { findStoreOrders, openStoreOrder, orderStates, type OrderState, type StoreOrder, type StoreOrderDetails } from "../../../../lib/server/orders";
 import { day, money } from "../../../../lib/supplier-format";
 import page from "./vendor-notifications.module.css";
+import { VendorOrderDetails } from "./vendor-order-details";
+import { VendorOrderLink } from "./vendor-order-drawer";
 import own from "./vendor-orders.module.css";
 import { openVendorPage, storeOf, vendorLang, type VendorQuery } from "./vendor-page";
 
@@ -22,10 +24,10 @@ const periods = {
 } as const;
 type Period = keyof typeof periods;
 
-const stateOf = ({ status }: StoreOrder): OrderState => status === "accepted" || status === "shipped" ? "processing" : status;
+const stateOf = ({ status }: Pick<StoreOrder, "status">): OrderState => status === "accepted" || status === "shipped" ? "processing" : status;
 
 /** The stored orders of one store, found by number or product, period and status. What cannot be used in the address is
- * left out of it. The details of an order are VEN-005. */
+ * left out of it. An order in the address is open over the list. */
 export async function VendorOrders({ query }: { query: VendorQuery }) {
   const lang = await vendorLang();
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -35,29 +37,37 @@ export async function VendorOrders({ query }: { query: VendorQuery }) {
   const search = typeof query.search === "string" ? query.search.replaceAll("\0", "").trim().slice(0, 100).trim() : "";
   const number = typeof query.page === "string" && /^[1-9][0-9]{0,4}$/.test(query.page) ? Number(query.page) : 1;
 
-  /** Another choice keeps the others and starts at the first page. */
-  function address(change: { business?: string; status?: string; period?: string; search?: string; page?: number } = {}) {
-    const next = { business: store, status, period, search, page: 1, ...change };
+  // What is no order number stays in the address too, and is answered like an order that is not there.
+  const open = query.order === undefined ? "" : typeof query.order === "string" ? query.order.slice(0, 40) || "-" : "-";
+
+  /** Another choice keeps the others, starts at the first page and closes the order. */
+  function address(change: { business?: string; status?: string; period?: string; search?: string; page?: number; order?: string } = {}) {
+    const next = { business: store, status, period, search, page: 1, order: "", ...change };
     const params = new URLSearchParams({ tab: "orders" });
     if (next.business) params.set("store", next.business);
     if (next.status !== "all") params.set("status", next.status);
     if (next.period !== "all") params.set("period", next.period);
     if (next.search) params.set("search", next.search);
     if (next.page > 1) params.set("page", String(next.page));
+    if (next.order) params.set("order", next.order);
     return `/vendor/home?${params}`;
   }
 
   const title = t("الطلبات", "Orders");
-  const opened = await openVendorPage({ query, lang, tab: "orders", title, here: business => address({ business, page: number }),
+  const opened = await openVendorPage({ query, lang, tab: "orders", title, here: business => address({ business, page: number, order: open }),
     failure: t("تعذّر تحميل الطلبات.", "Couldn’t load orders.") });
   if (!opened.open) return opened.view;
 
-  const found = await findStoreOrders(opened.member, { period, search, page: String(number), size: String(size),
-    ...(status !== "all" && { status }) });
+  const wanted = { period, search, page: String(number), size: String(size), ...(status !== "all" && { status }) };
+  const found = open ? await openStoreOrder(opened.member, wanted, open) : await findStoreOrders(opened.member, wanted);
   if (!found.ok) return found.code === "denied" ? opened.denied() : opened.failed();
   const { orders, total, counts } = found.value;
   const last = Math.max(1, Math.ceil(total / size));
-  if (number > last) redirect(address({ page: last }));
+  if (number > last) redirect(address({ page: last, order: open }));
+
+  // null: there is no such order for this store.
+  const details = "opened" in found.value ? found.value.opened as StoreOrderDetails | null : undefined;
+  const back = address({ page: number }) + (orders.some(({ id }) => id === details?.id) ? `#order-${details?.id}` : "");
 
   const filtered = status !== "all" || period !== "all" || search !== "";
   const clear = filtered && <a className={styles.secondary} href={address({ status: "all", period: "all", search: "" })}>
@@ -66,7 +76,7 @@ export async function VendorOrders({ query }: { query: VendorQuery }) {
     total: t("الإجمالي", "Total"), status: t("الحالة", "Status") };
   const find = t("ابحث برقم الطلب أو اسم المنتج", "Search by order number or product");
 
-  return opened.show(<section className={`${styles.panel} ${own.panel}`} aria-label={title}>
+  return opened.show(<><section className={`${styles.panel} ${own.panel}`} aria-label={title}>
     <form className={`${styles.tools} ${own.form}`} role="search" action="/vendor/home">
       <input type="hidden" name="tab" value="orders" />
       <input type="hidden" name="store" value={opened.store} />
@@ -94,7 +104,7 @@ export async function VendorOrders({ query }: { query: VendorQuery }) {
       <table className={`${styles.records} ${own.orders}`} aria-label={title}>
         <thead><tr>{Object.entries(words).map(([key, word]) => <th key={key} scope="col">{word}</th>)}</tr></thead>
         <tbody>{orders.map(order => <tr key={order.id} data-order={order.id}>
-          <td><strong><bdi>{order.number}</bdi></strong></td>
+          <td><VendorOrderLink id={`order-${order.id}`} href={address({ page: number, order: order.id })}><bdi>{order.number}</bdi></VendorOrderLink></td>
           <td data-label={words.products}><ul>{order.lines.map(line => {
             const option = lang === "ar" ? line.optionAr : line.optionEn;
             return <li key={line.line}><bdi>{lang === "ar" ? line.nameAr : line.nameEn}</bdi>
@@ -114,5 +124,8 @@ export async function VendorOrders({ query }: { query: VendorQuery }) {
       <p role="status">{filtered ? t("لا توجد طلبات مطابقة.", "No matching orders.") : t("لا توجد طلبات بعد.", "No orders yet.")}</p>
       {clear}
     </div>}
-  </section>);
+  </section>
+    {details !== undefined && <VendorOrderDetails lang={lang} order={details} closeHref={back}
+      state={details && { key: stateOf(details), word: states[stateOf(details)][lang] }} />}
+  </>);
 }
