@@ -130,7 +130,7 @@ a.file:hover { border-color: var(--purple); }
 .choices .go { color: #fff; background: var(--purple); }
 .choices .go:hover { background: #623890; }
 .cancelled { padding-inline: 4px; color: var(--grey); font-size: 14px; line-height: 20px; }
-.cancelled:not(:empty) { padding-block-start: 6px; }
+.cancelled:not(:empty) { padding-block-start: 12px; }
 .uploads { display: flex; flex-wrap: wrap; gap: 8px; max-block-size: 180px; margin-block-end: 8px; overflow: auto; }
 .uploads li { min-block-size: 50px; padding-block: 5px; padding-inline: 12px 6px; }
 .out { display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; border-radius: 8px; }
