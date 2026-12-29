@@ -19,7 +19,7 @@ With the account database on (`SOUQAK_DATABASE_URL`) nobody gets a sample dashbo
 
 The figures were not in the HTML. The page fetched them from `POST /api/dashboard`.
 
-## Decision by Head (802d27fa), 29 December, passed on by the Backend vice head
+## Decision by Head, 29 December, passed on by the Backend vice head
 - `/investor` and `/investor/home`: the same notice "not available here yet" in both languages until a stored investor home exists. The link Messages only for who may read messages today, by the existing check. No new right. The language is kept, and the way back from the conversations does not loop.
 - `/supplier`: redirect to the stored home. `/dashboards`: left alone, being only links.
 - Signed-out handling and the demo without a database stay as they are.
@@ -36,7 +36,7 @@ The figures were not in the HTML. The page fetched them from `POST /api/dashboar
 - Demo pictures at 1366 px: five of six are identical to main's byte for byte. The sixth, Arabic `/supplier`, was taken while it was still loading.
 
 ## Review
-Mac helper 4c7ad724 (Codex Plus, Medium, reading only) on 5eea9152: no way back to the samples on the changed routes, no change found in the demo.
+Mac reviewer (Codex Plus, Medium, reading only) on 5eea9152: no way back to the samples on the changed routes, no change found in the demo.
 - Taken: the server test now asks the stored supplier home too (opens for its supplier, refuses others and a repeated store). The Chrome check opens the demo's `/supplier/home` as well. Application code unchanged since the review.
 - Not taken, listed below: the opt-in previews, the language button with `lang` in the address.
 
