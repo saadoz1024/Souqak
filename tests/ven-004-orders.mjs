@@ -10,8 +10,8 @@ const counts = (n = 0, processing = 0, completed = 0, cancelled = 0) =>
   ({ new: n, processing, completed, cancelled });
 
 test("VEN-004 searches stored vendor orders", async t => {
-  const { now, orders: o, seller, otherSeller, snapshot, revoke, stillSignedIn } =
-    await addVendorOrders(await embeddedApp(t));
+  const app = await embeddedApp(t);
+  const { now, orders: o, seller, otherSeller, snapshot, revoke, stillSignedIn } = await addVendorOrders(app);
   const week = [o.completed, o.multi, o.shipped, o.cancelled, o.first7];
   const month = [...week, o.before7, o.first30];
   const quarter = [...month, o.before30, o.first90];
@@ -126,6 +126,15 @@ test("VEN-004 searches stored vendor orders", async t => {
     await check({ period, search: "oak" }, [], counts(), otherSeller);
     await check({ period, search: "linen" }, [o.multi, o.otherOnly], counts(2), otherSeller);
     await check({ period, search: "#" + o.otherOnly }, [], counts());
+  });
+
+  await t.test("only the app's role may run the function, and PUBLIC may not", async () => {
+    // A new role has only what PUBLIC has.
+    await app.admin("CREATE ROLE outsider");
+    const mayRun = async role => (await app.admin(`SELECT has_function_privilege($1,
+      'souqak.find_store_orders(text,text,date,integer,integer)', 'EXECUTE') AS may`, [role]))[0].may;
+    assert.equal(await mayRun("sq_app"), true);
+    for (const role of ["outsider", "sq_guest", "sq_shopper", "sq_member"]) assert.equal(await mayRun(role), false, role);
   });
 
   await t.test("requires the right in the service and rechecks it in SQL after sign-in", async () => {

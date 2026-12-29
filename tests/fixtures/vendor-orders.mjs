@@ -138,5 +138,5 @@ export async function addVendorOrders({ admin, db, auth, a, b }) {
     SET permissions=array_remove(permissions,'vendor.order.read') WHERE user_id=$1 AND merchant_id=$2`,
   [a.id, shopA]);
   const stillSignedIn = () => auth.resolve(a.session)?.accountId === a.id;
-  return { now, orders, seller, otherSeller, snapshot, revoke, stillSignedIn };
+  return { now, orders, place, oak, seller, otherSeller, snapshot, revoke, stillSignedIn };
 }
