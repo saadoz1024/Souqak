@@ -7,7 +7,6 @@ import type { SupplierDirectory } from "../../../../lib/demo-contract";
 import { findSuppliers, supplierFilter, supplierParams } from "./vendor-suppliers-filter";
 import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
 import page from "./vendor-suppliers.module.css";
-import { KeepTyped } from "./vendor-suppliers-typed";
 
 /** The rights of the vendor home, as in vendor-page.tsx. They are asked again with the read, because one can be
  * withdrawn after the page's own check. */
@@ -41,7 +40,7 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
     title: t("استكشاف المورّدين", "Discover suppliers"),
     here: store => address(store, supplierParams(filter)) });
   if (!opened.open) return opened.view;
-  const { store, business, member, show, showForm, failed } = opened;
+  const { store, member, show, failed } = opened;
 
   const directory = await readDirectory(member).catch(() => undefined);
   if (directory === undefined) return failed();
@@ -67,8 +66,7 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
     {t("مسح البحث والفلاتر", "Clear search and filters")}</a>;
   const chosen = Boolean(filter.q || category || filter.min || filter.max);
 
-  return showForm(<KeepTyped>
-    <p className={styles.caption}><bdi>{business.name[lang]}</bdi></p>
+  return show(<>
     <form method="get" action="/vendor/home" role="search" className={`${styles.panel} ${page.form}`}>
       <input type="hidden" name="tab" value="suppliers" />
       <input type="hidden" name="store" value={store} />
@@ -116,5 +114,5 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
           : t("لا توجد منتجات مدرجة.", "No products listed.")}</p>
         <p className={styles.minimum}>{minimum} <strong>{money(supplier.minimumHalalas)}</strong></p>
       </li>)}</ul>}
-  </KeepTyped>);
+  </>);
 }
