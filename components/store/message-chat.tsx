@@ -1,7 +1,7 @@
 "use client";
 // One chat (V036, S008, I006): what was said, its files, and the field to answer. messages.tsx draws the list beside it.
 import { ArrowLeft, ArrowRight, Camera, ChevronDown, FileText, Search, Send, SquarePlus, Star, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Locale, Text } from "../../lib/catalog";
 import {
   dropFile, fileAddress, filesOf, fileWords, isPicture, isWaiting, lastWords, lookUpChat, markChat, merge, misfit, nameOf, problemWords, readChat, scanWords, sendLetter, sizeWords,
@@ -10,6 +10,9 @@ import {
 import type { Conversation, Message, Opening, Page } from "../../lib/server/messages";
 import shared from "./products.module.css";
 import css from "./messages.module.css";
+
+/** True for a business that only reads here: there is no field, so no file and no draft either. What may be sent is decided by the server. */
+export const ReadOnlyChats = createContext(false);
 
 type Upload = { key: string; source: File; done?: Attachment; problem?: FileProblem };
 /** What is being written in one chat. It waits while another chat is open. `lost`: nobody knows whether it arrived, so it cannot be changed. */
@@ -273,7 +276,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, orders, dra
   }
 
   const who = page?.conversation ?? start, name = who ? nameOf(who.counterparty, lang) : "", subject = who ? subjectWords(who.subject, lang) : "";
-  const canSend = (page ?? start)?.canSend, messages = page?.messages ?? [], Back = lang === "ar" ? ArrowRight : ArrowLeft;
+  const readOnly = useContext(ReadOnlyChats), canSend = !readOnly && (page ?? start)?.canSend, messages = page?.messages ?? [], Back = lang === "ar" ? ArrowRight : ArrowLeft;
   return (
     <section className={css.panel} ref={panel} aria-labelledby="chat-title">
       <header className={css.top}>

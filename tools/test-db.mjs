@@ -48,7 +48,7 @@ const notRun = {
   "catalog-navigation.cjs": "browser check, needs Chrome",
 };
 
-const needsBuild = ["merchant-appearance-smoke.mjs", "merchant-handover-http.mjs", "merchant-stock-rehearsal.mjs"];
+const needsBuild = ["merchant-appearance-smoke.mjs", "merchant-handover-http.mjs", "merchant-stock-rehearsal.mjs", "vendor-sample-routes-native.mjs"];
 
 // Each older native suite reads its own variable names; all mean the same two folders.
 const binNames = [

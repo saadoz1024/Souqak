@@ -320,6 +320,7 @@ test("a chat that starts from a subject has the field at once, and one that is n
 
 test("in place of the chats stands a sentence with a way on", () => {
   assert.match(draw(MessagesNotice, { lang: "en", words: problemWords("messages_closed", "en") }), /Messages are not available here yet\.<\/p><a href="\/">Back to the home page/);
+  assert.match(draw(MessagesNotice, { lang: "ar", words: problemWords("messages_closed", "ar"), dashboard: "/vendor/home?store=rose-store" }), /الرسائل غير متاحة هنا بعد\.<\/p><a href="\/vendor\/home\?store=rose-store">العودة إلى اللوحة</);
   assert.match(draw(MessagesNotice, { lang: "ar", words: problemWords("failed", "ar"), again: true }), /role="alert">تعذّر ذلك الآن.*حمّل الصفحة من جديد/);
 });
 

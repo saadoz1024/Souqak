@@ -1,7 +1,8 @@
-// What the vendor's page of the chats (V036) reads before it is drawn. Server only.
+// What the vendor's and the supplier's pages of the chats (V036, S008) read before they are drawn. Server only.
 import type { ChatAddress } from "../messages.ts";
 import { listConversations, lookUp, messagesOpen, readConversation, type Actor, type List, type Opening, type Page } from "./messages.ts";
 import { app, type Business, type Member } from "./request.ts";
+import { isSupplier } from "./supplier-alerts.ts";
 
 export type Door =
   /** `closed`: this server has no database. */
@@ -11,14 +12,20 @@ export type Door =
   | { kind: "open"; member: Member; business: Business };
 
 /** Who is here, and for which of their stores they write. The right to notices, or any other one, does not open the chats. */
-export async function openVendorChats(headers: Headers, asked: string, open = app): Promise<Door> {
+export const openVendorChats = (headers: Headers, asked: string, open = app) =>
+  openChats(headers, asked, ({ permissions }) => permissions.some(name => name.startsWith("vendor.")), open);
+
+/** The same for the supplier's page of the chats (S008), which only reads. */
+export const openSupplierChats = (headers: Headers, asked: string, open = app) => openChats(headers, asked, isSupplier, open);
+
+async function openChats(headers: Headers, asked: string, fits: (business: Business) => boolean, open: typeof app): Promise<Door> {
   try {
     const running = await open();
     if (!running) return { kind: "closed" };
     const businesses = await running.who.businesses(headers);
     if (!businesses) return { kind: "signed_out" };
     // The right to read messages is the same for every kind of business, and a person may have a supplier's account too.
-    const mine = businesses.filter(({ permissions }) => permissions.includes("business.message.read") && permissions.some(name => name.startsWith("vendor.")));
+    const mine = businesses.filter(business => business.permissions.includes("business.message.read") && fits(business));
     if (!asked && mine.length > 1) return { kind: "choose", stores: mine.map(({ id, name }) => ({ id, name })) };
     const business = asked ? mine.find(({ id }) => id === asked) : mine[0];
     if (!business) return { kind: "denied" };

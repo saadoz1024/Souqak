@@ -410,12 +410,12 @@ export default async function check({ origin, as, addPerson }) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
     await shoot("draft");
-    // Another dashboard has the same styles and keeps its own look.
-    await page.goto(`${origin}/supplier/home`);
+    // The list of dashboards has the same styles and keeps its own look.
+    await page.goto(`${origin}/dashboards`);
     await expect(page.locator("main h1")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const other = await drawnFonts(page), kept = await page.evaluate(readLook);
-    assert.ok(other.some(font => font.startsWith(t("Alexandria", "Inter"))) && !other.some(font => font.startsWith("Readex")), `Fonts of the supplier's dashboard: ${other}`);
+    assert.ok(other.some(font => font.startsWith(t("Alexandria", "Inter"))) && !other.some(font => font.startsWith("Readex")), `Fonts of the list of dashboards: ${other}`);
     assert.deepEqual([kept.faces, kept.purple], [[], "#674096"]);
 
     // Over a list with more pages, at both desktop sizes: every control and every text behind the drawer.
