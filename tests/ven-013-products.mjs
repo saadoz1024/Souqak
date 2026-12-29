@@ -108,7 +108,7 @@ test("VEN-013 finds stored vendor products by name, status and creation period",
   });
 
   await t.test("dated and undated products together are all time", async () => {
-    // Long after everything here, so that this period holds every dated product.
+    // 90 days that start on December 1 hold every dated product here, because a period has no last day.
     const always = Date.parse(first("2025-12-01")) + 89 * 86_400_000;
     for (const search of ["", "oak", "lamp", "nothing"]) for (const status of ["", "published", "waiting", "draft", "archived"]) {
       const all = await find({ search, status });
@@ -138,6 +138,15 @@ test("VEN-013 finds stored vendor products by name, status and creation period",
     }
   });
 
+  await t.test("asked directly, the database limits a page and knows no other status", async () => {
+    const ask = async values => (await seller.query("SELECT souqak.find_products($1,$2,$3::date,$4::integer,$5::integer) AS answer", values)).rows[0].answer;
+    const unlimited = await ask([null, null, null, null, null]);
+    assert.deepEqual([unlimited.items.length, unlimited.total], [everything.length, everything.length]);
+    assert.equal((await ask([null, null, null, 1, 100_000])).items.length, everything.length);
+    const unknown = await ask([null, "live", "2026-02-25", 1, 10]);
+    assert.deepEqual([unknown.items, unknown.total, unknown.undated, unknown.counts], [[], 0, 0, counts(1, 0, 1, 1)]);
+  });
+
   await t.test("another store's products are in no row and in no number", async () => {
     await check({ period: "7d" }, ["foreignNew"], counts(1), 1, otherSeller);
     await check({}, ["foreignNew", "foreignOld"], counts(2), 1, otherSeller);
@@ -165,6 +174,12 @@ test("VEN-013 finds stored vendor products by name, status and creation period",
     assert.deepEqual(grants, [{ rolname: "sq_app" }]);
     await assert.rejects(seller.query("SELECT * FROM souqak.product_history", []), /permission denied/);
     assert.deepEqual(await snapshot(), before, "nothing above changed a product or its history");
+
+    // An id that was used before: the product that is there now was created by the newest line, and is one row.
+    await admin(`INSERT INTO souqak.product_history (product_id, merchant_id, actor, action, revision, at)
+      VALUES ('ven-013-before90','shop-a','test','create',1,$1)`, [first("2026-03-01")]);
+    await check({ period: "7d" }, [...week, "before90"], counts(2, 0, 1, 1), 3);
+
     await admin("UPDATE souqak.memberships SET permissions = array_remove(permissions, 'vendor.catalog.read') WHERE user_id=$1", [a.id]);
     assert.deepEqual(await findProducts(seller, {}, now), { ok: false, code: "denied" });
   });
