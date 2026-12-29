@@ -186,6 +186,14 @@ test("only discount changes within the same results page can reuse its document"
     hasOnlyDiscountChange(url("/?discount=any"), url("/?shop=1")),
     true,
   );
+  assert.equal(
+    hasOnlyDiscountChange(url("/?q=Apple&discount=15&page=2"), url("/?q=Apple")),
+    true,
+  );
+  assert.equal(
+    hasOnlyDiscountChange(url("/?q=Apple&discount=15&page=2"), url("/?q=Apple&page=3")),
+    false,
+  );
   for (const destination of [
     "/?q=AirPods&discount=25&sort=price-asc",
     "/?q=Apple&discount=25&sort=price-desc",

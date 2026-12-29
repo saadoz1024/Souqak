@@ -12,7 +12,8 @@ import { HeaderLanguage } from "./header-language";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
-import { filterProducts, hasOnlyDiscountChange, priceRange } from "../lib/filters";
+import { filterProducts, hasOnlyDiscountChange, priceRange, showsSearch } from "../lib/filters";
+import { selectedSpecs, type SpecFilters } from "../lib/spec-filters";
 import { Home } from "./home";
 import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
 
@@ -27,6 +28,7 @@ export function Storefront({
   local,
   initialLocale,
   initialList,
+  initialSpecs,
   revision,
   expires,
   products,
@@ -37,6 +39,7 @@ export function Storefront({
   local?: boolean;
   initialLocale: Locale;
   initialList?: Product[];
+  initialSpecs?: SpecFilters;
   revision: string;
   expires?: number;
   products: Product[];
@@ -250,9 +253,13 @@ export function Storefront({
   }, [local]);
   const key = current.toString();
   const query = id === null && !priceRange(params).invalid ? key : "";
-  const fetched = useResults(update ? "" : query, initialList, revision);
+  const specs = selectedSpecs(params);
+  // Only the server can check and count specifications, also after the open catalog was updated.
+  // The other filters answer here at once, and the numbers follow with the server's answer.
+  const filterHere = update !== null && !specs.length;
+  const fetched = useResults(query, initialList, revision, initialSpecs);
   const results =
-    update && query
+    filterHere && query
       ? { ...fetched, list: filterProducts(products, params) }
       : fetched;
   useEffect(() => {
@@ -362,6 +369,7 @@ export function Storefront({
   );
   return (
     <div
+      className={!canonicalSlug && showsSearch(params) ? "searchPage" : undefined}
       lang={canonicalSlug ? lang : undefined}
       dir={canonicalSlug ? (ar ? "rtl" : "ltr") : undefined}
       onClick={(e) => {
@@ -467,6 +475,9 @@ export function Storefront({
                 value={params.get(k) || ""}
               />
             ))}
+            {specs.map((value) => (
+              <input type="hidden" key={value} name="spec" value={value} />
+            ))}
             {key && id === null ? (
               <input
                 type="hidden"
@@ -495,9 +506,12 @@ export function Storefront({
               revision={revision}
               discount={params.get("discount") ?? ""}
               key={JSON.stringify(
-                ["min", "max", "brand", "store", "rating"].map((k) =>
-                  params.get(k),
-                ),
+                [
+                  ...["min", "max", "brand", "store", "rating"].map((k) =>
+                    params.get(k),
+                  ),
+                  ...specs,
+                ],
               )}
               main={main}
               applied={params.get("q") ?? ""}

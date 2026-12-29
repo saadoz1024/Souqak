@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import type { createCatalogReader } from "./server/catalog-connection.ts";
 import { priceRange } from "./filters.ts";
 import type { Entry } from "./catalog.ts";
+import { publicSelection } from "./server/spec-search.ts";
+import type { Selection } from "./spec-filters.ts";
 import { entries } from "./data.ts";
 import { queryCatalog } from "./public-catalog.ts";
 import { investorWatchlist } from "./demo-investor.ts";
@@ -359,8 +361,11 @@ function catalogInput(request: Request) {
   return params;
 }
 
-function catalogResponse(snapshot: Snapshot, params: URLSearchParams) {
-  const selection = snapshot.query(params);
+function catalogResponse(
+  snapshot: Snapshot,
+  params: URLSearchParams,
+  selection: Selection = snapshot.query(params),
+) {
   const missing = params.has("product") && selection.count === 0;
   return Response.json(selection, {
     status: missing ? 404 : 200,
@@ -376,11 +381,11 @@ export function catalog(request: Request) {
 }
 
 export async function catalogGet(request: Request) {
-  if (!databaseMode()) return catalog(request);
   const params = catalogInput(request);
   if (params instanceof Response) return params;
   try {
-    return catalogResponse(await publicSnapshot(request.headers), params);
+    const snapshot = await publicSnapshot(request.headers);
+    return catalogResponse(snapshot, params, await publicSelection(snapshot, params));
   } catch {
     return denied(503);
   }

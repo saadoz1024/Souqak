@@ -8,11 +8,24 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { isProduct, type Product } from "../lib/catalog";
+import { showsSearch } from "../lib/filters";
+import { TryAgain } from "./try-again";
 
 type Update = { revision: string; products: Product[] };
 type DiscountHistoryView = { top: number; focus?: string };
+/** Where the shopper was when a link opened another document. Its history entry keeps it, because Back
+ * can bring the frozen page or load a new one. The first thing the shopper does after Back ends it.
+ * `search`: the list that the place belongs to. Another list, such as Offers only, ends it.
+ * `failed`: the list showed its error since. Until Retry brings the list, the place waits. */
+type LinkView = { top: number; focus: string; search: string; failed?: boolean };
+const actions = ["pointerdown", "keydown", "wheel"];
 export const CatalogUpdate = createContext<Update | null>(null);
+/** Checks the open catalog again. Null outside the database mode. It is a new object after each check
+ * that was asked for, so a read that waits for one starts again, also when the revision stayed the same. */
+type CatalogCheck = { again: () => void };
+export const CatalogRecheck = createContext<CatalogCheck | null>(null);
 
 // A document restored from browser history can outlive the public projection.
 export function LocalCatalog({
@@ -34,6 +47,53 @@ export function LocalCatalog({
     update: Update | null;
   }>({ state: "ready", update: null });
   const { state, update } = validation;
+  const linkView = useRef<LinkView | null>(null);
+  const listWait = useRef<MutationObserver | null>(null);
+  function endLinkView() {
+    linkView.current = null;
+    listWait.current?.disconnect();
+    listWait.current = null;
+  }
+  /** The error that the list shows instead of its products, with Retry. */
+  const listError = () => view.current?.querySelector('[data-testid="retry"]')?.parentElement;
+  function showLinkView() {
+    const root = view.current;
+    const saved = linkView.current;
+    if (!root || root.hidden || !saved) return;
+    if (saved.search !== location.search) {
+      endLinkView();
+      return;
+    }
+    const main = root.querySelector<HTMLElement>("#main");
+    const link = document.getElementById(saved.focus);
+    const error = listError();
+    // After a change the server may still be reading the list that holds the link.
+    if (error || (!link && root.querySelector('[data-testid="loading"]'))) {
+      if (!listWait.current) {
+        listWait.current = new MutationObserver(showLinkView);
+        listWait.current.observe(root, { childList: true, subtree: true });
+      }
+      if (error && !saved.failed) {
+        linkView.current = { ...saved, failed: true };
+        if (document.activeElement === document.body) main?.focus({ preventScroll: true });
+        // The browser may have scrolled this shorter page towards the old place.
+        error.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    endLinkView();
+    const active = document.activeElement;
+    // After an error the focus waits where this code or Retry put it.
+    const free = active === document.body ||
+      (saved.failed && (active === main || active?.id === "results-title"));
+    // A page that was loaded again can already be at its place.
+    if (saved.failed ? free : !window.scrollY) window.scrollTo(0, saved.top);
+    if (free) (link ?? main)?.focus({ preventScroll: true });
+  }
+  const checkAgain = useRef<() => void>(() => {});
+  const [recheck, setRecheck] = useState<CatalogCheck>(() => ({
+    again: () => checkAgain.current(),
+  }));
   // A fast response may batch checking and ready into one commit. Undo
   // the synchronous hide only after React has rendered the fresh prices.
   useLayoutEffect(() => {
@@ -70,6 +130,7 @@ export function LocalCatalog({
       })
     )
       target.focus({ preventScroll: true });
+    showLinkView();
   }, [validation]);
   useEffect(() => {
     let current: Update | null = null;
@@ -79,8 +140,23 @@ export function LocalCatalog({
     const navigation = (window as Window & { navigation?: EventTarget })
       .navigation;
     let leaving = false;
+    let asked = false;
+    let failed = false;
     function cancelFocus() {
       returnFocus.current = null;
+    }
+    function saveLinkView(event: MouseEvent) {
+      if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a[id][href^="?"]');
+      if (link && view.current?.contains(link))
+        history.replaceState({ ...history.state, linkView: { top: scrollY, focus: link.id, search: location.search } }, "");
+    }
+    function acted(event?: Event) {
+      // The keys of the browser's own Back are not an action on this page, and neither is Try again or Retry.
+      if (leaving || failed || (linkView.current && listError()) || (event instanceof KeyboardEvent && (event.altKey || event.metaKey))) return;
+      endLinkView();
+      if (history.state?.linkView)
+        history.replaceState({ ...history.state, linkView: undefined }, "");
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === "Tab") cancelFocus();
@@ -112,6 +188,7 @@ export function LocalCatalog({
         returnFocus.current = active;
       pending?.abort();
       pending = undefined;
+      failed = false;
       // Hide before the browser freezes the page, even before React commits.
       if (view.current) view.current.hidden = true;
       setValidation({ state: "checking", update: current });
@@ -119,6 +196,7 @@ export function LocalCatalog({
     function pageHide() {
       hide();
       cancelFocus();
+      endLinkView();
     }
     async function validate() {
       if (leaving || document.hidden) return;
@@ -172,14 +250,24 @@ export function LocalCatalog({
           currentAvailable = items.some((item) => item.slug === slug);
         }
         setValidation({ state: "ready", update: current });
+        if (asked) {
+          asked = false;
+          setRecheck((last) => ({ ...last }));
+        }
       } catch {
-        if (pending === request)
+        if (pending === request) {
+          failed = true;
           setValidation({ state: "failed", update: current });
+        }
       } finally {
         window.clearTimeout(timer);
         if (pending === request) pending = undefined;
       }
     }
+    checkAgain.current = () => {
+      asked = true;
+      void validate();
+    };
     function visibility() {
       if (document.hidden) hide();
       else void validate();
@@ -187,6 +275,7 @@ export function LocalCatalog({
     function restore(event: PageTransitionEvent) {
       if (!event.persisted) return;
       leaving = false;
+      linkView.current = history.state?.linkView ?? null;
       void validate();
     }
     function restoreDiscount(event: PopStateEvent) {
@@ -196,8 +285,13 @@ export function LocalCatalog({
       discountHistoryView.current = saved;
       void validate();
     }
+    // This document is new. The shopper may have used it before this code ran. Not hasBeenActive:
+    // after Try again Chrome carries that over from the page before.
+    if (navigator.userActivation?.isActive) acted();
+    else linkView.current = history.state?.linkView ?? null;
     // A tab may regain focus between server paint and hydration.
     if (canonicalSlug || new URLSearchParams(location.search).has("product")) void validate();
+    else showLinkView();
     if (navigation) {
       navigation.addEventListener("navigate", leave);
       navigation.addEventListener("navigateerror", resume);
@@ -208,6 +302,8 @@ export function LocalCatalog({
     document.addEventListener("focusin", cancelFocus, true);
     document.addEventListener("pointerdown", cancelFocus, true);
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("click", saveLinkView, true);
+    for (const type of actions) document.addEventListener(type, acted, { capture: true, passive: true });
     window.addEventListener("pagehide", pageHide);
     window.addEventListener("pageshow", restore);
     window.addEventListener("popstate", restoreDiscount);
@@ -221,6 +317,8 @@ export function LocalCatalog({
       document.removeEventListener("focusin", cancelFocus, true);
       document.removeEventListener("pointerdown", cancelFocus, true);
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("click", saveLinkView, true);
+      for (const type of actions) document.removeEventListener(type, acted, true);
       window.removeEventListener("pagehide", pageHide);
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("popstate", restoreDiscount);
@@ -231,28 +329,30 @@ export function LocalCatalog({
     };
   }, [revision, available, canonicalSlug]);
   const ar = state !== "ready" && document.documentElement.lang === "ar";
+  const params = useSearchParams();
+  const page = !canonicalSlug && showsSearch(params) ? "wrap searchPage" : "wrap";
   return (
     <>
       {state === "checking" && (
-        <p className="wrap" role="status">
+        <p className={page} role="status">
           {ar ? "جارٍ تحميل المنتجات…" : "Loading products…"}
         </p>
       )}
       {state === "failed" && (
-        <main className="wrap">
+        <main className={page}>
           <p role="alert">
             {ar
               ? "تعذّر تحميل المنتجات الآن."
               : "Products are temporarily unavailable."}
           </p>
-          <a className="outline" href="">
-            {ar ? "حاول مرة أخرى" : "Try again"}
-          </a>
+          <TryAgain ar={ar} className="outline" />
         </main>
       )}
       <div ref={view}>
         <CatalogUpdate.Provider value={update}>
-          {state !== "failed" && children}
+          <CatalogRecheck.Provider value={recheck}>
+            {state !== "failed" && children}
+          </CatalogRecheck.Provider>
         </CatalogUpdate.Provider>
       </div>
     </>

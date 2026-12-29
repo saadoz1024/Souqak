@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, Heart, LayoutGrid, List, LoaderCircle, RotateCw, Star, ShoppingBag } from "lucide-react";
 import type { Product, Locale } from "../lib/catalog";
 import {
@@ -9,7 +9,9 @@ import {
   selectedDiscount,
 } from "../lib/filters";
 import { Check, Expand, SlidersHorizontal, Zap } from "lucide-react";
+import { paginateResults, pageNumbers, resultPageHref } from "../lib/search-pagination";
 import { selectedBrand, visibleLabels } from "../lib/labels";
+import { filterLink, selectedSpecs, type SpecFilters } from "../lib/spec-filters";
 import { money, Quantity, LimitButton, type Basket } from "./basket";
 import { ProductWarnings } from "./product-warnings";
 import {
@@ -17,6 +19,7 @@ import {
   BrandFilter,
   DiscountFilter,
   RatingFilter,
+  SpecFilter,
 } from "./result-filters";
 import { PriceFilter } from "./price-filter";
 import { Choice } from "./choice";
@@ -182,11 +185,7 @@ export function Cards({
   );
 }
 export function formLink(form: HTMLFormElement) {
-  const query = new URLSearchParams();
-  new FormData(form).forEach((v, k) => {
-    if (typeof v === "string" && v) query.set(k, v);
-  });
-  return "?" + (query.toString() || "shop=1");
+  return filterLink(new FormData(form).entries());
 }
 
 function EmptyRecovery({
@@ -252,12 +251,14 @@ export function Results({
   shop,
   params,
   list,
+  specs,
   retry,
   onClearDiscount,
 }: {
   shop: Shop;
   params: URLSearchParams;
   list: Product[] | null | undefined;
+  specs?: SpecFilters;
   retry: () => void;
   onClearDiscount?: (url: string) => void;
 }) {
@@ -269,6 +270,7 @@ export function Results({
   const sort = orderBy(params);
   const brand = selectedBrand(products, get("brand"));
   const discount = selectedDiscount(params);
+  const chosenSpecs = selectedSpecs(params);
   const unknown = {
     store: !!get("store") && !stores.some((s) => s.slug === get("store")),
     category:
@@ -279,19 +281,24 @@ export function Results({
   };
   const badFilter = Object.values(unknown).some(Boolean);
   const empty = !invalid && !badFilter && list?.length === 0;
+  const pagination = list ? paginateResults(list, get("page")) : null;
   const query = get("q");
   const filterKeys = ["store", "brand", "category", "min", "max", "rating", "discount"];
-  const filtered = filterKeys.some((key) => get(key).trim() !== "");
+  const filtered = chosenSpecs.length > 0 ||
+    filterKeys.some((key) => get(key).trim() !== "");
   const recovery = new URLSearchParams();
   if (filtered && query.trim()) recovery.set("q", query);
   if (filtered && sort) recovery.set("sort", sort);
   const resetHref = "?" + (recovery.toString() || "shop=1");
   const catalogEmpty = empty && products.length === 0;
   const centered = empty && (catalogEmpty || !!query.trim() || !filtered);
+  // The numbers of the other filters count only what the chosen specifications leave.
+  const matching = chosenSpecs.length && specs?.matching ? new Set(specs.matching) : null;
+  const inSpecs = matching ? products.filter((p) => matching.has(p.slug)) : products;
   const facet = (exclude: "price" | "brand" | "rating" | "discount") =>
     (invalid && exclude !== "price") || badFilter || list === null
       ? []
-      : filterProducts(products, params, exclude);
+      : filterProducts(inSpecs, params, exclude);
   const [show, setShow] = useState(false);
   const [presentation, setPresentation] = useState<Presentation>("grid");
   const expanded = show || invalid || badFilter;
@@ -300,6 +307,7 @@ export function Results({
     // Apply updates history before the router publishes its next render.
     const next = new URLSearchParams(location.search);
     next.set("sort", value);
+    next.delete("page");
     go("?" + next);
   };
   return (
@@ -333,7 +341,7 @@ export function Results({
           )}
         </div>
         <form
-          key={JSON.stringify(["q", ...filterKeys].map(get))}
+          key={JSON.stringify([...["q", ...filterKeys].map(get), ...chosenSpecs])}
           id="filter-fields"
           className={expanded ? "filter expanded" : "filter"}
           method="get"
@@ -419,6 +427,11 @@ export function Results({
               ))}
             </Choice>
           </div>
+          <SpecFilter
+            lang={lang}
+            groups={specs?.groups ?? []}
+            chosen={chosenSpecs}
+          />
           {badFilter && (
             <p id="filter-error" role="alert">
               {ar
@@ -485,6 +498,7 @@ export function Results({
                 const next = new URLSearchParams(location.search);
                 if (selectedDiscount(next)) next.delete("discount");
                 else next.set("discount", "any");
+                next.delete("page");
                 go("?" + (next.toString() || "shop=1"));
               }}
             >
@@ -537,11 +551,12 @@ export function Results({
             )}
           </div>
         </div>
-        {(!empty || discount) && !invalid && !badFilter && (
+        {(!empty || discount || chosenSpecs.length > 0) && !invalid && !badFilter && (
           <AppliedFilters
             lang={lang}
             params={params}
             products={products}
+            specs={specs}
             onClearDiscount={onClearDiscount}
           />
         )}
@@ -572,14 +587,19 @@ export function Results({
               {ar ? "إعادة المحاولة" : "Retry"}
             </button>
           </div>
-        ) : list.length ? (
-          <Cards
-            key={list.map((product) => product.slug).join(",")}
-            surface="results"
-            presentation={presentation}
-            list={list}
-            shop={shop}
-          />
+        ) : pagination?.items.length ? (
+          <>
+            <Cards
+              key={pagination.items.map((product) => product.slug).join(",")}
+              surface="results"
+              presentation={presentation}
+              list={pagination.items}
+              shop={shop}
+            />
+            {pagination.pages > 1 && (
+              <ResultPages ar={ar} params={params} page={pagination.page} pages={pagination.pages} />
+            )}
+          </>
         ) : catalogEmpty ? (
           <p>{ar ? "جرّب زيارة المتجر لاحقًا." : "Please check back later."}</p>
         ) : (
@@ -594,6 +614,37 @@ export function Results({
     </section>
   );
 }
+function ResultPages({ ar, params, page, pages }: {
+  ar: boolean;
+  params: URLSearchParams;
+  page: number;
+  pages: number;
+}) {
+  // Back returns the keyboard focus to the link that was used, and finds it by its id.
+  const step = (id: string, target: number, children: ReactNode) => target < 1 || target > pages
+    ? <a className={styles.pageStep} role="link" aria-disabled="true">{children}</a>
+    : <a id={id} className={styles.pageStep} href={resultPageHref(params, target)}>{children}</a>;
+  // W031's arrow. It points to the outer edge, so it turns with the direction of reading.
+  const arrow = (left: boolean) => (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+      <path d="M10 4.65H1M3.7 1.45 .9 4.65l2.8 3.1" transform={left ? undefined : "matrix(-1 0 0 1 10 0)"} />
+    </svg>
+  );
+  return (
+    <nav className={styles.resultPages} aria-label={ar ? "صفحات النتائج" : "Result pages"}>
+      {step("results-previous", page - 1, <>{arrow(!ar)}{ar ? "السابق" : "Previous"}</>)}
+      <div className={styles.pageNumbers}>
+        {pageNumbers(page, pages).map((number, index) => !number
+          ? <span key={"gap-" + index} aria-hidden="true">...</span>
+          : number === page
+            ? <span key={number} aria-current="page">{number}</span>
+            : <a key={number} id={"results-page-" + number} href={resultPageHref(params, number)}>{number}</a>)}
+      </div>
+      {step("results-next", page + 1, <>{ar ? "التالي" : "Next"}{arrow(ar)}</>)}
+    </nav>
+  );
+}
+
 function imageUnavailable(lang: Locale) {
   return lang === "ar" ? "صورة المنتج غير متاحة" : "Product image unavailable";
 }

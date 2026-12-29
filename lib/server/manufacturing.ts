@@ -5,6 +5,7 @@
 // whether the step is possible now.
 import { permits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
+import type { SavedFile } from "./files.ts";
 import type { Member } from "./request.ts";
 import { failed, readJson, refuse as answerRefusal, stop } from "./route.ts";
 
@@ -300,6 +301,20 @@ export async function readManufacturing<S extends Side>(side: S, actor: Member, 
   if ("errors" in check({ id }, { id: uuid }, ["id"])) return refuse("missing");
   return call(actor, sides[side].sql.read, "$1,$2::uuid", [actor.merchantId, id],
     answer => answer.request as S extends "supplier" ? SupplierRequest : FactoryRequest);
+}
+
+/** What the person may see of the files at a request, the main picture first. The database asks again for each file, and
+ * one that is gone by now is left out. Null when the person may not see the files. */
+export async function readRequestFiles(actor: Member, { picture, files }: Specification):
+  Promise<Pick<SavedFile, "id" | "name" | "bytes">[] | null> {
+  if (!files) return null;
+  const ids = picture ? [picture, ...files] : files;
+  const found = await Promise.all(ids.map(async id => {
+    const { rows } = await actor.query("SELECT souqak.open_file($1) #> '{file}' AS file", [id]);
+    return rows[0]!.file as SavedFile | null;
+  }));
+  // Only what the page shows, so that nothing else reaches the browser.
+  return found.flatMap(file => file ? [{ id: file.id, name: file.name, bytes: file.bytes }] : []);
 }
 
 /** `id` is null only to create a draft. input holds action, key, revision and the fields of the action.

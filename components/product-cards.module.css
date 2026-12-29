@@ -501,3 +501,90 @@
   .facts :is(td, th) { padding: 12px 8px; font-size: 13px; }
   .card .photo :global(.badge) { font-size: 11px; padding-inline: 6px; }
 }
+
+.resultPages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-start: 48px;
+  /* The phone rule for every nav scrolls, which would cut the focus ring. */
+  overflow: visible;
+  font-size: 14px;
+}
+
+.resultPages .pageStep {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-block-size: 40px;
+  padding-inline: 20px;
+  border-radius: 20px;
+  background: var(--soft);
+  font-weight: 450;
+}
+
+.resultPages .pageStep:last-child {
+  padding-inline: 18px 22px;
+}
+
+.resultPages [aria-disabled="true"] {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.pageNumbers {
+  display: flex;
+  gap: 12px;
+}
+
+.pageNumbers > * {
+  display: grid;
+  place-items: center;
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-size: 18px;
+  font-weight: 450;
+}
+
+.pageNumbers [aria-hidden] {
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+.pageNumbers [aria-current="page"] {
+  border-color: var(--purple);
+  background: var(--purple);
+  color: white;
+}
+
+.resultPages a[href]:hover {
+  color: var(--purple);
+}
+
+.resultPages a[href]:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .resultPages .pageStep {
+    min-block-size: 44px;
+    border-radius: 22px;
+  }
+  /* Seven numbers do not fit between the two steps on a phone. */
+  .pageNumbers {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: center;
+    gap: 4px;
+  }
+  .pageNumbers > * {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    border-radius: 22px;
+  }
+}
