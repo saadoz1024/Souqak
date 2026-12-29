@@ -1,6 +1,6 @@
 # Supplier and investor sample routes: no sample dashboard once accounts are stored
 
-- Status: active. Code complete, one reading by the Mac helper and one by the Backend vice head before the merge.
+- Status: active. PR 231. Mac helper has read it. Waiting for the Backend vice head's one reading.
 - Owner: thread `mcp:launch:965e83a0e8ca8ebcd0e048f547ee76fbfd044553d36704fafec92ab595e70d2c`. Reports to the Backend vice head `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`.
 - Branch: `fix/supplier-investor-sample-routes`, from main 0edcc279.
 - Updated: 29 December 2026
@@ -35,7 +35,14 @@ The figures were not in the HTML. The page fetched them from `POST /api/dashboar
 - Unchanged and passing: `tests/investor-conversations-stored-browser.mjs` (production build), `tests/investor-messages.mjs`, `tests/vendor-sample-routes-native.mjs`, `tests/supplier-home.mjs`, `npm test`, type check, build.
 - Demo pictures at 1366 px: five of six are identical to main's byte for byte. The sixth, Arabic `/supplier`, was taken while it was still loading.
 
+## Review
+Mac helper 4c7ad724 (Codex Plus, Medium, reading only) on 5eea9152: no way back to the samples on the changed routes, no change found in the demo.
+- Taken: the server test now asks the stored supplier home too (opens for its supplier, refuses others and a repeated store). The Chrome check opens the demo's `/supplier/home` as well. Application code unchanged since the review.
+- Not taken, listed below: the opt-in previews, the language button with `lang` in the address.
+
 ## Known, not changed here
+- Previews that a developer switches on by a flag (`/investor/demo/*`, `/vendor/appearance`, onboarding) do not look at `SOUQAK_DATABASE_URL`. By reading only, not tried.
+- With `?lang=en` in the address, the language button changes the page, but loading it again returns to English. The sample home did the same.
 - `POST /api/dashboard` still answers anybody with samples while the database is on. No page changed here asks it any more.
 - `/dashboards` still says "Sample data only", which is not true with a database.
 - `/investor/conversations` answers 404 on a hosted address (`conversationLocale` is local only), so there the Messages link would lead nowhere. It was so before.
@@ -45,4 +52,4 @@ The figures were not in the HTML. The page fetched them from `POST /api/dashboar
 No change to access, rights, SQL, sign-in or switches. No release. This handoff grants no authority.
 
 ## Next step
-Mac helper reads the pushed commit, then the vice head, then the merge on green checks after the vice head's PASS.
+The vice head reads the commit once. After the PASS: merge on green checks.

@@ -109,6 +109,7 @@ export default async function check({ origin, as, people, addPerson }) {
         const { searchParams } = new URL(page.url());
         assert.equal(who === "nobody" ? searchParams.get("next") : searchParams.get("store"), who === "nobody" ? "/supplier/overview?store=paper-mill" : "paper-mill");
         await clean(page, asked, who + "-supplier");
+        if (who === "mill") await expect(page.getByText(/ليست لديك صلاحية|You do not have the right/)).toHaveCount(0);
         await page.goBack();
         assert.equal(new URL(page.url()).pathname, "/privacy", "Back leaves, and does not come round again");
       });
@@ -119,7 +120,7 @@ export default async function check({ origin, as, people, addPerson }) {
       delete globalThis.souqakDatabase;
       try {
         await open("nobody", async page => {
-          for (const [path, sample] of [["/supplier", /قائمة الطلبات|Order list/], ["/investor", /إجمالي الطلبات|Total orders/], ["/investor/home", /متجر الورق الملوّن|Colour Paper Shop/]]) {
+          for (const [path, sample] of [["/supplier", /قائمة الطلبات|Order list/], ["/supplier/home", /لوحة المورّد|Supplier dashboard/], ["/investor", /إجمالي الطلبات|Total orders/], ["/investor/home", /متجر الورق الملوّن|Colour Paper Shop/]]) {
             await page.goto(origin + path);
             await expect(page.locator("main").getByText(sample).first()).toBeVisible();
             await expect(page.getByText(t.closed, { exact: true })).toHaveCount(0);

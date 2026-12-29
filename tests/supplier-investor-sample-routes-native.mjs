@@ -42,6 +42,7 @@ const words = {
   ar: { closed: "لوحة التحكم غير متاحة هنا بعد.", messages: "الرسائل", home: "العودة إلى الصفحة الرئيسية", direction: "rtl" },
   en: { closed: "The dashboard is not available here yet.", messages: "Messages", home: "Back to the home page", direction: "ltr" },
 };
+const refused = { ar: "ليست لديك صلاحية لفتح هذه الصفحة.", en: "You do not have the right to open this page." };
 const investorPages = ["/investor", "/investor/home", "/investor/home?tab=compare", "/investor/home?period=14d", "/investor/home?period=7d&tab=stores"];
 /** The notice, drawn at once and in the right language. `link`: whether it leads to the messages. */
 async function notice(who, address, cookie, lang, link) {
@@ -64,7 +65,11 @@ for (const lang of ["ar", "en"]) {
       assert.deepEqual((await get(who, "/supplier/home" + query, lang)).to, first.to, "the same as the other address");
       const home = await get(who, first.to, lang);
       clean(home.html, first.to);
-      if (who === "nobody" && !kept.includes("&store")) assert.ok(home.to?.startsWith("/sign-in?next=") || home.html.includes("/sign-in?next="), "still asked to sign in");
+      // The stored home itself answers: it sends a stranger to sign in, opens for its supplier, and refuses the rest.
+      const repeated = kept.includes("&store"), where = `${who} at ${first.to}`;
+      assert.ok(home.status === 200 || home.status === 307, `${where}: ${home.status}`);
+      if (who === "nobody" && !repeated) assert.ok((home.to ?? home.html).includes("/sign-in?next="), where + " is still asked to sign in");
+      else assert.equal(home.html.includes(refused[lang]), repeated || who === "reader" || !["", "?store=paper-mill"].includes(kept), where);
     }
   });
 
