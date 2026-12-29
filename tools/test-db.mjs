@@ -31,6 +31,7 @@ const leftOut = {
   "merchant-handover-tab.mjs": "browser test",
   "order-review-loopback.mjs": "needs a running local web server, except for its first case",
   "web-edge.mjs": "checks the built web server and Caddy, no database. The verify job runs it",
+  "page-back-browser.mjs": "browser test, needs `npm run build`",
   "render-production.mjs": "checks a built web server, no database",
   "spec-catalog-browser.mjs": "browser test",
   "team-removal.mjs": "browser test",
