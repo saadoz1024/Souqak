@@ -1,0 +1,27 @@
+/* S002, and the buttons that the form shares. Filters, table and page numbers are those of products.module.css, the drawer that of supplier-drawer.module.css. */
+.main, .second, .line { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-block-size: 48px; padding: 4px 23px; border: 1px solid transparent; border-radius: 12px; font-size: 16px; font-weight: 500; line-height: 24px; text-align: center; }
+.main { color: #fff; background: var(--purple); }
+.main:hover { background: #623890; }
+.second { color: #1f242e; background: #f1f3f7; }
+.second:hover { background: #e9ebf0; }
+.line { border-color: var(--purple); color: var(--purple); background: #fff; }
+.line:hover { background: #f8f5fa; }
+.main[aria-disabled], .second[aria-disabled], .line[aria-disabled] { opacity: .5; cursor: default; }
+.main:focus-visible, .second:focus-visible, .line:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+
+/* S002 */
+.status { inline-size: 210px; }
+.month { inline-size: 170px; }
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-inline: 16px; border: 1px solid #f1f3f7; border-block-end: 0; border-radius: 16px 16px 0 0; background: #fff; }
+.tabs a { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 52px; border-block-end: 1px solid #e9ebf0; color: var(--grey); }
+.tabs a[aria-current] { border-block-end: 2px solid var(--purple); color: var(--purple); font-weight: 500; }
+.tabs b { min-inline-size: 20px; padding: 1px 6px; border-radius: 10px; color: #1f242e; background: #f1f3f7; font-size: 11px; font-weight: 500; line-height: 18px; text-align: center; }
+.tabs a[aria-current] b { color: var(--purple); background: rgb(116 68 164 / 10%); }
+.list td { block-size: 56px; font-size: 14px; line-height: 20px; }
+.list th, .list td { padding-inline: 12px; }
+.list th:nth-child(1) { inline-size: 14%; }
+.list th:nth-child(2) { inline-size: 19%; }
+.list th:nth-child(4) { inline-size: 17%; }
+.list th:nth-child(7) { inline-size: 9%; }
+.list td b { font-weight: 500; white-space: nowrap; }
+.list td button:last-child { color: var(--purple); }
