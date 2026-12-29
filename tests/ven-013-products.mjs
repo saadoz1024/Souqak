@@ -33,6 +33,8 @@ const counts = (published = 0, waiting = 0, draft = 0, archived = 0) =>
 test("VEN-013 finds stored vendor products by name, status and creation period", async t => {
   const app = await embeddedApp(t);
   const { admin, db, a, b } = app;
+  // The vendor home needs both rights.
+  await admin("UPDATE souqak.memberships SET permissions = permissions || '{vendor.order.read}'");
   await admin("DELETE FROM inventory.stock");
   await admin("DELETE FROM souqak.products");
   for (const [key, store, status, made, nameAr, nameEn] of rows) {
@@ -180,7 +182,12 @@ test("VEN-013 finds stored vendor products by name, status and creation period",
       VALUES ('ven-013-before90','shop-a','test','create',1,$1)`, [first("2026-03-01")]);
     await check({ period: "7d" }, [...week, "before90"], counts(2, 0, 1, 1), 3);
 
-    await admin("UPDATE souqak.memberships SET permissions = array_remove(permissions, 'vendor.catalog.read') WHERE user_id=$1", [a.id]);
-    assert.deepEqual(await findProducts(seller, {}, now), { ok: false, code: "denied" });
+    // Each right is withdrawn after the page had read the person's rights: `seller` still has them.
+    for (const right of ["vendor.order.read", "vendor.catalog.read"]) {
+      assert.equal((await findProducts(seller, {}, now)).ok, true);
+      await admin("UPDATE souqak.memberships SET permissions = array_remove(permissions, $2) WHERE user_id=$1", [a.id, right]);
+      assert.deepEqual(await findProducts(seller, {}, now), { ok: false, code: "denied" }, right);
+      await admin("UPDATE souqak.memberships SET permissions = array_append(permissions, $2) WHERE user_id=$1", [a.id, right]);
+    }
   });
 });

@@ -1,6 +1,7 @@
 BEGIN;
 
--- One store's products, for its own list and the figures above it. It only reads.
+-- One store's products, for the vendor home. It only reads. It asks for both rights of that home in the same moment
+-- as it reads, so that nothing is answered when one of them was withdrawn after the page had checked them.
 -- in_status: published, waiting, draft or archived. Null is all but archived, as in list_products.
 -- from_day: the first day in Riyadh. Null is all time.
 -- A product is dated by the line its creation left in product_history. One stored before that history
@@ -16,7 +17,8 @@ DECLARE
     most integer := least(page_size, 100);
     first_made timestamptz := from_day::timestamp AT TIME ZONE 'Asia/Riyadh';
 BEGIN
-    IF NOT souqak.catalog_allowed(store, 'read') THEN
+    IF NOT souqak.catalog_allowed(store, 'read')
+       OR souqak.allowed(store, 'vendor.order.read') IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     RETURN (

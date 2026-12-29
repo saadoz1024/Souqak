@@ -256,6 +256,13 @@ export default async function check({ origin, as, addPerson, people }) {
     await page.goto(origin + address());
     await signIn(page, people.vendor);
     await expect(page.locator("[data-product]")).toHaveCount(10, { timeout: 30_000 });
+    const messages = page.getByRole("link", { name: "الرسائل", exact: true });
+    await expect(messages).toHaveAttribute("href", "/vendor/conversations?lang=ar");
+    await as(null, "UPDATE souqak.memberships SET permissions=array_append(permissions,'business.message.read') WHERE user_id=$1 AND merchant_id=$2", [people.vendor.accountId, store]);
+    await page.reload();
+    await expect(messages).toHaveAttribute("href", "/vendor/conversations?lang=ar&store=" + store, { timeout: 30_000 });
+    step("the Messages link names the store only for a person who may read its messages");
+
     await page.locator("#product-search").fill("not sent yet");
     await as(null, "UPDATE souqak.memberships SET permissions=array_remove(permissions,$2) WHERE user_id=$1", [people.vendor.accountId, rights[0]]);
     assert.equal(await comesBack(page), false, "the page was not taken away for the check");
