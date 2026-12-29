@@ -1,0 +1,26 @@
+/* The parts of the approved vendor list (V056) that the chats use: the page, its title, the search field, a notice and the choice of a store. */
+.page {
+  --ink: #1f242e; --soft-line: #f1f3f7; --edge: #8d93a2;
+  display: flex; flex-direction: column; color: var(--ink); font-size: 14px; line-height: 20px;
+}
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; min-block-size: 52px; margin-block-end: 20px; }
+.head h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.head > div:first-child { min-inline-size: 0; overflow-wrap: anywhere; }
+.head h1 + p { margin-block-start: 4px; color: var(--grey); }
+.closed { margin-block-end: 12px; padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+
+.find { display: flex; flex: 1; align-items: center; gap: 8px; min-inline-size: 0; block-size: 42px; padding-inline-start: 11px; border: 1px solid var(--edge); border-radius: 8px; color: var(--grey); background: #fff; }
+.find input { flex: 1; min-inline-size: 0; align-self: stretch; padding: 0; padding-inline-end: 8px; border: 0; border-radius: 8px; outline: 0; color: var(--ink); background: none; font-size: 14px; line-height: 24px; }
+.find input::placeholder { color: #6d7382; opacity: 1; }
+.find input:not(:placeholder-shown) { unicode-bidi: plaintext; }
+.find:dir(rtl) input { text-align: right; }
+.find:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+
+.notice { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; text-align: center; }
+.notice a { display: flex; align-items: center; min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.stores { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.stores a { display: flex; align-items: center; min-block-size: 56px; padding: 12px 16px; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-weight: 500; }
+.stores a:hover { border-color: var(--purple); }
+
+@media (max-width: 1099px) { .find { block-size: 46px; } }
+@media (max-width: 640px) { .head { flex-direction: column; align-items: stretch; } }

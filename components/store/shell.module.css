@@ -1,0 +1,7 @@
+/* The dashboards' stylesheet has none of the shop's base rules that the chats are drawn on. They count here only, and any class wins over them. */
+.shell { --purple: #7444a4; --grey: #686e7d; --line: #e9ebf0; padding-block: 24px; }
+:where(.shell) :is(h1, h2, p, ul, ol) { margin: 0; padding: 0; list-style: none; }
+:where(.shell) div a { color: inherit; text-decoration: none; }
+:where(.shell) button { padding: 0; border: 0; background: none; }
+:where(.shell) svg { display: block; flex: none; }
+.shell :global(.spoken) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
