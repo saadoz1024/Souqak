@@ -1,0 +1,121 @@
+/* S004 and S005. The table is that of products.module.css, the buttons are those of supplier-quotes.module.css. */
+.top { margin-block-end: 20px; }
+.top h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.top nav { display: flex; align-items: center; gap: 8px; color: #1f242e; font-size: 12px; line-height: 18px; }
+.top nav a { color: var(--grey); }
+.top nav a:hover { text-decoration: underline; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block-end: 20px; padding: 32px 24px 24px; border: 1px solid #f1f3f7; border-radius: 16px; background: #fff; }
+.steps li { position: relative; display: grid; justify-items: center; gap: 8px; font-size: 12px; line-height: 18px; text-align: center; }
+.steps b { position: relative; z-index: 1; display: grid; place-items: center; inline-size: 32px; block-size: 32px; border: 2px solid #f1f3f7; border-radius: 50%; color: #4e5663; background: #f1f3f7; font-weight: 500; }
+.steps li + li::before { content: ""; position: absolute; inset-block-start: 15px; inset-inline: calc(-50% + 20px) calc(50% + 20px); block-size: 3px; background: #e9ebf0; }
+.steps [data-state] { color: var(--purple); }
+.steps [data-state]::before { background: var(--purple) !important; }
+/* The way to the next step has begun. */
+.steps [data-state="now"] + li::before { background: linear-gradient(to right, var(--purple) 50%, #e9ebf0 0); }
+[dir="rtl"] .steps [data-state="now"] + li::before { background: linear-gradient(to left, var(--purple) 50%, #e9ebf0 0); }
+.steps [data-state="now"] b { border-color: var(--purple); color: var(--purple); background: #fff; }
+.steps [data-state="past"] b { border-color: var(--purple); color: #fff; background: var(--purple); }
+.fields { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.fields:disabled { opacity: .6; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 345px; gap: 20px; align-items: start; }
+.beside { display: grid; gap: 16px; }
+.card { min-inline-size: 0; padding: 23px; border: 1px solid #f1f3f7; border-radius: 16px; background: #fff; }
+.card h2, .trader h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.card h2:focus { outline: 0; }
+.cardHead { margin-block-end: 20px; }
+.cardHead p { color: var(--grey); font-size: 12px; line-height: 18px; }
+
+.products th, .products td { padding-inline: 8px; }
+.products td { block-size: 64px; font-size: 14px; line-height: 20px; }
+/* The ring of a focused box lies over the next line. */
+.products td:focus-within { z-index: 1; }
+.products th:nth-child(1) { inline-size: 22%; }
+.products th:nth-child(2) { inline-size: 19%; }
+.products th:nth-child(5) { inline-size: 21%; }
+.products th:nth-child(6) { inline-size: 15%; }
+.goods > span { vertical-align: middle; }
+.goods > span:first-child { display: inline-grid; margin-inline-end: 8px; }
+.goods > span:last-child { display: inline-grid; max-inline-size: calc(100% - 58px); overflow-wrap: anywhere; }
+.goods small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.cell { display: inline-grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-inline-size: 0; }
+.price { display: flex; align-items: center; gap: 6px; }
+.price input, .amount input { min-inline-size: 0; block-size: 36px; padding: 0 8px; border: 1px solid #8d93a2; border-radius: 8px; color: #1f242e; background: #fff; font-size: 14px; }
+.price input { flex: 0 1 88px; inline-size: 88px; direction: ltr; text-align: end; }
+[dir="rtl"] .price input { text-align: start; }
+.price input[aria-invalid], .amount input[aria-invalid] { border-color: #c93527; }
+.stock { color: #067647; }
+.stock[data-short] { color: #b54708; }
+/* Drawn with the minus at the left in both languages. */
+.amount { direction: ltr; display: flex; align-items: center; gap: 4px; }
+.amount input { inline-size: 48px; text-align: center; }
+.amount button { display: grid; place-items: center; flex: none; inline-size: 32px; block-size: 32px; border: 1px solid #8d93a2; border-radius: 50%; background: #f9fafc; }
+.amount button[aria-disabled] { opacity: .5; cursor: default; }
+.remove { display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-block-size: 32px; color: #c93527; font-size: 12px; text-decoration: underline; }
+.lineTotal { font-weight: 500; overflow-wrap: anywhere; }
+.nothing { color: #b54708; font-weight: 500; }
+.error { color: #c93527; font-size: 12px; line-height: 18px; }
+.card > .error { margin-block-start: 12px; font-size: 14px; }
+
+.terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; padding: 19px; border: 1px solid #f1f3f7; border-radius: 16px; }
+.terms > div { display: grid; align-content: start; gap: 6px; min-inline-size: 0; }
+.terms label, .label { font-weight: 500; }
+.wide { grid-column: 1 / -1; }
+.box { position: relative; display: flex; align-items: center; min-block-size: 48px; }
+.box input, .box select, .terms textarea { inline-size: 100%; block-size: 48px; padding: 0 12px; border: 1px solid #8d93a2; border-radius: 12px; color: #1f242e; background: #fff; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+.box select { appearance: none; padding-inline-end: 40px; }
+.box input[type="date"] { padding-inline-end: 40px; }
+.box input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; inline-size: auto; block-size: auto; opacity: 0; cursor: pointer; }
+.box input[inputmode] { padding-inline-end: 52px; }
+.box > svg { position: absolute; inset-inline-end: 12px; pointer-events: none; }
+.unit { position: absolute; inset-inline-end: 12px; color: var(--grey); }
+.fixed { padding-inline: 12px; border: 1px solid #e9ebf0; border-radius: 12px; color: var(--grey); background: #f9fafc; font-size: 16px; }
+.terms textarea { block-size: auto; min-block-size: 116px; padding: 12px; resize: vertical; unicode-bidi: plaintext; }
+[dir="rtl"] .terms textarea { text-align: right; }
+.terms textarea::placeholder { color: #6d7382; opacity: 1; }
+.terms [aria-invalid] { border-color: #c93527; }
+
+.trader { display: grid; justify-items: center; gap: 16px; padding: 23px; border: 1px solid #f1f3f7; border-radius: 16px; background: linear-gradient(#ece9f9, #fff 80%); }
+.trader h2 { justify-self: start; }
+.trader p { font-size: 20px; font-weight: 600; line-height: 30px; text-align: center; overflow-wrap: anywhere; }
+.shop { display: grid; place-items: center; inline-size: 82px; block-size: 82px; border: 2px dashed var(--purple); border-radius: 50%; color: var(--purple); }
+.sum { margin: 16px 0 0; padding: 4px 15px; border: 1px solid #e9ebf0; border-radius: 16px; }
+.sum > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding-block: 12px; }
+.sum dt { color: #4e5663; }
+.sum dd { margin: 0; font-weight: 500; }
+.sum [data-good] dd { color: #067647; }
+.sum .total { border-block-start: 1px dashed #d1d5de; font-size: 16px; line-height: 24px; }
+.sum .total dd { color: var(--purple); font-weight: 600; }
+
+/* As wide as the page beside the menu, like in the drawing. */
+.foot { display: grid; gap: 8px; margin: 24px -40px 0 -24px; margin-inline: -24px -40px; padding: 19px 24px; padding-inline-end: 40px; border-block: 1px solid #e9ebf0; background: #fff; }
+.buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
+.said { color: #067647; text-align: end; }
+.said:empty { display: none; }
+.said[data-bad] { color: #c93527; }
+.said:focus { outline: 0; }
+.said a { font-weight: 500; text-decoration: underline; }
+.lacking { margin-block-start: 8px; color: #b54708; font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+
+@container (max-width: 1000px) {
+  .products .goods, .products td[data-l] { display: flex; }
+  .goods > span:last-child { flex: 1; }
+  .cell { justify-items: end; }
+}
+/* Drawn as a table beside the summary at 1440. Without a container of its own it never turns into cards. */
+@media (min-width: 1360px) { .table { container-type: normal; } }
+@media (max-width: 1400px) { .columns { grid-template-columns: minmax(0, 1fr) 308px; } }
+@media (max-width: 1099px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .top nav a { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 44px; min-block-size: 44px; }
+  .price input, .amount input, .amount button, .remove { block-size: 44px; }
+  .amount button { inline-size: 44px; }
+  .remove { min-inline-size: 44px; }
+  .foot { margin-inline: -16px; padding-inline: 16px; }
+}
+@media (max-width: 640px) {
+  .steps { padding: 20px 8px 16px; }
+  .card, .trader { padding: 15px; }
+  .buttons { flex-flow: column nowrap; align-items: stretch; gap: 8px; }
+  .terms { grid-template-columns: minmax(0, 1fr); padding: 15px; }
+}
+@media (forced-colors: active) { .shop, .steps b { outline: 1px solid; outline-offset: -1px; } }

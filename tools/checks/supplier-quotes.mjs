@@ -83,8 +83,10 @@ export default async function check({ origin, as, database }) {
         ...(offer ?? quote.request).lines.flatMap(line => [lang === "ar" ? line.nameAr : line.nameEn, money(line.totalMinor, lang)])])
         assert.ok(text.includes(part), `${state}: the detail shows ${part}`);
       assert.equal(await drawer.getAttribute("data-revision"), quote.revision);
-      // Reading only: nothing here but closing.
-      assert.equal(await drawer.locator("button, a").count(), 1);
+      // Nothing here but closing, and the way to the form (SUP-005) while the request can be answered: an expired offer can be renewed.
+      const answer = { requested: ["إعداد العرض", "Prepare the quote"], offered: ["تعديل العرض", "Change the quote"], expired: ["تعديل العرض", "Change the quote"] }[state];
+      assert.deepEqual(await drawer.locator("a").evaluateAll(all => all.map(a => [a.textContent, a.getAttribute("href")])), answer ? [[answer[side], `/supplier/quotes/new?store=sup-one&quote=${quote.id}`]] : []);
+      assert.equal(await drawer.locator("button").count(), 1);
       // Right after opening no press gets through: see question.ts.
       await rest(page);
       if (state === "offered") { await sound(page, width, "dialog[open]"); await shot(page, `detail-${lang}-${width}`); }

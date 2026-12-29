@@ -63,5 +63,5 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
   // "missing" also stands for another store's quote, and the page says so. Any other refusal is about the person or the server.
   if (opened && !opened.ok && opened.code !== "missing") return frame(<SupplierNotice lang={lang} kind={opened.code === "denied" ? "denied" : "failed"} title={title} />);
   return frame(<SupplierQuotes lang={lang} store={business.id} storeName={business.name} address={address}
-    list={found.value} figures={all.value.counts} quote={opened?.ok ? opened.value.quote as Quote | null : null} />);
+    list={found.value} figures={all.value.counts} quote={opened?.ok ? opened.value.quote as Quote | null : null} mayWrite={business.permissions.includes("supplier.quote.write")} />);
 }
