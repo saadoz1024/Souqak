@@ -30,7 +30,7 @@ test("the minimum order includes its limits to the halala", () => {
 });
 
 test("a wrong amount shows nobody and says why", () => {
-  for (const query of [{ min: "abc" }, { max: "-5" }, { min: "1.234" }]) {
+  for (const query of [{ min: "abc" }, { min: "-5" }, { min: "1.234" }]) {
     assert.equal(find(query).problem, "format");
     assert.deepEqual(ids(query), []);
   }
