@@ -13,7 +13,7 @@ type Place = { key: string; icon: MenuIconName | typeof MessageCircle; ar: strin
 const places: Place[] = [
   { key: "home", icon: "home", ar: "الرئيسية", en: "Home", href: "/supplier/home" },
   { key: "orders", icon: "box", ar: "الطلبات", en: "Orders", href: "/supplier/orders" },
-  { key: "products", icon: "bag", ar: "المنتجات", en: "Products" },
+  { key: "products", icon: "bag", ar: "المنتجات", en: "Products", href: "/supplier/products" },
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes", href: "/supplier/quotes" },
   { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages" },
   { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
