@@ -2,6 +2,7 @@
 // SOUQAK_TEST_PG_BIN it runs on a temporary native PostgreSQL. SOUQAK_SHOTS=<folder> keeps pictures.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
 import { chromium, expect } from "@playwright/test";
 import { supplierProfiles } from "../../lib/demo-directory.ts";
 
@@ -101,6 +102,11 @@ export default async function check({ origin, as, addPerson }) {
   const sent = async (page, path) => (await page.request.get(origin + path, { maxRedirects: 0 })).text();
   const here = page => page.url().slice(origin.length);
   const holds = (text, words) => words.filter(word => text.includes(word));
+  // Every word of these profiles, and what may never be there, also as an amount in either language.
+  const wordsOf = profiles => profiles.flatMap(({ id, name, city, category, products }) =>
+    [id, ...[name, city, category, ...products].flatMap(({ ar, en }) => [ar, en])]);
+  const hidden = ["ven026-source-", secret, ...[secretPrice, secretPrice / 100].flatMap(value =>
+    [String(value), ...["ar-EG", "en-GB"].map(locale => value.toLocaleString(locale))])];
   const identity = profiles => profiles.flatMap(({ id, name }) => [id, name.ar, name.en]);
 
   const results = page => page.locator('[data-testid^="supplier-"]:not([data-testid="supplier-count"]):not([data-testid="supplier-empty"])');
@@ -164,7 +170,7 @@ export default async function check({ origin, as, addPerson }) {
     await expect(results(page)).toHaveCount(0);
     for (const id of ["supplier-count", "apply-filters"]) await expect(page.getByTestId(id)).toHaveCount(0);
     for (const text of [await page.content(), await sent(page, here(page))])
-      assert.deepEqual(holds(text, [...identity(supplierProfiles), "ven026-source-", secret]), [], what);
+      assert.deepEqual(holds(text, [...wordsOf(supplierProfiles), ...hidden]), [], what);
   }
 
   try {
@@ -202,7 +208,7 @@ export default async function check({ origin, as, addPerson }) {
     // The same search finds what is listed, so finding nothing below means something.
     assert.equal(holds(whole, listed.map(({ name }) => name.ar)).length, listed.length);
     for (const text of [whole, await page.content()])
-      assert.deepEqual(holds(text, [control.id, ...controlWords, "ven026-source-", secret]), [], "the page holds something that is not public");
+      assert.deepEqual(holds(text, [control.id, ...controlWords, ...hidden]), [], "the page holds something that is not public");
     for (const q of [control.name.ar, control.name.en, control.city.ar, control.city.en, control.products[0].ar, control.products[0].en]) {
       await apply(page, { q });
       await showsNoMatch(page);
@@ -409,6 +415,10 @@ export default async function check({ origin, as, addPerson }) {
     const sized = screen => page.setViewportSize(screen === "phone" ? { width, height: 844 } : { width: 1366, height: 900 });
     const amount = text => Number(plain(text).replace(/[٬,]/g, "").replace("٫", ".").match(/[\d.]+/)[0]);
     const profile = page.getByTestId("profile");
+    async function accessible(what) {
+      const { violations } = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      assert.deepEqual(violations.map(({ id, nodes }) => [id, nodes[0].html.slice(0, 160)]), [], what);
+    }
     /** The page shows this stored item: every public value, the labels in their order, and nothing else of the supplier. */
     async function shownAs(item, lang) {
       await expect(page.locator("main")).toContainText(lang === "ar" ? "ركن النخيل" : "Palm Corner");
@@ -416,21 +426,32 @@ export default async function check({ origin, as, addPerson }) {
       await expect(profile).toContainText(`${item.city[lang]} · ${item.category[lang]}`);
       assert.equal(amount(await page.getByTestId("profile-rating").innerText()), item.rating);
       assert.equal(amount(await page.getByTestId("profile-minimum").innerText()), item.minimumHalalas / 100);
+      // Word for word, so that nothing more of the supplier can stand there.
+      const [rating, least] = [await page.getByTestId("profile-rating").innerText(), await page.getByTestId("profile-minimum").innerText()];
+      assert.match(plain(rating), /^\d([.٫]\d{1,2})?$/);
+      assert.match(plain(least), lang === "ar" ? /^[\d٬٫]+ ر\.س\.$/ : /^SAR [\d,.]+$/);
+      const flat = text => text.replace(/\s+/g, "");
+      const heading = lang === "ar" ? "المنتجات المدرجة" : "Listed products";
+      assert.equal(flat(await profile.innerText()), flat([item.name[lang], item.city[lang], "·", item.category[lang],
+        lang === "ar" ? "التقييم" : "Rating", rating, lang === "ar" ? "الحد الأدنى للطلب" : "Minimum order", least].join("")));
+      const after = (await page.locator("main").innerText()).split(await profile.innerText())[1];
+      const count = await page.locator("#profile-products bdi").innerText();
+      assert.equal(flat(after), flat(heading + count + (item.products.map(product => product[lang]).join("")
+        || (lang === "ar" ? "لا توجد منتجات مدرجة." : "No products listed."))));
       const labels = page.getByTestId("products").locator("li");
       if (item.products.length) await expect(labels).toHaveText(item.products.map(product => product[lang]));
       else await expect(labels).toHaveCount(0);
       assert.equal(amount(await page.locator("#profile-products").innerText()), item.products.length);
       const others = supplierProfiles.filter(({ id }) => id !== item.id);
       for (const text of [await page.content(), await sent(page, here(page))])
-        assert.deepEqual(holds(text, [...identity(others), ...controlWords, "ven026-source-", secret, String(secretPrice)]), [], item.id);
+        assert.deepEqual(holds(text, [...wordsOf(others).filter(word => !wordsOf([item]).includes(word)), ...hidden]), [], item.id);
     }
     /** The one answer for every supplier that is not there. `typed` is what the address itself repeats. */
     async function notFound(typed, what) {
       await expect(page.getByTestId("not-found").getByRole("alert")).toHaveText("لم نجد هذا المورّد.");
       await expect(profile).toHaveCount(0);
       await expect(results(page)).toHaveCount(0);
-      const words = [...supplierProfiles.flatMap(({ name, products }) => [name, ...products]).flatMap(({ ar, en }) => [ar, en]),
-        ...supplierProfiles.map(({ id }) => id).filter(id => !typed.some(value => value.toLowerCase().includes(id))), "ven026-source-", secret, String(secretPrice)];
+      const words = [...wordsOf(supplierProfiles).filter(word => !typed.some(value => value.toLowerCase().includes(word))), ...hidden];
       for (const text of [await page.content(), await sent(page, here(page))]) assert.deepEqual(holds(text, words), [], what);
       return page.locator("main").innerText();
     }
@@ -466,6 +487,7 @@ export default async function check({ origin, as, addPerson }) {
       await apply(page, wanted);
       await shows(page, found, "before opening a supplier");
       await fits(page, "the list with its links");
+      await accessible("the list");
       await shot(page, `list-${lang}-${screen}`);
       const item = items.find(({ id }) => id === "indigo-spindle");
       for (const back of [() => page.getByTestId("back").click(), () => page.goBack()]) {
@@ -475,6 +497,7 @@ export default async function check({ origin, as, addPerson }) {
         await link.press("Enter");
         await shownAs(item, lang);
         await fits(page, "a supplier");
+        await accessible("a supplier");
         await shot(page, `supplier-${lang}-${screen}`);
         await back();
         await shows(page, found, "after going back");
@@ -539,6 +562,10 @@ export default async function check({ origin, as, addPerson }) {
         if (what === "none") await expect(page.locator("main")).toContainText(lang === "ar" ? "لا توجد منتجات مدرجة." : "No products listed.");
         await fits(page, `${what}, ${lang}, ${screen}`);
         await shot(page, `supplier-${what}-${lang}-${screen}`);
+        await page.goto(origin + address);
+        await shows(page, byRating, "the list with this supplier");
+        await fits(page, `the list with ${what}, ${lang}, ${screen}`);
+        await shot(page, `list-${what}-${lang}-${screen}`);
       }
     }
     await as(null, "UPDATE directory.profiles SET profile=$2::jsonb WHERE merchant_id=$1", [storeOfOne, JSON.stringify(privately(best))]);
@@ -555,7 +582,7 @@ export default async function check({ origin, as, addPerson }) {
       await expect(page.locator('main [role="alert"]').filter({ hasText: reason })).toBeVisible({ timeout: 30_000 });
       await expect(profile).toHaveCount(0);
       for (const text of [await page.content(), await sent(page, addressOfOne(first))])
-        assert.deepEqual(holds(text, [...identity(supplierProfiles).filter(word => word !== first), secret]), [], what);
+        assert.deepEqual(holds(text, [...wordsOf(supplierProfiles).filter(word => word !== first), ...hidden]), [], what);
       await restore();
       await page.reload();
       await shownAs(best, "ar");
@@ -570,19 +597,26 @@ export default async function check({ origin, as, addPerson }) {
     }
     step("a supplier is refused without the directory right and without any one of the home rights");
 
-    // The directory is held shut, so the page is past its own check and waits. Then the right goes and the directory opens.
+    // The directory is held shut until the page, past its own check, waits for it. Then the right goes and the directory
+    // opens, well within the time the app waits for a lock.
     if (process.env.SOUQAK_TEST_PG_BIN) {
       for (const missing of rights) {
         const shut = as(null, `DO $$ BEGIN
           LOCK TABLE directory.profiles IN ACCESS EXCLUSIVE MODE;
-          PERFORM pg_sleep(4);
+          FOR attempt IN 1..400 LOOP
+            EXIT WHEN EXISTS (SELECT FROM pg_locks WHERE relation='directory.profiles'::regclass AND NOT granted);
+            PERFORM pg_sleep(0.05);
+          END LOOP;
+          IF NOT EXISTS (SELECT FROM pg_locks WHERE relation='directory.profiles'::regclass AND NOT granted) THEN
+            RAISE EXCEPTION 'The page never reached the directory';
+          END IF;
           UPDATE souqak.memberships SET permissions=array_remove(permissions,'${missing}') WHERE user_id='${accountId}' AND merchant_id='test-one';
         END $$`);
         await expect.poll(async () => (await as(null, "SELECT count(*)::int AS n FROM pg_locks WHERE relation='directory.profiles'::regclass AND mode='AccessExclusiveLock' AND granted"))[0].n).toBe(1);
         const [text] = await Promise.all([sent(page, addressOfOne(first)), shut]);
         // This message, and not the one of the page's own check: the right was still there when the page asked.
         assert.ok(text.includes(noDirectory), "the right was not withdrawn during the load");
-        assert.deepEqual(holds(text, [...identity(supplierProfiles).filter(word => word !== first), secret]), [], missing + " withdrawn during the load");
+        assert.deepEqual(holds(text, [...wordsOf(supplierProfiles).filter(word => word !== first), ...hidden]), [], missing + " withdrawn during the load");
         await holding(rights);
       }
       step("a home right withdrawn while the supplier loads shows nothing of it");

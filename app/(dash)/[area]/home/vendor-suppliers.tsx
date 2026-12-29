@@ -54,9 +54,9 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
     </nav>
     <section className={`${styles.panel} ${page.profile}`} data-testid="profile" aria-labelledby="profile-name">
       <h2 id="profile-name">{supplier.name[lang]}</h2>
-      <p className={styles.place}><MapPin aria-hidden="true" size={16} />{supplier.city[lang]} · {supplier.category[lang]}</p>
+      <p className={`${styles.place} ${page.place}`}><MapPin aria-hidden="true" size={16} />{supplier.city[lang]} · {supplier.category[lang]}</p>
       <dl className={page.facts}>
-        <div><Star aria-hidden="true" size={16} /><dt>{t("التقييم", "Rating")}</dt><dd data-testid="profile-rating">{number(supplier.rating)}</dd></div>
+        <div><dt><Star aria-hidden="true" size={16} />{t("التقييم", "Rating")}</dt><dd data-testid="profile-rating">{number(supplier.rating)}</dd></div>
         <div><dt>{minimum}</dt><dd data-testid="profile-minimum">{money(supplier.minimumHalalas)}</dd></div>
       </dl>
     </section>
@@ -125,7 +125,7 @@ export async function VendorSuppliers({ query }: { query: VendorQuery }) {
           <h2 id={"name-" + supplier.id}>{supplier.name[lang]}</h2>
           <span className={styles.rating}><Star aria-hidden="true" size={16} />{t("التقييم", "Rating")} {number(supplier.rating)}</span>
         </div>
-        <p className={styles.place}><MapPin aria-hidden="true" size={16} />{supplier.city[lang]} · {supplier.category[lang]}</p>
+        <p className={`${styles.place} ${page.place}`}><MapPin aria-hidden="true" size={16} />{supplier.city[lang]} · {supplier.category[lang]}</p>
         <p>{supplier.products.length ? supplier.products.map(product => product[lang]).join(t("، ", ", "))
           : noProducts}</p>
         <p className={styles.minimum}>{minimum} <strong>{money(supplier.minimumHalalas)}</strong></p>

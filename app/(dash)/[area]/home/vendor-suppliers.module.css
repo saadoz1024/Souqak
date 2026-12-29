@@ -60,6 +60,9 @@
   gap: 11px;
 }
 
+/* The pin stays beside a long text. */
+p.place { flex-wrap: nowrap; }
+
 /* The way into one supplier, across the whole card. */
 .list a.view {
   display: flex;
@@ -117,7 +120,7 @@
   border-inline-start: 1px solid var(--line);
 }
 
-.facts dt { color: var(--muted); font-size: .875rem; }
+.facts dt { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .875rem; }
 .facts dd { margin: 0; font-weight: 600; }
 .facts svg { color: #85511c; fill: #ffe0a4; }
 
