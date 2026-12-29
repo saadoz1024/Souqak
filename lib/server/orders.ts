@@ -191,10 +191,36 @@ export type OrderState = typeof orderStates[number];
 const periodDays: Readonly<Record<string, number | null>> = { "7d": 7, "30d": 30, "90d": 90, all: null };
 /** The counts follow the period and the search, whatever state is chosen. */
 export type FoundOrders = Page<StoreOrder> & { counts: Record<"all" | OrderState, number> };
+/** What the vendor's home may show of one order: the store's own part, and nothing about the customer. The fields are chosen in
+ * db/migrations/2026-12-29-vendor-order-details.sql. */
+export type StoreOrderDetails = Omit<Amounts, "savingsMinor"> & {
+  id: string;
+  number: string;
+  status: StoreOrder["status"];
+  placedAt: string;
+  currency: "SAR";
+  /** amountMinor: the unit price times the quantity. The discount belongs to the order. */
+  lines: Pick<Line, "line" | "nameAr" | "nameEn" | "optionAr" | "optionEn" | "quantity" | "unitPriceMinor" | "amountMinor">[];
+};
 
 /** Finds paid parts of one store by order number or product name, period and state. Without a period: all time.
  * For the vendor's home, which needs the right to the products too. */
 export async function findStoreOrders(member: Member, input: Record<string, unknown>, now = Date.now()): Promise<Answer<FoundOrders>> {
+  return find(member, input, now, [], "SELECT souqak.find_store_orders($1,$2,$3::date,$4,$5) AS answer");
+}
+
+/** The same list with the order that is open over it. `opened` is null for every order that this store has no paid part of,
+ * whatever the reason. One statement reads both, so the row and the details can never tell different things, and a right that
+ * is gone by then refuses both. */
+export async function openStoreOrder(member: Member, input: Record<string, unknown>, id: unknown, now = Date.now()):
+Promise<Answer<FoundOrders & { opened: StoreOrderDetails | null }>> {
+  return find(member, input, now, [isOrderId(id) ? id : null], `WITH seen AS MATERIALIZED
+    (SELECT souqak.find_store_orders($1,$2,$3::date,$4,$5) AS list, souqak.read_store_order_details($6) AS details)
+    SELECT CASE WHEN list->>'outcome' = 'ok' AND details->>'outcome' <> 'denied'
+    THEN jsonb_set(list, '{page,opened}', coalesce(details->'order', 'null')) ELSE '{"outcome": "denied"}' END AS answer FROM seen`);
+}
+
+async function find<T extends FoundOrders>(member: Member, input: Record<string, unknown>, now: number, more: unknown[], sql: string): Promise<Answer<T>> {
   if (!mayReadStore(member) || !permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships,
     "vendor.catalog.read", member.merchantId)) return refuse("denied");
   const { search: typed = "", period = "all", status = null, ...rest } = input;
@@ -210,8 +236,7 @@ export async function findStoreOrders(member: Member, input: Record<string, unkn
   // Riyadh is three hours ahead of UTC all year.
   const from = days === null ? null : new Date(now + 3 * 3_600_000 - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const [, page, size] = paged.values;
-  return ask(member.query, "SELECT souqak.find_store_orders($1,$2,$3::date,$4,$5) AS answer",
-    [status, (typed as string).trim() || null, from, page, size], "page");
+  return ask(member.query, sql, [status, (typed as string).trim() || null, from, page, size, ...more], "page");
 }
 
 export async function readStoreOrder(member: Member, id: unknown): Promise<Answer<StoreOrder>> {

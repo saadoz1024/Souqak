@@ -1,0 +1,34 @@
+/* V012 takes the drawer that S011 already has (components/store/supplier-drawer.module.css). Here is only what the vendor's page,
+   which does not load the store's base styles, has to add to it. */
+:global(html):has(.drawer[open]) { overflow: hidden; }
+
+dialog.drawer {
+  --grey: #686e7d;
+  font-variant-numeric: normal;
+  overflow-wrap: anywhere;
+}
+
+.drawer :is(ul, dl) { margin: 0; padding: 0; list-style: none; }
+.drawer ul { padding: 8px; }
+.drawer dl:last-child { padding: 4px 16px; }
+.drawer header h2 { font-size: 18px; line-height: 28px; }
+.drawer header h2:focus { outline: 0; }
+.drawer header a { justify-content: center; color: #686e7d; }
+.drawer h3:first-child { margin-block-start: 0; }
+
+.state {
+  flex: none;
+  padding: 2px 16px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* The status colours of the design system. New is green here, as drawn. */
+.state:is([data-state="new"], [data-state="completed"]) { border-color: #abefc6; background: #ecfdf3; color: #067647; }
+.state[data-state="processing"] { border-color: #f9dbaf; background: #fef6ee; color: #b54708; }
+.state[data-state="cancelled"] { border-color: #e9ebf0; background: #f9fafc; color: #686e7d; }
+
+a.open { font-weight: 600; text-decoration: none; }
+a.open:hover { text-decoration: underline; text-underline-offset: 3px; }
