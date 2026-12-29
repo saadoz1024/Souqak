@@ -1,0 +1,34 @@
+/* What the shared vendor dashboard styles do not have: a chart drawn on the server. */
+.cards { margin-block-start: 14px; }
+.cards a { color: var(--muted); text-decoration: none; }
+
+.bars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: end;
+  gap: 3px;
+  height: 160px;
+  margin-block-start: 18px;
+  border-block-end: 1px solid var(--line);
+}
+
+.bars span { min-height: 2px; border-radius: 3px 3px 0 0; background: var(--line); }
+.bars span[data-orders] { background: var(--purple); }
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 6px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+@media (max-width: 760px) {
+  .bars { gap: 2px; height: 130px; }
+}
+
+@media (forced-colors: active) {
+  .bars span[data-orders] { forced-color-adjust: none; background: CanvasText; }
+}
