@@ -1,4 +1,4 @@
-// The supplier's stored quotes, from the dashboard to one quote and back.
+// The supplier's stored quotes, from the list to one quote and back.
 // After a build: node tools/app-local.mjs <free port> tools/checks/supplier-quotes.mjs
 // Parts can run side by side on ports of their own: SOUQAK_PICTURES=ready SOUQAK_STEPS="journey ar" (or "journey en", "^(?!journey)").
 import assert from "node:assert/strict";
@@ -17,30 +17,15 @@ export default async function check({ origin, as, database }) {
   const before = JSON.stringify(await everything());
 
   const { open, rest, sound, shot, run, settle } = await openBrowser({ origin, world });
-  const heading = { ar: "عروض الأسعار", en: "Quotes" }, entry = { ar: "عروض أسعار متجرك", en: "Your store's quotes" };
+  const heading = { ar: "عروض الأسعار", en: "Quotes" };
   const at = (page, path) => page.waitForURL(url => url.pathname === path);
   const watch = ({ page, errors }) => page.on("request", sent => { if (sent.method() !== "GET" && new URL(sent.url()).pathname.startsWith("/api/supplier/")) errors.push("This screen sent a change: " + sent.url()); });
 
   const journey = (lang, width, person) => async () => {
     const seen = await open(null, lang, width), { page, drawer } = seen, side = lang === "ar" ? 0 : 1;
     watch(seen);
-    // The dashboard as it was: the directory, its own tabs and their addresses, without signing in.
-    await page.goto(origin + "/dashboards");
-    await page.locator('a[data-area="supplier"]').click();
-    await at(page, "/supplier/home");
-    const home = page.getByTestId("supplier-home");
-    await home.waitFor();
-    await page.goto(origin + "/supplier/home?tab=quotes&period=30d");
-    await home.getByTestId("supplier-overview").waitFor();
-    assert.equal(new URL(page.url()).searchParams.get("tab"), "quotes");
-    await home.getByTestId("supplier-overview").click();
-    const link = page.getByRole("link", { name: entry[lang], exact: true });
-    await link.waitFor();
-    assert.equal(await home.locator("h1").count(), 1);
-    await shot(page, `home-${lang}-${width}`);
-
-    // Quotes opens from it, after signing in.
-    await link.click();
+    // Signing in leads back here. The way from the supplier's home is in supplier-home.mjs.
+    await page.goto(origin + "/supplier/quotes");
     await at(page, "/sign-in");
     await settle(page);
     await page.fill("#email", world.people[person].email);
@@ -52,18 +37,6 @@ export default async function check({ origin, as, database }) {
     assert.equal(await page.locator("main h1").innerText(), heading[lang]);
     await sound(page, width, "main");
     await shot(page, `quotes-${lang}-${width}`, true);
-
-    // Back returns to the dashboard.
-    await page.goto(origin + "/supplier/home");
-    await link.click();
-    await at(page, "/supplier/quotes");
-    await seen.ready();
-    await page.goBack();
-    await at(page, "/supplier/home");
-    await home.waitFor();
-    await link.click();
-    await at(page, "/supplier/quotes");
-    await seen.ready();
 
     // Every tab: find the quote, open it, compare it with what is stored.
     for (const [state, quote] of Object.entries(stored)) {

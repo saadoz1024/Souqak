@@ -1,0 +1,7 @@
+/* The supplier's frame has a header above the chats, so they start lower than on the vendor's page. See `--above` in messages.module.css. */
+.room { display: contents; }
+.room > div { --above: 192px; }
+/* As drawn in S008: a phone shows the whole last message (at most 100 characters), a computer its beginning. */
+@media (max-width: 899px) {
+  .room [data-chat] > span > span:has(> bdi) { overflow-wrap: anywhere; white-space: normal; }
+}
