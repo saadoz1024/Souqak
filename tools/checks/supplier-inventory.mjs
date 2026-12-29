@@ -419,16 +419,11 @@ export default async function check({ origin, as, database, addPerson }) {
       await page.waitForURL(url => url.searchParams.get("store") === "sup-empty");
       return seen;
     },
-    "the supplier's home names no product of the store": async () => {
-      // Not the person of the journeys: nobody may sign in more than five times in a row.
-      const seen = await open("supplierTwo", "en", 1366), { page } = seen;
-      await page.goto(origin + "/supplier/home", { waitUntil: "load" });
-      await settle(page);
-      const text = await page.locator("body").innerText();
-      console.log("     home says: " + text.replace(/\s+/g, " ").slice(0, 300));
-      assert.ok(!text.includes("Oak chair"));
-      // Its own refusal may arrive with an error status, which the browser writes down.
-      seen.errors.length = 0;
+    "the supplier's home names no product to a person without the stock right": async () => {
+      const seen = await open("supplierWithout", "en", 1366), { page, go } = seen;
+      await go("/supplier/home?store=sup-one");
+      assert.match(await page.locator("main").innerText(), denied.en);
+      assert.ok(!(await page.locator("body").innerText()).includes("Oak chair"));
       return seen;
     },
   }, {

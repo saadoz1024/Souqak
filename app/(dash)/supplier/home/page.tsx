@@ -1,8 +1,11 @@
-import { SupplierConnected } from "../../../../components/dashboards/supplier-quotes-link";
+import { redirect } from "next/navigation";
 import DashboardHome from "../../[area]/home/page";
 
-/** The supplier's dashboard as every area has it, with the link to the stored quotes where accounts are connected. */
+/** The sample home, without a database. With one, the stored home answers, and nothing of the sample is drawn. */
 export default async function SupplierHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const home = await DashboardHome({ params: Promise.resolve({ area: "supplier" }), searchParams });
-  return process.env.SOUQAK_DATABASE_URL ? <SupplierConnected>{home}</SupplierConnected> : home;
+  if (process.env.SOUQAK_DATABASE_URL) {
+    const { store } = await searchParams;
+    redirect("/supplier/overview" + (typeof store === "string" && store ? "?" + new URLSearchParams({ store }) : ""));
+  }
+  return DashboardHome({ params: Promise.resolve({ area: "supplier" }), searchParams });
 }
