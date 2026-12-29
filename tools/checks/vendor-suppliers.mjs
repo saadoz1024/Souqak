@@ -569,8 +569,19 @@ export default async function check({ origin, as, addPerson }) {
         await page.goto(origin + address);
         await shows(page, byRating, "the list with this supplier");
         await fits(page, `the list with ${what}, ${lang}, ${screen}`);
-        const { height } = await page.getByTestId("supplier-" + first).boundingBox();
-        assert.ok(height < 700, `the card with ${what} is ${height} px high`);
+        // Every card holds all its products. Only the forty are cut on the screen, after three lines.
+        for (const supplier of supplierProfiles.filter(({ id }) => byRating.includes(id))) {
+          const products = supplier.id === first ? change.products : supplier.products;
+          if (!products.length) continue;
+          const text = page.getByTestId("supplier-" + supplier.id).locator("p")
+            .filter({ hasText: products.map(product => product[lang]).join(lang === "ar" ? "، " : ", ") });
+          const { lines, cut } = await text.evaluate(node => ({
+            lines: Math.round(node.clientHeight / parseFloat(getComputedStyle(node).lineHeight)), cut: node.scrollHeight > node.clientHeight + 1,
+          }));
+          const forty = supplier.id === first && what === "many";
+          assert.equal(cut, forty, `${supplier.id} with ${what}, ${lang}, ${screen}: cut`);
+          assert.ok(forty ? lines === 3 : lines >= 1 && lines <= 3, `${supplier.id} with ${what}, ${lang}, ${screen}: ${lines} lines`);
+        }
         await shot(page, `list-${what}-${lang}-${screen}`);
       }
     }
