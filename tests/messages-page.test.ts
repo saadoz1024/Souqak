@@ -295,6 +295,20 @@ test("the field to answer says what holds a message back, and keeps what was wri
   assert.ok(reading.includes("You can only read this chat.") && !reading.includes("<textarea"));
 });
 
+test("a draft can be reviewed and cancelled only while it is there and can still be changed", () => {
+  const buttons = (html: string, lang: Lang = "en") => (lang === "en" ? ["Review message", "Cancel draft"] : ["مراجعة الرسالة", "إلغاء المسودة"]).map(words => html.includes(`>${words}</button>`));
+  const written = { ...blank, text: "Hello <b>you</b>" };
+  assert.deepEqual(buttons(field({ draft: written })), [true, true]);
+  assert.deepEqual(buttons(field({ draft: written, lang: "ar" }), "ar"), [true, true]);
+  assert.ok(field({ draft: written }).includes("Hello &lt;b&gt;you&lt;/b&gt;</textarea>"));
+  assert.match(field({ draft: written }), /id="message-draft-status" role="status"><\/p>/, "nothing was cancelled yet");
+  for (const [draft, why] of [[blank, "empty"], [{ ...blank, text: " \n " }, "only spaces"], [{ ...written, state: "sending" }, "on its way"], [{ ...written, state: "lost" }, "it may have arrived"]] as const)
+    assert.deepEqual(buttons(field({ draft })), [false, false], why);
+  const reading = field({ draft: written }, { canSend: false });
+  assert.deepEqual(buttons(reading), [false, false]);
+  assert.ok(!reading.includes("<textarea") && !reading.includes("Hello"), "without the right to send there is no draft on the page");
+});
+
 test("a chat that starts from a subject has the field at once, and one that is not there yet says so", () => {
   const about = { kind: "quote", id: "q-1" }, opening = { conversation: null, subject: { ...about, title: null }, counterparty: { kind: "business", name: { ar: null, en: "Salma" } }, canSend: true };
   const html = page("en", "about=quote&id=q-1", { opening });
