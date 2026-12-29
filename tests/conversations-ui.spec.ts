@@ -329,7 +329,9 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
 
   test("INV-015 renders stored summaries, active thread and timestamps without exposing them after failure", async ({ page }) => {
     const mock = await mockInvestorReads(page);
-    await page.goto("/investor/conversations?lang=en");
+    const initialList = page.waitForResponse(response => new URL(response.url()).pathname === "/api/messages");
+    const [listResponse] = await Promise.all([initialList, page.goto("/investor/conversations?lang=en")]);
+    expect(listResponse.status()).toBe(200);
     await expect(page.getByText("1 unread messages")).toBeVisible();
     await expect(page.getByText("Sample shipment is ready.")).toBeVisible();
     await page.getByRole("button", { name: /Sample boxes/ }).click();

@@ -47,6 +47,7 @@ async function canOpenInvestorConversations() {
     const businesses = await service?.who.businesses(await headers());
     return investorMessagingBusiness(businesses) !== undefined;
   } catch {
+    console.error("Investor dashboard could not check the Messages link.");
     return false;
   }
 }

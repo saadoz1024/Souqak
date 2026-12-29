@@ -115,7 +115,12 @@ test("mounted investor search and durable unread", { timeout: 180_000 }, async t
     try {
       await page.goto(dashboard);
       await expect(menu).toHaveAttribute("href", "/investor/conversations?lang=ar");
-      await menu.click();
+      const initialList = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/messages" && url.searchParams.get("business") === "fund";
+      });
+      const [listResponse] = await Promise.all([initialList, menu.click()]);
+      assert.equal(listResponse.status(), 200);
       await expect(page).toHaveURL(origin + "/investor/conversations?lang=ar");
       await expect(page.getByRole("heading", { name: "الدردشات" })).toBeVisible();
       await expect(page.getByRole("button", { name: /مصنع الورق/ })).toBeVisible();
