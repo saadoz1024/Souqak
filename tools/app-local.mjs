@@ -7,6 +7,7 @@
 // of the test people exist only here. It ends the app when it is done.
 // SOUQAK_TEST_UPLOADS=1 puts the simulated storage and virus scanner in front of the app, so that documents
 // can be sent. Without it uploads are closed, as in the real app.
+// SOUQAK_TEST_PG_BIN=<PostgreSQL 17 bin folder> uses a temporary native PostgreSQL in the place of the embedded one.
 import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
@@ -40,7 +41,7 @@ await new Promise((done, failed) => server.once("error", failed).listen(port, ho
 process.env.NODE_ENV = dev ? "development" : "production";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
-const { people, as, addPerson, database, close } = await openTestPeople({ origin });
+const { people, as, addPerson, database, close } = await openTestPeople({ origin, native: process.env.SOUQAK_TEST_PG_BIN });
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
 const uploads = process.env.SOUQAK_TEST_UPLOADS === "1" ? await openTestUploads({ as }) : null;
