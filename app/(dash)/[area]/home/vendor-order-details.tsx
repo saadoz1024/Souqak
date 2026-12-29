@@ -43,7 +43,7 @@ export function VendorOrderDetails({ lang, order, state, closeHref }: {
       <div><dt>{t("المجموع الفرعي", "Subtotal")} ({countPieces(pieces, lang)})</dt><dd><bdi>{money(order.itemsMinor, lang)}</bdi></dd></div>
       {order.discountMinor > 0 && <div className={drawer.good}><dt>{t("التوفير", "Savings")}</dt>
         <dd><bdi>-{money(order.discountMinor, lang)}</bdi></dd></div>}
-      <div className={order.shippingMinor ? undefined : drawer.good}><dt>{t("الشحن", "Shipping")}</dt>
+      <div className={`${own.apart} ${order.shippingMinor ? "" : drawer.good}`}><dt>{t("الشحن", "Shipping")}</dt>
         <dd>{order.shippingMinor ? <bdi>{money(order.shippingMinor, lang)}</bdi> : t("مجاني", "Free")}</dd></div>
       {order.taxMinor > 0 && <div><dt>{t("الضريبة", "Tax")}</dt><dd><bdi>{money(order.taxMinor, lang)}</bdi></dd></div>}
       <div className={drawer.total}><dt>{t("الإجمالي", "Total")}</dt><dd><bdi>{money(order.totalMinor, lang)}</bdi></dd></div>

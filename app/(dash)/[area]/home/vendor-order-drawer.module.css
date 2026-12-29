@@ -11,13 +11,19 @@ dialog.drawer {
 .drawer :is(ul, dl) { margin: 0; padding: 0; list-style: none; }
 .drawer ul { padding: 8px; }
 .drawer dl:last-child { padding: 4px 16px; }
+/* The places of V012, which has more air here than S011. */
+.drawer header { padding-block: 30px 25px; }
+.drawer header p { margin-block-start: 10px; }
 .drawer header h2 { font-size: 18px; line-height: 28px; }
 .drawer header h2:focus { outline: 0; }
-.drawer header a { justify-content: center; color: #686e7d; }
+.drawer header a { margin-block-start: -8px; justify-content: center; color: #686e7d; }
 .drawer h3:first-child { margin-block-start: 0; }
+
+.drawer .apart { border-block-start: 1px dashed #d1d5de; }
 
 .state {
   flex: none;
+  margin-block-start: 2px;
   padding: 2px 16px;
   border: 1px solid;
   border-radius: 999px;

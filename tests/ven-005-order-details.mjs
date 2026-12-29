@@ -33,6 +33,11 @@ test("VEN-005 reads one stored vendor order", async t => {
   });
 
   await t.test("nothing of the customer, the payment or the history is in the answer", async () => {
+    // The whole answer of the database, the list included, whether an order is open or not.
+    for (const found of [await good(findStoreOrders(seller, {}, now)), await good(openStoreOrder(seller, {}, o.multi, now))]) {
+      assert.deepEqual(Object.keys(found.orders[1]).sort(), ["id", "lines", "number", "placedAt", "status", "totalMinor"]);
+      for (const word of Object.values(secrets)) assert.equal(JSON.stringify(found).includes(word), false, word);
+    }
     const { rows: [{ answer }] } = await seller.query("SELECT souqak.read_store_order_details($1) AS answer", [o.multi]);
     const text = JSON.stringify(answer);
     for (const word of [...Object.values(secrets), "shipTo", "delivery", "payment", "apple_pay", "coupon", "steps", "Linen"])
