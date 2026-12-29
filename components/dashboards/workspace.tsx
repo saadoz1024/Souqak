@@ -16,6 +16,7 @@ import Investor from "./investor";
 import Factory from "./factory";
 import { restartSession, run, sessionState, watchSession } from "./session";
 import Drawer, { useRecordTrigger } from "./drawer";
+import { InvestorClosedNotice } from "./investor-closed-notice";
 import { DashboardLanguage } from "./dashboard-language";
 import type { DashboardProps } from "./contract";
 
@@ -193,14 +194,15 @@ export default function Workspace({
   area,
   overview = false,
   appearance = false,
-  conversations = false,
+  closed,
   notifications = false,
   initialLang,
 }: {
   area: Area;
   overview?: boolean;
   appearance?: boolean;
-  conversations?: boolean;
+  /** The notice in place of the investor's samples. `messages`: this person may read messages. */
+  closed?: { messages: boolean };
   notifications?: boolean;
   initialLang?: Lang;
 }) {
@@ -292,13 +294,12 @@ export default function Workspace({
           {!compact && toggle}
         </div>
       </header>
-      {overview && area !== "home" ? (
+      {closed ? (
+        <main className="dash-directory" id="workspace" tabIndex={-1}>
+          <InvestorClosedNotice lang={lang} title={title} messages={closed.messages} />
+        </main>
+      ) : overview && area !== "home" ? (
         <main className="overview" id="workspace" tabIndex={-1}>
-          {area === "investor" && conversations && (
-            <a className="dash-home-link" href={"/investor/conversations?lang=" + lang}>
-              {ar ? "الرسائل" : "Messages"}
-            </a>
-          )}
           {notifications && (
             <a className="dash-home-link" href="/vendor/home?tab=notifications">
               {ar ? "إشعارات المتجر" : "Store notifications"}
