@@ -388,6 +388,7 @@ export default async function check({ origin, as, addPerson }) {
       await expect(locate("main")).not.toContainText(foreignSizes);
 
       await page.goto(origin + noticesURL);
+      await expect(noticeLink(exact)).toBeVisible();
       await as(null, "UPDATE souqak.memberships SET active=false WHERE user_id=$1 AND merchant_id='test-one'", [maker.accountId]);
       await noticeLink(exact).press("Enter");
       await expect(noticeAlert).toBeFocused();

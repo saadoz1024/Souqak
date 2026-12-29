@@ -6,9 +6,9 @@ import { FactoryRequestsPresentation } from "../../../../components/dashboards/f
 import styles from "../../../../components/dashboards/factory-home.module.css";
 import { listManufacturing, readManufacturing, type FactoryRequest, type Label } from "../../../../lib/server/manufacturing";
 import { listNotices, openNotice, subjectChecks } from "../../../../lib/server/notifications";
-import { accountHeader, accounts, type Member } from "../../../../lib/server/request";
+import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { permits } from "../../../../lib/membership";
-import { FactoryProtectedRequest } from "./factory-protected-request";
+import { FactoryAccess, FactoryProtected, FactoryProtectedRequest } from "./factory-protected-request";
 import { FactoryRequestDetail } from "./factory-request-detail";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -23,6 +23,8 @@ const storeId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const sessionBinding = (cookie: string) => createHash("sha256").update("factory-quote-draft\0").update(cookie).digest("hex");
 const draftStatus = (status: string) =>
   status === "new" || status === "review" || status === "ready" || status === "quoted";
+/** The page and its recheck must agree on which stores a person may open. */
+const mayOpen = ({ active, permissions }: Business) => active && permissions.includes("factory.request.read");
 const mayDraft = (member: Member) =>
   permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, "factory.request.quote", member.merchantId);
 const states = {
@@ -108,7 +110,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const businesses = await running.who.businesses(sent).catch(() => undefined);
   if (businesses === undefined) return notices(failed);
   if (businesses === null) return signIn();
-  const choices = businesses.filter(({ active, permissions }) => active && permissions.includes("factory.request.read"));
+  const choices = businesses.filter(mayOpen);
   if (!store && choices.length > 1) {
     return frame(<section aria-label={t("اختر المصنع", "Choose a factory")}>
       <h2>{t("اختر المصنع", "Choose a factory")}</h2>
@@ -124,6 +126,33 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const member = await running.who.member(sent, factory.id).catch(() => undefined);
   if (member === undefined) return notices(failed);
   if (member === null) return signIn();
+  const signed = running.cookie.read(sent);
+  if (!signed) return signIn();
+  const openedFor = member.accountId;
+  const binding = sessionBinding(signed);
+  const canQuote = mayDraft(member);
+  /** `openedStatus` is null when the page shows no request. */
+  const verifyAccess = (openedStatus: FactoryRequest["status"] | null) => async (): Promise<"allowed" | "ended" | "failed"> => {
+    "use server";
+    try {
+      const current = await accounts();
+      if (!current) return "failed";
+      const incoming = new Headers(await headers());
+      const presented = current.cookie.read(incoming);
+      if (!presented || sessionBinding(presented) !== binding) return "ended";
+      incoming.set(accountHeader, openedFor);
+      const businesses = await current.who.businesses(incoming);
+      if (!businesses?.some(business => business.id === store && mayOpen(business))) return "ended";
+      if (openedStatus === null) return "allowed";
+      const actor = await current.who.member(incoming, store);
+      if (!actor) return "ended";
+      const offer = await readManufacturing("factory", actor, id);
+      if (!offer.ok) return offer.code === "unavailable" ? "failed" : "ended";
+      return offer.value.status === openedStatus && mayDraft(actor) === canQuote ? "allowed" : "ended";
+    } catch {
+      return "failed";
+    }
+  };
   if (notificationTab) {
     const back = <a className={styles.protected} href={listHref}>{t("العودة إلى الطلبات", "Back to requests")}</a>;
     const failedNotice = (message: string) => frame(<>
@@ -141,23 +170,19 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
     const found = await listNotices(member, before ? { before } : {});
     if (!found.ok) return failedNotice(found.code === "denied" ? denied : loadFailed);
     const items = found.value.items.filter(item => /^factory\.(?:request|quote|production|batch)\./.test(item.kind));
-    return frame(<>
+    return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess(null)}>
       <div className={styles.bar}><bdi>{factory.name[lang]}</bdi>{back}</div>
-      {items.length ? <ul className={styles.noticeList}>{items.map(item => (
+      <FactoryProtected>{items.length ? <ul className={styles.noticeList}>{items.map(item => (
         <li key={item.id}>
           <a className={styles.protected} href={notificationsHref(item.id) + "#" + noticeTarget}>{lang === "ar" ? item.titleAr : item.titleEn}</a>
           <p>{lang === "ar" ? item.textAr : item.textEn}</p>
         </li>
-      ))}</ul> : <p className={styles.empty}>{t("لا توجد إشعارات تصنيع.", "No manufacturing notifications.")}</p>}
+      ))}</ul> : <p className={styles.empty}>{t("لا توجد إشعارات تصنيع.", "No manufacturing notifications.")}</p>}</FactoryProtected>
       {found.value.next && <a className={styles.protected} href={notificationsHref("", found.value.next)}>
         {t("الإشعارات الأقدم", "Older notifications")}
       </a>}
-    </>);
+    </FactoryAccess>);
   }
-  const signed = running.cookie.read(sent);
-  if (!signed) return signIn();
-  const openedFor = member.accountId;
-  const binding = sessionBinding(signed);
   const [list, selected] = await Promise.all([
     listManufacturing("factory", member, filters),
     id ? readManufacturing("factory", member, id) : null,
@@ -174,34 +199,14 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
         <a className={styles.protected} href={listHref}>{workTitle}</a>
         <a className={styles.protected} href={notificationsHref()}>{notificationsTitle}</a>
       </div>}
-      recentRequests={<dl className={styles.detail}>{(["new", "progress", "completed", "cancelled"] as const).map(key => (
+      recentRequests={<FactoryAccess lang={lang} verifyAction={verifyAccess(null)}><FactoryProtected><dl className={styles.detail}>{(["new", "progress", "completed", "cancelled"] as const).map(key => (
         <div key={key}><dt>{states[key][lang]}</dt><dd><bdi>{counts[key]}</bdi></dd></div>
-      ))}</dl>} />
+      ))}</dl></FactoryProtected></FactoryAccess>} />
     </main>;
   }
   const request = selected?.ok ? selected.value : null;
-  const openedStatus = request?.status;
   const closed = request?.status === "closed" || request?.status === "rejected" || request?.status === "completed";
   const index = items.findIndex(item => item.id === request?.id);
-  const canQuote = mayDraft(member);
-  async function verifyRequestAction(): Promise<"allowed" | "ended" | "failed"> {
-    "use server";
-    try {
-      const current = await accounts();
-      if (!current) return "failed";
-      const incoming = new Headers(await headers());
-      const presented = current.cookie.read(incoming);
-      if (!presented || sessionBinding(presented) !== binding) return "ended";
-      incoming.set(accountHeader, openedFor);
-      const actor = await current.who.member(incoming, store);
-      if (!actor) return "ended";
-      const offer = await readManufacturing("factory", actor, id);
-      if (!offer.ok) return offer.code === "unavailable" ? "failed" : "ended";
-      return offer.value.status === openedStatus && mayDraft(actor) === canQuote ? "allowed" : "ended";
-    } catch {
-      return "failed";
-    }
-  }
   const status = filters.get("status");
   const hasDrafts = canQuote && index >= 0 && counts.new + counts.progress > 0 &&
     (!status || status === "progress" || draftStatus(status));
@@ -226,7 +231,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
 
   const [previous, next] = hasDrafts ? await Promise.all([neighbour(member, -1), neighbour(member, 1)]) : [null, null];
   const rowHref = index >= 0 ? `${listHref}#factory-request-row-${items[index].id}` : listHref;
-  return frame(<>
+  return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess(request?.status ?? null)}>
     <div className={styles.bar}><bdi>{factory.name[lang]}</bdi>
       <a className={styles.protected} href={overviewHref}>{t("العودة إلى لوحة المصنع", "Back to factory overview")}</a>
       <a className={styles.protected} href={notificationsHref()}>{notificationsTitle}</a>
@@ -244,7 +249,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
     </form>
     {query.request !== undefined && <section aria-labelledby="factory-linked-request" className={styles.detail}>
       <a className={styles.protected} href={rowHref}>{t("العودة إلى الطلبات", "Back to requests")}</a>
-      {request ? <FactoryProtectedRequest key={request.id} lang={lang} verifyAction={verifyRequestAction}
+      {request ? <FactoryProtectedRequest key={request.id} lang={lang}
         draft={canQuote && draftStatus(request.status)} listHref={rowHref} title={<>
         {request.specification.productType?.[lang] ?? t("طلب التصنيع", "Manufacturing request")} <bdi>#{request.number}</bdi>
       </>}>
@@ -258,7 +263,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       </FactoryProtectedRequest> : <h2 id="factory-linked-request" tabIndex={-1}>{unavailable}</h2>}
       {selected && !selected.ok && selected.code === "unavailable" && <p role="alert">{failed}</p>}
     </section>}
-    {items.length ? <div className={styles.card}><table className={styles.records} aria-label={t("طلبات التصنيع", "Manufacturing requests")}>
+    <FactoryProtected>{items.length ? <div className={styles.card}><table className={styles.records} aria-label={t("طلبات التصنيع", "Manufacturing requests")}>
       <thead><tr><th scope="col">{t("الطلب", "Request")}</th><th scope="col">{t("الحالة", "Status")}</th></tr></thead>
       <tbody>{items.map(item => <tr key={item.id}>
         <td><a id={`factory-request-row-${item.id}`} className={styles.protected} href={address(store, item.id) + "#factory-linked-request"}>
@@ -266,10 +271,10 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
         </a></td>
         <td data-label={t("الحالة", "Status")}>{states[item.status][lang]}</td>
       </tr>)}</tbody>
-    </table></div> : <p className={styles.empty}>{t("لا توجد طلبات مطابقة.", "No matching requests.")}</p>}
+    </table></div> : <p className={styles.empty}>{t("لا توجد طلبات مطابقة.", "No matching requests.")}</p>}</FactoryProtected>
     {(page > 1 || page * pageSize < total) && <nav className={styles.bar} aria-label={t("صفحات الطلبات", "Request pages")}>
       {page > 1 && <a className={styles.protected} href={address(store, "", String(page - 1))}>{t("السابق", "Previous")}</a>}
       {page * pageSize < total && <a className={styles.protected} href={address(store, "", String(page + 1))}>{t("التالي", "Next")}</a>}
     </nav>}
-  </>);
+  </FactoryAccess>);
 }
