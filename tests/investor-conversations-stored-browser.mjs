@@ -186,7 +186,13 @@ async function captureI006({ browser, session, investor, origin, output }) {
           const retry = page.getByRole("button", { name: "إعادة المحاولة" });
           await expect(retry).toBeVisible();
           await shot("rejected-search");
-          await retry.click();
+          const retried = page.waitForResponse(response =>
+            listRequest(response.request()) && new URL(response.url()).searchParams.get("find") === rejectedTerm);
+          const [rejectedAgain] = await Promise.all([retried, retry.click()]);
+          assert.equal(rejectedAgain.status(), 400);
+          await expect(search).toHaveValue(rejectedTerm);
+          await expect(search).toHaveAttribute("aria-invalid", "true");
+          await clear.click();
           await expect(search).toHaveValue("");
           await assertRows([captureRows[0].name.ar, captureRows[2].name.ar]);
 
@@ -630,7 +636,7 @@ test("mounted investor search and durable unread", { timeout: 180_000 }, async t
       await search.fill("Pagination\u0001");
       await expect(search).toHaveAttribute("aria-invalid", "true");
       await expect(search).toHaveValue("Pagination\u0001");
-      await page.getByRole("button", { name: "Try again" }).click();
+      await page.getByRole("button", { name: "Clear search" }).click();
       await expect(search).toHaveValue("");
       await expect(search).toBeFocused();
       await expect(unread).toHaveAttribute("aria-pressed", "true");

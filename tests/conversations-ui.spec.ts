@@ -119,6 +119,7 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     let signedIn = true;
     let detailAvailable = true;
     let failed = false;
+    let searchRejections = 0;
     const stored = (item: ConversationListItem) => ({
       id: item.id,
       subject: { title: item.subject },
@@ -154,6 +155,10 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
       const find = searchParams.get("find") ?? "";
       const show = searchParams.get("show") ?? "all";
       lists.push([find, show]);
+      if (find && searchRejections > 0) {
+        searchRejections--;
+        return route.fulfill({ status: 400, json: { error: "invalid", fields: { find: "invalid" } } });
+      }
       const padding = Array.from({ length: extraRows }, (_, index) => ({
         ...fabrics, id: "synthetic-extra-" + index,
         subject: { ar: "محادثة تجريبية " + index, en: "Sample conversation " + index },
@@ -168,6 +173,7 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     });
     return {
       lists,
+      rejectSearches: (count: number) => { searchRejections = count; },
       loseSession: () => { signedIn = false; },
       fail: () => { failed = true; },
       removeDetail: () => { detailAvailable = false; },
@@ -175,6 +181,52 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
   }
 
   test.describe("INV-015 desktop behavior", () => {
+    for (const [lang, rejectedAttempts] of [["ar", 1], ["en", 1], ["ar", 2]] as const) {
+      test(`INV-015 keyboard retries the same rejected search (${lang}, ${rejectedAttempts} rejections)`, async ({ page }) => {
+        const ar = lang === "ar";
+        const query = boxes.subject[lang];
+        const mock = await mockInvestorReads(page);
+        mock.rejectSearches(rejectedAttempts);
+        await page.goto(`/investor/conversations?lang=${lang}`);
+        const search = page.getByRole("searchbox", { name: ar ? "البحث في المحادثات" : "Search conversations" });
+        const retry = page.getByRole("button", { name: ar ? "إعادة المحاولة" : "Try again" });
+        const other = page.getByRole("button", { name: new RegExp(fabrics.subject[lang]) });
+        await expect(other).toBeVisible();
+        await search.fill(query);
+        await expect(search).toHaveAttribute("aria-invalid", "true");
+        const initialRequests = mock.lists.length;
+
+        for (let attempt = 1; attempt <= rejectedAttempts; attempt++) {
+          const response = page.waitForResponse(reply => {
+            const url = new URL(reply.url());
+            return url.pathname === "/api/messages" && url.searchParams.get("find") === query;
+          });
+          const [retried] = await Promise.all([response, retry.press("Enter")]);
+          const accepted = attempt === rejectedAttempts;
+          expect(retried.status()).toBe(accepted ? 200 : 400);
+          await expect(search).toHaveValue(query);
+          await expect(search).toBeEditable();
+          await expect(search).toBeFocused();
+          if (accepted) await expect(search).not.toHaveAttribute("aria-invalid", "true");
+          else {
+            await expect(search).toHaveAttribute("aria-invalid", "true");
+            await expect(page.getByRole("status")).toHaveText(ar
+              ? "تعذر استخدام عبارة البحث. عدّلها أو امسحها."
+              : "This search term could not be used. Edit it or clear it.");
+          }
+          expect(mock.lists.slice(initialRequests)).toEqual(
+            Array.from({ length: attempt }, () => [query, "all"]),
+          );
+        }
+
+        await expect(page.getByRole("button", { name: new RegExp(query) })).toBeVisible();
+        await expect(other).toHaveCount(0);
+        await page.getByRole("button", { name: ar ? "مسح البحث" : "Clear search" }).click();
+        await expect(search).toHaveValue("");
+        await expect(other).toBeVisible();
+      });
+    }
+
     registerInvestorRefreshChecks(mockInvestorReads);
     registerInvestorRefreshRaceChecks(mockInvestorReads, boxes, fabrics);
     registerInvestorRefreshFailureChecks(mockInvestorReads, boxes, fabrics);

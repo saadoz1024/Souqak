@@ -466,8 +466,8 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
             {invalidSearch && (
               <>
                 <p id="conversation-search-error" role="status">{t.invalidSearch}</p>
-                <button type="button" onClick={() => {
-                  search("");
+                <button type="button" disabled={listPending} onClick={() => {
+                  readInvestorList({ action: "list", find: query, show: filter });
                   searchField.current?.focus();
                 }}>{t.retry}</button>
               </>
