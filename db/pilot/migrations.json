@@ -171,5 +171,13 @@
   [
     "2026-12-24-22-store-settings.sql",
     "84f93fd993d94723aa8f000f8ad24ae9b9251187a973a8efabd0b5a7408edd8c"
+  ],
+  [
+    "2026-12-24-23-notices.sql",
+    "6b3aa1fd5072716c172c75eb03afb7bcb2e1fdc1ced777851e7b470db86ece76"
+  ],
+  [
+    "2026-12-25-fulfilment.sql",
+    "dfcf0bc481f86155b31fbb73704d868cb46ece2199252098087c8cf4c6d9df2d"
   ]
 ]

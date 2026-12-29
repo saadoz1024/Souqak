@@ -323,7 +323,7 @@ test("notifications", async t => {
     const chooser = await fresh("chooser");
     const start = await settings(chooser);
     assert.deepEqual([start.revision, start.quiet, start.quietFrom, start.quietTo], ["0", false, "22:00", "07:00"]);
-    assert.equal(start.kinds.length, 84);
+    assert.equal(start.kinds.length, 85);
     const password = start.kinds.find(kind => kind.kind === "account.password.changed");
     assert.deepEqual([password.fixed, password.on, password.email], [["on", "email"], true, true]);
     const refused = await change(chooser, 0, { quiet: true, choices: {
