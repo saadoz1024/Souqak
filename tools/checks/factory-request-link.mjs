@@ -13,6 +13,7 @@ export default async function check({ origin, as, addPerson }) {
   const maker = await addPerson("factoryLinkMaker");
   const other = await addPerson("factoryLinkOther");
   const colleague = await addPerson("factoryLinkColleague");
+  const viewer = await addPerson("factoryLinkViewer");
   for (const [person, store, rights] of [
     [maker, "test-one", quote], [maker, "test-two", read], [other, "test-two", read], [colleague, "test-one", quote],
   ]) {
@@ -104,6 +105,7 @@ export default async function check({ origin, as, addPerson }) {
         }
       });
       const locate = query => page.locator(query);
+      const expire = (person = maker) => as(null, "UPDATE auth_private.sessions SET expires_at=0 WHERE account_id=$1", [person.accountId]);
       async function signIn(person, tab = page) {
         await expect(tab).toHaveURL(url => url.pathname === "/sign-in");
         await tab.locator("#email").fill(person.email);
@@ -111,6 +113,45 @@ export default async function check({ origin, as, addPerson }) {
         await tab.locator("#password").press("Enter");
         await expect(tab).toHaveURL(url => url.pathname === "/factory/home", { timeout: 90_000 });
       }
+
+      await page.goto(origin + "/dashboards");
+      await locate('a[data-area="factory"]').click();
+      await expect(page, "The Factory directory entry must open account sign-in")
+        .toHaveURL(url => url.pathname === "/sign-in");
+      const homeReturn = new URL(new URL(page.url()).searchParams.get("next"), origin);
+      assert.equal(homeReturn.pathname, "/factory/home");
+      assert.equal(homeReturn.searchParams.get("tab"), "home");
+      await signIn(colleague);
+      homeReturn.searchParams.set("store", "test-one");
+      await expect(page).toHaveURL(homeReturn.href);
+      await expect(page.getByRole("heading", {
+        name: lang === "ar" ? "لوحة المصنع" : "Factory overview", exact: true,
+      })).toBeVisible();
+      if (shots) await page.screenshot({ caret: "initial", path: `${shots}/normal-home-${lang}-${width}.png` });
+      await page.getByRole("link", { name: lang === "ar" ? "طلبات التصنيع" : "Manufacturing requests", exact: true }).press("Enter");
+      const normalRow = locate(`#factory-request-row-${exact}`);
+      await expect(normalRow).toContainText(title[lang]);
+      await expect(locate(`#factory-request-row-${foreign}`)).toHaveCount(0);
+      await normalRow.press("Enter");
+      await expect(locate("#factory-request-timeline")).toBeVisible();
+      const normalSpecifications = page.getByRole("region", { name: lang === "ar" ? "مواصفات الطلب" : "Request specifications" });
+      await expect(normalSpecifications.getByText(requirements, { exact: true })).toBeVisible();
+
+      await page.goto(origin + "/factory");
+      await expect(page).toHaveURL(url => url.pathname === "/factory/home" &&
+        url.searchParams.get("tab") === "requests" && url.searchParams.get("store") === "test-one");
+      await expect(normalRow).toBeVisible();
+      await page.goto(origin + "/factory/home?tab=requests&month=2026-12");
+      await expect(locate('input[name="month"]')).toHaveValue("2026-12");
+      await expect(normalRow).toBeVisible();
+      await expire(colleague);
+      await page.goto(origin + "/factory/home?tab=requests&month=2026-12");
+      await expect(page).toHaveURL(url => url.pathname === "/sign-in" && url.searchParams.get("ended") === "1");
+      const expiredReturn = new URL(new URL(page.url()).searchParams.get("next"), origin);
+      assert.equal(expiredReturn.searchParams.get("tab"), "requests");
+      assert.equal(expiredReturn.searchParams.get("month"), "2026-12");
+      await context.clearCookies({ name: /^souqak-session/ });
+
       const safe = "&status=cancelled&month=2026-12&page=2";
       await page.goto(origin + link(exact, safe + "&q=private-search&draft=private-draft"));
       const signInReturn = new URL(new URL(page.url()).searchParams.get("next"), origin);
@@ -196,7 +237,6 @@ export default async function check({ origin, as, addPerson }) {
         await quantityField.fill("12");
         await notesField.fill(notes);
       }
-      const expire = () => as(null, "UPDATE auth_private.sessions SET expires_at=0 WHERE account_id=$1", [maker.accountId]);
       await openDraft();
       await fillDraft("First session only");
       await expire();
@@ -418,6 +458,18 @@ export default async function check({ origin, as, addPerson }) {
       await expect(locate("main [role=alert]")).toBeVisible();
       await expect(locate("main")).not.toContainText(title[lang]);
       await expect(locate("main")).not.toContainText("private-draft");
+
+      await context.clearCookies({ name: /^souqak-session/ });
+      await page.goto(origin + "/factory/home");
+      await signIn(viewer);
+      const noFactory = lang === "ar" ? "لا يمكنك عرض طلبات هذا المصنع." : "You can’t view requests for this factory.";
+      await expect(locate("main").getByRole("alert")).toHaveText(noFactory);
+      await expect(normalRow).toHaveCount(0);
+      if (shots) await page.screenshot({ caret: "initial", path: `${shots}/normal-denied-${lang}-${width}.png` });
+      await page.goto(origin + "/factory");
+      await expect(locate("main").getByRole("alert")).toHaveText(noFactory);
+      await expect(normalRow).toHaveCount(0);
+
       assert.deepEqual(errors, []);
       await context.close();
       console.log(`Passed protected Factory request, draft, filtered navigation, and notices · ${lang} · ${width}`);

@@ -20,8 +20,12 @@ export default async function DashboardHome({
     notFound();
   // Normalize before hydration so the first history entry keeps its router state.
   const { period, ...other } = await searchParams;
-  if (area === "factory" && isFactoryRequestLink(other)) {
-    return <FactoryRequestLink query={other} />;
+  if (area === "factory") {
+    if (isFactoryRequestLink(other)) return <FactoryRequestLink query={other} />;
+    // The configured account database selects the connected flow even after a session expires.
+    if (process.env.SOUQAK_DATABASE_URL) {
+      return <FactoryRequestLink query={{ ...other, tab: other.tab ?? "home" }} />;
+    }
   }
   if (
     period !== undefined &&

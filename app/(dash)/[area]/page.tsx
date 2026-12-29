@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Workspace from "../../../components/dashboards/workspace";
 
 export default async function Dashboard({
@@ -14,5 +14,8 @@ export default async function Dashboard({
     area !== "factory"
   )
     notFound();
+  if (area === "factory" && process.env.SOUQAK_DATABASE_URL) {
+    redirect("/factory/home?tab=requests");
+  }
   return <Workspace area={area} />;
 }
