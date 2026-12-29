@@ -22,5 +22,13 @@ Saad, 29 December 2026, 14:30 UTC, in the CEO thread (item e8a561a8, answer to q
 ## Order
 Merges after VEN-005 (PR 222) and VEN-054 (vendor-stock). Never ahead of VEN-054 without the vice head: this file sorts after one that would still be missing. After each merge take main in and keep this line last in db/pilot/migrations.json.
 
+## State on 29 December, 14:47 UTC
+- PR 226 (draft), head d5e92cf1, reported to the vice head for one read. This paragraph is committed on this PC only: pushing it would change that head, so it goes up with the next merge of main.
+- Local suites at d5e92cf1's code: 77 + 131 embedded, 31 unit and runner, 51 migrations in order, all green. No existing expectation changed. Logs n1 to n4 and breaks2.log in the evidence folder; `part.sh <log> <node arguments>` there runs one job through the queue, two at once are allowed.
+- GitHub's checks were still running. The native suite has its first run there: read database-native (1) and (2) and see that supplier-stock-read-native really ran.
+
 ## Next
-Vice head reads the exact commit. Then wait for VEN-005 and VEN-054, take main in, run the suites again, merge on green after the yes.
+1. Read the checks of PR 226. Fix what fails, tell the vice head if the SQL changes (then the Mac reviewer mcp:launch:7923df92419cbbd8becebe57973f3c3620d2be3121f4fa9efd0e8760a19483d5, environment 61c6b9ec-e840-4455-8a4e-430989bf5c9a, reads that change only).
+2. Wait for the vice head's yes, and for VEN-005 (thread e44c6733, PR 222) and VEN-054 (thread ca2e4d63, which writes when it is merged; it waits for PR 221 and VEN-005).
+3. After each merge: take main in, keep this migration last in db/pilot/migrations.json, never touch a merged one. After VEN-054 run tests/vendor-stock.mjs and tests/applications.mjs; its native suite runs in GitHub.
+4. Mark the pull request ready, merge on green after the yes, report. Nothing goes to staging or live.
