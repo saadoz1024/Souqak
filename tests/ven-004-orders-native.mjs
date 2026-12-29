@@ -33,14 +33,20 @@ test("VEN-004 on native PostgreSQL", async t => {
     for (const role of ["outsider", "sq_guest", "sq_shopper", "sq_member"]) assert.equal(await mayRun(role), false, role);
   });
 
-  await t.test("a search with a period and a status finds the store's own order, and nothing without the right", async () => {
+  await t.test("a search with a period and a status finds the store's own order, and nothing without both rights", async () => {
     const { now, orders, seller, otherSeller, revoke } = await addVendorOrders({ ...people, admin, db: createDatabase(pool) });
     const input = { search: "بلوط", period: "7d", status: "processing" };
     const found = await good(findStoreOrders(seller, input, now));
     assert.deepEqual(found.orders.map(order => order.id), [orders.multi]);
     assert.deepEqual([found.total, found.counts], [1, { all: 3, new: 1, processing: 1, completed: 1, cancelled: 0 }]);
     assert.equal((await good(findStoreOrders(otherSeller, input, now))).total, 0);
+    // The member still carries both rights, as when one is withdrawn after the page looked.
+    await admin(`UPDATE souqak.memberships SET permissions=array_remove(permissions,'vendor.catalog.read')
+      WHERE user_id=$1`, [people.a.id]);
+    assert.deepEqual(await findStoreOrders(seller, input, now), { ok: false, code: "denied" }, "the order right only");
+    await admin("UPDATE souqak.memberships SET permissions=permissions || '{vendor.catalog.read}' WHERE user_id=$1", [people.a.id]);
+    assert.equal((await good(findStoreOrders(seller, input, now))).total, 1);
     await revoke();
-    assert.deepEqual(await findStoreOrders(seller, input, now), { ok: false, code: "denied" });
+    assert.deepEqual(await findStoreOrders(seller, input, now), { ok: false, code: "denied" }, "the product right only");
   });
 });

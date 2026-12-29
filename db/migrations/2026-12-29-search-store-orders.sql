@@ -1,6 +1,7 @@
 BEGIN;
 
 -- One store's paid parts, for its own list and the figures above it. It only reads.
+-- The vendor's home needs both rights, so one that was withdrawn after the page looked is refused here too.
 -- wanted: new, processing (accepted or shipped), completed or cancelled. Null is all of them.
 -- from_day: the first day in Riyadh. Null is all time.
 -- The period and the search apply before the counts and the page. The counts leave out only wanted.
@@ -13,7 +14,7 @@ DECLARE
     -- Text without a letter or digit to look for, such as # alone, is no search.
     needle text := nullif(ltrim(souqak.plain_text(search), '# '), '');
 BEGIN
-    IF NOT souqak.allowed(store, 'vendor.order.read') THEN
+    IF NOT (souqak.allowed(store, 'vendor.order.read') AND souqak.allowed(store, 'vendor.catalog.read')) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     RETURN (
