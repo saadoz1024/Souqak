@@ -1,5 +1,5 @@
-// VEN-002. What the server answers at every address of the vendor's settings: the two sections that are stored, and those
-// that are not built. After a build: node tools/app-local.mjs <free port> tools/checks/vendor-settings.mjs
+// VEN-002. The way from the store settings to the other settings and back, and what the server answers at every address of
+// the vendor's settings: the two sections that are stored, and those that are not built. After a build: node tools/app-local.mjs <free port> tools/checks/vendor-settings.mjs
 // SOUQAK_TEST_PG_BIN=<folder> uses native PostgreSQL.
 import assert from "node:assert/strict";
 import { openBrowser } from "./supplier-browser.mjs";
@@ -22,17 +22,65 @@ export default async function check({ origin, as, addPerson }) {
     }
     await admin("INSERT INTO team_private.state (merchant_id, payload) VALUES ($1,$2)", [id, JSON.stringify({ members, pending: [], events: [] })]);
   }
-  await shop(store, { reader: {}, unentitled: { entitled: false }, ordersOnly: { rights: [home[0]] } });
+  await shop(store, { reader: {}, writer: { rights: [...home, "vendor.stock.write"] }, unentitled: { entitled: false }, ordersOnly: { rights: [home[0]] } });
   await shop(other, { stranger: {} });
 
-  const { open, run } = await openBrowser({ origin, world: { people } });
+  const { open, sound, shot, run, settle } = await openBrowser({ origin, world: { people } });
   const get = async (seen, path) => {
     const answer = await seen.context.request.get(origin + path, { maxRedirects: 0 });
     return { status: answer.status(), to: answer.headers().location ?? "", text: await answer.text() };
   };
   const formless = (text, path) => { for (const mark of ["low-units", "mayEdit", '"revision"']) assert.ok(!text.includes(mark), `${path} holds ${mark}`); };
 
+  const unbuilt = { ar: ["بيانات المتجر", "الباقات والدفع", "الملف الاستثماري", "الشحن", "الأمان", "المظهر"], en: ["Store details", "Plans and payment", "Investment profile", "Shipping", "Security", "Appearance"] };
+  const journey = (who, lang, width) => async () => {
+    const seen = await open(who, lang, width), { page } = seen, t = (ar, en) => lang === "ar" ? ar : en, name = `${who}-${lang}-${width}`;
+    await page.goto(origin + at("settings"));
+    const panel = page.getByRole("region", { name: t("إعدادات أخرى", "Other settings"), exact: true });
+    await panel.waitFor();
+    await settle(page);
+    assert.equal(await page.locator("main h1").innerText(), t("إعدادات المتجر", "Store settings"));
+
+    // Only who may change the number gets something to change it with. Nothing else on the page suggests it.
+    assert.equal(await page.locator("main :is(form, input, button, select, textarea, [role=switch], [contenteditable])").count() > 0, who === "writer");
+    if (who === "reader") await page.getByText(t("يمكنك رؤية هذا الإعداد دون تغييره.", "You can see this setting but not change it.")).waitFor();
+
+    // The sections that are not built: a named list, and nothing in it takes a press or the keyboard.
+    const names = panel.getByRole("list", { name: t("غير متاحة في لوحة التحكم حاليًا:", "Not available in your dashboard at the moment:"), exact: true });
+    assert.deepEqual((await names.getByRole("listitem").allInnerTexts()).map(text => text.trim()), unbuilt[lang]);
+    assert.equal(await names.locator("a, button, input, [tabindex], [onclick], [role=button], [role=link]").count(), 0);
+    assert.deepEqual(await names.locator("li").evaluateAll(all => [...new Set(all.map(one => { const { cursor, textDecorationLine, backgroundColor, borderTopWidth } = getComputedStyle(one); return [cursor, textDecorationLine, backgroundColor, borderTopWidth].join(); }))]),
+      ["auto,none,rgba(0, 0, 0, 0),0px"], "a name does not look like a button or a link");
+    assert.equal(await panel.locator("a, button").count(), 1);
+    await sound(page, width, "main");
+    await shot(page, "settings-" + name, true);
+
+    const link = panel.getByRole("link", { name: t("تفضيلات الإشعارات", "Notification preferences") });
+    // The place of the keyboard outlives the check of the session.
+    await link.focus();
+    const old = await link.elementHandle();
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await page.waitForFunction(old => !old.isConnected && document.activeElement?.id === "settings-preferences", old);
+    await shot(page, "focus-" + name, true);
+
+    await page.keyboard.press("Enter");
+    await page.waitForURL(origin + preferences());
+    await page.getByRole("heading", { level: 1, name: t("تفضيلات الإشعارات", "Notification preferences"), exact: true }).waitFor();
+    await page.locator("main form, main input").first().waitFor();
+    await page.goBack();
+    await page.waitForURL(origin + at("settings"));
+    await panel.waitFor();
+    await settle(page);
+
+    // By the keyboard the link of the panel is the last stop in the page. Last of all, because Tab then leaves the page, and coming back checks the session.
+    await link.focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => !!document.activeElement?.closest("main")), false, "Tab reaches none of the names");
+    return seen;
+  };
+
   await run({
+    ...Object.fromEntries(["writer", "reader"].flatMap(who => ["ar", "en"].flatMap(lang => [1366, 390].map(width => [`journey ${who} ${lang} ${width}`, journey(who, lang, width)])))),
     "signed out: both sections ask for sign-in": async () => {
       const seen = await open(null, "en", 1366);
       for (const path of [at("settings"), preferences()]) {
@@ -55,6 +103,7 @@ export default async function check({ origin, as, addPerson }) {
       const seen = await open("unentitled", "en", 1366), { text } = await get(seen, at("settings"));
       assert.ok(text.includes(noStock));
       formless(text, "settings");
+      assert.ok(!text.includes("settings-preferences"), "the whole page is refused");
       assert.ok(!(await get(seen, preferences())).text.includes(refused));
       return seen;
     },
