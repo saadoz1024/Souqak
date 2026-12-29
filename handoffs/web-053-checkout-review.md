@@ -88,9 +88,7 @@ acceptance are open.
 The Windows WEB-051/052/054 patch targets the separate guest-only Cart preview
 at `ca88f2d97aa93d9af60decb8f9d8b97f48ccd603`. Its referenced preimage and
 portable patch were absent on Mac. Keep the guest candidate separate.
-The Windows artifact is
-`D:/Souqak-Setup/Parallel-1215/Frontend/WEB-051-052-054-website-pro-1215/evidence/WEB-051-052-054.patch`
-with result tree `6a9c7d25f130a1849ce344d1b5a37868fa97c5f4`.
+The Windows patch is retained as local evidence. Its result tree is `6a9c7d25f130a1849ce344d1b5a37868fa97c5f4`.
 
 The pinned branch's full integration run reproduced its recorded stock
 reservation migration-order failure (SQLSTATE `42P01`). The unrelated

@@ -1,7 +1,7 @@
 # Sample API: no invented figures once accounts are stored
 
 - Status: active. Waiting for an independent review, then the Backend vice head's one reading.
-- Owner: thread `mcp:launch:965e83a0e8ca8ebcd0e048f547ee76fbfd044553d36704fafec92ab595e70d2c`. Reports to the Backend vice head `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`.
+- Owner is the sample dashboard API implementer, reporting to the Backend vice head.
 - Branch: `fix/sample-dashboard-api`, from main after PR 231. A repair, no function ID.
 - Updated: 29 December 2026
 

@@ -8,7 +8,7 @@
 - Updated: 23 December 2026
 
 ## Goal
-The suites that found PostgreSQL only in a Mac folder run on GitHub on every pull request, and the gaps Quality found in pull request 174 are closed (`D:/Souqak-Setup/quality-pr174-20261223/result.md`).
+The suites that found PostgreSQL only in a Mac folder run on GitHub on every pull request, and the gaps Quality found in pull request 174 are closed. The detailed Quality report is retained locally.
 
 ## Done
 - Points 1 to 6 of the plan: the twelve suites (the five dashboard and directory ones first), the checkout helper and the five pilot upgrade cases run; the one Docker case is in `tests/merchant-pilot-compose.mjs`; the pinned list may grow after position 21 (`tests/fixtures/pilot-migrations.mjs`).
