@@ -1,5 +1,5 @@
 // What a supplier reads about its stock (S009), and the number from which it calls a product low. Server only.
-// The tables and the second check of every right are in db/migrations/2026-12-29-find-supplier-stock-threshold.sql.
+// The tables and the second check of every right are in db/migrations/2026-12-29-save-supplier-stock-threshold.sql.
 import { permits } from "../membership.ts";
 import { thresholdLimit, type StockChoice, type StockFigures, type StockState } from "../supplier-inventory.ts";
 import { call, createRoute, invalid, refuse, unexpected, wrong, type Errors, type Resolve, type Result } from "./own-records.ts";

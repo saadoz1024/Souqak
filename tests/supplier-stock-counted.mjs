@@ -85,7 +85,7 @@ test("a counted zero and an uncounted size", async t => {
       'souqak.set_option_stock(text,jsonb)'::regprocedure, 'souqak.move_option_stock(text,integer,text)'::regprocedure) ORDER BY 1`);
   const before = [await admin(sizes), await standing(), await access()];
   await pglite.exec("SET ROLE sq_owner");
-  await pglite.exec(await readFile(new URL("../db/migrations/2026-12-29-find-supplier-stock-threshold.sql", import.meta.url), "utf8"));
+  await pglite.exec(await readFile(new URL("../db/migrations/2026-12-29-save-supplier-stock-threshold.sql", import.meta.url), "utf8"));
   await pglite.exec("RESET ROLE");
 
   await t.test("the migration marks no old row and changes nothing else, access included", async () =>
