@@ -24,7 +24,7 @@ export function VendorOtherSettings({ lang, store }: { lang: "ar" | "en"; store:
         <span className={styles.symbol}><Bell size={20} aria-hidden="true" /></span>
         <span>
           <strong>{t("تفضيلات الإشعارات", "Notification preferences")}</strong>
-          <small>{t("اختر الإشعارات التي تصلك. تنطبق اختياراتك على حسابك، لا على هذا المتجر وحده.", "Choose which notices reach you. Your choices apply to your account, not only to this store.")}</small>
+          <small>{t("هذه التفضيلات تخص حسابك، لا هذا المتجر وحده.", "These preferences belong to your account, not only to this store.")}</small>
         </span>
         <ChevronRight className={styles.arrow} size={20} aria-hidden="true" />
       </a>

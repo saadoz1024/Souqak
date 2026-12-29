@@ -474,6 +474,7 @@ export default async function check({ origin, as, database, addPerson }) {
         await comesBack(one);
         await one.getByRole("alert").filter({ hasText: refusal.en }).waitFor();
         assert.equal(await one.locator("tr[data-product], [data-count], #low-now, #low-units, #settings-preferences").count(), 0);
+        assert.equal(await one.locator("main :is(form, input, select, textarea, [role=switch])").count(), 0, "no form of any kind");
       }
       return seen;
     },

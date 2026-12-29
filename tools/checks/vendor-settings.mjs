@@ -31,13 +31,15 @@ export default async function check({ origin, as, addPerson }) {
     return { status: answer.status(), to: answer.headers().location ?? "", text: await answer.text() };
   };
   // What only an opened section sends. The navigation names every section, also on a page that was refused or failed.
-  const marks = { "Store settings": "mayEdit", "Notification preferences": "quietFrom", Overview: "Store totals" };
+  // The names of data stand between escaped quotes in the page's inline script.
+  const marks = { "Store settings": ["mayEdit", 'revision\\"', "settings-preferences"], "Notification preferences": ["quietFrom"], Overview: ["Store totals"] };
   const opened = ({ status, text }, title, path) => {
     assert.equal(status, 200, path);
     assert.ok(text.includes(`<h1>${title}</h1>`), `${path} is not ${title}`);
-    assert.ok(text.includes(marks[title]), `${path} did not open`);
+    for (const mark of marks[title]) assert.ok(text.includes(mark), `${path} opened without ${mark}`);
   };
-  const formless = (text, path) => { for (const mark of [marks["Store settings"], "settings-preferences"]) assert.ok(!text.includes(mark), `${path} holds ${mark}`); };
+  // Nothing of either form. "low-units" is the number's field: today the browser draws it, so only this side can look for it.
+  const formless = (text, path) => { for (const mark of [...marks["Store settings"], ...marks["Notification preferences"], '"revision"', "low-units"]) assert.ok(!text.includes(mark), `${path} holds ${mark}`); };
 
   const unbuilt = { ar: ["بيانات المتجر", "الباقات والدفع", "الملف الاستثماري", "الشحن", "الأمان", "المظهر"], en: ["Store details", "Plans and payment", "Investment profile", "Shipping", "Security", "Appearance"] };
   const journey = (who, lang, width) => async () => {
