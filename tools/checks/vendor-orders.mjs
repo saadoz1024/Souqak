@@ -26,18 +26,17 @@ export default async function check({ origin, as, addPerson, database }) {
   // The fixture works through the services. Its session is the account itself.
   const customer = ({ accountId }) => ({ id: accountId, session: accountId });
   const world = await addVendorOrders({ admin, db: database, auth: { resolve: accountId => ({ accountId }) },
-    a: customer(people.ordersOwner), b: customer(people.ordersOther) });
-  const { orders: o, seller, place, oak, snapshot } = world;
-  // Three more than one page holds, the oldest of all.
-  const old = [];
-  for (const date of ["2025-06-03", "2025-06-02", "2025-06-01"]) old.push(await place(date + "T12:00:00+03:00", [oak]));
+    a: customer(people.ordersOwner), b: customer(people.ordersOther),
+    // Three more than one page holds, the oldest of all.
+    older: ["2025-06-03", "2025-06-02", "2025-06-01"].map(date => date + "T12:00:00+03:00") });
+  const { orders: o, older, seller, snapshot } = world;
   // The fixture has days of its own. The page counts from today, so every order moves by whole days.
   const days = riyadhDay(Date.now()) - riyadhDay(world.now);
   for (const table of ["shopper_orders", "shopper_order_stores"])
     await admin(`UPDATE souqak.${table} SET placed_at = placed_at + $1::int * interval '24 hours'`, [days]);
 
   const week = [o.completed, o.multi, o.shipped, o.cancelled, o.first7];
-  const all = [...week, o.before7, o.first30, o.before30, o.first90, o.before90, ...old];
+  const all = [...week, o.before7, o.first30, o.before30, o.first90, o.before90, ...older];
   const stored = JSON.stringify(await snapshot());
   const multi = await good(readSellerOrder(seller, "vendor", o.multi));
   const { open, sound, shot, run, settle } = await openBrowser({ origin, world: { people } });
