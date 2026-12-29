@@ -1,0 +1,28 @@
+/* What the shared vendor dashboard styles do not have: a search that is sent, counts on filters, and the products of an order. */
+.search { padding-inline: 13px; }
+
+.state { gap: 6px; }
+
+.found, .pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.pages { justify-content: center; margin-top: 14px; }
+
+.orders ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orders li + li { margin-top: 4px; }
+.orders th:first-child { width: 22%; }
+.orders th:nth-child(2) { width: 32%; }
+
+@media (max-width: 760px) {
+  .orders td:nth-child(2) { grid-column: 1 / -1; }
+}
