@@ -216,6 +216,8 @@ export function SearchField({
       const value = form.get(key);
       if (typeof value === "string" && value) query.set(key, value);
     }
+    for (const value of form.getAll("spec"))
+      if (typeof value === "string" && value) query.append("spec", value);
     setRequest({ query: query.toString(), revision, discount });
   }
 

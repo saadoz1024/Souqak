@@ -1,0 +1,31 @@
+.group .value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 9px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.group .value:has(input:checked) {
+  background: var(--selection);
+  color: var(--purple);
+  font-weight: 600;
+}
+
+.group .value input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--purple);
+  cursor: pointer;
+}
+
+.group .value bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

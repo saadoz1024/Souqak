@@ -10,8 +10,10 @@ import {
   selectedDiscount,
   type Discount,
 } from "../lib/filters";
+import { selectedSpecs, type SpecFilters } from "../lib/spec-filters";
 import { money } from "./basket";
 import { priceDistribution } from "./price-distribution";
+import styles from "./spec-filter.module.css";
 
 type ResultsProps = { lang: Locale; list: Product[] };
 
@@ -334,22 +336,81 @@ export function DiscountFilter({
   );
 }
 
+export function SpecFilter({
+  lang,
+  groups,
+  chosen,
+}: {
+  lang: Locale;
+  groups: SpecFilters["groups"];
+  chosen: string[];
+}) {
+  const ar = lang === "ar";
+  const listed = new Set(
+    groups.flatMap(({ slug, values }) => values.map(({ value }) => slug + ":" + value)),
+  );
+  return (
+    <>
+      {/* A choice that cannot be shown now still belongs to the search. */}
+      {chosen.filter((pair) => !listed.has(pair)).map((pair) => (
+        <input type="hidden" key={pair} name="spec" value={pair} />
+      ))}
+      {groups.map((group) => (
+        <fieldset key={group.slug} className={styles.group} data-spec={group.slug}>
+          <legend>{ar ? group.nameAr : group.nameEn}</legend>
+          {group.values.map(({ value, nameAr, nameEn, count }) => {
+            const pair = group.slug + ":" + value;
+            return (
+              <label key={value} className={styles.value}>
+                <input
+                  type="checkbox"
+                  name="spec"
+                  value={pair}
+                  defaultChecked={chosen.includes(pair)}
+                />
+                <bdi>{ar ? nameAr : nameEn}</bdi>
+                <bdi className="facetCount">{count}</bdi>
+              </label>
+            );
+          })}
+        </fieldset>
+      ))}
+    </>
+  );
+}
+
+function specLabel(pair: string, { groups }: SpecFilters, ar: boolean) {
+  for (const group of groups)
+    for (const value of group.values)
+      if (group.slug + ":" + value.value === pair)
+        return ar
+          ? group.nameAr + ": " + value.nameAr
+          : group.nameEn + ": " + value.nameEn;
+  return ar ? "غير متاح" : "Unavailable";
+}
+
 export function AppliedFilters({
   lang,
   params,
   products,
+  specs,
   onClearDiscount,
 }: {
   lang: Locale;
   params: URLSearchParams;
   products: Product[];
+  specs?: SpecFilters;
   onClearDiscount?: (url: string) => void;
 }) {
   const { categories, stores } = visibleLabels(products);
   const ar = lang === "ar";
   const { min, max } = priceRange(params);
   const discount = selectedDiscount(params);
-  const filters = [
+  const filters: [
+    key: string,
+    label: string | false | null | undefined,
+    value?: string,
+  ][] = [
     [
       "category",
       categories.find((c) => c.slug === params.get("category"))?.[lang],
@@ -363,7 +424,13 @@ export function AppliedFilters({
     ["min", min !== undefined && (ar ? "من " : "From ") + money(min, lang)],
     ["max", max !== undefined && (ar ? "حتى " : "Up to ") + money(max, lang)],
     ["discount", discount && discountLabel(discount, ar)],
-  ] as const;
+    // Each specification is removed on its own.
+    ...selectedSpecs(params).map((pair): [string, string | undefined, string] => [
+      "spec",
+      specs && specLabel(pair, specs, ar),
+      pair,
+    ]),
+  ];
   if (!filters.some(([, label]) => label)) return null;
   return (
     <div
@@ -371,16 +438,16 @@ export function AppliedFilters({
       role="group"
       aria-label={ar ? "الفلاتر المطبقة" : "Applied filters"}
     >
-      {filters.map(([key, label]) => {
+      {filters.map(([key, label, value]) => {
         if (!label) return null;
         const rest = new URLSearchParams(params);
-        rest.delete(key);
+        rest.delete(key, value);
         rest.delete("page");
         const href = "?" + (rest.toString() || "shop=1");
         return (
           <a
-            key={key}
-            id={"remove-" + key}
+            key={value ?? key}
+            id={"remove-" + (value ?? key)}
             href={href}
             onClick={(event) => {
               if (

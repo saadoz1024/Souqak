@@ -5,6 +5,7 @@ import { LocalCatalog } from "../../components/local-catalog";
 import { Storefront } from "../../components/storefront";
 import { GuestCheckoutPreviewPermission } from "../../components/guest-checkout-preview/guest-checkout-preview";
 import { guestCheckoutPreviewAllowed } from "../../lib/server/guest-checkout-preview";
+import { publicSelection } from "../../lib/server/spec-search";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,8 @@ export default async function Home({
     : undefined;
   const selection =
     params.size && !params.has("product") && !priceRange(params).invalid
-      ? snapshot.query(params)
+      // After a failed read the page asks again and offers a retry.
+      ? await publicSelection(snapshot, params).catch(() => undefined)
       : undefined;
   const local = process.env.SOUQAK_LOCAL_CATALOG === "local";
   const shop = (
@@ -54,6 +56,7 @@ export default async function Home({
         initialLocale={locale}
         products={items}
         initialList={selection?.items}
+        initialSpecs={selection?.specs}
         shareOrigin={permalink?.origin}
         shareableSlugs={shareableSlugs}
       />

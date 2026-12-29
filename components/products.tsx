@@ -11,6 +11,7 @@ import {
 import { Check, Expand, SlidersHorizontal, Zap } from "lucide-react";
 import { paginateResults, pageNumbers, resultPageHref } from "../lib/search-pagination";
 import { selectedBrand, visibleLabels } from "../lib/labels";
+import { filterLink, selectedSpecs, type SpecFilters } from "../lib/spec-filters";
 import { money, Quantity, LimitButton, type Basket } from "./basket";
 import { ProductWarnings } from "./product-warnings";
 import {
@@ -18,6 +19,7 @@ import {
   BrandFilter,
   DiscountFilter,
   RatingFilter,
+  SpecFilter,
 } from "./result-filters";
 import { PriceFilter } from "./price-filter";
 import { Choice } from "./choice";
@@ -183,11 +185,7 @@ export function Cards({
   );
 }
 export function formLink(form: HTMLFormElement) {
-  const query = new URLSearchParams();
-  new FormData(form).forEach((v, k) => {
-    if (typeof v === "string" && v) query.set(k, v);
-  });
-  return "?" + (query.toString() || "shop=1");
+  return filterLink(new FormData(form).entries());
 }
 
 function EmptyRecovery({
@@ -253,12 +251,14 @@ export function Results({
   shop,
   params,
   list,
+  specs,
   retry,
   onClearDiscount,
 }: {
   shop: Shop;
   params: URLSearchParams;
   list: Product[] | null | undefined;
+  specs?: SpecFilters;
   retry: () => void;
   onClearDiscount?: (url: string) => void;
 }) {
@@ -270,6 +270,7 @@ export function Results({
   const sort = orderBy(params);
   const brand = selectedBrand(products, get("brand"));
   const discount = selectedDiscount(params);
+  const chosenSpecs = selectedSpecs(params);
   const unknown = {
     store: !!get("store") && !stores.some((s) => s.slug === get("store")),
     category:
@@ -283,17 +284,21 @@ export function Results({
   const pagination = list ? paginateResults(list, get("page")) : null;
   const query = get("q");
   const filterKeys = ["store", "brand", "category", "min", "max", "rating", "discount"];
-  const filtered = filterKeys.some((key) => get(key).trim() !== "");
+  const filtered = chosenSpecs.length > 0 ||
+    filterKeys.some((key) => get(key).trim() !== "");
   const recovery = new URLSearchParams();
   if (filtered && query.trim()) recovery.set("q", query);
   if (filtered && sort) recovery.set("sort", sort);
   const resetHref = "?" + (recovery.toString() || "shop=1");
   const catalogEmpty = empty && products.length === 0;
   const centered = empty && (catalogEmpty || !!query.trim() || !filtered);
+  // The numbers of the other filters count only what the chosen specifications leave.
+  const matching = chosenSpecs.length && specs?.matching ? new Set(specs.matching) : null;
+  const inSpecs = matching ? products.filter((p) => matching.has(p.slug)) : products;
   const facet = (exclude: "price" | "brand" | "rating" | "discount") =>
     (invalid && exclude !== "price") || badFilter || list === null
       ? []
-      : filterProducts(products, params, exclude);
+      : filterProducts(inSpecs, params, exclude);
   const [show, setShow] = useState(false);
   const [presentation, setPresentation] = useState<Presentation>("grid");
   const expanded = show || invalid || badFilter;
@@ -336,7 +341,7 @@ export function Results({
           )}
         </div>
         <form
-          key={JSON.stringify(["q", ...filterKeys].map(get))}
+          key={JSON.stringify([...["q", ...filterKeys].map(get), ...chosenSpecs])}
           id="filter-fields"
           className={expanded ? "filter expanded" : "filter"}
           method="get"
@@ -375,6 +380,11 @@ export function Results({
             lang={lang}
             initial={discount}
             list={facet("discount")}
+          />
+          <SpecFilter
+            lang={lang}
+            groups={specs?.groups ?? []}
+            chosen={chosenSpecs}
           />
           <div className="filterChoice">
             <label htmlFor="filter-category">{ar ? "القسم" : "Category"}</label>
@@ -541,11 +551,12 @@ export function Results({
             )}
           </div>
         </div>
-        {(!empty || discount) && !invalid && !badFilter && (
+        {(!empty || discount || chosenSpecs.length > 0) && !invalid && !badFilter && (
           <AppliedFilters
             lang={lang}
             params={params}
             products={products}
+            specs={specs}
             onClearDiscount={onClearDiscount}
           />
         )}
