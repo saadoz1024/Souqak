@@ -104,7 +104,9 @@ export default async function check({ origin, as, addPerson, people }) {
     const status = name => page.getByRole("navigation", { name: "تصفية حسب الحالة" }).getByRole("link", { name: statusWords[name] });
     const period = name => page.getByRole("navigation", { name: "تصفية حسب تاريخ الإنشاء" }).getByRole("link", { name: periodWords[name], exact: true });
     const field = page.getByLabel(words.search, { exact: true });
-    const at = wanted => expect(page).toHaveURL(origin + address(wanted));
+    // A form puts the search last in the address, a link puts it first.
+    const choices = url => JSON.stringify([url.pathname, ...[...url.searchParams].sort()]);
+    const at = wanted => expect(page).toHaveURL(url => choices(url) === choices(new URL(address(wanted), origin)));
 
     // Signed out: the address leads to sign-in, holds no product, and comes back with every choice.
     const chosen = { search: "Test product 1", status: "waiting", period: "30d" };
