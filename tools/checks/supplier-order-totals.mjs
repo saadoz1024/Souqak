@@ -79,7 +79,7 @@ export default async function check({ origin, as, database }) {
     const [facts, sums] = [...box.querySelectorAll("dl")].map(all => [...all.children].map(row => [text(row.querySelector("dt")), text(row.querySelector("dd"))]));
     return {
       number: text(box.querySelector("header p")), stage: text(box.querySelector("header > span")), trader: text(box.querySelector("section p:last-child")), facts,
-      lines: [...box.querySelectorAll("li")].map(line => [text(line.querySelector("p")), ...["p + div > span", "small", "b"].map(part => text(line.querySelector(part)))]), sums,
+      lines: [...box.querySelectorAll("ul li")].map(line => [text(line.querySelector("p")), ...["p + div > span", "small", "b"].map(part => text(line.querySelector(part)))]), sums,
     };
   });
   /** The words that only this order has. */
