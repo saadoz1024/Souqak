@@ -18,6 +18,9 @@ test("only a supplier's store with the right to read messages opens the chats", 
   assert.deepEqual(await door("", all.slice(1)), { kind: "denied" });
   const two = await door("", [...all, business("second", [read, "supplier.order.read"])]);
   assert.deepEqual(two.kind === "choose" && two.stores.map(({ id }) => id), ["supply", "second"]);
+  // The right to read in one store and a supplier's right in another one do not add up.
+  const split = [business("reads", [read]), business("supplies", ["supplier.quote.read"])];
+  for (const id of ["", "reads", "supplies"]) assert.deepEqual(await door(id, split), { kind: "denied" }, id);
   assert.deepEqual(await door("supply", null), { kind: "signed_out" });
   assert.deepEqual(await openSupplierChats(new Headers(), "", async () => null), { kind: "closed" });
 });

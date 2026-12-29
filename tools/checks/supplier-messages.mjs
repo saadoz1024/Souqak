@@ -21,7 +21,8 @@ export default async function check({ origin, as, database, addPerson }) {
     // May also send, and works in other stores, one of them a vendor's.
     english: { "sup-one": [...held, send], "sup-empty": held, "trader-5": ["vendor.order.read", read, send] },
     colleague: { "sup-one": held }, leaver: { "sup-one": held }, broken: { "sup-one": held }, blank: { "sup-blank": held },
-    alerts: { "sup-one": ["supplier.order.read", "supplier.quote.read"] }, bare: { "sup-one": [read] } };
+    alerts: { "sup-one": ["supplier.order.read", "supplier.quote.read"] }, bare: { "sup-one": [read] },
+    split: { "sup-empty": [read], "sup-one": ["supplier.order.read"] } };
   for (const [name, works] of Object.entries(cast)) {
     world.people[name] = await addPerson("chat" + name);
     for (const [store, rights] of Object.entries(works)) await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [world.people[name].accountId, store, rights]);
@@ -203,6 +204,21 @@ export default async function check({ origin, as, database, addPerson }) {
     async "the right to messages without any supplier's right is refused"() {
       const at = await open("bare", "en"), { page, go } = at;
       for (const one of [path, list, `${list}&chat=${chats.three}`]) { await go(one); await refusedPage(page, one); }
+      const other = await open("split", "en");
+      for (const one of [path, list, path + "?store=sup-empty"]) { await other.go(one); await refusedPage(other.page, "rights of two stores: " + one); }
+      assert.deepEqual(other.errors, []);
+      await other.context.close();
+      return at;
+    },
+    async "an address with two stores is refused, also through the old address"() {
+      // This person has one store only, which an address without a store would open.
+      const at = await open("colleague", "en"), { page, go } = at, two = "?store=sup-one&store=sup-empty";
+      watch(at);
+      for (const one of [path + two, `${path}${two}&chat=${chats.three}`, `${path}${two}&about=quote&kind=quote&id=${randomUUID()}`, "/supplier/conversations" + two]) {
+        await go(one);
+        assert.ok(page.url().startsWith(origin + path + two), page.url());
+        await refusedPage(page, one);
+      }
       return at;
     },
     async "a store without chats says so"() {
@@ -326,6 +342,12 @@ export default async function check({ origin, as, database, addPerson }) {
           assert.equal(await page.locator("main [data-chat], main ol").count(), 0);
         }
         await shot(page, "off");
+        const two = await open("english", "en");
+        await two.go(path);
+        await two.page.getByText("Messages are not available here yet.").waitFor();
+        assert.equal(await two.page.locator('main a[href*="store="]').count(), 0, "no choice of a store");
+        assert.deepEqual(two.errors, []);
+        await two.context.close();
         return at;
       } finally { process.env.SOUQAK_MESSAGES = "1"; }
     },
