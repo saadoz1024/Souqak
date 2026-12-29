@@ -1,9 +1,11 @@
 /* What V054 has beside the shared drawer (components/store/supplier-drawer.module.css and vendor-order-drawer.module.css). */
 .name { display: grid; justify-items: start; gap: 4px; }
 .name h3 { margin: 0; }
+.name > span[data-status] { border-color: transparent; }
 
 .facts dd { color: #1f242e; }
 .facts > :first-child dd { color: var(--purple); }
+.facts > :nth-child(2) { grid-column: 1 / -1; }
 
 .text p { margin: 0; color: #4e5663; }
 .text p[data-open="false"] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
