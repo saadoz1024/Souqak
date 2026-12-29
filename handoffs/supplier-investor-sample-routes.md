@@ -1,7 +1,7 @@
 # Supplier and investor sample routes: no sample dashboard once accounts are stored
 
 - Status: active. PR 231. Mac helper has read it. Waiting for the Backend vice head's one reading.
-- Owner: thread `mcp:launch:965e83a0e8ca8ebcd0e048f547ee76fbfd044553d36704fafec92ab595e70d2c`. Reports to the Backend vice head `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`.
+- Owner is the supplier and investor sample-route implementer, reporting to the Backend vice head.
 - Branch: `fix/supplier-investor-sample-routes`, from main 0edcc279.
 - Updated: 29 December 2026
 
