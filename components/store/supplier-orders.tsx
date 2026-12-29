@@ -7,6 +7,7 @@ import { countPieces, day, money } from "../../lib/supplier-format";
 import { ordersAddress, pieces, readOrders, stages, stageWords, type OrderAddress, type OrderPage, type Stage, type WholesaleOrder } from "../../lib/supplier-orders";
 import { changed } from "./question";
 import { Pager, useList } from "./supplier-list";
+import { SupplierOrderTimeline } from "./supplier-order-timeline";
 import shared from "./products.module.css";
 import drawer from "./supplier-drawer.module.css";
 import css from "./supplier-orders.module.css";
@@ -222,6 +223,7 @@ function Details({ lang, order, notes, close }: { lang: Locale; order: Wholesale
             <div className={order.shippingMinor ? undefined : drawer.good}><dt>{t("الشحن", "Shipping")}</dt><dd>{order.shippingMinor ? <bdi>{money(order.shippingMinor, lang)}</bdi> : t("مجاني", "Free")}</dd></div>
             <div className={drawer.total}><dt>{t("الإجمالي", "Total")}</dt><dd><bdi>{money(order.totalMinor, lang)}</bdi></dd></div>
           </dl>
+          <SupplierOrderTimeline lang={lang} order={order} />
         </div>
       </div>
     </dialog>
