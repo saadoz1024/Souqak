@@ -20,7 +20,7 @@ const places: Place[] = [
   { key: "factories", icon: "factory", ar: "المصانع", en: "Factories" },
   { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
   { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
-  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings" },
+  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings", href: "/supplier/settings" },
 ];
 
 /** `store` keeps the menu in the same store, for a person with several. The dashboard has no store of its own. */

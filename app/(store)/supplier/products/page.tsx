@@ -5,9 +5,9 @@ import { Suspense } from "react";
 import { SupplierChoice, SupplierFrame, SupplierNotice } from "../../../../components/store/supplier-frame";
 import { SupplierInventory } from "../../../../components/store/supplier-inventory";
 import type { Locale } from "../../../../lib/catalog";
-import { listProducts } from "../../../../lib/server/products";
 import { openSupplier } from "../../../../lib/server/supplier-page";
-import { inventoryAddress, readInventory, stockFigures, type InventoryAddress } from "../../../../lib/supplier-inventory";
+import { listSupplierStock } from "../../../../lib/server/supplier-stock";
+import { inventoryAddress, readInventory, type InventoryAddress } from "../../../../lib/supplier-inventory";
 
 export const dynamic = "force-dynamic";
 const title = { ar: "المنتجات", en: "Products" };
@@ -42,19 +42,8 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
   if (door.kind === "choose") return frame(<SupplierChoice lang={lang} title={title} href="/supplier/products" stores={door.stores} />);
   if (door.kind !== "open") return frame(<SupplierNotice lang={lang} kind={door.kind} title={title} />);
 
-  const { member, business } = door, { search, stock, page, size } = address;
-  const list = (given: string) => listProducts(member, { search, stock, size, page: given });
-  let found = await list(page);
-  // Nothing is left of the last page: show the one before.
-  if (found.ok) {
-    const pages = Math.max(1, Math.ceil(found.value.total / found.value.size));
-    if (found.value.page > pages) found = await list(String(pages));
-  }
-  const inStock = await listProducts(member, { stock: "in", size: "1" });
-  if (!found.ok || !inStock.ok) return frame(<SupplierNotice lang={lang} kind={[found, inStock].some(one => !one.ok && one.code === "denied") ? "denied" : "failed"} title={title} />);
-  const { all, outOfStock } = found.value.counts;
-  // Who may see the products but not their stock gets no number at all, which would read as "nobody entered one".
-  if (outOfStock === null) return frame(<SupplierNotice lang={lang} kind="denied" title={title} />);
-  return frame(<SupplierInventory lang={lang} store={business.id} storeName={business.name} address={address}
-    list={found.value} figures={stockFigures(all, outOfStock, inStock.value.total)} />);
+  const { member, business } = door, found = await listSupplierStock(member, address);
+  // Who may see the products but not their stock is refused too: without a number every product would read as "nobody entered one".
+  if (!found.ok) return frame(<SupplierNotice lang={lang} kind={found.code === "denied" ? "denied" : "failed"} title={title} />);
+  return frame(<SupplierInventory lang={lang} store={business.id} storeName={business.name} address={address} list={found.value} />);
 }

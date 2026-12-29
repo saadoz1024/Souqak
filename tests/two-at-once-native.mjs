@@ -323,4 +323,23 @@ test("two people at the same moment", { timeout: 120_000 }, async t => {
     const [first, second] = await overlap({ as, call, values }, await begin(inShop(b), "product-picture", "shop-a", "shop-a-cup"));
     assert.deepEqual([first.outcome, second.outcome], ["ok", "ok"]);
   });
+
+  // ---------------------------------------------------------------- From how many pieces down a product is low
+  await t.test("two people set the threshold of one supplier at once: one is saved, the other is told", async () => {
+    await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ('sup-two-at-once',true,'supplier','Test supplier')");
+    for (const person of [a, b]) await admin("INSERT INTO souqak.memberships VALUES ($1,'sup-two-at-once',true,'{supplier.stock.write}')", [person.id]);
+    const save = (person, units, revision) => ({ as: who(person, "sup-two-at-once"), call: "save_stock_threshold($1,$2)", values: [units, revision] });
+    const stored = () => one(`SELECT t.units, t.revision::int, (SELECT count(*)::int FROM souqak.setting_history h
+      WHERE h.merchant_id=t.merchant_id AND h.subject='stock_threshold') AS lines FROM souqak.stock_thresholds t WHERE t.merchant_id='sup-two-at-once'`);
+
+    // The first save of all is not kept, so the second one takes its place.
+    const [, instead] = await overlap(save(a, 3, 0), save(b, 4, 0), false);
+    assert.deepEqual([instead.outcome, await stored()], ["ok", { units: 4, revision: 1, lines: 1 }]);
+    await admin("DELETE FROM souqak.stock_thresholds WHERE merchant_id='sup-two-at-once'");
+    // Nothing is stored yet, so there is no row to lock.
+    const [first, second] = await overlap(save(a, 5, 0), save(b, 6, 0));
+    assert.deepEqual([first.outcome, second.outcome, await stored()], ["ok", "stale", { units: 5, revision: 1, lines: 2 }]);
+    const [third, fourth] = await overlap(save(b, 7, 1), save(a, 8, 1));
+    assert.deepEqual([third.outcome, fourth.outcome, await stored()], ["ok", "stale", { units: 7, revision: 2, lines: 3 }]);
+  });
 });
