@@ -66,7 +66,7 @@ async function chat({ lang = "en" }, work) {
   });
   const button = name => page.getByRole("button", { name: say[name][lang], exact: true });
   const tools = {
-    page, button,
+    page, button, writes,
     field: page.locator("#message-text"),
     review: page.getByRole("region", { name: say.title[lang], exact: true }),
     focused: () => page.evaluate(() => document.activeElement?.id ?? ""),
@@ -224,7 +224,7 @@ for (const lang of ["en", "ar"])
     await cancelled();
   }));
 
-test("d. a held Enter on Keep writing does not send the draft from the field it lands in", () => chat({}, async ({ page, field, tabTo, reviewing, writing }) => {
+test("d. a held Enter on Keep writing does not send the draft from the field it lands in", () => chat({}, async ({ page, field, writes, tabTo, reviewing, writing }) => {
   await field.fill(words);
   await tabTo("review");
   await page.keyboard.press("Enter");
@@ -233,5 +233,7 @@ test("d. a held Enter on Keep writing does not send the draft from the field it 
   // The second and later "down" are what a keyboard repeats while the key stays pressed.
   for (let i = 0; i < 4; i++) { await page.keyboard.down("Enter"); await page.waitForTimeout(60); }
   await page.keyboard.up("Enter");
+  await page.waitForTimeout(300);
+  assert.deepEqual(writes, [], "the held key sent the draft");
   await writing();
 }));
