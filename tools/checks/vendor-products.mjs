@@ -233,6 +233,21 @@ export default async function check({ origin, as, addPerson, people }) {
     if (shots) await page.screenshot({ path: `${shots}/products-computer.png`, fullPage: true });
     assert.equal(await page.locator("main > div").getAttribute("dir"), "ltr");
     step("the navigation opens the products in English on a computer");
+
+    // The two sizes that the other journeys do not have.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(origin + address({ period: "7d" }));
+    await shows(page, { rows: [10, 9, 8, 7, 6], counts: { all: 5, published: 4, waiting: 1, archived: 1 }, undated: 3 });
+    await fits(page, "the phone page in English");
+    if (shots) await page.screenshot({ path: `${shots}/products-phone-en.png`, fullPage: true });
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await context.addCookies([{ url: origin, name: "souqak-lang", value: "ar" }]);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: words.title })).toBeVisible();
+    await shows(page, { rows: [10, 9, 8, 7, 6], counts: { all: 5, published: 4, waiting: 1, archived: 1 }, undated: 3 });
+    await fits(page, "the computer page in Arabic");
+    if (shots) await page.screenshot({ path: `${shots}/products-computer-ar.png`, fullPage: true });
+    step("the page also fits a phone in English and a computer in Arabic");
     assert.deepEqual(problems, []);
     await context.close();
   }

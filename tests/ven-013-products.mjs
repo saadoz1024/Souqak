@@ -54,7 +54,7 @@ test("VEN-013 finds stored vendor products by name, status and creation period",
   assert.deepEqual((await admin("SELECT action FROM souqak.product_history WHERE product_id='ven-013-oldoak'"))
     .map(({ action }) => action), ["edit"]);
 
-  const member = (person, store, permissions = ["vendor.catalog.read"]) => ({
+  const member = (person, store, permissions = ["vendor.catalog.read", "vendor.order.read"]) => ({
     accountId: person.id, merchantId: store,
     memberships: [{ userId: person.id, merchantId: store, active: true, permissions }],
     query: (sql, values) => db.query({ personId: person.id, businessId: store }, sql, values),
