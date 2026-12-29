@@ -1,4 +1,4 @@
-// VEN-026. After a build, run through tools/app-local.mjs on an unused loopback port. Needs Chrome. With
+// VEN-026 and VEN-027. After a build, run through tools/app-local.mjs on an unused loopback port. Needs Chrome. With
 // SOUQAK_TEST_PG_BIN it runs on a temporary native PostgreSQL. SOUQAK_SHOTS=<folder> keeps pictures.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -19,6 +19,10 @@ const controlWords = [control.name, control.city, control.category, ...control.p
 // Neither the store behind a profile nor a field outside the public form may reach the page.
 const storeOf = n => `ven026-source-${n}`;
 const secret = "ven026-protected-field";
+// Beside the public fields of a profile, and beside the names of each product.
+const secretPrice = 98765431;
+const privately = profile => ({ ...profile, phone: secret, email: secret, contact: { name: secret }, orders: secretPrice,
+  products: profile.products.map(product => ({ ...product, priceHalalas: secretPrice, minimumUnits: secretPrice })) });
 // Written out, so that a mistake in sorting here cannot hide the same mistake in the page.
 const byRating = ["cloud-whisk", "indigo-spindle", "copper-kiln", "paper-orbit", "pebble-compass", "coral-spoke",
   "sprout-lantern", "reed-canvas"];
@@ -27,6 +31,7 @@ const byMinimum = ["sprout-lantern", "reed-canvas", "paper-orbit", "cloud-whisk"
 
 export default async function check({ origin, as, addPerson }) {
   const finder = await addPerson("supplierFinder");
+  const opener = await addPerson("supplierOpener");
   const reader = await addPerson("supplierReader");
   const homeOnly = await addPerson("supplierHomeOnly");
   const outsider = await addPerson("supplierOutsider");
@@ -45,21 +50,25 @@ export default async function check({ origin, as, addPerson }) {
   const allow = ({ accountId }, store) =>
     as(null, "INSERT INTO directory.entitlements VALUES ($1,$2,$3)", [accountId, store, action]);
   await join(finder, "test-one");
+  await join(opener, "test-one");
   await join(reader, "test-one");
   await join(homeOnly, "test-one");
   await join(outsider, "test-two");
   await allow(finder, "test-one");
+  await allow(opener, "test-one");
   await allow(reader, "test-one");
   await allow(outsider, "test-two");
 
+  /** A new or changed profile is never listed. Listing names the exact revision that was reviewed, in a second step. */
+  async function list(store) {
+    const [{ revision }] = await as(null, "SELECT revision::text AS revision FROM directory.profiles WHERE merchant_id=$1", [store]);
+    await as(null, "UPDATE directory.profiles SET listed=true, approved_revision=$2::uuid WHERE merchant_id=$1", [store, revision]);
+  }
   for (const [n, profile] of supplierProfiles.entries()) {
     await as(null, "INSERT INTO souqak.stores (id, active, kind, label) VALUES ($1,true,'supplier',$2)", [storeOf(n), profile.name.ar]);
     await as(null, "INSERT INTO directory.profiles (merchant_id, kind, profile, active) VALUES ($1,'supplier',$2::jsonb,true)",
-      [storeOf(n), JSON.stringify({ ...profile, phone: secret })]);
-    // A new profile is never listed. Listing names the exact revision that was reviewed, in a second step.
-    if (!profile.listed) continue;
-    const [{ revision }] = await as(null, "SELECT revision::text AS revision FROM directory.profiles WHERE merchant_id=$1", [storeOf(n)]);
-    await as(null, "UPDATE directory.profiles SET listed=true, approved_revision=$2::uuid WHERE merchant_id=$1", [storeOf(n), revision]);
+      [storeOf(n), JSON.stringify(privately(profile))]);
+    if (profile.listed) await list(storeOf(n));
   }
   const stored = await as(null, `SELECT p.item->>'id' AS id, p.listed FROM directory.profiles p
     JOIN souqak.stores s ON s.id=p.merchant_id WHERE p.kind='supplier' AND p.active AND s.active`);
@@ -162,6 +171,8 @@ export default async function check({ origin, as, addPerson }) {
     const journeys = await Promise.allSettled([find(), onOtherScreens(), withoutDirectory(), ofAnotherStore()]);
     const failures = journeys.filter(({ status }) => status === "rejected").map(({ reason }) => reason);
     if (failures.length) throw failures.length === 1 ? failures[0] : new AggregateError(failures, "Several journeys failed");
+    // After the others, because it changes what is stored.
+    await oneSupplier();
   } finally {
     await browser.close();
   }
@@ -385,5 +396,197 @@ export default async function check({ origin, as, addPerson }) {
     await refused(page, "a member of another store");
     assert.deepEqual(problems, []);
     step("a person with every right in another store is refused in this one");
+  }
+
+  async function oneSupplier() {
+    const { page, problems } = await visitor();
+    const addressOfOne = (...ids) => address + ids.map(id => "&supplier=" + encodeURIComponent(id)).join("");
+    const nameStore = label => as(null, "UPDATE souqak.stores SET label=$1 WHERE id='test-one'", [label]);
+    const speak = async lang => {
+      await nameStore(lang === "ar" ? "ركن النخيل" : "Palm Corner");
+      await page.context().addCookies([{ url: origin, name: "souqak-lang", value: lang }]);
+    };
+    const sized = screen => page.setViewportSize(screen === "phone" ? { width, height: 844 } : { width: 1366, height: 900 });
+    const amount = text => Number(plain(text).replace(/[٬,]/g, "").replace("٫", ".").match(/[\d.]+/)[0]);
+    const profile = page.getByTestId("profile");
+    /** The page shows this stored item: every public value, the labels in their order, and nothing else of the supplier. */
+    async function shownAs(item, lang) {
+      await expect(page.locator("main")).toContainText(lang === "ar" ? "ركن النخيل" : "Palm Corner");
+      await expect(profile.getByRole("heading")).toHaveText(item.name[lang]);
+      await expect(profile).toContainText(`${item.city[lang]} · ${item.category[lang]}`);
+      assert.equal(amount(await page.getByTestId("profile-rating").innerText()), item.rating);
+      assert.equal(amount(await page.getByTestId("profile-minimum").innerText()), item.minimumHalalas / 100);
+      const labels = page.getByTestId("products").locator("li");
+      if (item.products.length) await expect(labels).toHaveText(item.products.map(product => product[lang]));
+      else await expect(labels).toHaveCount(0);
+      assert.equal(amount(await page.locator("#profile-products").innerText()), item.products.length);
+      const others = supplierProfiles.filter(({ id }) => id !== item.id);
+      for (const text of [await page.content(), await sent(page, here(page))])
+        assert.deepEqual(holds(text, [...identity(others), ...controlWords, "ven026-source-", secret, String(secretPrice)]), [], item.id);
+    }
+    /** The one answer for every supplier that is not there. `typed` is what the address itself repeats. */
+    async function notFound(typed, what) {
+      await expect(page.getByTestId("not-found").getByRole("alert")).toHaveText("لم نجد هذا المورّد.");
+      await expect(profile).toHaveCount(0);
+      await expect(results(page)).toHaveCount(0);
+      const words = [...supplierProfiles.flatMap(({ name, products }) => [name, ...products]).flatMap(({ ar, en }) => [ar, en]),
+        ...supplierProfiles.map(({ id }) => id).filter(id => !typed.some(value => value.toLowerCase().includes(id))), "ven026-source-", secret, String(secretPrice)];
+      for (const text of [await page.content(), await sent(page, here(page))]) assert.deepEqual(holds(text, words), [], what);
+      return page.locator("main").innerText();
+    }
+    const items = (await as(null, "SELECT item FROM directory.profiles WHERE kind='supplier' AND listed")).map(({ item }) => item);
+    assert.equal(items.length, 8);
+    const [first] = byRating;
+
+    assert.deepEqual(holds(await sent(page, addressOfOne(first)), identity(supplierProfiles).filter(word => word !== first)), []);
+    await page.goto(origin + addressOfOne(first));
+    await expect(page).toHaveURL(url => url.pathname === "/sign-in");
+    await nameStore("ركن النخيل");
+    await signIn(page, opener);
+    await expect(page).toHaveURL(url => url.searchParams.get("supplier") === first);
+    await shownAs(items.find(({ id }) => id === first), "ar");
+    step("signed out, the address of a supplier asks for sign-in and then opens that supplier");
+
+    for (const lang of ["ar", "en"]) {
+      await speak(lang);
+      for (const item of items) {
+        await page.goto(origin + addressOfOne(item.id));
+        await shownAs(item, lang);
+      }
+    }
+    step("each of the eight suppliers shows exactly its stored values, in Arabic and in English");
+
+    // From a filtered list to a supplier and back, by the page's own link and by the browser.
+    for (const [lang, screen] of [["ar", "phone"], ["en", "computer"], ["ar", "computer"], ["en", "phone"]]) {
+      await speak(lang);
+      await sized(screen);
+      await page.goto(origin + address);
+      const wanted = { min: "375", max: "865", sort: "minimum" };
+      const found = ["paper-orbit", "cloud-whisk", "indigo-spindle", "coral-spoke", "copper-kiln"];
+      await apply(page, wanted);
+      await shows(page, found, "before opening a supplier");
+      await fits(page, "the list with its links");
+      await shot(page, `list-${lang}-${screen}`);
+      const item = items.find(({ id }) => id === "indigo-spindle");
+      for (const back of [() => page.getByTestId("back").click(), () => page.goBack()]) {
+        const link = page.getByTestId("open-" + item.id);
+        await expect(link).toHaveAccessibleName(new RegExp(item.name[lang]));
+        await link.focus();
+        await link.press("Enter");
+        await shownAs(item, lang);
+        await fits(page, "a supplier");
+        await shot(page, `supplier-${lang}-${screen}`);
+        await back();
+        await shows(page, found, "after going back");
+        await keeps(page, wanted);
+      }
+    }
+    step("a card opens its supplier, and both ways back return to the same results with their filters, on every screen");
+
+    await speak("ar");
+    await sized("phone");
+    const answers = [];
+    for (const ids of [[control.id], ["no-such-supplier"], [""], ["Cloud-Whisk"], [first + " "], ["../" + first], ["<b>x</b>"], ["x".repeat(500)],
+      [first, first], [first, "coral-spoke"]]) {
+      await page.goto(origin + addressOfOne(...ids));
+      answers.push(await notFound(ids, JSON.stringify(ids).slice(0, 60)));
+    }
+    assert.equal(new Set(answers).size, 1, "the answers differ");
+    for (const [lang, screen] of [["ar", "phone"], ["en", "computer"], ["ar", "computer"], ["en", "phone"]]) {
+      await speak(lang);
+      await sized(screen);
+      const wanted = { q: lang === "ar" ? "قابلة للطي" : "folding", min: "375", sort: "minimum" };
+      await page.goto(`${origin}${address}&${new URLSearchParams(wanted)}&supplier=${control.id}`);
+      await expect(page.getByTestId("not-found")).toBeVisible();
+      await fits(page, "not found");
+      await shot(page, `not-found-${lang}-${screen}`);
+      await page.getByTestId("back").click();
+      await expect(page).toHaveURL(url => !url.searchParams.has("supplier"));
+      await shows(page, ["paper-orbit", "pebble-compass"], "back from not found");
+      await keeps(page, wanted);
+    }
+    await speak("ar");
+    await sized("phone");
+    step("an unlisted, unknown, malformed or repeated supplier gets one and the same answer, and Back keeps the filters");
+
+    // Stops being listed after the list was shown.
+    await page.goto(origin + address);
+    await shows(page, byRating, "before it leaves");
+    const storeOfOne = storeOf(supplierProfiles.findIndex(({ id }) => id === first));
+    await as(null, "UPDATE directory.profiles SET listed=false, approved_revision=NULL WHERE merchant_id=$1", [storeOfOne]);
+    await page.getByTestId("open-" + first).click();
+    assert.equal(await notFound([first], "no longer listed"), answers[0]);
+    await page.getByTestId("back").click();
+    await shows(page, byRating.slice(1), "without the supplier that left");
+    step("a supplier that stops being listed after the list was shown is not found either");
+
+    // Everything about one supplier that can be long, many, one or none.
+    const best = supplierProfiles.find(({ id }) => id === first);
+    const long = { ar: "مؤسسة " + "الأدوات المنزلية المتكاملة ".repeat(5).trim(), en: "The " + "Integrated Household Equipment ".repeat(5).trim() };
+    const label = n => ({ ar: n % 5 ? `منتج تجريبي ${n}` : long.ar, en: n % 5 ? `Sample product ${n}` : "Unbroken".repeat(12) });
+    for (const [what, change] of [
+      ["none", { products: [] }],
+      ["one", { products: [label(1)] }],
+      ["many", { name: long, category: long, minimumHalalas: 123456789012, products: Array.from({ length: 40 }, (_, n) => label(n)) }],
+    ]) {
+      await as(null, "UPDATE directory.profiles SET profile=$2::jsonb WHERE merchant_id=$1", [storeOfOne, JSON.stringify(privately({ ...best, ...change }))]);
+      await list(storeOfOne);
+      for (const lang of ["ar", "en"]) for (const screen of ["phone", "computer"]) {
+        await speak(lang);
+        await sized(screen);
+        await page.goto(origin + addressOfOne(first));
+        await shownAs({ ...best, ...change }, lang);
+        if (what === "none") await expect(page.locator("main")).toContainText(lang === "ar" ? "لا توجد منتجات مدرجة." : "No products listed.");
+        await fits(page, `${what}, ${lang}, ${screen}`);
+        await shot(page, `supplier-${what}-${lang}-${screen}`);
+      }
+    }
+    await as(null, "UPDATE directory.profiles SET profile=$2::jsonb WHERE merchant_id=$1", [storeOfOne, JSON.stringify(privately(best))]);
+    await list(storeOfOne);
+    await speak("ar");
+    await sized("phone");
+    step("no product, one, forty and very long names are all shown and fit");
+
+    const { accountId } = opener;
+    const own = [accountId];
+    const holding = names => as(null, "UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1 AND merchant_id='test-one'", [accountId, names]);
+    async function refusedThenShown(what, reason, restore) {
+      await page.goto(origin + addressOfOne(first));
+      await expect(page.locator('main [role="alert"]').filter({ hasText: reason })).toBeVisible({ timeout: 30_000 });
+      await expect(profile).toHaveCount(0);
+      for (const text of [await page.content(), await sent(page, addressOfOne(first))])
+        assert.deepEqual(holds(text, [...identity(supplierProfiles).filter(word => word !== first), secret]), [], what);
+      await restore();
+      await page.reload();
+      await shownAs(best, "ar");
+    }
+    await as(null, "DELETE FROM directory.entitlements WHERE user_id=$1 AND merchant_id='test-one'", own);
+    await refusedThenShown("the home rights alone", noDirectory, () => allow(opener, "test-one"));
+    await as(null, "DELETE FROM dashboard.entitlements WHERE user_id=$1 AND merchant_id='test-one'", own);
+    await refusedThenShown("without the vendor home", noDirectory, () => as(null, "INSERT INTO dashboard.entitlements VALUES ($1,'test-one','vendor','home')", own));
+    for (const missing of rights) {
+      await holding(rights.filter(name => name !== missing));
+      await refusedThenShown("without " + missing, denied, () => holding(rights));
+    }
+    step("a supplier is refused without the directory right and without any one of the home rights");
+
+    // The directory is held shut, so the page is past its own check and waits. Then the right goes and the directory opens.
+    if (process.env.SOUQAK_TEST_PG_BIN) {
+      for (const missing of rights) {
+        const shut = as(null, `DO $$ BEGIN
+          LOCK TABLE directory.profiles IN ACCESS EXCLUSIVE MODE;
+          PERFORM pg_sleep(4);
+          UPDATE souqak.memberships SET permissions=array_remove(permissions,'${missing}') WHERE user_id='${accountId}' AND merchant_id='test-one';
+        END $$`);
+        await expect.poll(async () => (await as(null, "SELECT count(*)::int AS n FROM pg_locks WHERE relation='directory.profiles'::regclass AND mode='AccessExclusiveLock' AND granted"))[0].n).toBe(1);
+        const [text] = await Promise.all([sent(page, addressOfOne(first)), shut]);
+        // This message, and not the one of the page's own check: the right was still there when the page asked.
+        assert.ok(text.includes(noDirectory), "the right was not withdrawn during the load");
+        assert.deepEqual(holds(text, [...identity(supplierProfiles).filter(word => word !== first), secret]), [], missing + " withdrawn during the load");
+        await holding(rights);
+      }
+      step("a home right withdrawn while the supplier loads shows nothing of it");
+    } else console.log("not run - a right withdrawn during the load needs SOUQAK_TEST_PG_BIN");
+    assert.deepEqual(problems, []);
   }
 }

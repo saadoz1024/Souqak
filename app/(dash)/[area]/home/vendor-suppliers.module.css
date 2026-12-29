@@ -60,10 +60,77 @@
   gap: 11px;
 }
 
-/* The card has no button below the amount, so its own edge closes it. */
-.list li > p:last-child { padding-bottom: 0; border-bottom: 0; }
+/* The way into one supplier, across the whole card. */
+.list a.view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(116 68 164 / 5%);
+  color: var(--purple);
+  font-size: .9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.list a.view:hover { background: #f1eafa; }
 
 .none a { margin-top: 12px; }
+
+/* One supplier. */
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.trail a { justify-content: center; color: inherit; }
+.trail a:hover { color: var(--purple); }
+.trail [aria-current] { min-width: 0; color: var(--ink); }
+
+.profile { display: grid; gap: 10px; }
+.profile h2 { font-size: 1.25rem; }
+
+/* Every fact has a line before it. The cut hides the line of the first one in each row, also after the row breaks. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  margin: 0 -17px;
+  padding-inline-end: 17px;
+  clip-path: inset(0 17px);
+}
+
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  min-width: 0;
+  padding-inline: 16px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.facts dt { color: var(--muted); font-size: .875rem; }
+.facts dd { margin: 0; font-weight: 600; }
+.facts svg { color: #85511c; fill: #ffe0a4; }
+
+.products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.products li { font-weight: 550; }
 
 @media (max-width: 1100px) {
   .form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -72,4 +139,5 @@
 @media (max-width: 560px) {
   .form { grid-template-columns: minmax(0, 1fr); }
   .actions > * { flex: 1 1 auto; }
+  .products { gap: 10px; }
 }

@@ -55,3 +55,9 @@ export function findSuppliers(suppliers: readonly SupplierProfile[], filter: Sup
   }).sort((a, b) => filter.sort === "minimum" ? a.minimumHalalas - b.minimumHalalas : b.rating - a.rating);
   return { items, categories, category, problem };
 }
+
+/** The supplier the address opens: undefined when it asks for none, null when it is not one of `suppliers`. An unknown, an
+ * unlisted, a malformed and a repeated value all get the same null, so that the answer says nothing about any of them. */
+export function openedSupplier(suppliers: readonly SupplierProfile[], asked: string | string[] | undefined) {
+  return asked === undefined ? undefined : suppliers.find(({ id }) => id === asked) ?? null;
+}
