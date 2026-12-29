@@ -12,6 +12,7 @@ import { createTeamRepository } from "../lib/server/team-repository.ts";
 import { readPage } from "../lib/server/store-settings.ts";
 import { listSupplierStock, readThreshold, saveThreshold } from "../lib/server/supplier-stock.ts";
 import { teamEngine } from "../lib/server/team.ts";
+import { listVendorStock, readVendorThreshold, saveVendorThreshold } from "../lib/server/vendor-stock.ts";
 import { openDatabase } from "./fixtures/service-database.mjs";
 
 const rights = ["staff.application.read", "staff.application.review", "staff.rights.manage"];
@@ -198,6 +199,26 @@ test("store applications and their review", async t => {
     assert.equal(why(await saveThreshold(owner, { units: 9, revision: "1" })), "denied");
     assert.deepEqual(good(await readThreshold(older)), { units: 5, revision: "1" });
     assert.deepEqual(await rights(), before);
+  });
+
+  await t.test("an approved vendor reads its stock and sets what is low, with no right added by hand", async () => {
+    const { person, application, link } = await sent("vendor");
+    good(await decideApplication(reviewer, application.id, application.revision, "approve"));
+    const owner = await app.member(person.accountId, link), list = { search: "", stock: "", page: 1, size: 10 };
+    const cup = good(await createProduct(owner, {
+      nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب تجريبي", descriptionEn: "Fictional cup", priceMinor: 1200, currency: "SAR",
+    }, randomUUID()));
+    // Only a published product can be counted.
+    assert.equal(good(await changeProduct(owner, cup.id, "publish", "1")).status, "published");
+    const row = async () => good(await listVendorStock(owner, list)).items.map(({ id, stock, state }) => [id, stock, state]);
+    assert.deepEqual(await row(), [[cup.id, null, "unknown"]]);
+    const { version } = await app.one("SELECT membership_version AS version FROM inventory.entitlements WHERE merchant_id=$1 LIMIT 1", [link]);
+    const { rows: [counted] } = await owner.query("SELECT outcome FROM inventory.adjust_stock($1,$2,$3,$4,'0','5')", [person.accountId, link, version, cup.id]);
+    assert.equal(counted.outcome, "ok");
+    assert.deepEqual(await row(), [[cup.id, 5, "in"]]);
+    assert.deepEqual(good(await readVendorThreshold(owner)), { units: null, revision: "0" });
+    assert.deepEqual(good(await saveVendorThreshold(owner, { units: 5, revision: "0" })), { units: 5, revision: "1" });
+    assert.deepEqual(await row(), [[cup.id, 5, "low"]]);
   });
 
   await t.test("a double click does everything once", async () => {
