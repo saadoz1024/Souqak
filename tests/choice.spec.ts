@@ -1,5 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+
+// Until the page's scripts have run, the browser's own list stands here under
+// the same name. A press then opens that list, and Playwright keeps waiting on
+// it after the page has hidden it, so these tests start at the page's button.
+// They do not cover the time before: a list still open when the scripts arrive
+// closes, and the person has to press again.
+const ready = (trigger: Locator) =>
+  expect(trigger).toHaveJSProperty("tagName", "BUTTON");
 
 test.use({ reducedMotion: "reduce", hasTouch: true });
 for (const lang of ["ar", "en"]) {
@@ -60,6 +68,7 @@ for (const lang of ["ar", "en"]) {
       const trigger = form.getByRole("combobox", {
         name: ar ? "فئة البحث" : "Search category",
       });
+      await ready(trigger);
       for (const width of [320, 390, 768, 1366]) {
         await page.setViewportSize({ width, height: 560 });
         await trigger.tap();
@@ -138,6 +147,7 @@ for (const lang of ["ar", "en"]) {
       const trigger = page
         .locator("aside")
         .getByRole("combobox", { name: ar ? "المتجر" : "Store", exact: true });
+      await ready(trigger);
       await expect(trigger).toHaveAttribute("aria-invalid", "true");
       await trigger.click();
       const menu = page
