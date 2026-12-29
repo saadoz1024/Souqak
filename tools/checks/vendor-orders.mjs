@@ -103,6 +103,12 @@ export default async function check({ origin, as, addPerson, database }) {
     await shot(page, `found-${lang}-${width}`, true);
     await page.reload();
     await shows(page, [o.multi], chosen, "a reload keeps every choice");
+    // Coming back to the window hides the page until the right is checked again. What was typed but not sent stays.
+    await box.fill("half typed");
+    assert.equal(await page.evaluate(() => { dispatchEvent(new Event("focus")); return document.querySelector("#order-search"); }), null, "hidden while it is checked");
+    await box.waitFor();
+    assert.equal(await box.inputValue(), "half typed");
+    await shows(page, [o.multi], chosen, "nothing was sent");
     await box.fill(multi.number);
     await box.press("Enter");
     await shows(page, [o.multi], { ...chosen, search: multi.number }, "the order number");
