@@ -5,6 +5,7 @@
 .side small { color: var(--grey); font-size: 12px; line-height: 18px; }
 .side li + li { margin-block-start: 8px; }
 .none { color: var(--grey); font-weight: 400; }
+.hint { margin-block-end: 16px; color: var(--grey); }
 .review { margin: 0; }
 .review > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 16px; padding-block: 12px; border-block-end: 1px solid #f1f3f7; }
 .review > div:last-child { border-block-end: 0; }
