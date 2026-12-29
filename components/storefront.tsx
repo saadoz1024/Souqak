@@ -254,9 +254,10 @@ export function Storefront({
   const key = current.toString();
   const query = id === null && !priceRange(params).invalid ? key : "";
   const specs = selectedSpecs(params);
-  // Only the server can check specifications, also after the open catalog was updated.
+  // Only the server can check and count specifications, also after the open catalog was updated.
+  // The other filters answer here at once, and the numbers follow with the server's answer.
   const filterHere = update !== null && !specs.length;
-  const fetched = useResults(filterHere ? "" : query, initialList, revision, initialSpecs);
+  const fetched = useResults(query, initialList, revision, initialSpecs);
   const results =
     filterHere && query
       ? { ...fetched, list: filterProducts(products, params) }

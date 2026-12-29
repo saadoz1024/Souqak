@@ -13,6 +13,10 @@ import { isProduct, type Product } from "../lib/catalog";
 type Update = { revision: string; products: Product[] };
 type DiscountHistoryView = { top: number; focus?: string };
 export const CatalogUpdate = createContext<Update | null>(null);
+/** Checks the open catalog again. Null outside the database mode. It is a new object after each check
+ * that was asked for, so a read that waits for one starts again, also when the revision stayed the same. */
+type CatalogCheck = { again: () => void };
+export const CatalogRecheck = createContext<CatalogCheck | null>(null);
 
 // A document restored from browser history can outlive the public projection.
 export function LocalCatalog({
@@ -34,6 +38,10 @@ export function LocalCatalog({
     update: Update | null;
   }>({ state: "ready", update: null });
   const { state, update } = validation;
+  const checkAgain = useRef<() => void>(() => {});
+  const [recheck, setRecheck] = useState<CatalogCheck>(() => ({
+    again: () => checkAgain.current(),
+  }));
   // A fast response may batch checking and ready into one commit. Undo
   // the synchronous hide only after React has rendered the fresh prices.
   useLayoutEffect(() => {
@@ -79,6 +87,7 @@ export function LocalCatalog({
     const navigation = (window as Window & { navigation?: EventTarget })
       .navigation;
     let leaving = false;
+    let asked = false;
     function cancelFocus() {
       returnFocus.current = null;
     }
@@ -172,6 +181,10 @@ export function LocalCatalog({
           currentAvailable = items.some((item) => item.slug === slug);
         }
         setValidation({ state: "ready", update: current });
+        if (asked) {
+          asked = false;
+          setRecheck((last) => ({ ...last }));
+        }
       } catch {
         if (pending === request)
           setValidation({ state: "failed", update: current });
@@ -180,6 +193,10 @@ export function LocalCatalog({
         if (pending === request) pending = undefined;
       }
     }
+    checkAgain.current = () => {
+      asked = true;
+      void validate();
+    };
     function visibility() {
       if (document.hidden) hide();
       else void validate();
@@ -252,7 +269,9 @@ export function LocalCatalog({
       )}
       <div ref={view}>
         <CatalogUpdate.Provider value={update}>
-          {state !== "failed" && children}
+          <CatalogRecheck.Provider value={recheck}>
+            {state !== "failed" && children}
+          </CatalogRecheck.Provider>
         </CatalogUpdate.Provider>
       </div>
     </>

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isProduct, type Product } from "../lib/catalog";
 import { selectedSpecs, type SpecFilters } from "../lib/spec-filters";
+import { CatalogRecheck } from "./local-catalog";
 
 type Result = {
   key: string;
@@ -16,6 +17,7 @@ export function useResults(
   initialSpecs?: SpecFilters,
 ) {
   const router = useRouter();
+  const recheck = useContext(CatalogRecheck);
   // Keep the last list mounted in memory when a product opens, for browser Back.
   const [result, setResult] = useState<Result | undefined>(() =>
     initialList
@@ -39,7 +41,12 @@ export function useResults(
         if (latest && latest !== revision) {
           // Refresh the full projection before showing cards. A filtered
           // response alone cannot supply the detail, facets or basket.
-          if (active) router.refresh();
+          // An open database catalog may already be newer than the props
+          // that a router refresh replaces, so it has to check itself.
+          if (active) {
+            if (recheck) recheck.again();
+            else router.refresh();
+          }
           return;
         }
         const { items, count, specs } = await response.json();
@@ -65,7 +72,7 @@ export function useResults(
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [query, current, revision, router]);
+  }, [query, current, revision, router, recheck]);
   return {
     list: current ? result.items : undefined,
     // The last known choices stay on screen, with an unsent draft, while the next list loads.

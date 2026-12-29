@@ -32,6 +32,7 @@ const leftOut = {
   "order-review-loopback.mjs": "needs a running local web server, except for its first case",
   "web-edge.mjs": "checks the built web server and Caddy, no database. The verify job runs it",
   "render-production.mjs": "checks a built web server, no database",
+  "spec-catalog-browser.mjs": "browser test",
   "team-removal.mjs": "browser test",
   "merchant-pilot-compose.mjs": "needs the Docker CLI, which the PostgreSQL container has not",
   "recovery-rehearsal.mjs": "takes the PostgreSQL folder as an argument, default is the macOS arm64 path",
