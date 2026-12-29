@@ -36,16 +36,22 @@ export default async function check({ origin, as, database }) {
   const fresh = await place(0), accepted = await place(1), parcels = await place(2), done = await place(3), cancelled = await place(4);
   await move(accepted.id, "accept");
 
-  // Three parcels: the second one made left first, the third one waits.
+  // Steps as the app allows them: "ship" sends every parcel that waits. One parcel left alone, two left together at the
+  // same time, and the fourth one waits.
   await move(parcels.id, "accept");
   const p1 = newest(await move(parcels.id, "pack", chairs(1)));
-  await timed(p1, "2026-03-10T06:00:00Z");
+  await move(parcels.id, "ship");
+  await timed(p1, "2026-03-10T06:00:00Z", "2026-03-11T06:00:00Z");
   const p2 = newest(await move(parcels.id, "pack", chairs(2)));
-  await timed(p2, "2026-03-11T06:00:00Z");
+  await timed(p2, "2026-03-12T06:00:00Z");
   const p3 = newest(await move(parcels.id, "pack", chairs(1)));
-  await timed(p1, "2026-03-10T06:00:00Z", "2026-03-14T06:00:00Z");
-  await timed(p2, "2026-03-11T06:00:00Z", "2026-03-12T06:00:00Z");
-  await timed(p3, "2026-03-13T06:00:00Z");
+  await move(parcels.id, "ship");
+  await timed(p2, "2026-03-12T06:00:00Z", "2026-03-14T06:00:00Z");
+  await timed(p3, "2026-03-13T06:00:00Z", "2026-03-14T06:00:00Z");
+  const waits = newest(await move(parcels.id, "pack", chairs(1)));
+  await timed(waits, "2026-03-15T06:00:00Z");
+  assert.equal((await read(parcels.id)).parcels.filter(({ shippedAt }) => shippedAt).length, 3);
+  const [low, high] = [p2, p3].sort();
 
   await move(done.id, "accept");
   const p4 = newest(await move(done.id, "ship"));
@@ -62,8 +68,9 @@ export default async function check({ origin, as, database }) {
   const expected = new Map([
     [fresh, [["placed", fresh.placed]]],
     [accepted, [["accepted", null], ["placed", accepted.placed]]],
-    [parcels, [["sent", "2026-03-14T06:00:00.000Z", p1], ["made", "2026-03-13T06:00:00.000Z", p3], ["sent", "2026-03-12T06:00:00.000Z", p2],
-      ["made", "2026-03-11T06:00:00.000Z", p2], ["made", "2026-03-10T06:00:00.000Z", p1], ["accepted", null], ["placed", parcels.placed]]],
+    [parcels, [["made", "2026-03-15T06:00:00.000Z", waits], ["sent", "2026-03-14T06:00:00.000Z", high], ["sent", "2026-03-14T06:00:00.000Z", low],
+      ["made", "2026-03-13T06:00:00.000Z", p3], ["made", "2026-03-12T06:00:00.000Z", p2], ["sent", "2026-03-11T06:00:00.000Z", p1],
+      ["made", "2026-03-10T06:00:00.000Z", p1], ["accepted", null], ["placed", parcels.placed]]],
     [done, [["received", received], ["sent", "2026-03-16T07:15:00.000Z", p4], ["made", "2026-03-16T06:00:00.000Z", p4], ["accepted", null], ["placed", done.placed]]],
     [cancelled, [["cancelled", null], ["placed", cancelled.placed]]],
   ]);
@@ -107,6 +114,9 @@ export default async function check({ origin, as, database }) {
     const seen = await open(person, lang, width), { page, drawer, go, row } = seen;
     watch(seen);
     await go(list);
+    // What a press on a row brings, whether the screen shows it or not.
+    const answers = [];
+    page.on("response", answer => { if (answer.request().method() === "GET" && answer.url().includes("order=so-")) answers.push(answer.text().catch(() => "")); });
     for (const order of expected.keys()) {
       await rest(page);
       await row(order.id).click();
@@ -120,12 +130,16 @@ export default async function check({ origin, as, database }) {
       await drawer.waitFor({ state: "detached" });
       await page.waitForURL(url => !url.searchParams.has("order"));
     }
+    const brought = (await Promise.all(answers)).filter(text => text.includes("placedAt"));
+    assert.ok(brought.length >= expected.size, "the answers were read");
+    // The trader's note needs a right on quotes, which only the first person has.
+    for (const text of brought) for (const word of [...actors, '"actor"', '"madeBy"', '"made_by"', ...(person === "supplierReads" ? ["يرجى التغليف بعناية"] : [])]) assert.ok(!text.includes(word), "not sent to the browser: " + word);
     return seen;
   };
   const nothing = async page => {
     assert.equal(await page.locator("dialog, #order-timeline").count(), 0);
     const sent = await page.content();
-    for (const word of [p1, p2, p3, "madeAt"]) assert.ok(!sent.includes(word), "not sent to the browser: " + word);
+    for (const word of [p1, p2, p3, waits, "madeAt"]) assert.ok(!sent.includes(word), "not sent to the browser: " + word);
   };
 
   await run({
@@ -157,11 +171,38 @@ export default async function check({ origin, as, database }) {
       await page.goBack({ waitUntil: "commit" });
       await page.goForward({ waitUntil: "commit" });
       await compare(page, done, "en");
-      const mixes = await page.evaluate(() => window.mixes ?? []);
+      const mixes = await page.evaluate(() => window.mixes);
+      assert.deepEqual([...new Set(mixes.map(([number]) => number))].sort(), [parcels, done].map(({ id }) => "#" + id.toUpperCase()).sort(), "both orders were watched");
       for (const [number, text] of mixes) {
         const mine = number === "#" + done.id.toUpperCase();
-        for (const word of mine ? [p1, p2, p3] : [p4]) assert.ok(!text.includes(word), `${number} showed ${word}`);
+        for (const word of mine ? [p1, p2, p3, waits] : [p4]) assert.ok(!text.includes(word), `${number} showed ${word}`);
       }
+      return seen;
+    },
+    "the first order answers after the second": async () => {
+      const seen = await open("supplierReads", "en", 1366), { page, go, row } = seen;
+      watch(seen);
+      await go(list);
+      let asked = 0, late;
+      const passed = new Promise(done => { late = done; });
+      await page.route(url => url.searchParams.get("order") === parcels.id, async route => {
+        if (route.request().method() !== "GET") return route.continue();
+        asked++;
+        await new Promise(done => setTimeout(done, 3_000));
+        await route.continue().catch(() => {});
+        late();
+      });
+      await rest(page);
+      await row(parcels.id).click();
+      await rest(page);
+      assert.equal(await page.locator("dialog[open]").count(), 0, "the first one is still on its way");
+      await row(done.id).click();
+      await compare(page, done, "en");
+      assert.ok(asked > 0, "the first one was asked for");
+      await passed;
+      await rest(page);
+      await compare(page, done, "en");
+      assert.equal(new URL(page.url()).searchParams.get("order"), done.id);
       return seen;
     },
     "another store": async () => {
