@@ -46,12 +46,14 @@ test("a right withdrawn while the page loads gives no supplier directory", { tim
     "UPDATE souqak.memberships SET permissions=array_remove(permissions,$3) WHERE user_id=$1 AND merchant_id=$2", [...own, right]);
   const restore = async () => { await giveMembership(); await giveDirectory(); };
 
-  /** Reads as the page does. `after` runs once, on another connection, when that many snapshots have been taken. */
-  async function read(rights, { snapshots = 0, after } = {}) {
-    let taken = 0;
+  /** Reads as the page does. `after` runs once, on another connection, when that many snapshots have been taken, and
+   * `afterRights` when the rights have been asked for the first time. */
+  async function read(rights, { snapshots = 0, after, afterRights } = {}) {
+    let taken = 0, asked = 0;
     const source = { ...database, transaction: (who, work, options) => database.transaction(who, query => work(async (sql, values) => {
       const answer = await query(sql, values);
       if (sql.includes("directory.snapshot") && ++taken === snapshots) await after();
+      if (afterRights && sql.includes("souqak.allowed") && ++asked === 1) await afterRights();
       return answer;
     }), options) };
     const selected = { accountId: a.id, merchantId: store, membershipVersion: "request" };
@@ -60,6 +62,7 @@ test("a right withdrawn while the page loads gives no supplier directory", { tim
     const first = await once();
     const answers = first ? [first] : [first, await once()];
     if (snapshots) assert.ok(taken >= snapshots, "the change came during the read");
+    if (afterRights) assert.ok(asked, "the change came after the rights were asked");
     return answers;
   }
   const all = [[profile.id]];
@@ -85,6 +88,16 @@ test("a right withdrawn while the page loads gives no supplier directory", { tim
     await t.test(name + " withdrawn between the two snapshots, also when it is read again", async () => {
       assert.deepEqual(await read(homeRights, { snapshots: 1, after: withdraw }), refused);
       await restore();
+    });
+  }
+
+  for (const rights of [homeRights, homeRights.toReversed()]) {
+    await t.test(`${rights[0]} exchanged for ${rights[1]} during the check was never both`, async () => {
+      const holdOnly = right => change("UPDATE souqak.memberships SET permissions=$3 WHERE user_id=$1 AND merchant_id=$2", [...own, [right]]);
+      await holdOnly(rights[0]);
+      assert.deepEqual(await read(rights, { afterRights: () => holdOnly(rights[1]) }), refused);
+      await restore();
+      assert.deepEqual(await read(rights), all, "restored");
     });
   }
 
