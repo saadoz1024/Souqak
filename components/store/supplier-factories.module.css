@@ -1,0 +1,18 @@
+.controls {
+  flex-wrap: wrap;
+}
+
+.field {
+  display: grid;
+  flex: 1 1 13rem;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.field > span:last-child {
+  inline-size: 100%;
+}
+
+.reset {
+  align-self: end;
+}
