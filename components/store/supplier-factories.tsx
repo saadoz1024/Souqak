@@ -14,12 +14,14 @@ const labels = {
     defaultOrder: "الترتيب الافتراضي", lead: "الأسرع إنتاجًا", minimum: "أقل كمية",
     count: "المصانع المطابقة", empty: "لا توجد مصانع لعرضها.",
     noMatch: "لا توجد مصانع تطابق عوامل التصفية.", reset: "مسح عوامل التصفية",
+    estimate: "مدة الإنتاج تقديرية وقد تتغير.",
   },
   en: {
     city: "City", capability: "Capability", sort: "Sort factories", all: "All",
     defaultOrder: "Default order", lead: "Shortest lead time", minimum: "Lowest minimum",
     count: "Matching factories", empty: "No factories to display.",
     noMatch: "No factories match these filters.", reset: "Clear filters",
+    estimate: "Production times are estimates and may change.",
   },
 };
 
@@ -81,6 +83,7 @@ export function SupplierFactories({ lang, title, factories }: {
   return (
     <div className={styles.page} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} data-testid="supplier-factories">
       <div className={styles.head}><h1>{title}</h1></div>
+      {factories.length > 0 && <p className={directory.estimate}>{text.estimate}</p>}
       <div hidden={Boolean(profile)}>
         {factories.length > 0 ? <>
           <div className={styles.filters}>
