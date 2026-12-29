@@ -9,6 +9,7 @@ import {
   selectedDiscount,
 } from "../lib/filters";
 import { Check, Expand, SlidersHorizontal, Zap } from "lucide-react";
+import { paginateResults, pageNumbers, resultPageHref } from "../lib/search-pagination";
 import { selectedBrand, visibleLabels } from "../lib/labels";
 import { money, Quantity, LimitButton, type Basket } from "./basket";
 import { ProductWarnings } from "./product-warnings";
@@ -279,6 +280,7 @@ export function Results({
   };
   const badFilter = Object.values(unknown).some(Boolean);
   const empty = !invalid && !badFilter && list?.length === 0;
+  const pagination = list ? paginateResults(list, get("page")) : null;
   const query = get("q");
   const filterKeys = ["store", "brand", "category", "min", "max", "rating", "discount"];
   const filtered = filterKeys.some((key) => get(key).trim() !== "");
@@ -300,6 +302,7 @@ export function Results({
     // Apply updates history before the router publishes its next render.
     const next = new URLSearchParams(location.search);
     next.set("sort", value);
+    next.delete("page");
     go("?" + next);
   };
   return (
@@ -485,6 +488,7 @@ export function Results({
                 const next = new URLSearchParams(location.search);
                 if (selectedDiscount(next)) next.delete("discount");
                 else next.set("discount", "any");
+                next.delete("page");
                 go("?" + (next.toString() || "shop=1"));
               }}
             >
@@ -572,14 +576,19 @@ export function Results({
               {ar ? "إعادة المحاولة" : "Retry"}
             </button>
           </div>
-        ) : list.length ? (
-          <Cards
-            key={list.map((product) => product.slug).join(",")}
-            surface="results"
-            presentation={presentation}
-            list={list}
-            shop={shop}
-          />
+        ) : pagination?.items.length ? (
+          <>
+            <Cards
+              key={pagination.items.map((product) => product.slug).join(",")}
+              surface="results"
+              presentation={presentation}
+              list={pagination.items}
+              shop={shop}
+            />
+            {pagination.pages > 1 && (
+              <ResultPages ar={ar} params={params} page={pagination.page} pages={pagination.pages} />
+            )}
+          </>
         ) : catalogEmpty ? (
           <p>{ar ? "جرّب زيارة المتجر لاحقًا." : "Please check back later."}</p>
         ) : (
@@ -594,6 +603,28 @@ export function Results({
     </section>
   );
 }
+function ResultPages({ ar, params, page, pages }: {
+  ar: boolean;
+  params: URLSearchParams;
+  page: number;
+  pages: number;
+}) {
+  const step = (target: number, label: string) => target < 1 || target > pages
+    ? <a role="link" aria-disabled="true">{label}</a>
+    : <a href={resultPageHref(params, target)}>{label}</a>;
+  return (
+    <nav className={styles.resultPages} aria-label={ar ? "صفحات النتائج" : "Result pages"}>
+      {step(page - 1, ar ? "السابق" : "Previous")}
+      {pageNumbers(page, pages).map((number, index) => !number
+        ? <span key={"gap-" + index} aria-hidden="true">…</span>
+        : number === page
+          ? <span key={number} aria-current="page">{number}</span>
+          : <a key={number} href={resultPageHref(params, number)}>{number}</a>)}
+      {step(page + 1, ar ? "التالي" : "Next")}
+    </nav>
+  );
+}
+
 function imageUnavailable(lang: Locale) {
   return lang === "ar" ? "صورة المنتج غير متاحة" : "Product image unavailable";
 }

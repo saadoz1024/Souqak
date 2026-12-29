@@ -17,8 +17,11 @@ export default async function Home({
     (await cookies()).get("souqak-lang")?.value === "en" ? "en" : "ar";
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(await searchParams)) {
-    if (value !== undefined)
+    if (name === "spec" && Array.isArray(value)) {
+      for (const selection of value) params.append(name, selection);
+    } else if (value !== undefined) {
       params.set(name, Array.isArray(value) ? value[0] : value);
+    }
   }
   const input = await headers();
   const snapshot = await publicSnapshot(input).catch(() => null);

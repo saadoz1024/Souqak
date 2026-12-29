@@ -375,6 +375,7 @@ export function AppliedFilters({
         if (!label) return null;
         const rest = new URLSearchParams(params);
         rest.delete(key);
+        rest.delete("page");
         const href = "?" + (rest.toString() || "shop=1");
         return (
           <a

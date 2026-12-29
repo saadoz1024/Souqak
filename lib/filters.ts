@@ -62,6 +62,8 @@ export function hasOnlyDiscountChange(from: URL, to: URL) {
 
   const remaining = [from, to].map(({ searchParams }) => {
     const params = new URLSearchParams(searchParams);
+    // A discount change resets results to the first page.
+    if (!to.searchParams.has("page")) params.delete("page");
     params.delete("discount");
     // This marker keeps the results screen open with an otherwise empty query.
     params.delete("shop", "1");

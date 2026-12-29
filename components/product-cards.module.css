@@ -501,3 +501,37 @@
   .facts :is(td, th) { padding: 12px 8px; font-size: 13px; }
   .card .photo :global(.badge) { font-size: 11px; padding-inline: 6px; }
 }
+
+.resultPages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-block-start: 16px;
+  text-align: center;
+}
+
+.resultPages > * {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border-radius: 9px;
+}
+
+.resultPages [aria-current="page"] {
+  background: var(--selection);
+  color: var(--purple);
+  font-weight: 700;
+}
+
+.resultPages [aria-disabled="true"] {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.resultPages a[href]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
