@@ -6,9 +6,11 @@ import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { permits } from "../../../../lib/membership";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
-import { FactoryAccess, FactoryLoadRetry, FactoryProtected } from "./factory-protected-request";
+import { FactoryAccess, FactoryLoadRetry } from "./factory-protected-request";
+import { KeepTyped } from "./vendor-keep-typed";
 import page from "./vendor-notifications.module.css";
-import { vendorPages, type VendorTab } from "./vendor-pages";
+import { vendorPages } from "./vendor-pages";
+import type { VendorTab } from "./vendor-tabs";
 
 // What every stored page of the vendor home shares: the navigation, sign-in, the choice of a store, and the rights.
 export type VendorQuery = Record<string, string | string[] | undefined>;
@@ -22,8 +24,8 @@ export type VendorPage =
     /** Its name in both languages, and what the person may do there. */
     business: Business;
     member: Member;
-    /** The page in its frame, under the name of the store. It is hidden while the session is checked again, and gone
-     * when the session or a right has ended. */
+    /** The page in its frame, under the name of the store. It is hidden while the session is checked again, which
+     * keeps what was typed, and gone when the session or a right has ended. */
     show: (content: ReactNode) => ReactNode;
     /** The same without the name, for a form that has to keep what was typed. It uses FactoryProtected itself. */
     showForm: (content: ReactNode) => ReactNode;
@@ -71,13 +73,15 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
+  // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
+  let writes = false;
   const frame = (content: ReactNode) => <main className="overview">
     <title>{`${title} | ${t("سوقك", "Souqak")}`}</title>
     <div className={`${styles.home} ${page.page}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
       <nav className={page.links} aria-label={t("التنقل في لوحة التاجر", "Vendor dashboard navigation")}>
         {links(store).map(({ key, href, ar, en }) =>
           <a key={key} href={href} aria-current={key === tab ? "page" : undefined}>{t(ar, en)}</a>)}
-        <a href={"/vendor/conversations?lang=" + lang}>{t("الرسائل", "Messages")}</a>
+        <a href={`/vendor/conversations?lang=${lang}${writes ? "&store=" + store : ""}`}>{t("الرسائل", "Messages")}</a>
       </nav>
       <h1>{title}</h1>
       {content}
@@ -111,6 +115,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
   const business = store ? choices.find(({ id }) => id === store) : choices[0];
   if (!business) return closed(denied());
   if (!store) redirect(here(business.id));
+  writes = business.permissions.includes("business.message.read");
 
   const member = await running.who.member(sent, business.id).catch(() => undefined);
   if (member === undefined) return closed(failed());
@@ -138,10 +143,10 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
   const showForm = (content: ReactNode) => frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{content}</FactoryAccess>);
   return {
     open: true, store, business, member, failed, denied, showForm,
-    show: content => showForm(<FactoryProtected>
+    show: content => showForm(<KeepTyped>
       <p className={styles.caption}><bdi>{business.name[lang]}</bdi></p>
       {content}
-    </FactoryProtected>),
+    </KeepTyped>),
   };
 }
 

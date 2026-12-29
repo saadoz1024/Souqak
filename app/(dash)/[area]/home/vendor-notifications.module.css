@@ -6,6 +6,8 @@
   align-items: center;
 }
 
+.keep { display: contents; }
+
 .links {
   display: flex;
   flex-wrap: wrap;
