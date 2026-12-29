@@ -16,6 +16,7 @@ import css from "./messages.module.css";
 const showWords: Record<Show, readonly [ar: string, en: string]> = { all: ["الكل", "All"], unread: ["غير مقروء", "Unread"], favorite: ["المفضلة", "Favourites"] };
 /** The list alone, then the chat alone: the same width as in messages.module.css. */
 const narrow = "(max-width: 760px)";
+const nothing: List = { conversations: [], next: null, counts: { all: 0, unread: 0, favorite: 0, messages: 0 } };
 /** With a modifier the browser opens a tab or a window of its own. */
 const plain = (event: React.MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
@@ -30,29 +31,50 @@ export type MessagesProps = {
   quote?: string;
 };
 
-export function Messages({ lang, desk, path, own, address: first, list: given, page, opening, now: drawn, quote }: MessagesProps) {
+export function Messages({ lang, desk, path, own, address: first, list: given, page, opening: begun, now: drawn, quote }: MessagesProps) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const [address, setAddress] = useState(first), [words, setWords] = useState(first.find);
   const [list, setList] = useState(given), [now, setNow] = useState(drawn);
   const [waiting, setWaiting] = useState(false), [problem, setProblem] = useState<Problem | null>(null), [stopped, setStopped] = useState<Stop | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({}), [rules, setRules] = useState<{ open: boolean; limits: Limits } | null>(null);
-  const [pages] = useState(() => new Map<string, Page>(page ? [[first.chat, page]] : []));
+  const [opening, setOpening] = useState(begun), [pages, setPages] = useState(() => new Map<string, Page>(page ? [[first.chat, page]] : []));
   // What an answer that comes later has to go by, not what was drawn when it was asked for.
   const here = useRef(first), turn = useRef(0), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const land = useRef<"title" | "field" | null>(null), rows = useRef<HTMLUListElement>(null), focus = useRef("");
+  /** Set at once, while the drawing follows. `room`: the pages that count. A chat drawn before the stop writes into the old ones. */
+  const ended = useRef(false), room = useRef(pages);
 
-  function fail(why: Problem) {
-    const stop = stops.find(one => one === why);
-    if (stop) setStopped(stop); else setProblem(why);
+  /** The server lets nobody read here now. What was read goes away, and an answer that is still on its way changes nothing. */
+  function stop(why: Stop) {
+    ended.current = true;
+    turn.current++;
+    clearTimeout(timer.current);
+    room.current = new Map();
+    setPages(room.current);
+    setList(nothing);
+    setOpening(null);
+    setWaiting(false);
+    setProblem(null);
+    // After signing in again somebody goes on writing. Nothing else comes back here.
+    if (why !== "signed_out") setDrafts({});
+    setStopped(why);
   }
-  /** `anew`: another list was chosen. Otherwise the same one once more. */
-  async function read(anew = false) {
+  const live = <T extends unknown[]>(work: (...given: T) => void) => (...given: T) => { if (pages === room.current) work(...given); };
+  function fail(why: Problem) {
+    const end = stops.find(one => one === why);
+    if (end) stop(end); else setProblem(why);
+  }
+  /** `anew`: another list was chosen. Otherwise the same one once more. `again`: somebody wants to go on after a stop. */
+  async function read(anew = false, again = false) {
+    if (ended.current && !again) return;
     const mine = anew ? ++turn.current : turn.current, { show, find } = here.current;
     if (anew) setWaiting(true);
     const got = await listChats(desk, { show, find });
     if (mine !== turn.current) return;
     if (anew) setWaiting(false);
     if (!got.value) return fail(got.problem);
+    ended.current = false;
+    setStopped(null);
     setProblem(null);
     setNow(Date.now());
     setList(old => anew ? got.value : renew(old, got.value, here.current.chat));
@@ -114,6 +136,11 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
     go({ chat, about: null }, true);
     void read();
   }
+  /** One chat is no longer theirs. The list is read anew, because one on its way may still have it. */
+  function gone(chat: string) {
+    setList(old => ({ ...old, conversations: old.conversations.filter(({ id }) => id !== chat) }));
+    void read(true);
+  }
   function type(value: string) {
     setWords(value);
     clearTimeout(timer.current);
@@ -140,14 +167,17 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   const names = list.conversations.map(({ counterparty }) => nameOf(counterparty, lang));
 
   // Another account reads this now, or nobody may.
-  if (stopped === "other_account" || stopped === "messages_closed") return <MessagesNotice lang={lang} words={problemWords(stopped, lang)} again={stopped === "other_account"} />;
+  if (stopped && stopped !== "signed_out") return <MessagesNotice lang={lang} words={problemWords(stopped, lang)} again={stopped === "other_account"} sudden />;
+  if (stopped) return (
+    <div className={shared.page}>
+      <div className={shared.head}><h1>{t("الدردشات", "Chats")}</h1></div>
+      <div className={shared.closed + " " + css.ended} role="alert"><p>{problemWords(problem ?? stopped, lang)}</p>
+        <button type="button" aria-disabled={waiting || undefined} onClick={() => { if (!waiting) void read(true, true); }}>{t("حاول مرة أخرى", "Try again")}</button></div>
+    </div>
+  );
   return (
     <div className={shared.page + " " + css.page} data-open={name ? "" : undefined}>
       <div className={shared.head + " " + css.head}><div><h1>{t("الدردشات", "Chats")}</h1><p role="status">{unreadWords(list.counts.messages, lang)}</p></div></div>
-      {stopped && (
-        <div className={shared.closed + " " + css.ended} role="alert"><p>{problemWords(stopped, lang)}</p>
-          <button type="button" onClick={() => { setStopped(null); void read(); }}>{t("حاول مرة أخرى", "Try again")}</button></div>
-      )}
       <div className={css.columns}>
         <section className={css.side} aria-label={t("قائمة المحادثات", "List of chats")}>
           <form role="search" onSubmit={event => { event.preventDefault(); go({ find: words.trim() }, true); }}>
@@ -184,9 +214,9 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
             {list.next && <button type="button" className={css.earlier} aria-disabled={waiting || undefined} onClick={() => void more()}>{waiting ? t("جارٍ التحميل…", "Loading…") : t("محادثات أقدم", "Earlier chats")}</button>}
           </div>
         </section>
-        {name ? <Chat key={name} {...{ lang, desk, own, chat, about, pages, rules, now, change }} opening={about && opening} draft={drafts[name] ?? blank} paused={!!stopped} quote={quote} land={land.current}
-          onNews={(one: Conversation) => setList(old => old.conversations.some(({ id }) => id === one.id) ? { ...old, conversations: touch(old.conversations, one) } : old)}
-          onRead={() => void read()} onOpen={started} onStop={setStopped} onBack={close} />
+        {name ? <Chat key={name} {...{ lang, desk, own, chat, about, pages, rules, now, change }} opening={about && opening} draft={drafts[name] ?? blank} quote={quote} land={land.current}
+          onNews={live((one: Conversation) => setList(old => old.conversations.some(({ id }) => id === one.id) ? { ...old, conversations: touch(old.conversations, one) } : old))}
+          onRead={live(() => void read())} onOpen={live(started)} onStop={live(stop)} onGone={live(gone)} onBack={close} />
           : <section className={css.panel + " " + css.idle} aria-label={t("محادثة", "Chat")}><MessageCircle size={32} strokeWidth={1.25} aria-hidden="true" />
             <p>{list.counts.all ? t("اختر محادثة لتقرأها.", "Choose a chat to read it.") : t("ستظهر رسائلك هنا.", "Your messages will appear here.")}</p></section>}
       </div>
@@ -194,13 +224,13 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   );
 }
 
-/** In place of the chats: they are not open here, may not be read, or could not be read. */
-export function MessagesNotice({ lang, words, again = false }: { lang: Locale; words: string; again?: boolean }) {
+/** In place of the chats: they are not open here, may not be read, or could not be read. `sudden`: it takes the place of open chats. */
+export function MessagesNotice({ lang, words, again = false, sudden = again }: { lang: Locale; words: string; again?: boolean; sudden?: boolean }) {
   return (
     <div className={shared.page}>
       <div className={shared.head}><h1>{lang === "ar" ? "الدردشات" : "Chats"}</h1></div>
       <div className={shared.notice}>
-        <p role={again ? "alert" : undefined}>{words}</p>
+        <p role={sudden ? "alert" : undefined}>{words}</p>
         {again ? <a href="" onClick={event => { event.preventDefault(); location.reload(); }}>{lang === "ar" ? "حمّل الصفحة من جديد" : "Load the page again"}</a>
           : <a href="/">{lang === "ar" ? "العودة إلى الصفحة الرئيسية" : "Back to the home page"}</a>}
       </div>

@@ -17,8 +17,9 @@ export type Draft = { key: string; text: string; files: Upload[]; state: "open" 
 export const blank: Draft = { key: "", text: "", files: [], state: "open", problem: "" };
 type Change = (from: (draft: Draft) => Partial<Draft>) => void;
 
-/** After one of these nothing on this page works any more. */
-export const stops = ["signed_out", "other_account", "messages_closed"] as const satisfies readonly Problem[];
+/** After one of these nothing on this page may be read any more. "denied" is one only when something was read or marked:
+ * a message that is refused can also lack nothing but the right to send. */
+export const stops = ["signed_out", "other_account", "messages_closed", "denied"] as const satisfies readonly Problem[];
 export type Stop = typeof stops[number];
 
 /** Does the work again and again, but only while somebody can see the page, and at once when they come back to it. */
@@ -48,7 +49,7 @@ export function Avatar({ name, id = "", online = false }: { name: string; id?: s
   return <span className={css.avatar} data-tone={id ? tone : undefined} aria-hidden="true">{[...name.trim()][0]?.toUpperCase()}{online && <i />}</span>;
 }
 
-export function Chat({ lang, desk, own, chat, about, opening, pages, draft, change, rules, now, paused, quote, land, onNews, onRead, onOpen, onStop, onBack }: {
+export function Chat({ lang, desk, own, chat, about, opening, pages, draft, change, rules, now, quote, land, onNews, onRead, onOpen, onStop, onGone, onBack }: {
   lang: Locale; desk: Desk;
   /** The name of the business that writes. */
   own: Text;
@@ -58,10 +59,10 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
   pages: Map<string, Page>;
   draft: Draft; change: Change;
   rules: { open: boolean; limits: Limits } | null;
-  now: number; paused: boolean; quote?: string;
+  now: number; quote?: string;
   /** Where the keyboard goes once the chat is there. */
   land: "title" | "field" | null;
-  onNews: (chat: Conversation) => void; onRead: () => void; onOpen: (chat: string) => void; onStop: (stop: Stop) => void; onBack: () => void;
+  onNews: (chat: Conversation) => void; onRead: () => void; onOpen: (chat: string) => void; onStop: (stop: Stop) => void; onGone: (chat: string) => void; onBack: () => void;
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const [page, setPage] = useState(pages.get(chat) ?? null);
@@ -74,14 +75,25 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
   const [news, setNews] = useState("");
   const [finding, setFinding] = useState(false);
   const panel = useRef<HTMLElement>(null), stream = useRef<HTMLDivElement>(null), finder = useRef<HTMLButtonElement>(null), atEnd = useRef(true), marked = useRef(0), typed = useRef(0);
+  /** The server gave this chat away: an answer from before that must not bring it back. */
+  const gone = useRef(false);
 
   function fail(why: Problem) {
     const stop = stops.find(one => one === why);
-    if (stop) onStop(stop);
-    else if (why === "failed" && (pages.has(chat) || start)) setCut(true);
+    if (stop) return onStop(stop);
+    if (why === "missing") {
+      gone.current = true;
+      pages.delete(chat);
+      setPage(null);
+      setStart(null);
+      setNews("");
+      if (chat) onGone(chat);
+    }
+    if (why === "failed" && (pages.has(chat) || start)) setCut(true);
     else setProblem(why);
   }
   function keep(got: Page, more?: boolean) {
+    if (gone.current) return;
     const old = pages.get(chat), next = { ...got, messages: merge(old?.messages ?? [], got.messages), more: more ?? (old ?? got).more };
     pages.set(chat, next);
     setPage(next);
@@ -99,8 +111,8 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     void markChat(desk, chat, { read: last }).then(({ value }) => {
       // Tried again at the next look.
       if (!value) { marked.current = 0; return; }
-      const newest = pages.get(chat)!;
-      if (marked.current === last) pages.set(chat, { ...newest, conversation: { ...newest.conversation, unread: 0 } });
+      const newest = pages.get(chat);
+      if (newest && marked.current === last) pages.set(chat, { ...newest, conversation: { ...newest.conversation, unread: 0 } });
       onRead();
     });
   }
@@ -132,8 +144,8 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     }
     read();
   }
-  useEffect(() => { if (!paused) void look(); }, [paused]);
-  useRepeat(look, 4000, !paused && (!problem || problem === "failed"));
+  useEffect(() => { void look(); }, []);
+  useRepeat(look, 4000, !problem || problem === "failed");
   useEffect(() => {
     if (land) document.getElementById(land === "title" ? "chat-title" : "message-text")?.focus();
     // In a low window the chat is higher than the room under the shop's header.
@@ -160,7 +172,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
 
   async function star() {
     const old = pages.get(chat)!, favorite = !old.conversation.favorite;
-    const put = (favorite: boolean) => { const page = pages.get(chat)!; keep({ ...page, conversation: { ...page.conversation, favorite } }); };
+    const put = (favorite: boolean) => { const page = pages.get(chat); if (page) keep({ ...page, conversation: { ...page.conversation, favorite } }); };
     put(favorite);
     const { problem } = await markChat(desk, chat, { favorite });
     if (!problem) return onRead();
@@ -178,7 +190,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     if (!got.value) {
       const stop = stops.find(one => one === got.problem);
       change(() => ({ state: got.problem === "lost" ? "lost" : "open", problem: problemWords(got.problem, lang, got.fields), ...(got.problem === "conflict" && { key: crypto.randomUUID() }) }));
-      return stop && onStop(stop);
+      return stop && stop !== "denied" ? onStop(stop) : undefined;
     }
     const { conversation, message } = got.value, last = { text: message.text, files: message.files.length, direction: message.direction, at: message.at };
     change(() => ({ ...blank, key: crypto.randomUUID() }));
@@ -189,7 +201,8 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     }
     atEnd.current = true;
     if (stream.current) stream.current.scrollTop = 0;
-    const old = pages.get(chat)!;
+    const old = pages.get(chat);
+    if (!old) return;
     // Somebody else of this business may have written meanwhile: then the next look brings what is between.
     if (message.number > (old.messages.at(-1)?.number ?? 0) + 1) return void look();
     keep({ ...old, messages: [message], conversation: { ...old.conversation, last } });

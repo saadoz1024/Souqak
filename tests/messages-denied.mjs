@@ -1,0 +1,201 @@
+// An inbox that is open while the server stops letting somebody read it: nothing that was read may stay on the screen, and an answer
+// that comes late brings nothing back. The built app on a new embedded database with invented people, in Chrome. Run by hand:
+//   npm run build && node --test --test-force-exit tests/messages-denied.mjs      SOUQAK_SHOTS=<folder> keeps pictures.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { after, test } from "node:test";
+import AxeBuilder from "@axe-core/playwright";
+import { chromium } from "@playwright/test";
+import { openTestPeople } from "./fixtures/test-people.mjs";
+
+let handle;
+const server = createServer((request, response) => handle(request, response));
+await new Promise((done, failed) => server.once("error", failed).listen(0, "127.0.0.1", done));
+const { port } = server.address(), origin = `http://127.0.0.1:${port}`;
+Object.assign(process.env, { NODE_ENV: "production", SOUQAK_MESSAGES: "1" });
+const { people, as, close } = await openTestPeople({ origin });
+const { default: next } = await import("next");
+const app = next({ dev: false, hostname: "127.0.0.1", port });
+await app.prepare();
+handle = app.getRequestHandler();
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+after(async () => { await browser.close(); server.closeAllConnections(); server.close(); await app.close(); await close(); });
+
+const store = "test-one", read = "business.message.read", send = "business.message.send";
+const say = {
+  denied: { ar: "ليست لديك صلاحية لذلك. اطلبها من مالك المتجر.", en: "You do not have the right to do this. Ask the owner of the store for it." },
+  signed_out: { ar: "انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى.", en: "Your session has ended. Sign in, then try again." },
+  missing: { ar: "لم تعد هذه المحادثة متاحة لك.", en: "This chat is no longer available to you." },
+  again: { ar: "حاول مرة أخرى", en: "Try again" }, star: { ar: "محادثة مفضلة", en: "Favourite chat" },
+};
+const [{ permissions }] = await as(null, "SELECT permissions FROM souqak.memberships WHERE user_id=$1 AND merchant_id=$2", [people.vendor.accountId, store]);
+const allow = (...rights) => as(null, "UPDATE souqak.memberships SET permissions=$3 WHERE user_id=$1 AND merchant_id=$2", [people.vendor.accountId, store, [...new Set([...permissions, ...rights])]]);
+await allow(read, send);
+
+// One sign-in each: more of them would be refused as too many.
+async function signIn({ email, password }) {
+  const context = await browser.newContext();
+  assert.equal((await context.request.post(origin + "/api/account/sign-in", { headers: { Origin: origin }, data: { email, password } })).status(), 200);
+  const cookies = await context.cookies();
+  return { context, cookies };
+}
+const shopper = (await signIn(people.shopper)).context, { cookies } = await signIn(people.vendor);
+const chats = [];
+for (const n of [1, 2]) {
+  const response = await shopper.request.post(origin + "/api/messages", { headers: { Origin: origin, "X-Souqak-Account": people.shopper.accountId },
+    data: { key: randomUUID(), text: "PRIVATE words " + n, files: [], subject: { kind: "product", id: `${store}-product-${n}` } } });
+  assert.ok(response.ok(), "a chat to read");
+  chats.push((await response.json()).result.conversation);
+}
+const [A, B] = chats;
+const list = url => url.pathname === "/api/messages", thread = url => url.pathname === "/api/messages/" + A;
+
+/** Opens the inbox with both chats, and hands `work` what it needs to be late and to be refused. */
+async function inbox({ lang = "en", width = 1366, chat = A }, work) {
+  await allow(read, send);
+  const phone = width === 390, context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone });
+  await context.addCookies(cookies);
+  const page = await context.newPage(), errors = [], held = [];
+  page.on("pageerror", error => errors.push(error.message));
+  let late = null;
+  await page.route(url => url.pathname.startsWith("/api/messages"), async route => {
+    if (route.request().method() !== "GET" || !late?.(new URL(route.request().url()))) return route.continue();
+    // The server answered while it was still allowed. Only the way back takes long.
+    const response = await route.fetch(), body = await response.text();
+    await new Promise(release => held.push({ status: response.status(), release }));
+    await route.fulfill({ response, body }).catch(() => {});
+  });
+  const main = page.locator("main");
+  const state = () => main.evaluate(main => ({ rows: main.querySelectorAll("a[data-chat]").length, chat: !!main.querySelector("#chat-title"), words: main.innerHTML.includes("PRIVATE") }));
+  const tools = {
+    page, context, main, state,
+    /** The page asks again at once, as when somebody comes back to its tab. */
+    look: () => page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); }),
+    async holding(which, act) {
+      late = which;
+      await act();
+      for (let i = 0; !held.length && i < 100; i++) await page.waitForTimeout(50);
+      late = null;
+      assert.deepEqual(held.map(({ status }) => status), [200], "one good answer is on its way");
+    },
+    async release() { for (const { release } of held.splice(0)) release(); await page.waitForTimeout(400); },
+    async cleared(problem, step) {
+      await page.getByText(say[problem][lang], { exact: true }).waitFor({ timeout: 6000 });
+      await page.waitForTimeout(150);
+      assert.deepEqual(await state(), { rows: 0, chat: false, words: false }, step);
+    },
+    async picture(name) {
+      if (process.env.SOUQAK_SHOTS) await page.screenshot({ path: `${process.env.SOUQAK_SHOTS}/${name}-${lang}-${width}.png` });
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      assert.deepEqual(violations.map(({ id }) => id), []);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
+    },
+  };
+  try {
+    await page.goto(`${origin}/vendor/conversations?store=${store}&lang=${lang}${chat && "&chat=" + chat}`);
+    await page.locator("a[data-chat]").nth(1).waitFor({ state: "attached" });
+    if (chat) await page.locator("ol").getByText("PRIVATE words 1").waitFor();
+    await page.waitForLoadState("networkidle");
+    await work(tools);
+    assert.deepEqual(errors, []);
+  } finally { for (const { release } of held) release(); await context.close(); await allow(read, send); }
+}
+
+test("the list is refused: its previews go, and a late list and Back do not bring them back", () => inbox({ chat: "" }, async ({ page, holding, look, release, cleared }) => {
+  await holding(list, () => page.locator("nav a").nth(1).click());
+  await allow(send);
+  await look();
+  await cleared("denied", "refused");
+  await release();
+  await cleared("denied", "after the late list");
+  await page.goBack();
+  await look();
+  await page.waitForTimeout(400);
+  await cleared("denied", "after Back");
+}));
+
+for (const lang of ["ar", "en"]) for (const width of [390, 1366])
+  test(`an open chat is refused: chat and previews go, and a late list does not bring them back (${lang}, ${width})`, () => inbox({ lang, width }, async ({ holding, look, release, cleared, picture }) => {
+    await holding(list, look);
+    await allow(send);
+    await look();
+    await cleared("denied", "refused");
+    await release();
+    await cleared("denied", "after the late list");
+    await picture("denied");
+  }));
+
+test("the list is refused while a look at the chat is on its way", () => inbox({}, async ({ holding, look, release, cleared }) => {
+  await holding(thread, look);
+  await allow(send);
+  await look();
+  await cleared("denied", "refused");
+  await release();
+  await cleared("denied", "after the late chat");
+}));
+
+test("the star is refused: the same", () => inbox({}, async ({ page, holding, look, release, cleared }) => {
+  await holding(thread, look);
+  await allow(send);
+  await page.getByRole("button", { name: say.star.en }).click();
+  await cleared("denied", "refused");
+  await release();
+  await cleared("denied", "after the late chat");
+}));
+
+test("only the right to send is gone: everything can still be read", () => inbox({}, async ({ page, state, holding, look }) => {
+  // While this look is on its way the page does not know yet, so the field is still there.
+  await holding(thread, look);
+  await allow(read);
+  await page.locator("#message-text").fill("My words");
+  const answer = page.waitForResponse(response => response.request().method() === "POST");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  assert.equal((await answer).status(), 403);
+  await page.getByText(say.denied.en, { exact: true }).waitFor();
+  assert.deepEqual(await state(), { rows: 2, chat: true, words: true });
+  assert.equal(await page.locator("#message-text").inputValue(), "My words", "a refused message keeps what was typed");
+}));
+
+test("one chat is taken away: its row and its words go, the other chat stays", () => inbox({}, async ({ page, main, holding, look, release }) => {
+  await holding(list, look);
+  // The database has no way yet to take away one chat, so this one refusal is written here, and the list leaves it out as the server would.
+  await page.route(thread, route => route.fulfill({ status: 404, json: { error: "missing" } }));
+  await page.route(list, async route => {
+    const response = await route.fetch(), json = await response.json();
+    json.result.conversations = json.result.conversations.filter(({ id }) => id !== A);
+    await route.fulfill({ response, json });
+  });
+  const only = async step => {
+    await page.getByText(say.missing.en, { exact: true }).waitFor({ timeout: 6000 });
+    await page.waitForTimeout(150);
+    const html = await main.innerHTML();
+    assert.deepEqual([html.includes(`data-chat="${A}"`), html.includes("PRIVATE words 1"), html.includes(`data-chat="${B}"`)], [false, false, true], step);
+  };
+  await look();
+  await only("refused");
+  await release();
+  await only("after the late list");
+}));
+
+for (const [lang, width] of [["ar", 390], ["en", 1366]])
+  test(`the session ends: nothing that was read stays, what was written does (${lang}, ${width})`, () => inbox({ lang, width }, async ({ page, context, holding, look, release, cleared, picture }) => {
+    await page.locator("#message-text").fill("My draft");
+    await holding(list, look);
+    await context.clearCookies();
+    await look();
+    await cleared("signed_out", "refused");
+    await release();
+    await cleared("signed_out", "after the late list");
+    await picture("signed-out");
+    const again = page.getByRole("button", { name: say.again[lang] });
+    const refused = page.waitForResponse(response => response.status() === 401);
+    await again.click();
+    await refused;
+    await cleared("signed_out", "tried again without a session");
+    await context.addCookies(cookies);
+    await again.click();
+    await page.locator("ol").getByText("PRIVATE words 1").waitFor();
+    assert.equal(await page.locator("a[data-chat]").count(), 2);
+    assert.equal(await page.locator("#message-text").inputValue(), "My draft");
+  }));

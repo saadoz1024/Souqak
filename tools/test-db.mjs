@@ -29,6 +29,7 @@ const leftOut = {
   "local-cart-browser.mjs": "browser test",
   "local-storefront.mjs": "browser check function, no tests",
   "merchant-handover-tab.mjs": "browser test",
+  "messages-denied.mjs": "browser test, needs `npm run build` and Chrome",
   "order-review-loopback.mjs": "needs a running local web server, except for its first case",
   "web-edge.mjs": "checks the built web server and Caddy, no database. The verify job runs it",
   "render-production.mjs": "checks a built web server, no database",
