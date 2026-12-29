@@ -1,3 +1,21 @@
+.group .toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.group .toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
 .group .value {
   display: flex;
   align-items: center;
@@ -28,4 +46,8 @@
 .group .value bdi {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.group .value :global(.facetCount) {
+  flex-shrink: 0;
 }

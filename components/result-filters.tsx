@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Check, Search, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import type { Locale, Product } from "../lib/catalog";
 import { selectedBrand, visibleLabels } from "../lib/labels";
 import {
@@ -345,6 +345,8 @@ export function SpecFilter({
   groups: SpecFilters["groups"];
   chosen: string[];
 }) {
+  const id = useId();
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const ar = lang === "ar";
   const listed = new Set(
     groups.flatMap(({ slug, values }) => values.map(({ value }) => slug + ":" + value)),
@@ -355,26 +357,47 @@ export function SpecFilter({
       {chosen.filter((pair) => !listed.has(pair)).map((pair) => (
         <input type="hidden" key={pair} name="spec" value={pair} />
       ))}
-      {groups.map((group) => (
-        <fieldset key={group.slug} className={styles.group} data-spec={group.slug}>
-          <legend>{ar ? group.nameAr : group.nameEn}</legend>
-          {group.values.map(({ value, nameAr, nameEn, count }) => {
-            const pair = group.slug + ":" + value;
-            return (
-              <label key={value} className={styles.value}>
-                <input
-                  type="checkbox"
-                  name="spec"
-                  value={pair}
-                  defaultChecked={chosen.includes(pair)}
-                />
-                <bdi>{ar ? nameAr : nameEn}</bdi>
-                <bdi className="facetCount">{count}</bdi>
-              </label>
-            );
-          })}
-        </fieldset>
-      ))}
+      {groups.map((group) => {
+        const expanded = !collapsed.includes(group.slug);
+        const valuesId = id + "-" + group.slug;
+        return (
+          <fieldset key={group.slug} className={styles.group} data-spec={group.slug}>
+            <legend>
+              <button
+                type="button"
+                className={styles.toggle}
+                aria-expanded={expanded}
+                aria-controls={valuesId}
+                onClick={() => setCollapsed((current) =>
+                  current.includes(group.slug)
+                    ? current.filter((slug) => slug !== group.slug)
+                    : [...current, group.slug],
+                )}
+              >
+                {ar ? group.nameAr : group.nameEn}
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+            </legend>
+            <div id={valuesId} hidden={!expanded}>
+              {group.values.map(({ value, nameAr, nameEn, count }) => {
+                const pair = group.slug + ":" + value;
+                return (
+                  <label key={value} className={styles.value}>
+                    <input
+                      type="checkbox"
+                      name="spec"
+                      value={pair}
+                      defaultChecked={chosen.includes(pair)}
+                    />
+                    <bdi>{ar ? nameAr : nameEn}</bdi>
+                    <bdi className="facetCount">{count}</bdi>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
     </>
   );
 }

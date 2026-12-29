@@ -37,6 +37,10 @@ async function withFacts(page: Page) {
   return asked;
 }
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 for (const lang of ["ar", "en"] as const) {
   test(`specifications filter, count, clear and come back in ${lang}`, async ({ page }, info) => {
     const errors: string[] = [];
@@ -62,6 +66,19 @@ for (const lang of ["ar", "en"] as const) {
     // Two values of one attribute.
     await box("color:blue").check();
     await box("color:white").check();
+    const color = page.locator('[data-spec="color"]').getByRole("button");
+    const capacity = page.locator('[data-spec="capacity"]').getByRole("button");
+    await color.press("Space");
+    await expect(color).toHaveAttribute("aria-expanded", "false");
+    await expect(box("color:white")).toBeHidden();
+    await expect(capacity).toHaveAttribute("aria-expanded", "true");
+    await capacity.press("Enter");
+    await color.press("Enter");
+    await expect(color).toHaveAttribute("aria-expanded", "true");
+    await expect(capacity).toHaveAttribute("aria-expanded", "false");
+    await expect(box("color:white")).toBeVisible();
+    await expect(box("color:white")).toBeChecked();
+    await color.press("Space");
     await apply();
     await expect(cards).toHaveCount(3);
     expect(chosen()).toEqual(["color:blue", "color:white"]);
@@ -93,6 +110,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(cards).toHaveCount(1);
     await page.getByTestId("reset").click();
     await expect.poll(chosen).toEqual([]);
+    await expect(cards.first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 }
