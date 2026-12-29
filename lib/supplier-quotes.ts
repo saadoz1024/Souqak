@@ -168,8 +168,8 @@ export function formOf(quote: Quote | null, products: readonly Product[]): Form 
       };
     }),
     terms: {
-      // A day that is over would only be refused.
-      validUntil: offer?.validUntil && offer.validUntil >= today() ? offer.validUntil : "",
+      // A draft comes back as it was written. A new offer after one that ran out needs a new day.
+      validUntil: offer?.validUntil && (offer === quote?.draft || offer.validUntil >= today()) ? offer.validUntil : "",
       days: offer?.deliveryDaysMin != null && offer.deliveryDaysMax != null ? `${offer.deliveryDaysMin}-${offer.deliveryDaysMax}` : "",
       shipping: amountText(offer?.shippingMinor ?? null), discount: offer?.discountMinor ? amountText(offer.discountMinor) : "", notes: offer?.notes ?? "",
     },

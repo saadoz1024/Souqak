@@ -1,4 +1,4 @@
-// SUP-005 in a real browser, signed in, on stored test quotes: a supplier prices a trader's request. After `next build`:
+// SUP-005 and SUP-006 in a real browser, signed in, on stored test quotes: a supplier prices a trader's request. After `next build`:
 //   node tools/app-local.mjs 3165 tools/checks/supplier-quote-form.mjs
 // The settings stand in supplier-browser.mjs. The expected amounts are worked out by hand, not with the app's own calculation.
 import assert from "node:assert/strict";
@@ -10,6 +10,7 @@ import { openBrowser } from "./supplier-browser.mjs";
 const list = "/supplier/quotes?store=sup-one", form = id => `/supplier/quotes/new?store=sup-one&quote=${id}`;
 const later = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
 const asked = [{ productId: "oak-chair", quantity: 12 }, { productId: "linen-sheet", quantity: 30 }, { productId: "desk-lamp", quantity: 5 }];
+const notes = "التسليم صباحًا قبل الساعة 10\nالاتصال قبل الوصول، Gate 4\n\nشكرًا لكم";
 const names = { ar: ["كرسي خشب بلوط", "ملاءة كتان", "مصباح مكتب"], en: ["Oak chair", "Linen sheet", "Desk lamp"] };
 
 export default async function check({ origin, as }) {
@@ -28,6 +29,8 @@ export default async function check({ origin, as }) {
       subtotal: () => page.locator("main dl > div:first-child dd").innerText(), total: () => page.locator("main dl > div:last-child dd").innerText(),
       lacking: () => page.locator("#lacking").innerText(), none: t("لا إجمالي بعد", "No total yet"),
       save: async () => { await button(page, t("حفظ كمسودة", "Save as a draft")).click(); await page.getByText(t("حُفظت المسودة", "The draft is saved")).waitFor(); await rest(page); },
+      terms: () => Promise.all(["#until", "#days", "#shipping", "#discount", "#notes"].map(field => page.locator(field).inputValue())),
+      back: async () => { await button(page, t("العودة", "Back")).click(); await rest(page); },
       next: async () => { await button(page, t("التالي", "Next")).click(); await rest(page); },
     };
   }
@@ -90,7 +93,10 @@ export default async function check({ origin, as }) {
     await see.quantity(2).fill("1000"); await see.price(2).fill("12.5");
 
     await see.next();
-    await page.fill("#until", later); await page.selectOption("#days", "5-7"); await page.fill("#shipping", "15.5"); await page.fill("#discount", "100");
+    await page.fill("#until", later); await page.selectOption("#days", "5-7"); await page.fill("#shipping", "15.5"); await page.fill("#discount", "100"); await page.fill("#notes", notes);
+    const terms = [later, "5-7", "15.50", "100", notes];
+    await see.back(); await see.next();
+    assert.deepEqual(await see.terms(), terms, "back and forward keeps the terms");
     assert.equal(await see.total(), money("13,815.15"), "13,899.65 - 100 + 15.50");
     await shot(page, `S005-${lang}-${width}`, true); await sound(page, width, "main");
     await see.save();
@@ -100,6 +106,13 @@ export default async function check({ origin, as }) {
     await page.reload(); await at.ready();
     assert.deepEqual([await see.lines(), await see.subtotal(), await see.total()], [[money("1,399.65"), money("0"), money("12,500")], money("13,899.65"), money("13,815.15")]);
     assert.deepEqual([await see.quantity(0).inputValue(), await see.price(0).inputValue(), await see.price(1).inputValue()], ["7", "199.95", "0"]);
+    await see.next();
+    assert.deepEqual(await see.terms(), terms, "the terms are there after loading again");
+    // As a person comes back another day: from the list.
+    await at.go(list + "&quote=" + id); await drawer.waitFor(); await rest(page);
+    await drawer.getByRole("link", { name: t("متابعة العرض", "Continue the quote") }).click(); await page.waitForURL(/quotes\/new/); await at.ready(); await see.next();
+    assert.deepEqual([await see.terms(), await see.total()], [terms, money("13,815.15")], "and from the list");
+    await shot(page, `S005-reopened-${lang}-${width}`, true);
 
     assert.deepEqual([stored.status, stored.offers.length, sent.map(({ action }) => action)], ["requested", 0, ["draft", "draft"]], "nothing was sent to the trader");
     const seen = await readQuote(world.member("trader", "trader-3"), "vendor", id);
@@ -107,6 +120,41 @@ export default async function check({ origin, as }) {
     return at;
   };
 
+  cases["terms-day-over"] = async () => {
+    const id = await world.quote("requested", 2, asked), over = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+    await world.change(id, { action: "draft", revision: (await world.readQuote(id)).revision, offer: { ...offer(700), validUntil: over } });
+    for (const [lang, width] of [["ar", 390], ["en", 1366]]) {
+      const at = await open("supplier", lang, width), { page } = at, see = words(page, lang);
+      await at.go(form(id)); await see.next();
+      assert.equal(await page.inputValue("#until"), over, "the day of the draft stays");
+      await page.getByText(see.t("هذا اليوم مضى", "This day is over")).waitFor();
+      await shot(page, `S005-over-${lang}-${width}`, true); await sound(page, width, "main");
+      // It is no reason to refuse a draft.
+      await page.fill("#notes", lang); await see.save();
+      const { draft } = await world.readQuote(id);
+      assert.deepEqual([draft.validUntil, draft.notes], [over, lang]);
+      await page.fill("#until", later);
+      assert.equal(await page.getByText(see.t("هذا اليوم مضى", "This day is over")).count(), 0);
+      assert.deepEqual(at.errors, []); await at.context.close();
+    }
+  };
+  cases["terms-half-a-day"] = async () => {
+    const id = await world.quote("requested", 2, asked), at = await open("supplier", "en"), { page } = at, see = words(page, "en"), sent = writes(page);
+    await at.go(form(id)); await see.next();
+    const half = () => page.locator("#until").evaluate(e => e.validity.badInput);
+    await page.focus("#until"); await page.keyboard.type("01");
+    assert.ok(await half(), "only the month is there");
+    await see.back(); await see.next();
+    assert.ok(await half(), "back and forward keeps it");
+    for (const from of ["terms", "products"]) {
+      if (from === "products") await see.back();
+      await button(page, "Save as a draft").click(); await page.getByRole("alert").getByText("Nothing was saved").waitFor(); await rest(page);
+      assert.deepEqual([sent.length, await page.evaluate(() => document.activeElement.id), await page.getAttribute("#until", "aria-invalid")], [0, "until", "true"], from);
+    }
+    await page.fill("#until", later); await see.save();
+    assert.equal((await world.readQuote(id)).draft.validUntil, later);
+    return at;
+  };
   cases["only-a-request"] = async () => {
     const at = await open("supplier"), { page } = at, id = await world.quote("requested", 2, asked);
     await at.go(form(id));
