@@ -7,7 +7,7 @@ import css from "./sign-in.module.css";
 
 /** W011, W012 after a refusal, and the code for an account with two-step sign-in. One page, so that Back leads from the code to
  * the password. `open` is false when this app runs without accounts. */
-export function SignIn({ lang, next, open, ended = false, answer = null, step: first = "password", register = "/register" }: {
+export function SignIn({ lang, next, open, ended = false, answer = null, step: first = "password", register = "/register", recovery = "/recovery" }: {
   lang: Locale;
   /** The page to open afterwards, already checked by nextPage. */
   next: string;
@@ -17,8 +17,10 @@ export function SignIn({ lang, next, open, ended = false, answer = null, step: f
   answer?: SignInAnswer | null;
   /** `code` when the first step was done elsewhere, as after a company's own sign-in page. */
   step?: "password" | "code";
-  /** Where somebody without an account goes. */
-  register?: string;
+  /** Where somebody without an account goes. Null hides the link while the app has no such page. */
+  register?: string | null;
+  /** The same for a forgotten password. */
+  recovery?: string | null;
 }) {
   const [step, go, moved] = useStep<"password" | "code">(first);
   const [late, setLate] = useState(false);
@@ -26,7 +28,7 @@ export function SignIn({ lang, next, open, ended = false, answer = null, step: f
   return <SplitPage>{step === "code"
     ? <CodeStep lang={lang} next={next} moved={moved} onBack={late => to("password", late)} />
     : <PasswordStep lang={lang} next={next} open={open} ended={ended} answer={late ? { kind: "late" } : answer} moved={moved}
-      register={register} onCode={() => to("code", false)} />}</SplitPage>;
+      register={register} recovery={recovery} onCode={() => to("code", false)} />}</SplitPage>;
 }
 
 /** The right password opened a session that waits for its code. Only the server knows it, so the page asks for nothing else. */
@@ -92,10 +94,10 @@ function CodeStep({ lang, next, moved, onBack }: { lang: Locale; next: string; m
   );
 }
 
-function PasswordStep({ lang, next, open, ended, answer: first, moved, register, onCode }: {
+function PasswordStep({ lang, next, open, ended, answer: first, moved, register, recovery, onCode }: {
   lang: Locale; next: string; open: boolean; ended: boolean; answer: SignInAnswer | null;
   /** The person came back from the code. */
-  moved: boolean; register: string; onCode: () => void;
+  moved: boolean; register: string | null; recovery: string | null; onCode: () => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const [filled, setFilled] = useState(false);
@@ -193,14 +195,14 @@ function PasswordStep({ lang, next, open, ended, answer: first, moved, register,
         </div>
       </div>
 
-      <p className={css.forgot}><a href="/recovery">{t("نسيت كلمة المرور ؟", "Forgot password?")}</a></p>
+      {recovery && <p className={css.forgot}><a href={recovery}>{t("نسيت كلمة المرور ؟", "Forgot password?")}</a></p>}
       <div className={css.under}>
         <button type="submit" className={css.button} disabled={!open || !filled} aria-disabled={busy || holding || undefined} aria-describedby="sign-in-reason">
           {busy ? t("جارٍ تسجيل الدخول…", "Signing in…") : t("تسجيل الدخول", "Sign in")}
         </button>
         <p className={css.reason} id="sign-in-reason" role="status">{reason}</p>
       </div>
-      <p className={css.switch}><span>{t("لم يكن لديك حساب؟", "No account yet?")}</span> <a href={register}>{t("تسجيل", "Sign up")}</a></p>
+      {register && <p className={css.switch}><span>{t("لم يكن لديك حساب؟", "No account yet?")}</span> <a href={register}>{t("تسجيل", "Sign up")}</a></p>}
     </form>
   );
 }

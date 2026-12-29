@@ -21,5 +21,7 @@ export default async function SignInPage({ searchParams }: {
   const who = await visitor(await headers());
   if (who === "in") redirect(next);
   // A company's own sign-in page did the first step, and the account also wants its code.
-  return <SignIn lang={await locale()} next={next} open={who === "out"} ended={ended === "1"} step={answer === "code" ? "code" : "password"} />;
+  // The pages for a new account and a forgotten password are not in this app yet. Remove both nulls when they arrive.
+  return <SignIn lang={await locale()} next={next} open={who === "out"} ended={ended === "1"} step={answer === "code" ? "code" : "password"}
+    register={null} recovery={null} />;
 }
