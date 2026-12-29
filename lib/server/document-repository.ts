@@ -24,7 +24,7 @@ function binding(merchant: string, parent: Parent) {
 }
 
 // Legacy rows may have bypassed validation. Never round them through JS Date.
-const exact = ["expires_at", "retain_until"].map(field =>
+export const exact = ["expires_at", "retain_until"].map(field =>
   `extract(epoch FROM ${field}) * 1000 BETWEEN 1 AND 9007199254740991
    AND ${field} = date_trunc('milliseconds', ${field}, 'UTC')`).join(" AND ");
 

@@ -7,6 +7,7 @@ import { countPieces, day, money } from "../../lib/supplier-format";
 import { ordersAddress, pieces, readOrders, stages, stageWords, type OrderAddress, type OrderPage, type Stage, type WholesaleOrder } from "../../lib/supplier-orders";
 import { changed } from "./question";
 import { Pager, useList } from "./supplier-list";
+import { SupplierOrderDocuments, type OrderDocuments } from "./supplier-order-documents";
 import { SupplierOrderTimeline } from "./supplier-order-timeline";
 import shared from "./products.module.css";
 import drawer from "./supplier-drawer.module.css";
@@ -19,7 +20,7 @@ const figureIcons = [["being_prepared", Timer], ["ready_to_ship", PackageCheck],
 const typed = ["search", "product", "from", "to"] as const;
 
 /** The supplier's orders, S010, and the details of one of them beside the list, S011. Nothing here changes an order. */
-export function SupplierOrders({ lang, store, storeName, address, list, figures, order, notes }: {
+export function SupplierOrders({ lang, store, storeName, address, list, figures, order, notes, documents }: {
   lang: Locale;
   store: string;
   storeName: { ar: string; en: string };
@@ -31,6 +32,7 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
   order: WholesaleOrder | null;
   /** What the trader wrote when asking for the quote. */
   notes: string | null;
+  documents: OrderDocuments;
 }) {
   const [message, setMessage] = useState<string[]>([]);
   // Closed at once, before the address follows.
@@ -152,13 +154,13 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
         )}
       </div>
 
-      {shown && <Details key={shown.id} lang={lang} order={shown} notes={notes} close={close} />}
+      {shown && <Details key={shown.id} lang={lang} order={shown} notes={notes} documents={documents} close={close} />}
     </div>
   );
 }
 
 /** S011, to read. */
-function Details({ lang, order, notes, close }: { lang: Locale; order: WholesaleOrder; notes: string | null; close: () => void }) {
+function Details({ lang, order, notes, documents, close }: { lang: Locale; order: WholesaleOrder; notes: string | null; documents: OrderDocuments; close: () => void }) {
   const box = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null), closing = useRef(false);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
 
@@ -223,6 +225,7 @@ function Details({ lang, order, notes, close }: { lang: Locale; order: Wholesale
             <div className={order.shippingMinor ? undefined : drawer.good}><dt>{t("الشحن", "Shipping")}</dt><dd>{order.shippingMinor ? <bdi>{money(order.shippingMinor, lang)}</bdi> : t("مجاني", "Free")}</dd></div>
             <div className={drawer.total}><dt>{t("الإجمالي", "Total")}</dt><dd><bdi>{money(order.totalMinor, lang)}</bdi></dd></div>
           </dl>
+          <SupplierOrderDocuments lang={lang} documents={documents} />
           <SupplierOrderTimeline lang={lang} order={order} />
         </div>
       </div>
