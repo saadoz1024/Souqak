@@ -20,15 +20,24 @@ export function SupplierSettings({ lang, account, store, storeName, threshold, m
   mayEdit: boolean;
 }) {
   const [saved, setSaved] = useState(threshold);
+  // False when the number may have changed and could not be read again.
+  const [known, setKnown] = useState(true);
   const [typed, setTyped] = useState(threshold.units === null ? "" : String(threshold.units));
   const [said, say] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
-  const sending = useRef(false), box = useRef<HTMLInputElement>(null);
+  const sending = useRef(false), box = useRef<HTMLInputElement>(null), remover = useRef<HTMLButtonElement>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const limit = thresholdLimit.toLocaleString("en-US");
 
+  /** What is saved now. The button that takes the number away goes with it, and only then the focus needs another place. */
+  function show(now: Threshold) {
+    if (now.units === null && document.activeElement === remover.current) box.current?.focus();
+    setSaved(now);
+    setKnown(true);
+  }
   async function save(units: number | null) {
     if (sending.current) return;
+    const sent = typed;
     sending.current = true;
     setBusy(true);
     say(null);
@@ -36,8 +45,9 @@ export function SupplierSettings({ lang, account, store, storeName, threshold, m
     // Somebody was faster, or no answer came back: what is saved now decides.
     if (answer === "stale" || answer === "unconfirmed") {
       const now = await loadUnits(account, store);
-      if (now) {
-        setSaved(now);
+      if (!now) setKnown(false);
+      else {
+        show(now);
         if (now.units === units && now.revision !== saved.revision) answer = now;
       }
     }
@@ -46,15 +56,16 @@ export function SupplierSettings({ lang, account, store, storeName, threshold, m
     if (typeof answer === "string") {
       say({ kind: "refused", why: answer });
     } else {
-      setSaved(answer);
-      setTyped(answer.units === null ? "" : String(answer.units));
-      say({ kind: answer.units === null ? "removed" : "saved" });
+      const { units: stored } = answer;
+      show(answer);
+      // Not what was typed since the press.
+      setTyped(current => current === sent ? stored === null ? "" : String(stored) : current);
+      say({ kind: stored === null ? "removed" : "saved" });
     }
-    // The button that took the number away is gone.
-    if (units === null) box.current?.focus();
   }
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (sending.current) return;
     const units = readUnits(typed);
     if (typeof units === "number") return void save(units);
     say({ kind: "wrong", why: units });
@@ -69,23 +80,25 @@ export function SupplierSettings({ lang, account, store, storeName, threshold, m
   };
   const refused: Record<ThresholdRefusal, string> = {
     denied: t("لم تعد لديك صلاحية لتغيير هذا العدد. اطلبها من مالك المتجر. لم يُحفظ شيء.", "You no longer have the right to change this number. Ask the store's owner for it. Nothing was saved."),
-    stale: t("غيّر شخص آخر العدد قبل أن تحفظ، ولم يُحفظ ما كتبته. العدد المحفوظ الآن ظاهر أعلاه. احفظ مرة أخرى لتستبدله.", "Somebody else changed the number before you saved, and yours was not saved. The number saved now is shown above. Save again to replace it."),
+    stale: !known ? t("غيّر شخص آخر العدد قبل أن تحفظ، ولم يُحفظ ما كتبته. لم نتمكن من قراءة العدد المحفوظ الآن. تحقق من اتصالك ثم احفظ مرة أخرى.", "Somebody else changed the number before you saved, and yours was not saved. The number saved now could not be read. Check your connection, then save again.")
+      : t("غيّر شخص آخر العدد قبل أن تحفظ، ولم يُحفظ ما كتبته. العدد المحفوظ الآن ظاهر أعلاه. احفظ مرة أخرى لتستبدله.", "Somebody else changed the number before you saved, and yours was not saved. The number saved now is shown above. Save again to replace it."),
     invalid: t("لم يُقبل هذا العدد، ولم يُحفظ شيء.", "This number was not accepted, and nothing was saved."),
     unconfirmed: t("لم يصلنا رد، ولا نعرف إن حُفظ العدد. تحقق من اتصالك ثم احفظ مرة أخرى.", "No answer came back, so we do not know whether the number was saved. Check your connection, then save again."),
     signed_out: t("انتهت جلستك، ولم يُحفظ شيء. سجّل الدخول في نافذة أخرى ثم احفظ مرة أخرى. ما كتبته باقٍ هنا.", "Your session ended, and nothing was saved. Sign in in another window, then save again. What you wrote stays here."),
     other_account: t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح، ولم يُحفظ شيء.", "Another account is signed in on this browser now. Nothing was saved."),
     failed: t("لم يُحفظ العدد. حاول مرة أخرى بعد قليل.", "The number was not saved. Try again in a moment."),
   };
-  const now = saved.units === null ? t("لا يوجد عدد محفوظ، لذلك لا يظهر أي منتج كمخزون منخفض.", "No number is saved, so no product is shown as low.")
+  const now = !known ? t("لا نعرف العدد المحفوظ الآن.", "We do not know which number is saved now.")
+    : saved.units === null ? t("لا يوجد عدد محفوظ، لذلك لا يظهر أي منتج كمخزون منخفض.", "No number is saved, so no product is shown as low.")
     : saved.units === 1 ? t("المحفوظ الآن: يظهر المنتج كمخزون منخفض عندما تبقى قطعة واحدة.", "Saved now: a product is shown as low when 1 piece is left.")
-    : t(`المحفوظ الآن: يظهر المنتج كمخزون منخفض عندما يبقى منه من 1 إلى ${countPieces(saved.units, lang)}.`, `Saved now: a product is shown as low when 1 to ${countPieces(saved.units, lang)} are left.`);
+    : t(`المحفوظ الآن: يظهر المنتج كمخزون منخفض عندما يكون عدد القطع المتبقية من 1 إلى ${saved.units.toLocaleString("en-US")}.`, `Saved now: a product is shown as low when 1 to ${countPieces(saved.units, lang)} are left.`);
 
   return (
     <div className={shared.page}>
       <div className={shared.head}><div><h1>{t("إعدادات المتجر", "Store settings")}</h1><p><bdi className={shared.storeName}>{storeName[lang]}</bdi></p></div></div>
       <section className={css.card} aria-labelledby="low-title">
         <h2 id="low-title">{t("المخزون المنخفض", "Low stock")}</h2>
-        <p className={css.now} id="low-now" data-units={saved.units ?? "none"}>{now}</p>
+        <p className={css.now} id="low-now" data-units={known ? saved.units ?? "none" : "unknown"}>{now}</p>
         {mayEdit ? (
           <form onSubmit={submit} noValidate aria-busy={busy}>
             <label htmlFor="low-units">{t("يُعد المخزون منخفضًا عند هذا العدد من القطع أو أقل", "Stock is low at this many pieces or fewer")}</label>
@@ -94,7 +107,7 @@ export function SupplierSettings({ lang, account, store, storeName, threshold, m
                 onChange={event => { setTyped(event.target.value); if (said) say(null); }}
                 aria-invalid={said?.kind === "wrong" || undefined} aria-describedby={said?.kind === "wrong" ? "low-now low-wrong" : "low-now"} />
               <button type="submit" className={css.save} aria-disabled={busy || undefined}>{busy ? t("جارٍ الحفظ…", "Saving…") : t("حفظ العدد", "Save number")}</button>
-              {saved.units !== null && <button type="button" className={css.remove} aria-disabled={busy || undefined} onClick={() => void save(null)}>{t("إيقاف تمييز المخزون المنخفض", "Stop marking low stock")}</button>}
+              {saved.units !== null && <button ref={remover} type="button" className={css.remove} aria-disabled={busy || undefined} onClick={() => void save(null)}>{t("إيقاف تمييز المخزون المنخفض", "Stop marking low stock")}</button>}
             </div>
             <div role="alert">
               {said?.kind === "wrong" && <p className={css.error} id="low-wrong">{wrong[said.why]}</p>}

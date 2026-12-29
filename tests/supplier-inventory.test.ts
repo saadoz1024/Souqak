@@ -28,7 +28,7 @@ test("an answer that is not ours is never taken for a save", async () => {
   assert.deepEqual(await sent(200, '{"result":{"units":5,"revision":"1"}}'), { units: 5, revision: "1" });
   assert.deepEqual([asked?.method, asked?.body, new Headers(asked?.headers).get("x-souqak-account")], ["POST", '{"units":5,"revision":"0"}', "me"]);
   for (const [status, body, expected] of [[409, '{"error":"stale"}', "stale"], [403, '{"error":"denied"}', "denied"], [401, '{"error":"signed_out"}', "signed_out"], [409, '{"error":"other_account"}', "other_account"],
-    [503, '{"error":"unconfirmed"}', "unconfirmed"], [503, '{"error":"unavailable"}', "failed"], [404, "", "failed"], [200, "<html>", "unconfirmed"], [502, "<html>", "unconfirmed"]] as const)
+    [503, '{"error":"unconfirmed"}', "unconfirmed"], [503, '{"error":"unavailable"}', "failed"], [404, "", "failed"], [200, "<html>", "unconfirmed"], [502, "<html>", "unconfirmed"], [502, '{"error":"bad_gateway"}', "unconfirmed"]] as const)
     assert.equal(await sent(status, body), expected, status + body);
   assert.equal(await saveUnits("me", "sup-one", 5, "0", async () => { throw Error("offline"); }), "unconfirmed");
   assert.equal(await loadUnits("me", "sup-one", async () => { throw Error("offline"); }), null);

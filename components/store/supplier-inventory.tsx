@@ -52,7 +52,7 @@ export function SupplierInventory({ lang, store, storeName, address, list }: {
       <p className={css.limit} data-threshold={threshold ?? "none"}>
         <span>{threshold === null ? t("لم يُحدد بعد متى يُعد المخزون منخفضًا، لذلك لا يظهر أي منتج كمخزون منخفض.", "Nobody has set yet when stock counts as low, so no product is shown as low.")
           : threshold === 1 ? t("المخزون المنخفض: قطعة واحدة متبقية.", "Low stock: 1 piece left.")
-          : t(`المخزون المنخفض: من 1 إلى ${countPieces(threshold, lang)}.`, `Low stock: 1 to ${countPieces(threshold, lang)}.`)}</span>
+          : t(`المخزون المنخفض: عندما يكون عدد القطع المتبقية من 1 إلى ${threshold.toLocaleString("en-US")}.`, `Low stock: 1 to ${countPieces(threshold, lang)}.`)}</span>
         <a href={settingsAddress(store)}>{threshold === null ? t("حدّده في إعدادات المتجر", "Set it in the store settings") : t("إعدادات المتجر", "Store settings")}</a>
       </p>
 

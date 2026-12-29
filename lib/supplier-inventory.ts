@@ -75,7 +75,8 @@ export async function saveUnits(account: string, store: string, units: number | 
     const { response, saved, error } = await ask(account, store, { method: "POST", body: JSON.stringify({ units, revision }) }, send);
     if (saved) return saved;
     // Without an answer of ours, as from a proxy or the sign-in page of a hotel, nobody knows whether it was saved.
-    return refusals.find(one => one === error) ?? (error || response.status >= 400 && response.status < 500 ? "failed" : "unconfirmed");
+    // "unavailable" is our own word for a change that the database did not keep.
+    return refusals.find(one => one === error) ?? (error === "unavailable" || response.status >= 400 && response.status < 500 ? "failed" : "unconfirmed");
   } catch {
     return "unconfirmed";
   }

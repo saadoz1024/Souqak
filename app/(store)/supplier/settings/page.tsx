@@ -42,5 +42,6 @@ async function Content({ lang, asked }: { lang: Locale; asked: string }) {
 
   const { member, business } = door, found = await readThreshold(member);
   if (!found.ok) return frame(<SupplierNotice lang={lang} kind={found.code === "denied" ? "denied" : "failed"} title={title} />);
-  return frame(<SupplierSettings lang={lang} account={member.accountId} store={business.id} storeName={business.name} threshold={found.value} mayEdit={maySaveThreshold(member)} />);
+  // The language switch reads the page again and keeps its state. What one person typed must not be saved by the next.
+  return frame(<SupplierSettings key={member.accountId + " " + business.id} lang={lang} account={member.accountId} store={business.id} storeName={business.name} threshold={found.value} mayEdit={maySaveThreshold(member)} />);
 }
