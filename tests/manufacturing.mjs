@@ -285,9 +285,11 @@ test("manufacturing requests, quotes, production and receipt", async t => {
       assert.equal(list.value.items.filter(item => item.number === page.number).length, 1);
       return { page, seen: JSON.stringify([list, page]) };
     }
-    async function noTrace() {
+    async function noTrace(expectedActions) {
       for (const letter of Object.keys(own)) {
         const { page, seen } = await look(letter);
+        assert.deepEqual(page.timeline.map(({ offer, action }) => [offer, action]),
+          expectedActions[letter].map(action => [copy[`maker-${letter}`], action]));
         const others = Object.keys(own).filter(other => other !== letter);
         for (const hidden of ["shop-s", "person-buyer", "asked", "factories", request.id,
           ...others.flatMap(other => [`maker-${other}`, `fab-${other}`, `Factory ${other}`, own[other][0].accountId,
@@ -296,9 +298,9 @@ test("manufacturing requests, quotes, production and receipt", async t => {
         assert.equal(page.trader.name.ar, "تاجر س");
       }
     }
-    await noTrace();
+    await noTrace({ a: ["quote", "send"], b: ["quote", "send"], c: ["reject", "send"] });
     await click(buyer, request.id, "accept", { offer: copy["maker-b"] });
-    await noTrace();
+    await noTrace({ a: ["close", "quote", "send"], b: ["accept", "quote", "send"], c: ["reject", "send"] });
     // Not chosen: the copy only says closed, with nothing beside it.
     const { page } = await look("a");
     assert.equal(page.status, "closed");

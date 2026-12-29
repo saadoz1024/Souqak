@@ -94,6 +94,73 @@
 .home .sort { color: var(--ink); }
 .filters { display: grid; gap: 14px; padding: 8px 18px 18px; }
 
+.protectedFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+}
+
+.protectedFilters label {
+  display: grid;
+  gap: 4px;
+}
+
+.protectedFilters button {
+  min-height: 44px;
+}
+
+.protectedFilters :is(select, input) {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding-inline: 8px;
+  color: var(--ink);
+  background: var(--canvas);
+  font: inherit;
+}
+
+/* In line with the bar and the filters below. */
+.listTitle,
+.listPage > :is([role="status"], .accessFailed, .protected) { padding-inline: 18px; }
+
+/* The page frame gives an overview no space at its sides. */
+.home.overviewPage { padding-inline: 18px; }
+
+/* The line of the factory name stays while the name is hidden. */
+.overviewPage p > bdi:empty::before { content: "\200b"; }
+
+/* The number of a request stays whole beside a long name. */
+.records .protected bdi {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.protected.retry {
+  margin-block-start: 8px;
+  padding: 7px 16px;
+  border: 1px solid var(--purple);
+  color: var(--purple);
+  font-weight: 600;
+}
+
+.protected.retry:hover { background: var(--violet); }
+
+.requestNeighbours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.noticeList {
+  list-style: none;
+  padding-inline: 18px;
+}
+
+.noticeList li + li {
+  border-block-start: 1px solid var(--line);
+}
+
 .search {
   min-width: 0;
   padding-inline: 13px;
@@ -213,6 +280,7 @@
 }
 
 .badge:is([data-state="new"], [data-state="unread"]) { color: #603388; background: var(--violet); }
+.record small[data-state="draft"] { display: inline-flex; margin-block-start: 4px; color: #603388; background: var(--violet); }
 .badge:is([data-state="open"], [data-state="completed"], [data-state="available"]) { color: var(--green); background: #eaf9ef; }
 .badge:is([data-state="ready"], [data-state="processing"]) { color: #145680; background: #eef8ff; }
 .badge:is([data-state="review"], [data-state="low"]) { color: #83440b; background: #fff3e3; }
@@ -242,6 +310,7 @@
 .daily dl { max-height: 240px; overflow: auto; }
 .daily dl div, .detail > dl div { padding-block: 10px; border-top: 1px solid var(--line); }
 .detail { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.detail[hidden] { display: none; }
 .detail .bar { padding: 0; min-height: auto; }
 .detail > dl { background: var(--canvas); border-radius: 9px; padding: 4px 16px; border: 1px solid var(--line); }
 .detail > dl div:first-child { border: 0; }
@@ -285,6 +354,7 @@
   color: var(--muted);
   font-size: .875rem;
 }
+.unavailableActions button:enabled { cursor: pointer; color: var(--purple); }
 
 @media (max-width: 1160px) {
   .card :is(th, td) { padding-inline: 12px; }
@@ -293,7 +363,10 @@
 
 @media (max-width: 740px) {
   .home { gap: 14px; }
-  .bar { padding-inline: 13px; }
+  .home.overviewPage { padding-inline: 13px; }
+  .bar,
+  .listTitle,
+  .listPage > :is([role="status"], .accessFailed, .protected, .empty) { padding-inline: 13px; }
   .filters { padding-inline: 13px; }
   .pagination { padding-inline: 13px; }
   .chips { gap: 6px; }
