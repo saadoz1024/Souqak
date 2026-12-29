@@ -1,0 +1,22 @@
+/* S009. The list and its filters are those of products.module.css, the figures those of supplier-drawer.module.css. */
+.title:focus { outline: 0; }
+.figure[data-state="in"] .round { color: #067647; background: #ecfdf3; }
+.figure[data-state="low"] .round { color: #b54708; background: #fef6ee; }
+.figure[data-state="out"] .round { color: #b92f55; background: #fdf8f9; }
+ul.figures { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.figures .unset { color: var(--grey); font-size: 16px; font-weight: 500; }
+.limit { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-block-end: 12px; color: var(--grey); }
+.limit a { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.choice { inline-size: 200px; }
+.list th:nth-child(1) { inline-size: 36%; }
+.list td { font-size: 14px; line-height: 20px; }
+.name { display: grid; gap: 2px; min-inline-size: 0; padding-block: 8px; overflow-wrap: anywhere; }
+.name b { font-weight: 500; }
+.name small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.none { color: var(--grey); }
+
+@media (max-width: 1240px) { ul.figures { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  ul.figures { grid-template-columns: 1fr 1fr; }
+  .figures li:first-child { grid-column: 1 / -1; }
+}
