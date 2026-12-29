@@ -1,27 +1,15 @@
-import { createHash } from "node:crypto";
-import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { X } from "lucide-react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
-import { permits } from "../../../../lib/membership";
 import { listNotices, openNotice, readSettings, type Notice, type NoticeList } from "../../../../lib/server/notifications";
-import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
-import { FactoryAccess, FactoryLoadRetry, FactoryProtected } from "./factory-protected-request";
+import type { Member } from "../../../../lib/server/request";
+import { FactoryLoadRetry } from "./factory-protected-request";
 import { VendorNotificationSettings } from "./vendor-notification-settings";
 import page from "./vendor-notifications.module.css";
+import { openVendorPage, storeOf, vendorLang, type VendorQuery } from "./vendor-page";
 
-type Search = Record<string, string | string[] | undefined>;
 const noticeId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const storeId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const detailId = "vendor-notification";
-const sessionBinding = (cookie: string) => createHash("sha256").update("vendor-notifications\0").update(cookie).digest("hex");
-
-/** The rights behind the order and product lists of the vendor home. As in lib/demo-policy.ts, one that is
- * missing refuses the whole home. The right behind the third list, the notices, is checked by listNotices(). */
-const required = ["vendor.order.read", "vendor.catalog.read"];
-const mayOpen = ({ active, permissions }: Business) => active && required.every(name => permissions.includes(name));
-const mayRead = (member: Member) => required.every(name =>
-  permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, name, member.merchantId));
 
 const filters = {
   all: { ar: "الكل", en: "All" },
@@ -56,28 +44,13 @@ async function findNotice(member: Member, id: string, shown: NoticeList): Promis
   return null;
 }
 
-/** Whether the vendor home may link to the page below for the person who is signed in. */
-export async function canOpenVendorNotifications() {
-  if (!process.env.SOUQAK_DATABASE_URL) return false;
-  try {
-    const running = await accounts();
-    const businesses = await running?.who.businesses(await headers());
-    return businesses?.some(mayOpen) ?? false;
-  } catch {
-    console.error("The vendor home could not check the notifications link.");
-    return false;
-  }
-}
-
 /** The stored notices of one store, or with `view=settings` what the person wants to be told. Nothing here marks a
  * notice as read. */
-export async function VendorNotifications({ query }: { query: Search }) {
-  const jar = await cookies();
-  const sent = await headers();
-  const lang = jar.get("souqak-lang")?.value === "en" ? "en" : "ar";
+export async function VendorNotifications({ query }: { query: VendorQuery }) {
+  const lang = await vendorLang();
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  const idOf = (value: Search[string]) => typeof value === "string" && noticeId.test(value) ? value.toLowerCase() : "";
-  const store = typeof query.store === "string" && storeId.test(query.store) ? query.store : "";
+  const idOf = (value: VendorQuery[string]) => typeof value === "string" && noticeId.test(value) ? value.toLowerCase() : "";
+  const store = storeOf(query);
   const state = query.status === "unread" || query.status === "read" ? query.status : "all";
   const before = idOf(query.before);
   const notice = idOf(query.notice);
@@ -97,79 +70,19 @@ export async function VendorNotifications({ query }: { query: Search }) {
   const current = (business = store) => preferences ? settingsAddress(business)
     : address({ business, cursor: before, open: notice });
 
-  const listTitle = t("الإشعارات", "Notifications");
-  const settingsTitle = t("تفضيلات الإشعارات", "Notification preferences");
-  const title = preferences ? settingsTitle : listTitle;
-  const frame = (content: React.ReactNode) => <main className="overview">
-    <title>{`${title} | ${t("سوقك", "Souqak")}`}</title>
-    <div className={`${styles.home} ${page.page}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <nav className={page.links} aria-label={t("التنقل في لوحة التاجر", "Vendor dashboard navigation")}>
-        <a href="/vendor/home">{t("نظرة عامة", "Overview")}</a>
-        <a href={address({ status: "all" })} aria-current={preferences ? undefined : "page"}>{listTitle}</a>
-        <a href={settingsAddress()} aria-current={preferences ? "page" : undefined}>{settingsTitle}</a>
-        <a href={"/vendor/conversations?lang=" + lang}>{t("الرسائل", "Messages")}</a>
-      </nav>
-      <h1>{title}</h1>
-      {content}
-    </div>
-  </main>;
-  const problem = (message: string, retry = false) => frame(<div className={styles.empty}>
-    <p role="alert">{message}</p>
-    {retry && <FactoryLoadRetry lang={lang} />}
-  </div>);
-  const failed = () => problem(t("تعذّر تحميل الإشعارات.", "Couldn’t load notifications."), true);
-  const denied = () => problem(t("لا يمكنك عرض هذه اللوحة.", "You can’t view this dashboard."));
-  const signIn = () => redirect("/sign-in?next=" + encodeURIComponent(current()) +
-    (jar.getAll().some(({ name }) => name.startsWith("souqak-session")) ? "&ended=1" : ""));
-
-  const running = await accounts().catch(() => undefined);
-  if (!running) return failed();
-  if (query.store !== undefined && !store) return denied();
-  const businesses = await running.who.businesses(sent).catch(() => undefined);
-  if (businesses === undefined) return failed();
-  if (businesses === null) return signIn();
-  const choices = businesses.filter(mayOpen);
-  if (!store && choices.length > 1) return frame(<section className={styles.panel}>
-    <h2>{t("اختر المتجر", "Choose a store")}</h2>
-    <ul className={page.list}>{choices.map(({ id, name }) => <li key={id}>
-      <a className={page.open} href={current(id)}><bdi>{name[lang]}</bdi></a>
-    </li>)}</ul>
-  </section>);
-  const business = store ? choices.find(({ id }) => id === store) : choices[0];
-  if (!business) return denied();
-  if (!store) redirect(current(business.id));
-
-  const member = await running.who.member(sent, business.id).catch(() => undefined);
-  if (member === undefined) return failed();
-  const signed = running.cookie.read(sent);
-  if (member === null || !signed) return signIn();
-  if (!mayRead(member)) return denied();
-  const openedFor = member.accountId;
-  const binding = sessionBinding(signed);
-  async function verifyAccess(): Promise<"allowed" | "ended" | "failed"> {
-    "use server";
-    try {
-      const now = await accounts();
-      if (!now) return "failed";
-      const incoming = new Headers(await headers());
-      const presented = now.cookie.read(incoming);
-      if (!presented || sessionBinding(presented) !== binding) return "ended";
-      incoming.set(accountHeader, openedFor);
-      const held = await now.who.businesses(incoming);
-      return held?.some(item => item.id === store && mayOpen(item)) ? "allowed" : "ended";
-    } catch {
-      return "failed";
-    }
-  }
+  const title = preferences ? t("تفضيلات الإشعارات", "Notification preferences") : t("الإشعارات", "Notifications");
+  const opened = await openVendorPage({ query, lang, title, here: current, tab: preferences ? "preferences" : "notifications",
+    failure: t("تعذّر تحميل الإشعارات.", "Couldn’t load notifications.") });
+  if (!opened.open) return opened.view;
+  const { member, show, showForm, failed, denied } = opened;
 
   if (preferences) {
     const settings = await readSettings(member);
     if (!settings.ok) return settings.code === "denied" ? denied() : failed();
     // The account's own notices and a vendor's. The person can have others, for shopping or another business.
     const kinds = settings.value.kinds.filter(({ area }) => area === "account" || area === "vendor");
-    return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>
-      <VendorNotificationSettings lang={lang} settings={{ ...settings.value, kinds }} accountId={openedFor} />
-    </FactoryAccess>);
+    return showForm(
+      <VendorNotificationSettings lang={lang} settings={{ ...settings.value, kinds }} accountId={member.accountId} />);
   }
 
   const found = await listNotices(member, { ...(state !== "all" && { state }), ...(before && { before }) });
@@ -211,29 +124,26 @@ export async function VendorNotifications({ query }: { query: Search }) {
     </section>;
   }
 
-  return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>
-    <FactoryProtected>
-      <p className={styles.caption}><bdi>{business.name[lang]}</bdi></p>
-      {query.notice !== undefined && await detail(member)}
-      <section className={styles.panel} aria-label={title}>
-        <nav className={`${styles.filters} ${page.filters}`} aria-label={t("تصفية الإشعارات", "Filter notifications")}>
-          {(["all", "unread", "read"] as const).map(key => <a key={key} href={address({ status: key })}
-            aria-current={key === state ? "true" : undefined}>{filters[key][lang]}</a>)}
-        </nav>
-        <p className={styles.results}>{t("غير المقروءة", "Unread")} · <bdi data-testid="unread-count">{unread}</bdi></p>
-        {items.length ? <ul className={page.list}>{items.map(item => <li key={item.id} data-read={item.read}>
-          <a id={`notice-${item.id}`} className={page.open} aria-current={item.id === notice ? "true" : undefined}
-            href={address({ cursor: before, open: item.id }) + "#" + detailId}>{words(item).title}</a>
-          {badge(item)}
-          <p>{words(item).text}</p>
-          <time dateTime={item.at}>{when(item.at)}</time>
-        </li>)}</ul> : <p className={styles.empty}>{state === "all" && !before
-          ? t("لا توجد إشعارات.", "No notifications.") : t("لا توجد إشعارات مطابقة.", "No matching notifications.")}</p>}
-        {(before || next) && <nav className={page.links} aria-label={t("صفحات الإشعارات", "Notification pages")}>
-          {before && <a href={address({})}>{t("الأحدث", "Newest")}</a>}
-          {next && <a href={address({ cursor: next })}>{t("الإشعارات الأقدم", "Older notifications")}</a>}
-        </nav>}
-      </section>
-    </FactoryProtected>
-  </FactoryAccess>);
+  return show(<>
+    {query.notice !== undefined && await detail(member)}
+    <section className={styles.panel} aria-label={title}>
+      <nav className={`${styles.filters} ${page.filters}`} aria-label={t("تصفية الإشعارات", "Filter notifications")}>
+        {(["all", "unread", "read"] as const).map(key => <a key={key} href={address({ status: key })}
+          aria-current={key === state ? "true" : undefined}>{filters[key][lang]}</a>)}
+      </nav>
+      <p className={styles.results}>{t("غير المقروءة", "Unread")} · <bdi data-testid="unread-count">{unread}</bdi></p>
+      {items.length ? <ul className={page.list}>{items.map(item => <li key={item.id} data-read={item.read}>
+        <a id={`notice-${item.id}`} className={page.open} aria-current={item.id === notice ? "true" : undefined}
+          href={address({ cursor: before, open: item.id }) + "#" + detailId}>{words(item).title}</a>
+        {badge(item)}
+        <p>{words(item).text}</p>
+        <time dateTime={item.at}>{when(item.at)}</time>
+      </li>)}</ul> : <p className={styles.empty}>{state === "all" && !before
+        ? t("لا توجد إشعارات.", "No notifications.") : t("لا توجد إشعارات مطابقة.", "No matching notifications.")}</p>}
+      {(before || next) && <nav className={page.links} aria-label={t("صفحات الإشعارات", "Notification pages")}>
+        {before && <a href={address({})}>{t("الأحدث", "Newest")}</a>}
+        {next && <a href={address({ cursor: next })}>{t("الإشعارات الأقدم", "Older notifications")}</a>}
+      </nav>}
+    </section>
+  </>);
 }
