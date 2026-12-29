@@ -97,7 +97,7 @@ export default async function check({ origin, as, addPerson }) {
     await expect(rows.nth(1)).toContainText("7101");
     await expect(unread).toHaveText("24");
     for (const foreign of ["8001", "9001"]) assert.equal((await page.content()).includes(foreign), false);
-    await expect(page.getByRole("link", { name: "الرسائل", exact: true })).toHaveAttribute("href", "/vendor/conversations?lang=ar");
+    await expect(page.getByRole("link", { name: "الرسائل", exact: true })).toHaveAttribute("href", "/vendor/conversations?lang=ar&store=test-one");
     await shot("list");
     step("the dashboard link opens the person's own notices, newest first");
 

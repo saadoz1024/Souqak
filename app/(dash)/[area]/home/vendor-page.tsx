@@ -8,7 +8,8 @@ import { permits } from "../../../../lib/membership";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { FactoryAccess, FactoryLoadRetry, FactoryProtected } from "./factory-protected-request";
 import page from "./vendor-notifications.module.css";
-import { vendorPages, type VendorTab } from "./vendor-pages";
+import { vendorPages } from "./vendor-pages";
+import type { VendorTab } from "./vendor-tabs";
 
 // What every stored page of the vendor home shares: the navigation, sign-in, the choice of a store, and the rights.
 export type VendorQuery = Record<string, string | string[] | undefined>;
@@ -77,7 +78,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here }:
       <nav className={page.links} aria-label={t("التنقل في لوحة التاجر", "Vendor dashboard navigation")}>
         {links(store).map(({ key, href, ar, en }) =>
           <a key={key} href={href} aria-current={key === tab ? "page" : undefined}>{t(ar, en)}</a>)}
-        <a href={"/vendor/conversations?lang=" + lang}>{t("الرسائل", "Messages")}</a>
+        <a href={`/vendor/conversations?lang=${lang}${store && "&store=" + store}`}>{t("الرسائل", "Messages")}</a>
       </nav>
       <h1>{title}</h1>
       {content}
