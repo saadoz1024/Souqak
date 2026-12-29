@@ -257,6 +257,9 @@ export async function bootstrap(request: Request) {
 
 export async function command(request: Request) {
   if (!trustedRequest(request) || request.method !== "POST") return denied();
+  // With the accounts' database nobody gets samples. Every command here works on invented records only. The local
+  // catalogue (databaseMode) is another switch: with it alone the sample dashboards are still drawn.
+  if (process.env.SOUQAK_DATABASE_URL) return denied(404);
   const fixture = lookup(request.headers)?.fixture;
   if (!fixture) return denied();
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
