@@ -1,6 +1,6 @@
 # Supplier stock writers read stock
 
-- Status: first review (e18afe96) found an empty membership version accepted for the new right, and three missing cases. All fixed; the reviewer looks at the change. Not merged, applied nowhere, nothing released.
+- Status: first review (e18afe96) found an empty membership version accepted for the new right, and three missing cases. All fixed, second look PASS on both parts at 4ce9addd. Pull request is a draft so that GitHub runs the native suite. Not merged, applied nowhere, nothing released.
 - Owner mcp:launch:4e235726e16192c969e749081fa3b9e4e2eabf0f70b5bf0ed92bb7c82f30d312, reports to Backend vice head mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e.
 - Branch feature/supplier-stock-read from aff5801f, worktree C:/Users/saado/.t3/worktrees/Souqak/feature-sup-003.
 - Updated: 2026-12-29
@@ -23,4 +23,4 @@ Saad, 29 December 2026, 14:30 UTC, in the CEO thread (item e8a561a8, answer to q
 Merges after VEN-005 (PR 222) and VEN-054 (vendor-stock). Never ahead of VEN-054 without the vice head: this file sorts after one that would still be missing. After each merge take main in and keep this line last in db/pilot/migrations.json.
 
 ## Next
-Review by the Mac session, exact commit to the vice head for one read, pull request, merge on green after the yes.
+Vice head reads the exact commit. Then wait for VEN-005 and VEN-054, take main in, run the suites again, merge on green after the yes.
