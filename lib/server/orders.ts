@@ -192,9 +192,11 @@ const periodDays: Readonly<Record<string, number | null>> = { "7d": 7, "30d": 30
 /** The counts follow the period and the search, whatever state is chosen. */
 export type FoundOrders = Page<StoreOrder> & { counts: Record<"all" | OrderState, number> };
 
-/** Finds paid parts of one store by order number or product name, period and state. Without a period: all time. */
+/** Finds paid parts of one store by order number or product name, period and state. Without a period: all time.
+ * For the vendor's home, which needs the right to the products too. */
 export async function findStoreOrders(member: Member, input: Record<string, unknown>, now = Date.now()): Promise<Answer<FoundOrders>> {
-  if (!mayReadStore(member)) return refuse("denied");
+  if (!mayReadStore(member) || !permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships,
+    "vendor.catalog.read", member.merchantId)) return refuse("denied");
   const { search: typed = "", period = "all", status = null, ...rest } = input;
   const paged = readPage(rest);
   const errors: Errors = "errors" in paged ? { ...paged.errors } : {};

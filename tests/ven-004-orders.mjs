@@ -137,16 +137,17 @@ test("VEN-004 searches stored vendor orders", async t => {
     for (const role of ["outsider", "sq_guest", "sq_shopper", "sq_member"]) assert.equal(await mayRun(role), false, role);
   });
 
-  await t.test("requires the right in the service and rechecks it in SQL after sign-in", async () => {
-    const withoutRead = {
+  await t.test("requires both rights in the service and rechecks it in SQL after sign-in", async () => {
+    const without = right => ({
       ...seller,
       memberships: seller.memberships.map(member => ({
-        ...member, permissions: member.permissions.filter(p => p !== "vendor.order.read"),
+        ...member, permissions: member.permissions.filter(p => p !== right),
       })),
       query: () => assert.fail("denial without a service grant should precede SQL"),
-    };
+    });
     const input = { period: "all", search: "#" + o.multi };
-    assert.deepEqual(await list(input, withoutRead), { ok: false, code: "denied" });
+    for (const right of ["vendor.order.read", "vendor.catalog.read"])
+      assert.deepEqual(await list(input, without(right)), { ok: false, code: "denied" }, right);
 
     let reads = 0;
     const signedIn = {
@@ -154,6 +155,11 @@ test("VEN-004 searches stored vendor orders", async t => {
       query: (...args) => { reads++; return seller.query(...args); },
     };
     await check(input, [o.multi], counts(0, 1), signedIn);
+    await app.admin("UPDATE souqak.memberships SET permissions=array_remove(permissions,'vendor.catalog.read') WHERE user_id=$1",
+      [seller.accountId]);
+    assert.deepEqual(await list(input, signedIn), { ok: false, code: "denied" }, "the order right only");
+    await app.admin("UPDATE souqak.memberships SET permissions=permissions || '{vendor.catalog.read}' WHERE user_id=$1",
+      [seller.accountId]);
     const previousReads = reads;
     await revoke();
     assert.ok(stillSignedIn(), "withdrawing one grant did not sign out the seller");
