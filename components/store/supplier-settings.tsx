@@ -80,8 +80,8 @@ export function SupplierSettings({ lang, account, store, storeName, threshold, m
   };
   const refused: Record<ThresholdRefusal, string> = {
     denied: t("لم تعد لديك صلاحية لتغيير هذا العدد. اطلبها من مالك المتجر. لم يُحفظ شيء.", "You no longer have the right to change this number. Ask the store's owner for it. Nothing was saved."),
-    stale: !known ? t("غيّر شخص آخر العدد قبل أن تحفظ، ولم يُحفظ ما كتبته. لم نتمكن من قراءة العدد المحفوظ الآن. تحقق من اتصالك ثم احفظ مرة أخرى.", "Somebody else changed the number before you saved, and yours was not saved. The number saved now could not be read. Check your connection, then save again.")
-      : t("غيّر شخص آخر العدد قبل أن تحفظ، ولم يُحفظ ما كتبته. العدد المحفوظ الآن ظاهر أعلاه. احفظ مرة أخرى لتستبدله.", "Somebody else changed the number before you saved, and yours was not saved. The number saved now is shown above. Save again to replace it."),
+    stale: !known ? t("تغيّر العدد المحفوظ قبل أن تحفظ، ولم يُحفظ ما كتبته. لم نتمكن من قراءة العدد المحفوظ الآن. تحقق من اتصالك ثم احفظ مرة أخرى.", "The saved number changed before you saved, and yours was not saved. The number saved now could not be read. Check your connection, then save again.")
+      : t("تغيّر العدد المحفوظ قبل أن تحفظ، ولم يُحفظ ما كتبته. العدد المحفوظ الآن ظاهر أعلاه. احفظ مرة أخرى لتستبدله.", "The saved number changed before you saved, and yours was not saved. The number saved now is shown above. Save again to replace it."),
     invalid: t("لم يُقبل هذا العدد، ولم يُحفظ شيء.", "This number was not accepted, and nothing was saved."),
     unconfirmed: t("لم يصلنا رد، ولا نعرف إن حُفظ العدد. تحقق من اتصالك ثم احفظ مرة أخرى.", "No answer came back, so we do not know whether the number was saved. Check your connection, then save again."),
     signed_out: t("انتهت جلستك، ولم يُحفظ شيء. سجّل الدخول في نافذة أخرى ثم احفظ مرة أخرى. ما كتبته باقٍ هنا.", "Your session ended, and nothing was saved. Sign in in another window, then save again. What you wrote stays here."),
