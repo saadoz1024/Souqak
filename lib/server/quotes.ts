@@ -300,9 +300,13 @@ export async function changeQuote(member: Member, side: Side, id: string | null,
 
   if (!may(member, rights[side][action] ?? [])) return refuse("denied");
   if (id !== null && !isId(id)) return refuse("missing");
-  return ask(member, "sourcing.change_quote($1,$2,$3,$4::bigint,$5::uuid,$6,$7::jsonb)",
+  const result = await ask(member, "sourcing.change_quote($1,$2,$3,$4::bigint,$5::uuid,$6,$7::jsonb)",
     [side, action, id, revision, key, partnerId, content && JSON.stringify(content)],
     answer => ({ quote: present(answer.quote) }));
+  if (side === "vendor" || may(member, ["supplier.quote.read"])) return result;
+  // The database answers every change with the whole quote. The right to write shows none of it (Head, 29 December 2026).
+  if (result.ok) return { ok: true, value: { quote: null } };
+  return "errors" in result ? result : refuse(result.code);
 }
 
 export async function readQuote(member: Member, side: Side, id: string): Promise<Result<{ quote: Quote | null }>> {
