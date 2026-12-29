@@ -13,7 +13,7 @@ type Place = { key: string; icon: MenuIconName | typeof MessageCircle; ar: strin
 const places: Place[] = [
   { key: "home", icon: "home", ar: "الرئيسية", en: "Home", href: "/supplier/home" },
   { key: "orders", icon: "box", ar: "الطلبات", en: "Orders", href: "/supplier/orders" },
-  { key: "products", icon: "bag", ar: "المنتجات", en: "Products" },
+  { key: "products", icon: "bag", ar: "المنتجات", en: "Products", href: "/supplier/products" },
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes", href: "/supplier/quotes" },
   { key: "notifications", icon: Bell, ar: "التنبيهات", en: "Alerts", href: "/supplier/notifications" },
   { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages" },
@@ -21,7 +21,7 @@ const places: Place[] = [
   { key: "factories", icon: "factory", ar: "المصانع", en: "Factories", href: "/supplier/factories" },
   { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
   { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
-  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings" },
+  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings", href: "/supplier/settings" },
 ];
 
 /** `store` keeps the menu in the same store, for a person with several. The dashboard has no store of its own. */

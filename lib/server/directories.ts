@@ -6,7 +6,7 @@ import { appDatabase } from "./db.ts";
 import { app } from "./request.ts";
 
 type Authority = Pick<ReturnType<typeof createActorResolver>, "resolveSelection">;
-type Query = (sql: string, values: string[]) => Promise<{ rows: { snapshot?: string | null }[] }>;
+type Query = (sql: string, values: string[]) => Promise<{ rows: { snapshot?: string | null; held?: boolean }[] }>;
 type Directory = SupplierDirectory | FactoryDirectory;
 
 const sql = "SELECT directory.snapshot($1,$2,$3)::text AS snapshot";
@@ -29,6 +29,8 @@ async function readSnapshot<Item>(query: Query, args: string[], {
   const { entries } = JSON.parse(raw) as { entries: { item: Item }[] };
   return entries.map(({ item }) => item);
 }
+
+const listOf = <Item>(items: Item[] | null) => items && { illustrative: true as const, items };
 
 /** The connected page uses the account session and the existing store-bound directory entitlement. */
 export async function openSupplierFactories(headers: Headers, asked: string) {
@@ -61,7 +63,9 @@ export async function openSupplierFactories(headers: Headers, asked: string) {
 
 // Inject the shared actor and the app's database, or a trusted idle exclusive non-owner,
 // non-BYPASSRLS login for this account whose lease is destroyed on discard.
-export function createDirectoryService(actor: Authority, connect: AccountSource<Query>) {
+// `rights` are store rights the caller's own page asks for as well. The snapshot does not look at them, so they are
+// checked after its last read, in the same transaction. Without them nothing more is asked.
+export function createDirectoryService(actor: Authority, connect: AccountSource<Query>, rights: readonly string[] = []) {
   return async function read(session: string, generation: unknown, input: unknown): Promise<Directory | null> {
     try {
       if (!input || typeof input !== "object" || Array.isArray(input) || Reflect.ownKeys(input).length !== 1)
@@ -80,12 +84,16 @@ export function createDirectoryService(actor: Authority, connect: AccountSource<
       const result = await inAccountScope(connect, { accountId, merchantId, readOnly: true, end: "ROLLBACK" },
         async (query): Promise<Directory | null> => {
           if (!current()) return null;
-          if (action === factories) {
-            const items = await readSnapshot<FactoryProfile>(query, [accountId, merchantId, action], { current });
-            return items && { illustrative: true, items };
+          const args = [accountId, merchantId, action];
+          const directory = action === factories
+            ? listOf(await readSnapshot<FactoryProfile>(query, args, { current }))
+            : listOf(await readSnapshot<SupplierDirectory["items"][number]>(query, args, { current }));
+          if (!directory) return null;
+          for (const right of rights) {
+            const { rows } = await query("SELECT souqak.allowed($1,$2) AS held", [merchantId, right]);
+            if (rows.length !== 1 || rows[0].held !== true) return null;
           }
-          const items = await readSnapshot<SupplierDirectory["items"][number]>(query, [accountId, merchantId, action], { current });
-          return items && { illustrative: true, items };
+          return directory;
         });
       return current() ? result : null;
     } catch {
