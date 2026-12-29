@@ -56,8 +56,11 @@
 .rating svg { color: #85511c; fill: #ffe0a4; }
 
 @media (max-width: 760px) {
-  .bar { padding: 10px 12px; }
-  .names { display: none; }
+  /* The second shadow, in the colour of the page, hides the cards in the gap above the bar. */
+  .bar { padding: 10px 12px; box-shadow: 0 6px 18px #33244814, 0 -9px var(--soft); }
+  /* Each name has one line at most, so that the bar stays low. A short one leaves its room to a long one. */
+  .names { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, max-content); gap: 4px; }
+  .names > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .controls { flex: 1 1 100%; }
   .controls > * { flex: 1 1 auto; }
 
