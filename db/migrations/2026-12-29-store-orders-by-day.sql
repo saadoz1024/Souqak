@@ -7,8 +7,10 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp A
 DECLARE
     store text := current_setting('souqak.merchant_id', true);
 BEGIN
-    -- The overview needs both rights, so one that is withdrawn while the page is being made refuses the chart too.
-    IF (souqak.allowed(store, 'vendor.order.read') AND souqak.allowed(store, 'vendor.catalog.read')) IS NOT TRUE THEN
+    -- The overview needs both rights in an active store, so losing any of them while the page is being made refuses the
+    -- chart too. allowed() does not look at the store itself for these two rights.
+    IF (souqak.allowed(store, 'vendor.order.read') AND souqak.allowed(store, 'vendor.catalog.read')
+        AND EXISTS (SELECT FROM souqak.stores s WHERE s.id = store AND s.active)) IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     -- Only days of this century, and at most 92, which hold any three months. CASE does the subtraction last, when both

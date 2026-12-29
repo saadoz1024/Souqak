@@ -64,7 +64,8 @@ function OverviewContent({ overview, store, lang }: { overview: Overview; store:
         <h2 id="daily">{t("الطلبات اليومية", "Daily orders")}</h2>
         <span className={styles.muted}>{t("إجمالي الفترة", "Period total")} <strong><bdi data-testid="chart-total">{total}</bdi></strong></span>
       </div>
-      <p className={styles.caption}>{t(`آخر ${days} يومًا، وتشمل الطلبات الملغاة`, `Last ${days} days, cancelled orders included`)}</p>
+      <p className={styles.caption}>{t(`آخر ${days} يومًا، وتشمل الطلبات الملغاة ولا تشمل غير المدفوعة`,
+        `Last ${days} days. Includes cancelled orders, not unpaid ones`)}</p>
       {/* The table below says the same in words. */}
       <div className={chart.bars} aria-hidden="true">{overview.days.map(({ day, orders }) =>
         <span key={day} data-orders={orders || undefined} style={{ height: `${100 * orders / most}%` }} />)}</div>

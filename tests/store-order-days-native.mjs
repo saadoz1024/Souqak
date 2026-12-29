@@ -44,6 +44,16 @@ test("orders per day on PostgreSQL 17", async t => {
     }
   });
 
+  await t.test("a store that is not active is refused", async () => {
+    await site.as(null, "UPDATE souqak.stores SET active=false WHERE id=$1", [store]);
+    try {
+      assert.deepEqual(await read(store, today, today), { outcome: "denied" });
+    } finally {
+      await site.as(null, "UPDATE souqak.stores SET active=true WHERE id=$1", [store]);
+    }
+    assert.equal((await read(store, today, today)).outcome, "ok");
+  });
+
   await t.test("another store and impossible days are refused", async () => {
     assert.deepEqual(await read(otherStore, today, today), { outcome: "denied" });
     for (const day of [null, "infinity", "300000-01-01"]) assert.deepEqual(await read(store, day, day), { outcome: "invalid" }, day);

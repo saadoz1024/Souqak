@@ -124,6 +124,18 @@ test("stored vendor order days", async t => {
     assert.deepEqual(await read(), series(fromDay, [1, 1, 0]));
   });
 
+  await t.test("a store that is not active is refused, though the membership and both rights still are", async () => {
+    await admin("UPDATE souqak.stores SET active = false WHERE id = 'shop-a'");
+    try {
+      assert.deepEqual(await read(), { outcome: "denied" });
+      assert.deepEqual(await read(shopB), series(fromDay, [0, 0, 1]));
+    } finally {
+      await admin("UPDATE souqak.stores SET active = true WHERE id = 'shop-a'");
+    }
+
+    assert.deepEqual(await read(), series(fromDay, [1, 1, 0]));
+  });
+
   await t.test("only sq_app has an execute grant apart from the owner", async () => {
     await admin("CREATE ROLE order_days_guest LOGIN IN ROLE sq_guest");
     assert.deepEqual(await admin(`
