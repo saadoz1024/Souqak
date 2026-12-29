@@ -17,6 +17,10 @@ function bounds(value: string | null) {
   const n = Number(whole + decimal.padEnd(2, "0"));
   return Number.isSafeInteger(n) ? n : NaN;
 }
+/** The home page and the search page share one address. Any parameter but a product means search. */
+export function showsSearch(query: Pick<URLSearchParams, "size" | "has">) {
+  return query.size > 0 && !query.has("product");
+}
 export function priceRange(query: URLSearchParams) {
   const min = bounds(query.get("min")),
     max = bounds(query.get("max"));
@@ -62,6 +66,8 @@ export function hasOnlyDiscountChange(from: URL, to: URL) {
 
   const remaining = [from, to].map(({ searchParams }) => {
     const params = new URLSearchParams(searchParams);
+    // A discount change resets results to the first page.
+    if (!to.searchParams.has("page")) params.delete("page");
     params.delete("discount");
     // This marker keeps the results screen open with an otherwise empty query.
     params.delete("shop", "1");

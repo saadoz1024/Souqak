@@ -1,0 +1,169 @@
+.specs {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.specs h3 {
+  margin: 8px 0 16px;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.search {
+  position: relative;
+  margin-block-end: 8px;
+}
+
+.search svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 18px;
+  margin-block: auto;
+  pointer-events: none;
+}
+
+.specs .search input {
+  height: 40px;
+  margin: 0;
+  padding-inline: 16px 44px;
+  border-color: var(--line);
+  border-radius: 22px;
+}
+
+.search input::placeholder {
+  font-size: 13px;
+}
+
+/* Twice the class, to win over the fieldset rules of the filter panel. */
+.specs .group.group {
+  padding: 7px 0 8px;
+  border: 0;
+}
+
+/* The line belongs between two groups, so the first one that shows has none. */
+.specs .group.group:not([hidden]) ~ .group {
+  border-top: 2px dotted var(--line);
+}
+
+/* W031: the line under the first group that shows is solid while that group is open. */
+.specs .group:nth-child(1 of .group:not([hidden])):has([aria-expanded="true"])
+  ~ .group:nth-child(2 of .group:not([hidden])) {
+  border-top: 2px solid color-mix(in srgb, var(--muted) 26%, white);
+}
+
+/* A legend in its normal place would cut the line above it. */
+.specs .group.group legend {
+  float: inline-start;
+  width: 100%;
+  padding: 0;
+}
+
+.group .toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.group .toggle svg {
+  flex: none;
+}
+
+.group .toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.values {
+  clear: both;
+}
+
+.group .value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  /* The chosen colour reaches past the text, which stays in line with the group names. */
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.group .value[hidden] {
+  display: none;
+}
+
+.group .value:has(input:checked) {
+  background: var(--selection);
+  color: var(--purple);
+  font-weight: 600;
+}
+
+.group .value input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--purple);
+  cursor: pointer;
+}
+
+.group .value bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group .value :global(.facetCount) {
+  flex-shrink: 0;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.specs [role="status"] {
+  margin: 0;
+}
+
+.specs [role="status"]:not(:empty) {
+  margin-block-start: 8px;
+}
+
+/* W031: closed groups are 72 px from one to the next. Phones keep them closer. */
+@media (min-width: 861px) {
+  .specs .group.group {
+    padding: 13px 0;
+  }
+  .search {
+    margin-block-end: 0;
+  }
+  .values {
+    padding-block-end: 3px;
+  }
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  .specs .search input {
+    height: 44px;
+  }
+  .group .value {
+    min-height: 44px;
+  }
+}
