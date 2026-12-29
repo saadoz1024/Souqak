@@ -1,0 +1,28 @@
+/* The manufacturing draft. Steps, cards, boxes and the foot are those of supplier-quote-form.module.css, the buttons those of supplier-quotes.module.css. */
+.steps { grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); }
+.unsent { margin-block-end: 20px; padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+.side { display: grid; gap: 4px; margin-block-start: 12px; overflow-wrap: anywhere; }
+.side small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.side li + li { margin-block-start: 8px; }
+.none { color: var(--grey); font-weight: 400; }
+.review { margin: 0; }
+.review > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 16px; padding-block: 12px; border-block-end: 1px solid #f1f3f7; }
+.review > div:last-child { border-block-end: 0; }
+.review dt { color: var(--grey); }
+.review dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.review dd > span { display: block; }
+.drafts a { display: grid; grid-template-columns: minmax(0, 1fr) 160px 160px; align-items: center; gap: 4px 16px; min-block-size: 64px; padding: 10px 18px; border-block-end: 1px solid #f1f3f7; background: #fff; }
+.drafts li:first-child a { border-start-start-radius: 16px; border-start-end-radius: 16px; }
+.drafts li:last-child a { border-end-start-radius: 16px; border-end-end-radius: 16px; }
+.drafts a:hover b { color: var(--purple); text-decoration: underline; }
+.drafts a:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--purple); outline-offset: -2px; }
+.drafts a > span:first-child { display: grid; overflow-wrap: anywhere; }
+.drafts b { font-weight: 500; }
+.drafts small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin-block-start: 20px; }
+
+@media (max-width: 640px) {
+  .drafts a { grid-template-columns: minmax(0, 1fr) auto; }
+  .drafts a > span:first-child { grid-column: 1 / -1; }
+  .review > div { grid-template-columns: minmax(0, 1fr); }
+}
