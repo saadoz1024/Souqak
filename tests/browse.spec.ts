@@ -56,6 +56,8 @@ async function expectProductPages(page: Page, expected: CatalogProduct[]) {
     const items = expected.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
     if (pageCount > 1) {
       await expect(pagination.locator('[aria-current="page"]')).toHaveText(String(pageIndex + 1));
+      // Anything else cuts the keyboard focus ring.
+      await expect(pagination).toHaveCSS('overflow', 'visible');
     }
     await expect(products(page)).toHaveCount(items.length);
     await expect.poll(() => products(page).evaluateAll(links => links.map(link =>
