@@ -1,8 +1,11 @@
 // How many orders a store received on each day. Server only.
-// The database checks the permission again: db/migrations/2026-12-29-store-orders-by-day.sql.
+// The database checks both rights again: db/migrations/2026-12-29-store-orders-by-day.sql.
 import { permits } from "../membership.ts";
 import { ask, refuse, type Answer } from "./orders.ts";
 import type { Member } from "./request.ts";
+
+/** The overview needs both, so its chart does too. */
+const required = ["vendor.order.read", "vendor.catalog.read"];
 
 /** `day` is a day in Riyadh, as 2026-12-29. */
 export type OrderDay = { day: string; orders: number };
@@ -14,7 +17,7 @@ const dayLength = 86_400_000;
  * as they do in the store's list. */
 export async function countOrdersByDay(member: Member, length: number, now = Date.now()): Promise<Answer<OrderDay[]>> {
   const { accountId, merchantId, memberships } = member;
-  if (!permits({ userId: accountId, merchantId }, memberships, "vendor.order.read", merchantId)) return refuse("denied");
+  if (!required.every(name => permits({ userId: accountId, merchantId }, memberships, name, merchantId))) return refuse("denied");
   if (!Number.isInteger(length) || length < 1 || length > 92) return refuse("invalid");
   const today = riyadh.format(now);
   // Riyadh has no summer time, so whole days can be taken off.

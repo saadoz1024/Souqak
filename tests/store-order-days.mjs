@@ -100,18 +100,18 @@ test("stored vendor order days", async t => {
     for (const day of ["2000-01-01", "2099-12-31"]) assert.deepEqual(await read(shopA, day, day), series(day, [0]));
   });
 
-  await t.test("permission is required on the active membership for the selected store", async () => {
+  await t.test("both rights are required on the active membership for the selected store", async () => {
     assert.deepEqual(await read({ personId: a.id, businessId: "shop-b" }), { outcome: "denied" });
 
-    await admin(`UPDATE souqak.memberships
-      SET permissions = array_remove(permissions, 'vendor.order.read')
-      WHERE user_id = $1 AND merchant_id = 'shop-a'`, [a.id]);
-    try {
-      assert.deepEqual(await read(), { outcome: "denied" });
-    } finally {
-      await admin(`UPDATE souqak.memberships
-        SET permissions = array_append(permissions, 'vendor.order.read')
-        WHERE user_id = $1 AND merchant_id = 'shop-a'`, [a.id]);
+    for (const right of ["vendor.order.read", "vendor.catalog.read"]) {
+      await admin(`UPDATE souqak.memberships SET permissions = array_remove(permissions, $2)
+        WHERE user_id = $1 AND merchant_id = 'shop-a'`, [a.id, right]);
+      try {
+        assert.deepEqual(await read(), { outcome: "denied" }, "without " + right);
+      } finally {
+        await admin(`UPDATE souqak.memberships SET permissions = array_append(permissions, $2)
+          WHERE user_id = $1 AND merchant_id = 'shop-a'`, [a.id, right]);
+      }
     }
 
     await admin("UPDATE souqak.memberships SET active = false WHERE user_id = $1 AND merchant_id = 'shop-a'", [a.id]);
@@ -158,7 +158,7 @@ test("the last 30 days of orders made through the app", async t => {
   const site = await openTestPeople({ origin: "http://localhost:3000" });
   t.after(() => site.close());
   const { vendor, store, today, expected } = await addVendorOverview(site);
-  const permissions = ["vendor.order.read"];
+  const permissions = ["vendor.order.read", "vendor.catalog.read"];
   const member = {
     accountId: vendor.accountId, merchantId: store,
     memberships: [{ userId: vendor.accountId, merchantId: store, active: true, permissions }],
@@ -176,6 +176,8 @@ test("the last 30 days of orders made through the app", async t => {
   assert.deepEqual((await countOrdersByDay(member, 1, midnight - 60_000)).value, expected.perDay.slice(-1));
   assert.equal((await countOrdersByDay(member, 92, midnight)).value.length, 92);
 
-  const refused = await countOrdersByDay({ ...member, memberships: [{ ...member.memberships[0], permissions: [] }] }, 30);
-  assert.equal(refused.code, "denied");
+  for (const right of permissions) {
+    const refused = await countOrdersByDay({ ...member, memberships: [{ ...member.memberships[0], permissions: [right] }] }, 30);
+    assert.equal(refused.code, "denied", "only " + right);
+  }
 });

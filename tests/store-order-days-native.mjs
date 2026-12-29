@@ -24,10 +24,24 @@ test("orders per day on PostgreSQL 17", async t => {
 
   await t.test("each of the last 30 days has its own orders", async () => {
     const member = { accountId: vendor.accountId, merchantId: store,
-      memberships: [{ userId: vendor.accountId, merchantId: store, active: true, permissions: ["vendor.order.read"] }],
+      memberships: [{ userId: vendor.accountId, merchantId: store, active: true, permissions: ["vendor.order.read", "vendor.catalog.read"] }],
       query: (sql, values) => site.database.query({ personId: vendor.accountId, businessId: store }, sql, values) };
     // 23:59 in Riyadh, on the day the orders were made.
     assert.deepEqual(await countOrdersByDay(member, 30, Date.parse(today + "T20:59:00Z")), { ok: true, value: expected.perDay });
+  });
+
+  await t.test("one of the two rights is not enough", async () => {
+    const who = [vendor.accountId, store];
+    const [{ permissions }] = await site.as(null, "SELECT permissions FROM souqak.memberships WHERE user_id=$1 AND merchant_id=$2", who);
+    const give = rights => site.as(null, "UPDATE souqak.memberships SET permissions=$3 WHERE user_id=$1 AND merchant_id=$2", [...who, rights]);
+    try {
+      for (const right of ["vendor.order.read", "vendor.catalog.read"]) {
+        await give([right]);
+        assert.deepEqual(await read(store, today, today), { outcome: "denied" }, "only " + right);
+      }
+    } finally {
+      await give(permissions);
+    }
   });
 
   await t.test("another store and impossible days are refused", async () => {
