@@ -92,7 +92,7 @@ export default async function check({ origin, as, addPerson, database }) {
   /** From a tablet to a small laptop no number, date, total or status breaks into two lines. */
   const widths = lang => async () => {
     const seen = await open("ordersReader", lang, 768), { page, go } = seen;
-    for (const width of [761, 768, 820, 900, 1000, 1100, 1200, 1201, 1280]) {
+    for (const width of [761, 768, 820, 900, 1000, 1080, 1081, 1100, 1200]) {
       await page.setViewportSize({ width, height: 900 });
       await go(base);
       await rows(page, lang, all.slice(0, 10));
@@ -104,7 +104,7 @@ export default async function check({ origin, as, addPerson, database }) {
       }).map(cell => cell.innerText));
       assert.deepEqual(broken, [], `broken at ${width}`);
       await sound(page, width, "main");
-      if (width === 768 || width === 1201) await shot(page, `orders-${lang}-${width}`, true);
+      if (width === 768 || width === 1081) await shot(page, `orders-${lang}-${width}`, true);
     }
     return seen;
   };
