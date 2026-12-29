@@ -434,7 +434,10 @@ export default async function check({ origin, as, addPerson }) {
       const heading = lang === "ar" ? "المنتجات المدرجة" : "Listed products";
       assert.equal(flat(await profile.innerText()), flat([item.name[lang], item.city[lang], "·", item.category[lang],
         lang === "ar" ? "التقييم" : "Rating", rating, lang === "ar" ? "الحد الأدنى للطلب" : "Minimum order", least].join("")));
-      const after = (await page.locator("main").innerText()).split(await profile.innerText())[1];
+      const [before, after] = (await page.locator("main").innerText()).split(await profile.innerText());
+      const menu = await page.locator("main nav").first().innerText();
+      assert.equal(flat(before), flat([menu, ...(lang === "ar" ? ["منتجات المورّد", "ركن النخيل", "المورّدون"]
+        : ["Supplier products", "Palm Corner", "Suppliers"]), "/", item.name[lang]].join("")));
       const count = await page.locator("#profile-products bdi").innerText();
       assert.equal(flat(after), flat(heading + count + (item.products.map(product => product[lang]).join("")
         || (lang === "ar" ? "لا توجد منتجات مدرجة." : "No products listed."))));
@@ -522,6 +525,7 @@ export default async function check({ origin, as, addPerson }) {
       await page.goto(`${origin}${address}&${new URLSearchParams(wanted)}&supplier=${control.id}`);
       await expect(page.getByTestId("not-found")).toBeVisible();
       await fits(page, "not found");
+      await accessible("not found");
       await shot(page, `not-found-${lang}-${screen}`);
       await page.getByTestId("back").click();
       await expect(page).toHaveURL(url => !url.searchParams.has("supplier"));
