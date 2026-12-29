@@ -85,6 +85,9 @@ export default async function check({ origin, as, addPerson }) {
 
   try {
     for (const lang of ["ar", "en"]) for (const width of [1366, 390]) {
+      // One account may sign in only five times a minute from new browsers.
+      const entrant = await addPerson(`factoryLinkEntry${lang}${width}`);
+      await as(null, "INSERT INTO souqak.memberships VALUES ($1,'test-one',true,$2)", [entrant.accountId, quote]);
       const context = await browser.newContext({
         viewport: { width, height: width === 1366 ? 900 : 844 },
         isMobile: width === 390, hasTouch: width === 390,
@@ -121,7 +124,7 @@ export default async function check({ origin, as, addPerson }) {
       const homeReturn = new URL(new URL(page.url()).searchParams.get("next"), origin);
       assert.equal(homeReturn.pathname, "/factory/home");
       assert.equal(homeReturn.searchParams.get("tab"), "home");
-      await signIn(colleague);
+      await signIn(entrant);
       homeReturn.searchParams.set("store", "test-one");
       await expect(page).toHaveURL(homeReturn.href);
       await expect(page.getByRole("heading", {
@@ -144,7 +147,7 @@ export default async function check({ origin, as, addPerson }) {
       await page.goto(origin + "/factory/home?tab=requests&month=2026-12");
       await expect(locate('input[name="month"]')).toHaveValue("2026-12");
       await expect(normalRow).toBeVisible();
-      await expire(colleague);
+      await expire(entrant);
       await page.goto(origin + "/factory/home?tab=requests&month=2026-12");
       await expect(page).toHaveURL(url => url.pathname === "/sign-in" && url.searchParams.get("ended") === "1");
       const expiredReturn = new URL(new URL(page.url()).searchParams.get("next"), origin);
