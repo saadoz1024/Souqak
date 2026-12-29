@@ -30,6 +30,9 @@ Merges after VEN-005 (PR 222) and VEN-054 (vendor-stock). Never ahead of VEN-054
 
 - VEN-005 is on main (PR 222, dd85ee97) and is merged in here; only db/pilot/migrations.json conflicted, our line is last. On that merge: 52 migrations in order, and 36 embedded tests (this suite, VEN-005, counted stock) green, logs m1 and m2. The full run of condition 3 comes after VEN-054, which is PR 227, open.
 
+- VEN-054 is on main (PR 227, ecf73047) and is merged in here at 9590f963, our line last. Conditions 2, 3 (embedded part) and 4 are met on that commit: 101 + 132 embedded tests with tests/vendor-stock.mjs and tests/applications.mjs, 33 unit and runner tests, 53 migrations in order, none failed or skipped; logs f1 to f4. bodies.diff is new and shows VEN-054's function unchanged; the first one is in the folder `first`. The hash is unchanged.
+- Left: GitHub's checks on the pushed head, with `database` and both native suites (ours and tests/ven-054-stock-native.mjs) read in the log. Then out of draft, merge, one line to mcp:launch:8bace1c86e5de73108497d84b2e1b0145b669d00af0e9d7d8d7f54d24d4d6abd (waits for 226), and the report.
+
 ## The vice head's yes to the merge, with these conditions
 1. The native suite is green in GitHub on PR 226.
 2. VEN-005 (PR 222) and VEN-054 (thread ca2e4d63) are both on main. Take main in after them; this migration stays last in db/pilot/migrations.json, and no merged one is touched.
