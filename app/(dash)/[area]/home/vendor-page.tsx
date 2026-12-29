@@ -1,0 +1,160 @@
+import { createHash } from "node:crypto";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import styles from "../../../../components/dashboards/vendor-home.module.css";
+import type { Locale } from "../../../../lib/catalog";
+import { permits } from "../../../../lib/membership";
+import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
+import { FactoryAccess, FactoryLoadRetry, FactoryProtected } from "./factory-protected-request";
+import page from "./vendor-notifications.module.css";
+import { vendorPages, type VendorTab } from "./vendor-pages";
+
+// What every stored page of the vendor home shares: the navigation, sign-in, the choice of a store, and the rights.
+export type VendorQuery = Record<string, string | string[] | undefined>;
+type Access = "allowed" | "ended" | "failed";
+export type VendorPage =
+  /** `view` says why nothing else is shown. Return it as it is. */
+  | { open: false; view: ReactNode }
+  | {
+    open: true;
+    store: string;
+    /** Its name in both languages, and what the person may do there. */
+    business: Business;
+    member: Member;
+    /** The page in its frame, under the name of the store. It is hidden while the session is checked again, and gone
+     * when the session or a right has ended. */
+    show: (content: ReactNode) => ReactNode;
+    /** The same without the name, for a form that has to keep what was typed. It uses FactoryProtected itself. */
+    showForm: (content: ReactNode) => ReactNode;
+    failed: () => ReactNode;
+    denied: () => ReactNode;
+  };
+
+/** The rights behind the order and product lists of the vendor home. As in lib/demo-policy.ts, one that is missing
+ * refuses the whole home. The right behind the third list, the notices, belongs to every account (lib/membership.ts). */
+const required = ["vendor.order.read", "vendor.catalog.read"];
+const mayOpen = ({ active, permissions }: Business) => active && required.every(name => permissions.includes(name));
+const mayRead = (member: Member) => required.every(name =>
+  permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, name, member.merchantId));
+const storeId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const sessionBinding = (cookie: string) => createHash("sha256").update("vendor-home\0").update(cookie).digest("hex");
+
+export const vendorLang = async (): Promise<Locale> => (await cookies()).get("souqak-lang")?.value === "en" ? "en" : "ar";
+
+/** The store in the address, or nothing. Only openVendorPage() decides whether the person may see it. */
+export const storeOf = ({ store }: VendorQuery) => typeof store === "string" && storeId.test(store) ? store : "";
+
+/** Whether the vendor home may link to its stored pages for the person who is signed in. */
+export async function canOpenVendorPages() {
+  if (!process.env.SOUQAK_DATABASE_URL) return false;
+  try {
+    const running = await accounts();
+    const businesses = await running?.who.businesses(await headers());
+    return businesses?.some(mayOpen) ?? false;
+  } catch {
+    console.error("The vendor home could not check the links to its stored pages.");
+    return false;
+  }
+}
+
+/** Asks who is here and for which store, before anything of the store is read. */
+export async function openVendorPage({ query, lang, tab, title, failure, here }: {
+  query: VendorQuery;
+  lang: Locale;
+  tab: VendorTab | "preferences";
+  title: string;
+  /** What to say when the page could not be loaded. */
+  failure: string;
+  /** This page's own address for a store, with everything the person chose. Sign-in comes back to it. */
+  here: (store: string) => string;
+}): Promise<VendorPage> {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const store = storeOf(query);
+  const frame = (content: ReactNode) => <main className="overview">
+    <title>{`${title} | ${t("سوقك", "Souqak")}`}</title>
+    <div className={`${styles.home} ${page.page}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+      <nav className={page.links} aria-label={t("التنقل في لوحة التاجر", "Vendor dashboard navigation")}>
+        {links(store).map(({ key, href, ar, en }) =>
+          <a key={key} href={href} aria-current={key === tab ? "page" : undefined}>{t(ar, en)}</a>)}
+        <a href={"/vendor/conversations?lang=" + lang}>{t("الرسائل", "Messages")}</a>
+      </nav>
+      <h1>{title}</h1>
+      {content}
+    </div>
+  </main>;
+  const problem = (message: string, retry = false) => frame(<div className={styles.empty}>
+    <p role="alert">{message}</p>
+    {retry && <FactoryLoadRetry lang={lang} />}
+  </div>);
+  const failed = () => problem(failure, true);
+  const denied = () => problem(t("لا يمكنك عرض هذه اللوحة.", "You can’t view this dashboard."));
+  const closed = (view: ReactNode): VendorPage => ({ open: false, view });
+  const jar = await cookies();
+  const signIn = () => redirect("/sign-in?next=" + encodeURIComponent(here(store)) +
+    (jar.getAll().some(({ name }) => name.startsWith("souqak-session")) ? "&ended=1" : ""));
+
+  const sent = await headers();
+  const running = await accounts().catch(() => undefined);
+  if (!running) return closed(failed());
+  if (query.store !== undefined && !store) return closed(denied());
+  const businesses = await running.who.businesses(sent).catch(() => undefined);
+  if (businesses === undefined) return closed(failed());
+  if (businesses === null) return signIn();
+  const choices = businesses.filter(mayOpen);
+  if (!store && choices.length > 1) return closed(frame(<section className={styles.panel}>
+    <h2>{t("اختر المتجر", "Choose a store")}</h2>
+    <ul className={page.list}>{choices.map(({ id, name }) => <li key={id}>
+      <a className={page.open} href={here(id)}><bdi>{name[lang]}</bdi></a>
+    </li>)}</ul>
+  </section>));
+  const business = store ? choices.find(({ id }) => id === store) : choices[0];
+  if (!business) return closed(denied());
+  if (!store) redirect(here(business.id));
+
+  const member = await running.who.member(sent, business.id).catch(() => undefined);
+  if (member === undefined) return closed(failed());
+  const signed = running.cookie.read(sent);
+  if (member === null || !signed) return signIn();
+  if (!mayRead(member)) return closed(denied());
+  const openedFor = member.accountId;
+  const binding = sessionBinding(signed);
+  async function verifyAccess(): Promise<Access> {
+    "use server";
+    try {
+      const now = await accounts();
+      if (!now) return "failed";
+      const incoming = new Headers(await headers());
+      const presented = now.cookie.read(incoming);
+      if (!presented || sessionBinding(presented) !== binding) return "ended";
+      incoming.set(accountHeader, openedFor);
+      const held = await now.who.businesses(incoming);
+      return held?.some(item => item.id === store && mayOpen(item)) ? "allowed" : "ended";
+    } catch {
+      return "failed";
+    }
+  }
+
+  const showForm = (content: ReactNode) => frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{content}</FactoryAccess>);
+  return {
+    open: true, store, business, member, failed, denied, showForm,
+    show: content => showForm(<FactoryProtected>
+      <p className={styles.caption}><bdi>{business.name[lang]}</bdi></p>
+      {content}
+    </FactoryProtected>),
+  };
+}
+
+/** A page that is not built yet has no link. */
+function links(store: string) {
+  const pages = vendorPages();
+  const at = (tab: string, more = "") => `/vendor/home?tab=${tab}${store && "&store=" + store}${more}`;
+  return [
+    { key: "home", href: pages.home ? at("home") : "/vendor/home", ar: "نظرة عامة", en: "Overview" },
+    { key: "orders", href: at("orders"), ar: "الطلبات", en: "Orders" },
+    { key: "products", href: at("products"), ar: "المنتجات", en: "Products" },
+    { key: "suppliers", href: at("suppliers"), ar: "المورّدون", en: "Suppliers" },
+    { key: "notifications", href: at("notifications"), ar: "الإشعارات", en: "Notifications" },
+    { key: "preferences", href: at("notifications", "&view=settings"), ar: "تفضيلات الإشعارات", en: "Notification preferences" },
+  ].filter(({ key }) => key === "home" || key === "preferences" || pages[key as VendorTab]);
+}
