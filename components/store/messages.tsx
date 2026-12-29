@@ -101,10 +101,12 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   useRepeat(read, 15_000, !stopped);
 
   function arrive(next: ChatAddress) {
-    const { show, find } = here.current;
+    const { show, find, chat } = here.current;
     here.current = next;
     setAddress(next);
     if (show !== next.show || find !== next.find) void read(true);
+    // The chat that was open stayed in this list although it was read or lost its star. Now it may go.
+    else if (next.show !== "all" && chat && chat !== next.chat) void read();
   }
   function go(change: Partial<ChatAddress>, replace = false) {
     clearTimeout(timer.current);

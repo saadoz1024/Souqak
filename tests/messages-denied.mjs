@@ -521,3 +521,17 @@ test("review: reopening keeps the pending star while the server still reports th
     await starred(page, 1);
   } finally { save.resolve(); }
 }));
+
+for (const width of [390, 1366])
+  test(`a chat that was read leaves the unread list as soon as it is closed or another one is opened (${width})`, () => inbox({ lang: "ar", width, chat: "" }, async ({ page }) => {
+    for (const [n, chat] of chats.entries()) assert.ok((await shopper.request.post(`${origin}/api/messages/${chat}`, { headers: { Origin: origin, "X-Souqak-Account": people.shopper.accountId },
+      data: { key: randomUUID(), text: "PRIVATE news " + n, files: [] } })).ok(), "something new in both");
+    await page.locator("nav a").nth(1).click();
+    await page.locator("nav a[aria-current]").filter({ hasText: "(2)" }).waitFor();
+    await page.locator(`a[data-chat="${A}"]`).click();
+    await page.locator("nav a").nth(1).filter({ hasText: "(1)" }).waitFor({ state: "attached" });
+    assert.equal(await names(page), "B,A", "the open chat stays while somebody reads it");
+    if (width === 390) await page.goBack(); else await page.locator(`a[data-chat="${B}"]`).click();
+    await page.locator(`a[data-chat="${A}"]`).waitFor({ state: "detached", timeout: 3000 });
+    assert.equal(await names(page), "B");
+  }));

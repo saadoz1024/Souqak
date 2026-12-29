@@ -160,6 +160,7 @@ test("the list read again keeps the older chats that were loaded, and the one th
   assert.equal(seen(list([one("a", 40), one("b", 30)], null), list([one("a", 40)], null)), "a", "gone from the whole list");
   assert.equal(seen(list([one("a", 40), one("b", 30), one("c", 20)], null), list([one("a", 40), one("c", 20)], null), "b"), "abc", "read, so no longer unread, but still open");
   assert.equal(seen(list([one("a", 40)], null), list([one("b", 50), one("a", 45)], null), "a"), "ba", "never twice");
+  assert.equal(seen(list([one("a", 40), one("b", 30), one("c", 30), one("d", 20)], "4"), list([one("a", 40), one("b", 30)], "2")), "abcd4", "a chat after the first page with the same time as its last one stays");
 });
 
 test("names, subjects, counts and sizes read well in both languages", () => {
@@ -329,7 +330,7 @@ test("the server reads the list and the open chat, and moves to the chat that a 
   const id = "7f0f9f0e-1111-4222-8333-444455556666", both = member({ outcome: "ok", ...listed() }, { outcome: "ok", ...shown() });
   const found = await readChats(both.actor, wants("show=unread&find=cup&chat=" + id), on);
   assert.ok(found.kind === "open" && found.list.counts.all === 3 && found.page?.messages.length === 3 && !found.opening);
-  assert.deepEqual(both.asked, ['list_conversations ["unread","cup",null,30]', `read_conversation ["${id}",null,null,null,50]`]);
+  assert.deepEqual(both.asked, ['list_conversations ["unread","cup",null,null,30]', `read_conversation ["${id}",null,null,null,50]`]);
 
   const gone = await readChats(member({ outcome: "ok", ...listed() }, { outcome: "missing" }).actor, wants("chat=" + id), on);
   assert.ok(gone.kind === "open" && gone.page === null, "the list stays, and the page asks for the reason itself");

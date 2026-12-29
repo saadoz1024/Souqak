@@ -169,7 +169,8 @@ export function touch(chats: readonly Conversation[], chat: Conversation): Conve
 export function renew(known: List, fresh: List, open: string): List {
   const end = fresh.conversations.at(-1), there = new Set(fresh.conversations.map(({ id }) => id));
   const rest = known.conversations.filter(({ id }) => !there.has(id));
-  const older = fresh.next && end ? rest.filter(({ last }) => last.at < end.last.at) : [];
+  // Several chats can have the same time as the last one of the page, and then the ones after it are older too.
+  const older = fresh.next && end ? rest.filter(({ last }) => last.at <= end.last.at) : [];
   const stays = rest.filter(chat => chat.id === open && !older.includes(chat));
   const conversations = [...fresh.conversations, ...older, ...stays].sort((a, b) => a.last.at < b.last.at ? 1 : a.last.at > b.last.at ? -1 : 0);
   return { ...fresh, conversations, next: older.length ? known.next : fresh.next };
