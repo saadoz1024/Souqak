@@ -5,7 +5,7 @@ import { createContext, useContext, useState, type ComponentPropsWithoutRef, typ
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { countProducts } from "../../../../lib/count";
-import { choiceLimit, choiceName, choiceValue, chosenNumbers, withChoice } from "./vendor-product-choice-address";
+import { choiceLimit, choiceName, choiceValue, chosenNumbers, readInPart, withChoice } from "./vendor-product-choice-address";
 import own from "./vendor-products.module.css";
 import { OpeningLink } from "./vendor-supplier-choice";
 
@@ -19,12 +19,15 @@ const Choice = createContext<{
   rows: number[];
   /** The choice as the address has it. */
   value: string;
+  /** The address had more than the limit, and nothing was changed since. */
+  inPart: boolean;
   choose: (numbers: number[]) => void;
-}>({ numbers: [], hidden: 0, rows: [], value: "", choose: () => {} });
+}>({ numbers: [], hidden: 0, rows: [], value: "", inPart: false, choose: () => {} });
 
 function addressed(holder: string) {
   const all = new URLSearchParams(location.search).getAll(choiceName);
-  return all.length === 1 ? chosenNumbers(all[0], holder) : [];
+  const value = all.length === 1 ? all[0] : "";
+  return { numbers: chosenNumbers(value, holder), inPart: readInPart(value, holder) };
 }
 
 /** The products chosen in the list. Their place is the address, so that they come back with it: after another window, for
@@ -36,14 +39,15 @@ export function ProductChoices({ holder, chosen, rows, children }: {
 }) {
   const shown = new Map([...chosen.map(item => [item.number, item.shown] as const), ...rows.map(number => [number, true] as const)]);
   // Never drawn on the server: FactoryProtected shows nothing before the session is checked in the browser.
-  const [picked, setPicked] = useState(() => typeof location === "undefined" ? [] : addressed(holder));
-  const numbers = picked.filter(number => shown.has(number));
+  const [picked, setPicked] = useState(() => typeof location === "undefined" ? { numbers: [], inPart: false } : addressed(holder));
+  const numbers = picked.numbers.filter(number => shown.has(number));
   function choose(next: number[]) {
     // With null, Next.js takes the new address over. With its own state it would write the old one back later.
     history.replaceState(null, "", withChoice(location.pathname + location.search, choiceValue(holder, next)));
-    setPicked(next);
+    setPicked({ numbers: next, inPart: false });
   }
-  return <Choice value={{ numbers, hidden: numbers.filter(number => !shown.get(number)).length, rows, value: choiceValue(holder, numbers), choose }}>
+  return <Choice value={{ numbers, hidden: numbers.filter(number => !shown.get(number)).length, rows, value: choiceValue(holder, numbers),
+    inPart: picked.inPart, choose }}>
     {children}
   </Choice>;
 }
@@ -65,7 +69,7 @@ export function ProductTick({ number, nameId }: { number: number; nameId: string
 
 /** Over the list: all of this page, how many are chosen, and the end of the choice. Without a list only while something is chosen. */
 export function ProductChoiceBar({ lang }: { lang: Locale }) {
-  const { numbers, hidden, rows, choose } = useContext(Choice);
+  const { numbers, hidden, rows, inPart, choose } = useContext(Choice);
   // What the box of the page could not take. The next change of the choice ends the message.
   const [refused, setRefused] = useState<{ after: number[]; left: number; room: number } | null>(null);
   const [cleared, setCleared] = useState(false);
@@ -74,7 +78,7 @@ export function ProductChoiceBar({ lang }: { lang: Locale }) {
   const room = choiceLimit - numbers.length;
   const all = left.length === 0;
   const mixed = !all && left.length < rows.length;
-  if (!rows.length && !numbers.length && !cleared) return null;
+  if (!rows.length && !numbers.length && !inPart && !cleared) return null;
 
   function choosePage() {
     if (all) choose(numbers.filter(number => !rows.includes(number)));
@@ -91,6 +95,9 @@ export function ProductChoiceBar({ lang }: { lang: Locale }) {
 
   const notes = [
     hidden > 0 && t(`${hidden} منها يخفيها البحث أو الفلتر`, `${hidden} of them hidden by the search or filter`),
+    // True however many of the first hundred are products of this store.
+    inPart && t(`في الرابط أكثر من ${choiceLimit} اختيار، وقُرئ أول ${choiceLimit} منها فقط`,
+      `The link has more than ${choiceLimit} choices, and only the first ${choiceLimit} were read`),
     room === 0 && t("هذا أقصى عدد يمكن اختياره", "This is the most you can choose"),
     refused?.after.join() === numbers.join() && refused && t(
       `لم نضف شيئًا. غير المحدد في الصفحة: ${countProducts(refused.left, lang)}، والمتاح إضافته: ${countProducts(refused.room, lang)}`,

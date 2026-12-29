@@ -473,12 +473,34 @@ export default async function check({ origin, as, addPerson, people }) {
     await expect(pageBox()).toBeEnabled();
     await page.goto(origin + at(of(1, 110)));
     await chosenAtMost();
+    // The page never writes these. An unknown number and one of another store take two of the hundred places, and many-1 has the 101st.
+    const inPart = "في الرابط أكثر من 100 اختيار، وقُرئ أول 100 منها فقط";
+    const long = [999999, numbers[id(1)], ...[...of(1, 98), "many-1"].map(key => numbers[key])];
+    assert.equal(new Set(long).size, 101);
+    const over = address({ page: "12", choose: [here, ...long].join(".") }, many);
+    await page.goto(origin + over);
+    await expect(page.getByTestId("choice-count")).toHaveAttribute("data-chosen", "98", { timeout: 30_000 });
+    await expect(page.getByTestId("choice-count")).toContainText("98 محدد · " + inPart);
+    await expect(page.getByTestId("choice-count")).not.toContainText(word.most);
+    await expect(tick("many-1")).not.toBeChecked();
+    await fits(page, "the page with an address over the limit");
+    await shot(page, "choice-over-computer");
+    await context.addCookies([{ url: origin, name: "souqak-lang", value: "en" }]);
+    await page.reload();
+    await expect(page.getByTestId("choice-count")).toContainText("98 selected · The link has more than 100 choices, and only the first 100 were read", { timeout: 30_000 });
+    await context.addCookies([{ url: origin, name: "souqak-lang", value: "ar" }]);
+    await page.reload();
+    await tick("many-1").check();
+    await expect(page.getByTestId("choice-count")).not.toContainText(inPart);
+    await chosen([...of(1, 98), "many-1"]);
+    step("an address with more than a hundred says that only the first hundred were read, also when some of them are not of this store");
     step("a hundred can be chosen, the page box adds all of its page or nothing and says so, and one less opens the boxes again");
 
     /** An address with more than the limit counts its first hundred. The address itself is written again with the next change. */
     async function chosenAtMost() {
       await expect(page.getByTestId("choice-count")).toHaveAttribute("data-chosen", "100", { timeout: 30_000 });
       await expect(page.getByTestId("choice-count")).toContainText(word.most);
+      await expect(page.getByTestId("choice-count")).toContainText("وقُرئ أول 100 منها فقط");
       await expect(page.locator("[data-product] input:checked")).toHaveCount(0);
     }
 

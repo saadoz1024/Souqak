@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { choiceLimit, choiceValue, chosenNumbers, numbersIn, withChoice, writtenChoice } from "../app/(dash)/[area]/home/vendor-product-choice-address.ts";
+import { choiceLimit, choiceValue, chosenNumbers, numbersIn, readInPart, withChoice, writtenChoice } from "../app/(dash)/[area]/home/vendor-product-choice-address.ts";
 
 const mine = "0123456789abcdef", other = "fedcba9876543210";
 
@@ -33,4 +33,14 @@ test("the choice takes its own place in an address and leaves the rest", () => {
   const query = (to: string) => Object.fromEntries(new URLSearchParams(to.split("?")[1]));
   assert.deepEqual(query(withChoice(address, mine + ".1")), { tab: "products", store: "s", search: "a & b", status: "draft", choose: mine + ".1" });
   assert.deepEqual(query(withChoice(address, "")), { tab: "products", store: "s", search: "a & b", status: "draft" });
+});
+
+test("an address with more numbers than are read says so, for its own holder only", () => {
+  const numbers = Array.from({ length: choiceLimit + 1 }, (_, n) => n + 1);
+  assert.equal(readInPart(choiceValue(mine, numbers), mine), true);
+  assert.equal(readInPart(choiceValue(mine, numbers), other), false);
+  assert.equal(readInPart(choiceValue(mine, numbers.slice(1)), mine), false);
+  assert.equal(readInPart(choiceValue(mine, [...numbers.slice(1), 2]), mine), false, "the same number twice is one");
+  assert.equal(readInPart(choiceValue(mine, numbers) + ".x", mine), false, "a damaged address is no choice at all");
+  assert.equal(readInPart(undefined, mine), false);
 });
