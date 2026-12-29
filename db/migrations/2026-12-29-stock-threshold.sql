@@ -91,6 +91,7 @@ ALTER TABLE souqak.product_combinations ALTER COLUMN stock_counted SET DEFAULT f
 
 -- As in 2026-12-24-17-product-options.sql, and it marks the number as counted. A first count is a change
 -- even when the number is the one that stood there, so the 0 of a new size becomes a confirmed 0.
+-- A line without a number still changes nothing.
 CREATE OR REPLACE FUNCTION souqak.count_option_stock(target text, counted bigint, seen bigint, field text) RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -108,7 +109,7 @@ BEGIN
         PERFORM souqak.refuse_field(field, 'below_held');
     END IF;
     UPDATE souqak.product_combinations c SET on_hand = counted, stock_revision = c.stock_revision + 1, stock_counted = true
-    WHERE c.id = target AND (c.on_hand <> counted OR c.stock_counted IS NOT TRUE);
+    WHERE c.id = target AND counted IS NOT NULL AND (c.on_hand <> counted OR c.stock_counted IS NOT TRUE);
 END
 $$;
 

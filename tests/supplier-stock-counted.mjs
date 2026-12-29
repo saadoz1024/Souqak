@@ -153,6 +153,15 @@ test("a counted zero and an uncounted size", async t => {
     await admin("INSERT INTO souqak.listing_review_switch (is_on, actor) VALUES (false,'test')");
   });
 
+  await t.test("a stock line without a number changes nothing, as before the migration", async () => {
+    const [none] = await make("line-none", line(S)), [five] = await make("line-five", line(S, 5));
+    const [old] = await admin("SELECT id, stock_revision::text AS revision FROM souqak.product_combinations WHERE product_id='old-zero'");
+    const all = [await admin(sizes), await admin("SELECT count(*) FROM souqak.catalog_history")];
+    for (const [name, id, stockRevision] of [["line-none", none, "1"], ["line-five", five, "2"], ["old-zero", old.id, old.revision]])
+      for (const more of [{}, { onHand: null }]) good(await recount(name, [{ id, stockRevision, ...more }]));
+    assert.deepEqual([await admin(sizes), await admin("SELECT count(*) FROM souqak.catalog_history")], all);
+  });
+
   await t.test("an old row counted again with its own number is confirmed once", async () => {
     for (const [id, name, onHand, expected] of [[same, "old-same", 5, [5, "in"]], [confirmed, "old-confirmed", 0, out]]) {
       const { revision } = await row(id);
@@ -168,7 +177,8 @@ test("a counted zero and an uncounted size", async t => {
     assert.deepEqual(await shown("mixed"), unknown);
     assert.deepEqual((await page()).counts, { ...counts, all: counts.all + 1, unknown: counts.unknown + 1 });
     for (const stock of ["in", "low", "out"]) assert.equal((await page({ stock, search: "mixed" })).items.some(({ id }) => id === "mixed"), false, stock);
-    assert.ok((await page({ stock: "unknown", search: "mixed" })).items.some(({ id }) => id === "mixed"));
+    // The address has no filter for it, so the function itself is asked.
+    assert.ok((await ask(keeper, "list_supplier_stock('mixed','unknown',1,20)", [])).items.some(({ id }) => id === "mixed"));
     // The list that is not ours keeps its own sum.
     assert.deepEqual(await admin("SELECT on_hand::int FROM souqak.product_stock WHERE product_id='mixed'"), [{ on_hand: 5 }]);
     good(await recount("mixed", [{ id: m, onHand: 0, stockRevision: "1" }]));

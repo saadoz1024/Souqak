@@ -17,6 +17,7 @@ import pg from "pg";
 import { createDatabase } from "../lib/server/db.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { customers, prepare } from "./fixtures/app-database.mjs";
+import { form, value } from "./fixtures/product-options.mjs";
 
 const bin = process.env.SOUQAK_PG_BIN;
 const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
@@ -341,5 +342,59 @@ test("two people at the same moment", { timeout: 120_000 }, async t => {
     assert.deepEqual([first.outcome, second.outcome, await stored()], ["ok", "stale", { units: 5, revision: 1, lines: 2 }]);
     const [third, fourth] = await overlap(save(b, 7, 1), save(a, 8, 1));
     assert.deepEqual([third.outcome, fourth.outcome, await stored()], ["ok", "stale", { units: 7, revision: 2, lines: 3 }]);
+  });
+
+  // ---------------------------------------------------------------- Whether anybody counted a size
+  await t.test("a first count of zero, a sale and a count at once, and a size offered again", async () => {
+    const store = "sup-two-at-once", good = given => { assert.equal(given.outcome, "ok", JSON.stringify(given)); return given; };
+    const rights = ["vendor.taxonomy.write", "vendor.taxonomy.publish", "supplier.catalog.read", "supplier.catalog.write", "supplier.catalog.publish", "supplier.stock.write"];
+    await admin("UPDATE souqak.memberships SET permissions=$2 WHERE merchant_id=$1", [store, rights]);
+    await admin("INSERT INTO team_private.state (merchant_id, payload) VALUES ($1,$2)", [store, JSON.stringify({ members: [[a.id, { membershipVersion: "v1" }]], pending: [], events: [] })]);
+    await admin("INSERT INTO inventory.entitlements VALUES ($1,$2,'v1','inventory.read')", [a.id, store]);
+    // The app may not move stock by itself, so the sale that stays open goes through a function of this test.
+    await admin(`SET ROLE sq_owner;
+      CREATE FUNCTION souqak.test_move(target text, units integer, step text) RETURNS jsonb LANGUAGE sql
+      SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT to_jsonb(souqak.move_option_stock(target, units, step)) $$;
+      RESET ROLE`);
+    const { term } = good(await ask(who(a, store), "change_term($1,NULL,'create',$2::jsonb)", ["t-" + randomUUID(), JSON.stringify(form("attribute", "Size", { values: [value("S"), value("M")] }))]));
+    const save = async (id, revision, sizes) => good(await ask(who(a, store), "save_product_options($1,$2,$3::jsonb)", [id, revision, JSON.stringify({ options: [term.id],
+      combinations: sizes.map(([n, onHand]) => ({ valueIds: [term.values[n].id], sku: null, priceMinor: 1000, originalPriceMinor: 1000, onHand })) })])).product;
+    const make = async (id, onHand) => {
+      await admin(`INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en, description_ar, description_en, category,
+        brand, price_halalas, original_halalas, rating, store_label, cost_halalas) VALUES ($1,$2,$1,false,$1,$1,'a','b','c','d',1000,1000,0,'s',1)`, [id, store]);
+      return (await save(id, 0, [[0, onHand]])).combinations[0].id;
+    };
+    const size = id => one("SELECT on_hand::int, held::int, stock_revision::int AS revision, stock_counted AS counted FROM souqak.product_combinations WHERE id=$1", [id]);
+    const count = (person, product, id, onHand, seen) => ({ as: who(person, store), call: "set_option_stock($1,$2::jsonb)", values: [product, JSON.stringify([{ id, onHand, stockRevision: String(seen) }])] });
+    const move = (id, units, step) => ({ as: who(b, store), call: "test_move($1,$2,$3)", values: [id, units, step] });
+
+    // Two people enter the first zero of the same size.
+    const fresh = await make("size-first", null);
+    const lines = async () => (await one("SELECT count(*)::int AS n FROM souqak.catalog_history WHERE record_id='size-first' AND action='stock'")).n;
+    assert.deepEqual([await size(fresh), await lines()], [{ on_hand: 0, held: 0, revision: 1, counted: false }, 0]);
+    const [first, second] = await overlap(count(a, "size-first", fresh, 0, 1), count(b, "size-first", fresh, 0, 1));
+    assert.deepEqual([first.outcome, second.outcome], ["ok", "stock_changed"]);
+    assert.deepEqual([await size(fresh), await lines()], [{ on_hand: 0, held: 0, revision: 2, counted: true }, 1]);
+
+    // A row from before the mark: five pieces, all of them held, and a sale that is not finished.
+    const old = await make("size-old", 5);
+    assert.equal(await ask(who(b, store), "test_move($1,5,'hold')", [old]), "ok");
+    const unmark = () => admin("UPDATE souqak.product_combinations SET stock_counted=NULL WHERE id=$1", [old]);
+    await unmark();
+    assert.deepEqual(await size(old), { on_hand: 5, held: 5, revision: 3, counted: null });
+    const [, counted] = await overlap(move(old, 5, "sell"), count(a, "size-old", old, 5, 3), false);
+    assert.deepEqual([counted.outcome, await size(old)], ["ok", { on_hand: 5, held: 5, revision: 4, counted: true }], "the sale was not kept");
+    await unmark();
+    const [sold, refused] = await overlap(move(old, 5, "sell"), count(a, "size-old", old, 5, 4));
+    assert.deepEqual([sold, refused.outcome, await size(old)], ["ok", "stock_changed", { on_hand: 0, held: 0, revision: 5, counted: true }]);
+
+    // Taken away and offered again.
+    const back = await make("size-back", 5);
+    await save("size-back", 1, [[1, 2]]);
+    await save("size-back", 2, [[0, null]]);
+    assert.deepEqual(await size(back), { on_hand: 0, held: 0, revision: 3, counted: false });
+    const list = async state => Object.fromEntries((good(await ask(who(a, store), "list_supplier_stock(NULL,$1,1,20)", [state]))).items.map(item => [item.id, [item.stock, item.state]]));
+    assert.deepEqual(await list(null), { "size-first": [0, "out"], "size-old": [0, "out"], "size-back": [null, "unknown"] });
+    assert.deepEqual(await list("unknown"), { "size-back": [null, "unknown"] });
   });
 });
