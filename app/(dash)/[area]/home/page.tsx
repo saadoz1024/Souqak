@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import Workspace from "../../../../components/dashboards/workspace";
 import { localAppearanceEnabled } from "../../../../lib/dashboard-server";
 import { FactoryRequestLink, isFactoryRequestLink } from "./factory-request-link";
+import { canOpenVendorNotifications, VendorNotifications } from "./vendor-notifications";
 
 export default async function DashboardHome({
   params,
@@ -31,6 +32,8 @@ export default async function DashboardHome({
       return <FactoryRequestLink query={{ ...other, tab: other.tab ?? "home" }} />;
     }
   }
+  if (area === "vendor" && other.tab === "notifications" && process.env.SOUQAK_DATABASE_URL)
+    return <VendorNotifications query={other} />;
   if (
     period !== undefined &&
     (typeof period !== "string" ||
@@ -47,6 +50,7 @@ export default async function DashboardHome({
     await canOpenInvestorConversations();
   const lang = area === "investor" && (other.lang === "ar" || other.lang === "en") ? other.lang : undefined;
   return <Workspace area={area} overview conversations={conversations} initialLang={lang}
+    notifications={area === "vendor" && await canOpenVendorNotifications()}
     appearance={area === "vendor" && localAppearanceEnabled()} />;
 }
 

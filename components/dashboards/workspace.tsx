@@ -194,12 +194,14 @@ export default function Workspace({
   overview = false,
   appearance = false,
   conversations = false,
+  notifications = false,
   initialLang,
 }: {
   area: Area;
   overview?: boolean;
   appearance?: boolean;
   conversations?: boolean;
+  notifications?: boolean;
   initialLang?: Lang;
 }) {
   const [lang, setLang] = useState<Lang>(initialLang ?? "ar");
@@ -295,6 +297,11 @@ export default function Workspace({
           {area === "investor" && conversations && (
             <a className="dash-home-link" href={"/investor/conversations?lang=" + lang}>
               {ar ? "الرسائل" : "Messages"}
+            </a>
+          )}
+          {notifications && (
+            <a className="dash-home-link" href="/vendor/home?tab=notifications">
+              {ar ? "إشعارات المتجر" : "Store notifications"}
             </a>
           )}
           {appearance && (
