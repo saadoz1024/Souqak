@@ -156,6 +156,35 @@ test("each step has its own permission, asked before the database", async () => 
   assert.equal(nobody.calls.length, 0);
 });
 
+test("a supplier's member who may not read quotes saves without seeing one", async () => {
+  const writes = ["supplier.quote.write"], id = "q-2026-00001";
+  const line = { productId: "cup", quantity: 2, unitPriceMinor: 150, totalMinor: 300 };
+  const quote = { id, status: "requested", revision: "4", request: null, offers: [], draft: { version: 1, lines: [line] } };
+  const save = { key, action: "draft", revision: "3", offer };
+  // The database answers a repeated click with the quote as well.
+  for (const outcome of [{ outcome: "ok", quote }, { outcome: "ok", quote, repeated: true }]) {
+    const { who, calls } = member(writes, outcome);
+    assert.deepEqual(await changeQuote(who, "supplier", id, save), { ok: true, value: { quote: null } });
+    assert.equal(calls.length, 1, "it is saved");
+  }
+  const started = { key, action: "draft", traderId: "shop-b", offer };
+  assert.deepEqual(await changeQuote(member(writes, { outcome: "ok", quote }).who, "supplier", null, started), { ok: true, value: { quote: null } });
+  const stale = { outcome: "stale", revision: "4" };
+  assert.deepEqual(await changeQuote(member(writes, stale).who, "supplier", id, save), { ok: false, code: "stale" });
+  const fields = { "lines.0.productId": "not_found" };
+  assert.deepEqual(await changeQuote(member(writes, { outcome: "invalid", fields }).who, "supplier", id, save),
+    { ok: false, code: "invalid", errors: fields }, "what they wrote wrong is still named");
+
+  const routes = createQuotes(async () => member(writes, { outcome: "ok", quote }).who, origin);
+  const answer = await routes.quote(new Request(`${origin}/x`, { method: "POST", body: JSON.stringify(save),
+    headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json" } }), "supplier", "shop-a", id);
+  assert.deepEqual([answer.status, await answer.json()], [200, { result: { quote: null } }]);
+
+  const both = [...writes, "supplier.quote.read"];
+  assert.deepEqual(await changeQuote(member(both, { outcome: "ok", quote }).who, "supplier", id, save), { ok: true, value: { quote } });
+  assert.deepEqual(await changeQuote(member(both, stale).who, "supplier", id, save), { ok: false, code: "stale", revision: "4" });
+});
+
 test("a step that a side does not have, a wrong key and stray content are refused", async () => {
   const id = "q-2026-00001";
   for (const [side, action] of [["supplier", "accept"], ["vendor", "constructor"], ["vendor", undefined]] as const)

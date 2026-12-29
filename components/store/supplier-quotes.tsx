@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { day, money } from "../../lib/supplier-format";
-import { daysWords, monthWords, months, quotesAddress, readQuotes, refusalWords, statuses, statusWords, tabNames, tabOf, tabs,
+import { daysWords, formAddress, monthWords, months, quotesAddress, readQuotes, refusalWords, statuses, statusWords, tabNames, tabOf, tabs,
   type Quote, type QuoteAddress, type QuotePage, type QuoteLine, type Status } from "../../lib/supplier-quotes";
 import { changed } from "./question";
 import { Pager, useList } from "./supplier-list";
@@ -20,7 +20,7 @@ const figureIcons = [["offered", Hourglass], ["accepted", CircleCheck], ["reques
 const plainDay = (date: string, lang: Locale) => day(date + "T12:00:00Z", lang);
 
 /** The supplier's quotes, S002, and one of them beside the list. Nothing here changes a quote. */
-export function SupplierQuotes({ lang, store, storeName, address, list, figures, quote }: {
+export function SupplierQuotes({ lang, store, storeName, address, list, figures, quote, mayWrite }: {
   lang: Locale;
   store: string;
   storeName: { ar: string; en: string };
@@ -30,6 +30,8 @@ export function SupplierQuotes({ lang, store, storeName, address, list, figures,
   figures: QuotePage["counts"];
   /** The open quote as the server read it, null while none is open or when it is not this store's. */
   quote: Quote | null;
+  /** Whether the person may answer a request. */
+  mayWrite: boolean;
 }) {
   const [message, setMessage] = useState<string[]>([]);
   // Closed at once, before the address follows.
@@ -150,7 +152,7 @@ export function SupplierQuotes({ lang, store, storeName, address, list, figures,
         )}
       </div>
 
-      {shown && <Details key={shown.id} lang={lang} quote={shown} close={close} />}
+      {shown && <Details key={shown.id} lang={lang} quote={shown} answer={mayWrite ? formAddress(store, shown.id) : null} close={close} />}
     </div>
   );
 }
@@ -174,8 +176,8 @@ function Lines({ lang, lines }: { lang: Locale; lines: QuoteLine[] }) {
   );
 }
 
-/** One quote: what the trader asked for and what was offered. */
-function Details({ lang, quote, close }: { lang: Locale; quote: Quote; close: () => void }) {
+/** One quote: what the trader asked for and what was offered. `answer` is the form for it, null without the right to write. */
+function Details({ lang, quote, answer, close }: { lang: Locale; quote: Quote; answer: string | null; close: () => void }) {
   const box = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null), closing = useRef(false);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { request, status } = quote, offer = quote.offers[0] ?? (status === "draft" ? quote.draft : null);
@@ -244,6 +246,8 @@ function Details({ lang, quote, close }: { lang: Locale; quote: Quote; close: ()
             {!offer && <p className={drawer.small + " " + css.hint}>{t("الأسعار هنا أسعار منتجاتك يوم الطلب.", "The prices here are those of your products on the day of the request.")}</p>}
             <Lines lang={lang} lines={request.lines} /></>}
         </div>
+        {open && request && answer && <footer className={drawer.foot}><a className={css.main} href={answer}>{quote.draft ? t("متابعة العرض", "Continue the quote")
+          : status === "requested" ? t("إعداد العرض", "Prepare the quote") : t("تعديل العرض", "Change the quote")}</a></footer>}
       </div>
     </dialog>
   );
