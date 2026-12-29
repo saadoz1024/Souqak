@@ -196,6 +196,7 @@ export default function Workspace({
   appearance = false,
   closed,
   notifications = false,
+  stored = false,
   initialLang,
 }: {
   area: Area;
@@ -204,6 +205,8 @@ export default function Workspace({
   /** The notice in place of the investor's samples. `messages`: this person may read messages. */
   closed?: { messages: boolean };
   notifications?: boolean;
+  /** For the list of dashboards: the accounts' database is there. */
+  stored?: boolean;
   initialLang?: Lang;
 }) {
   const [lang, setLang] = useState<Lang>(initialLang ?? "ar");
@@ -340,7 +343,7 @@ export default function Workspace({
         </div>
       ) : (
         <main className="dash-directory" id="workspace" tabIndex={-1}>
-          <Directory lang={lang} />
+          <Directory lang={lang} stored={stored} />
         </main>
       )}
     </>

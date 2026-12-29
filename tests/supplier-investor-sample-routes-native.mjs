@@ -108,6 +108,40 @@ test("a database that does not answer brings no samples either", async t => {
   assert.equal((await get("mill", "/supplier?store=paper-mill", "en")).to, "/supplier/overview?store=paper-mill");
 });
 
+const readOrder = { action: "supplier.order.read", id: "o1" };
+const invented = [readOrder, { action: "vendor.catalog.read", id: "p1" }, { action: "vendor.catalog.publish", id: "p1" }, { action: "investor.metrics.read" },
+  { action: "factory.request.read", id: "r1" }, { action: "supplier.document.read", id: "d1", parentId: "o1" }, { action: "factory.attachment.read", id: "f1", parentId: "r1" },
+  ...["vendor", "supplier", "factory", "investor"].map(area => ({ action: `${area}.home.read`, period: "7d" })),
+  { action: "vendor.suppliers.read" }, { action: "supplier.factories.read" }, { action: "investor.compare.read", period: "7d" }];
+const post = (path, body, more = {}) => fetch(origin + path, { method: "POST", body, headers: { Origin: origin, "Content-Type": "application/json", ...more } });
+const demoSession = async () => {
+  const opened = await post("/api/dashboard/session");
+  assert.equal(opened.status, 204);
+  return { cookie: opened.headers.getSetCookie()[0].split(";")[0], "X-Session-Instance": opened.headers.get("x-session-instance") };
+};
+
+test("the sample commands answer nobody, whoever asks and whatever for", async () => {
+  const session = await demoSession();
+  const askers = [session, {}, { ...session, cookie: `${session.cookie}; ${cookies.mill}` }, { cookie: cookies.reader }];
+  for (const more of askers) for (const body of [...invented.map(command => JSON.stringify(command)), "{", ""]) {
+    const answer = await post("/api/dashboard", body, more);
+    assert.deepEqual([answer.status, await answer.json()], [404, { error: "unavailable" }], body);
+    assert.deepEqual(answer.headers.getSetCookie(), [], "no session is opened");
+  }
+});
+
+const notes = {
+  stored: { ar: "يعتمد ما يظهر لك على صلاحيات حسابك. لا يغيّر اختيار اللوحة صلاحياتك.", en: "What you see depends on your account’s permissions. Opening a dashboard does not change your permissions." },
+  sample: { ar: "بيانات تجريبية للمعاينة فقط. لا يغيّر اختيار اللوحة صلاحياتك.", en: "Sample data only. Opening a dashboard does not change your permissions." },
+};
+test("the list of dashboards does not speak of samples", async () => {
+  for (const who of ["nobody", "mill"]) {
+    const { status, main } = await get(who, "/dashboards", "ar");
+    assert.equal(status, 200);
+    assert.ok(main.includes(notes.stored.ar) && !main.includes("تجريبية"), who);
+  }
+});
+
 test("without a database the samples stay as they are", async t => {
   const { SOUQAK_DATABASE_URL: url } = process.env, working = globalThis.souqakDatabase;
   t.after(() => { process.env.SOUQAK_DATABASE_URL = url; globalThis.souqakDatabase = working; });
@@ -120,4 +154,8 @@ test("without a database the samples stay as they are", async t => {
     assert.ok(!html.includes(words.ar.closed) && !html.includes(words.en.closed), address);
   }
   assert.equal((await get("nobody", "/investor/home?period=14d&tab=compare", "ar")).to, "/investor/home?tab=compare");
+  assert.ok((await get("nobody", "/dashboards", "ar")).main.includes(notes.sample.ar));
+  const session = await demoSession();
+  for (const command of invented) assert.equal((await post("/api/dashboard", JSON.stringify(command), session)).status, 200, command.action);
+  assert.equal((await post("/api/dashboard", JSON.stringify(readOrder))).status, 403, "still asks for the session of the demo");
 });

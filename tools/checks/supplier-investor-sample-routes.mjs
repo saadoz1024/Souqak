@@ -1,4 +1,4 @@
-// What people see at /supplier, /investor and /investor/home, in Chrome. After a build:
+// What people see at /supplier, /investor, /investor/home and /dashboards, in Chrome. After a build:
 //   node tools/app-local.mjs <unused port> tools/checks/supplier-investor-sample-routes.mjs
 // SOUQAK_CHECK_LANG=ar or en runs one language, SOUQAK_SHOTS=<folder> keeps pictures.
 // tests/supplier-investor-sample-routes-native.mjs reads what the server sends, on every pull request.
@@ -12,6 +12,10 @@ const languages = process.env.SOUQAK_CHECK_LANG ? [process.env.SOUQAK_CHECK_LANG
 const words = {
   ar: { closed: "لوحة التحكم غير متاحة هنا بعد.", messages: "الرسائل", overview: "الرئيسية", chats: "الدردشات", store: "العودة إلى الصفحة الرئيسية", other: "English" },
   en: { closed: "The dashboard is not available here yet.", messages: "Messages", overview: /^(Home|Overview)$/, chats: /Chats|Conversations/, store: "Back to the home page", other: "العربية" },
+};
+const lists = {
+  ar: { stored: "يعتمد ما يظهر لك على صلاحيات حسابك. لا يغيّر اختيار اللوحة صلاحياتك.", sample: "بيانات تجريبية للمعاينة فقط. لا يغيّر اختيار اللوحة صلاحياتك." },
+  en: { stored: "What you see depends on your account’s permissions. Opening a dashboard does not change your permissions.", sample: "Sample data only. Opening a dashboard does not change your permissions." },
 };
 const samples = ["متجر الورق الملوّن", "Colour Paper Shop", "بيانات تجريبية", "Sample data", "Illustrative data", "إجمالي الطلبات", "Total orders", "قائمة الطلبات", "Order list"];
 
@@ -115,6 +119,16 @@ export default async function check({ origin, as, people, addPerson }) {
       });
       console.log(`ok - ${name}: /supplier leads on, signed in and signed out`);
 
+      for (const who of ["nobody", "mill"]) await open(who, async (page, { asked }) => {
+        await page.goto(origin + "/dashboards");
+        await expect(page.getByText(lists[lang].stored, { exact: true })).toBeVisible();
+        await page.getByText(lists[lang].stored, { exact: true }).scrollIntoViewIfNeeded();
+        await clean(page, asked, who + "-dashboards");
+        await page.getByTestId("language").click();
+        await expect(page.getByText(lists[other].stored, { exact: true })).toBeVisible();
+      });
+      console.log(`ok - ${name}: the list of dashboards does not speak of samples`);
+
       const { SOUQAK_DATABASE_URL: url } = process.env, database = globalThis.souqakDatabase;
       delete process.env.SOUQAK_DATABASE_URL;
       delete globalThis.souqakDatabase;
@@ -127,6 +141,8 @@ export default async function check({ origin, as, people, addPerson }) {
             assert.equal(new URL(page.url()).pathname, path);
             await shot(page, "demo" + path.replaceAll("/", "-"));
           }
+          await page.goto(origin + "/dashboards");
+          await expect(page.getByText(lists[lang].sample, { exact: true })).toBeVisible();
         });
       } finally { process.env.SOUQAK_DATABASE_URL = url; globalThis.souqakDatabase = database; }
       console.log(`ok - ${name}: without a database the samples open`);
