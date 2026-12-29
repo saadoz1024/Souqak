@@ -82,6 +82,11 @@ export default async function check({ origin, as, addPerson }) {
     // The actions stay at the foot of the screen until the end of the request comes up to them.
     await expect(reject).toBeInViewport({ ratio: 1 });
     await expect(start).toBeInViewport({ ratio: 1 });
+    assert.equal(await panel.evaluate(part => {
+      const { x, width, bottom } = part.getBoundingClientRect();
+      const lowest = document.elementFromPoint(x + width / 2, Math.min(bottom, innerHeight) - 3);
+      return Boolean(lowest?.closest("section[aria-labelledby^=factory-request-], dl, ul, ol"));
+    }), false, "The request shows below its foot");
     await history.evaluate(part => part.scrollIntoView({ block: "center" }));
     await panel.evaluate(part => part.scrollTo(0, part.scrollHeight));
     if (width === 390) await panel.evaluate(part => part.scrollIntoView({ block: "end" }));

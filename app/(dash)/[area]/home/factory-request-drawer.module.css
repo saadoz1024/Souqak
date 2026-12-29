@@ -12,11 +12,12 @@
   align-content: start;
   gap: 16px;
   min-inline-size: 0;
-  padding: 24px;
+  /* The end belongs to the request, or what scrolls would show below its foot. */
+  padding: 24px 24px 0;
   background: white;
 }
 
-.panel .request { gap: 16px; }
+.panel .request { gap: 16px; padding-block-end: 24px; }
 
 .header {
   display: flex;
@@ -276,5 +277,6 @@
 }
 
 @media (max-width: 740px) {
-  .panel { padding: 16px; }
+  .panel { padding: 16px 16px 0; }
+  .panel .request { padding-block-end: 16px; }
 }
