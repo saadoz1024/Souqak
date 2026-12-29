@@ -370,6 +370,7 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     const unreadRows = page.getByRole("button", { name: /.+غير مقروءة/ });
     const unreadFilter = page.getByRole("button", { name: "غير مقروءة", exact: true });
     await expect(unreadRows).toHaveCount(1);
+    await expect(unreadFilter).toHaveText(`غير مقروءة(${new Intl.NumberFormat("ar").format(1)})`);
     await search.fill("غير موجود");
     await expect(page.getByRole("status")).toHaveText(
       "لا توجد محادثات تطابق البحث أو التصفية.",

@@ -474,6 +474,8 @@ test("mounted investor search and durable unread", { timeout: 180_000 }, async t
           const row = page.locator("main ul li").filter({ hasText: paper[lang] });
           const thread = page.getByRole("region", { name: ar ? "المحادثة المفتوحة" : "Open conversation" });
           const search = page.getByRole("textbox", { name: ar ? "البحث في المتجر" : "Search the store" });
+          await expect(search).toHaveAttribute("placeholder", ar
+            ? "ابحث عن منتج أو علامة تجارية هنا" : "Search for a product or brand here");
           const composer = page.getByRole("textbox", {
             name: ar ? "إرسال الرسائل غير متاح هنا" : "Sending messages is unavailable here",
           });

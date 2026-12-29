@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { ArrowLeft, Bell, Ellipsis, History, House, MessageSquare, Search, ShoppingBag, Star, UserRound } from "lucide-react";
+import { ArrowLeft, Bell, ChevronDown, CircleUserRound, Ellipsis, History, House, MessageSquareText, Search, ShoppingCart, Star } from "lucide-react";
 import type {
   ConversationArea,
   ConversationsRequest,
@@ -24,14 +24,16 @@ import styles from "./conversations.module.css";
 import investorStyles from "./investor-conversations.module.css";
 
 type Props = { area: ConversationArea; initialLocale: ConversationLocale } & (
-  | { area: "investor"; useInvestorReader: true }
-  | { useInvestorReader?: false }
+  | { area: "investor"; useInvestorReader: true; cart?: { count?: number }; noticeCount?: number }
+  | { useInvestorReader?: false; cart?: never; noticeCount?: never }
 );
 type Request = ConversationsRequest | InvestorRequest;
 type View = ConversationView | InvestorView;
 
 const listRequest = { action: "list" } as const;
 const filters = ["all", "unread", "favorite"] as const;
+const phoneThreadKey = "souqakInvestorThread";
+const phoneLayout = "(max-width: 690px)";
 
 function unreadSummary(locale: ConversationLocale, total: number) {
   const count = new Intl.NumberFormat(locale).format(total);
@@ -47,7 +49,7 @@ function isInvestorList(view: View | undefined): view is Extract<InvestorView, {
   return view?.kind === "list" && "next" in view;
 }
 
-export function Conversations({ area, initialLocale, useInvestorReader = false }: Props) {
+export function Conversations({ area, initialLocale, useInvestorReader = false, cart, noticeCount }: Props) {
   const [locale, setLocale] = useState(initialLocale);
   const [view, setView] = useState<View>({ kind: "checking" });
   const [filter, setFilter] = useState<ConversationFilter>("all");
@@ -70,6 +72,10 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
   const listRows = useRef<HTMLUListElement>(null);
   const listScroll = useRef(0);
   const restoreListScroll = useRef(false);
+  const phoneThread = useRef<Extract<InvestorRequest, { action: "detail" }> | null>(null);
+  const onPhoneThreadEntry = useRef(false);
+  const phoneBackPending = useRef(false);
+  const [openingPhoneThread, setOpeningPhoneThread] = useState(false);
   const selectedId = useRef<string | null>(null);
   const focusAfterLoad = useRef(false);
   const panel = useRef<HTMLElement>(null);
@@ -94,8 +100,10 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
   ) : [];
   const number = new Intl.NumberFormat(locale);
   const ar = locale === "ar";
+  const unavailable = ar ? "هذا الخيار غير متاح هنا." : "This option is unavailable here.";
   const overview = "/investor/home?lang=" + locale;
   const unread = counts === undefined ? undefined : unreadSummary(locale, counts.messages);
+  const showSiteCounts = view.kind === "list" || view.kind === "detail";
   const openId = view.kind === "detail" ? view.item.id : undefined;
   const Frame = useInvestorReader ? "div" : Fragment;
 
@@ -106,6 +114,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
     let refreshQueued = false;
     const publish = (next: View) => {
       if (useInvestorReader && next.kind !== "checking") {
+        setOpeningPhoneThread(false);
         setLoadingOlder(false);
         setListPending(false);
         setShowListControls(next.kind === "list" || next.kind === "invalidSearch");
@@ -152,6 +161,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
         // Retain no thread selection or user input after a scope change.
         command.current = listRequest;
         selectedId.current = null;
+        phoneThread.current = null;
         retryThreadFocus.current = false;
         listScroll.current = 0;
         restoreListScroll.current = false;
@@ -219,6 +229,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
           setMessageSearch(undefined);
           setLoadingOlder(false);
           setListPending(false);
+          setOpeningPhoneThread(false);
           retryThreadFocus.current = false;
         }
         controller.hide();
@@ -288,6 +299,33 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
     else void reader.current?.read(next);
   }
 
+  useEffect(() => {
+    if (!useInvestorReader) return;
+    const address = window.location.href;
+    const navigatePhoneThread = (event: PopStateEvent) => {
+      if (window.location.href !== address) return;
+      phoneBackPending.current = false;
+      if (event.state?.[phoneThreadKey] === true) {
+        onPhoneThreadEntry.current = true;
+        const thread = phoneThread.current;
+        if (thread && window.matchMedia(phoneLayout).matches) {
+          setView({ kind: "checking" });
+          setOpeningPhoneThread(true);
+          selectedId.current = thread.id;
+          read(thread);
+        }
+      } else if (onPhoneThreadEntry.current) {
+        onPhoneThreadEntry.current = false;
+        if (phoneThread.current) {
+          setView({ kind: "checking" });
+          showList();
+        }
+      }
+    };
+    window.addEventListener("popstate", navigatePhoneThread);
+    return () => window.removeEventListener("popstate", navigatePhoneThread);
+  }, [useInvestorReader]);
+
   function retry() {
     const request = command.current;
     if (useInvestorReader && request.action === "detail") {
@@ -300,11 +338,40 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
   }
 
   function returnToList() {
+    if (onPhoneThreadEntry.current && window.history.state?.[phoneThreadKey] === true) {
+      if (phoneBackPending.current) return;
+      phoneBackPending.current = true;
+      window.history.back();
+      return;
+    }
+    showList();
+  }
+
+  function showList() {
+    setOpeningPhoneThread(false);
     setMessageSearch(undefined);
     setDraft(null);
     setCanceled(false);
     if (useInvestorReader) restoreListScroll.current = true;
     read(useInvestorReader ? investorListRequest.current : listRequest);
+  }
+
+  function openThread(id: string) {
+    const request = { action: "detail", id } as const;
+    if (useInvestorReader) {
+      listScroll.current = listRows.current?.scrollTop ?? 0;
+      setMessageSearch(undefined);
+      if (window.matchMedia(phoneLayout).matches) {
+        if (window.history.state?.[phoneThreadKey] !== true) {
+          window.history.pushState({ ...window.history.state, [phoneThreadKey]: true }, "");
+        }
+        onPhoneThreadEntry.current = true;
+        phoneThread.current = request;
+        setOpeningPhoneThread(true);
+      }
+    }
+    selectedId.current = id;
+    read(request);
   }
 
   function readInvestorList(next: Extract<InvestorRequest, { action: "list" }>) {
@@ -341,13 +408,20 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
     >
       {useInvestorReader && (
         <header className={investorStyles.siteHeader}>
+          <p id="investor-header-unavailable" className={investorStyles.srOnly}>{unavailable}</p>
           <div className={investorStyles.siteTop}>
             <nav aria-label={ar ? "روابط الموقع" : "Site links"}>
-              <a href="/">{ar ? "مول" : "Mall"}</a>
+              <a href="/?shop=1">{ar ? "مول" : "Mall"}</a>
+              <button type="button" disabled title={unavailable} aria-describedby="investor-header-unavailable">{ar ? "عضويتنا" : "Membership"}</button>
               <a href="/about">{ar ? "من نحن" : "About us"}</a>
+              <button type="button" disabled title={unavailable} aria-describedby="investor-header-unavailable">{ar ? "اتصل بنا" : "Contact us"}</button>
+              <button type="button" disabled title={unavailable} aria-describedby="investor-header-unavailable">{ar ? "أكواد خصم" : "Discount codes"}</button>
             </nav>
-            <button type="button" lang={ar ? "en" : "ar"} onClick={() => setLocale(ar ? "en" : "ar")}>
-              {t.language}
+            <button type="button" className={investorStyles.language} lang={ar ? "en" : "ar"}
+              dir="ltr" aria-label={t.language} onClick={() => setLocale(ar ? "en" : "ar")}>
+              <img src="/design/flag.svg" alt="" width="20" height="14" />
+              <span>{ar ? "EN" : "العربية"}</span>
+              <ChevronDown size={16} aria-hidden="true" />
             </button>
           </div>
           <div className={investorStyles.siteBar}>
@@ -355,17 +429,33 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
             <img src="/design/logo.svg" alt="" width="112" height="38" />
           </a>
           <form action="/search" className={investorStyles.siteSearch}>
+            <button type="button" className={investorStyles.category} disabled title={unavailable}
+              aria-describedby="investor-header-unavailable">
+              <ChevronDown size={16} aria-hidden="true" />
+              {ar ? "جميع الفئات" : "All categories"}
+            </button>
+            <button type="submit" className={investorStyles.submitSearch}
+              aria-label={ar ? "بحث" : "Search"}><Search aria-hidden="true" size={19} /></button>
             <input type="text" name="q" aria-label={ar ? "البحث في المتجر" : "Search the store"}
-              placeholder={ar ? "ابحث في سوقك" : "Search Souqak"} />
-            <button type="submit" aria-label={ar ? "بحث" : "Search"}><Search aria-hidden="true" size={19} /></button>
+              placeholder={ar ? "ابحث عن منتج أو علامة تجارية هنا" : "Search for a product or brand here"} />
           </form>
           <div className={investorStyles.siteActions}>
-          <a href="/local-cart" aria-label={ar ? "السلة" : "Basket"}><ShoppingBag aria-hidden="true" size={20} /></a>
-          <button type="button" disabled aria-label={ar ? "التنبيهات غير متاحة هنا" : "Notifications unavailable here"}>
+          {cart ? (
+            <a href="/local-cart" aria-label={ar ? "السلة" : "Basket"}>
+              <ShoppingCart aria-hidden="true" size={20} />
+              {cart.count !== undefined && showSiteCounts && <span>{number.format(cart.count)}</span>}
+            </a>
+          ) : (
+            <button type="button" disabled title={unavailable} aria-label={ar ? "السلة غير متاحة هنا" : "Basket unavailable here"}>
+              <ShoppingCart aria-hidden="true" size={20} />
+            </button>
+          )}
+          <button type="button" disabled title={unavailable} aria-label={ar ? "التنبيهات غير متاحة هنا" : "Notifications unavailable here"}>
             <Bell aria-hidden="true" size={20} />
+            {noticeCount !== undefined && showSiteCounts && <span>{number.format(noticeCount)}</span>}
           </button>
-          <button type="button" disabled aria-label={ar ? "الحساب غير متاح هنا" : "Account unavailable here"}>
-            <UserRound aria-hidden="true" size={20} />
+          <button type="button" disabled title={unavailable} aria-label={ar ? "الحساب غير متاح هنا" : "Account unavailable here"}>
+            <CircleUserRound aria-hidden="true" size={28} />
           </button>
           </div>
           </div>
@@ -377,7 +467,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
           <strong>{ar ? "لوحة التحكم" : "Dashboard"}</strong>
           <a href={overview}><House aria-hidden="true" size={18} />{ar ? "الرئيسية" : "Overview"}</a>
           <a href={"/investor/conversations?lang=" + locale} aria-current="page">
-            <MessageSquare aria-hidden="true" size={18} />{ar ? "الرسائل" : "Messages"}
+            <MessageSquareText aria-hidden="true" size={20} />{ar ? "الرسائل" : "Messages"}
             {counts !== undefined && <span>{number.format(counts.messages)}</span>}
           </a>
         </aside>
@@ -405,10 +495,10 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
       </header>
       <section
         className={useInvestorReader ? investorStyles.panes : styles.panel}
-        data-detail={useInvestorReader && view.kind === "detail" ? true : undefined}
+        data-detail={useInvestorReader && (view.kind === "detail" || openingPhoneThread) ? true : undefined}
         data-list={useInvestorReader && Boolean(renderedList || invalidSearch || searching) ? true : undefined}
         ref={panel}
-        aria-busy={view.kind === "checking"}
+        aria-busy={view.kind === "checking" || openingPhoneThread}
       >
         {(renderedList || searching || invalidSearch) && (
           <Frame {...(useInvestorReader && { className: investorStyles.listCard })}>
@@ -458,7 +548,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
                   onClick={() => changeFilter(value)}
                 >
                   {t[value]}
-                  {counts && <span aria-hidden="true"> {number.format(counts[value])}</span>}
+                  {counts && <span aria-hidden="true">({number.format(counts[value])})</span>}
                 </button>
               ))}
             </div>
@@ -497,10 +587,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
             "aria-label": ar ? "المحادثة المفتوحة" : "Open conversation",
           })}>
             <Frame {...(useInvestorReader && { className: investorStyles.threadHeader })}>
-            <button type="button" className={useInvestorReader ? investorStyles.back : undefined}
-              onClick={returnToList}>
-              {useInvestorReader ? <><ArrowLeft size={18} aria-hidden="true" /><span>{t.back}</span></> : t.back}
-            </button>
+            {!useInvestorReader && <button type="button" onClick={returnToList}>{t.back}</button>}
             {useInvestorReader && <span className={investorStyles.avatar} aria-hidden="true">{view.item.counterparty[locale].trim().charAt(0)}</span>}
             <Frame {...(useInvestorReader && { className: investorStyles.threadName })}>
               <h2 ref={heading} tabIndex={-1}>{view.item.subject[locale]}</h2>
@@ -512,13 +599,20 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
                   aria-label={ar ? "بحث في الرسائل المعروضة" : "Search displayed messages"}
                   title={ar ? "بحث في الرسائل المعروضة" : "Search displayed messages"}
                   onClick={() => setMessageSearch(messageSearch === undefined ? "" : undefined)}>
-                  <Search size={18} aria-hidden="true" />
+                  <Search size={24} aria-hidden="true" />
                 </button>
                 {"more" in view && view.more && (
                   <button type="button" aria-label={ar ? "رسائل أقدم" : "Older messages"}
                     title={ar ? "رسائل أقدم" : "Older messages"} onClick={() =>
                       read({ action: "detail", id: view.item.id, before: Number(view.item.messages[0]?.id) })}>
-                    <Ellipsis size={18} aria-hidden="true" />
+                    <Ellipsis size={20} aria-hidden="true" />
+                  </button>
+                )}
+                {"more" in view && !view.more &&
+                  (!("before" in command.current) || command.current.before === undefined) && (
+                  <button type="button" disabled title={unavailable}
+                    aria-label={ar ? "خيارات المحادثة غير متاحة هنا" : "Conversation options are unavailable here"}>
+                    <Ellipsis size={20} aria-hidden="true" />
                   </button>
                 )}
                 {"before" in command.current && command.current.before !== undefined && (
@@ -528,6 +622,10 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
                     <History size={18} aria-hidden="true" />
                   </button>
                 )}
+                <button type="button" className={investorStyles.back} aria-label={t.back}
+                  title={t.back} onClick={returnToList}>
+                  <ArrowLeft size={20} aria-hidden="true" /><span>{t.back}</span>
+                </button>
                 {messageSearch !== undefined && (
                   <input type="search" ref={threadSearchField} aria-label={ar ? "البحث في الرسائل المعروضة" : "Search displayed messages"}
                     value={messageSearch} onChange={event => setMessageSearch(event.target.value)} />
@@ -550,8 +648,13 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
                         : undefined
                     }
                   >
-                    {useInvestorReader && message.direction === "incoming" &&
-                      <span className={investorStyles.messageAvatar} aria-hidden="true">{view.item.counterparty[locale].trim().charAt(0)}</span>}
+                    {useInvestorReader && (
+                      <span className={investorStyles.messageAvatar} aria-hidden="true">
+                        {message.direction === "incoming"
+                          ? view.item.counterparty[locale].trim().charAt(0)
+                          : (ar ? "أنت" : "You").charAt(0)}
+                      </span>
+                    )}
                     <Frame {...(useInvestorReader && { className: investorStyles.messageBody })}>
                     <span className={useInvestorReader ? investorStyles.srOnly : styles.meta}>{t[message.direction]}</span>
                     <p dir="auto">{message.text[locale]}</p>
@@ -654,7 +757,13 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
             )}
           </Frame>
         )}
-        {view.kind !== "list" && view.kind !== "detail" && !searching && !invalidSearch && (
+        {openingPhoneThread && view.kind !== "detail" && (
+          <div className={investorStyles.stateCard}>
+            <h2 role="status">{t.checking}</h2>
+            <button type="button" onClick={returnToList}>{t.back}</button>
+          </div>
+        )}
+        {!openingPhoneThread && view.kind !== "list" && view.kind !== "detail" && !searching && !invalidSearch && (
           <Frame {...(useInvestorReader && { className: investorStyles.stateCard })}>
             <h2
               ref={heading}
@@ -714,14 +823,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false }
               ref={item.id === selectedId.current ? selected : undefined}
               type="button"
               aria-current={useInvestorReader && openId === item.id ? "true" : undefined}
-              onClick={() => {
-                if (useInvestorReader) {
-                  listScroll.current = listRows.current?.scrollTop ?? 0;
-                  setMessageSearch(undefined);
-                }
-                selectedId.current = item.id;
-                read({ action: "detail", id: item.id });
-              }}
+              onClick={() => openThread(item.id)}
             >
               {useInvestorReader && <span className={investorStyles.avatar} aria-hidden="true">{item.counterparty[locale].trim().charAt(0)}</span>}
               <Frame {...(useInvestorReader && { className: investorStyles.rowText })}>
