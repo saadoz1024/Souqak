@@ -1,77 +1,58 @@
 // The specification filter while the catalog changes under an open page, in the database mode.
 // Synthetic data in memory, no database: `node tests/spec-catalog-browser.mjs`.
 import assert from "node:assert/strict";
+import { fork } from "node:child_process";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { chromium, expect } from "@playwright/test";
-import { queryCatalog } from "../lib/public-catalog.ts";
-
-for (const name of Object.keys(process.env)) if (/^(SOUQAK_|RENDER|VERCEL)/.test(name)) delete process.env[name];
-process.env.NEXT_TELEMETRY_DISABLED = "1";
-
-const entries = ["cup-one", "cup-two", "cup-three", "cup-four", "cup-five", "cup-red"].map((slug) => ({
-  slug, brand: "Sample", store: "shop", category: "home", name: { ar: "كوب", en: "Cup" },
-  description: { ar: "وصف", en: "Text" }, priceHalalas: 4500, originalHalalas: 5500,
-  image: `/design/${slug}.webp`, rating: 4.5, published: true, activeStore: true,
-}));
-let withdrawn = [];
-let revision = "a";
-let factsFail = false;
-const publish = (next, slugs = []) => {
-  revision = next;
-  withdrawn = slugs;
-};
-const visible = () => entries.filter(({ slug }) => !withdrawn.includes(slug));
-const value = (valueSlug, position) => ({ slug: "color", valueSlug, position, nameAr: "اللون", nameEn: "Color",
-  valueAr: valueSlug, valueEn: valueSlug, colour: null });
-const facts = () => ({
-  attributes: [value("blue", 1), value("red", 2)],
-  products: visible().map(({ slug }) => ({ slug,
-    choices: [{ soldOut: false, pairs: [slug === "cup-red" ? "color:red" : "color:blue"] }] })),
-});
-const within = (work) => Promise.race([work, new Promise((resolve) => setTimeout(resolve, 5000).unref())]);
-const unused = async () => { throw new Error("Not part of this test"); };
+import { assertNoListener, cleanUp, endTree, within } from "./fixtures/cleanup.mjs";
 
 test("the specification filter follows a catalog that changes under the open page", { timeout: 150000 }, async (t) => {
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const { port } = server.address();
-  const origin = `http://127.0.0.1:${port}`;
-  Object.assign(process.env, { SOUQAK_DASHBOARD_ORIGIN: origin, SOUQAK_ORIGIN: origin, SOUQAK_LOCAL_CATALOG: "local",
-    SOUQAK_DATABASE_URL: "postgres://synthetic.invalid/none" }); // Never opened: souqakDatabase answers instead.
-  globalThis.souqakCatalogRead = async () => {
-    const items = visible();
-    return { revision, query: (params) => queryCatalog(items, params) };
+  let server, port, browserServer, browser;
+  // Every step runs, also after a failed one, and each failure fails this test.
+  t.after(() => cleanUp([
+    ["the browser closes", async () => { await browser?.close(); await browserServer?.close(); }],
+    ["the browser's processes end", () => endTree(browserServer?.process())],
+    ["the server closes", async () => { if (port) await tell({ close: true }); }],
+    ["the server's processes end", () => endTree(server)],
+    ["nobody listens on the port", async () => { if (port) await assertNoListener(port); }],
+  ]));
+  server = fork(fileURLToPath(new URL("fixtures/spec-catalog-server.mjs", import.meta.url)), {
+    detached: process.platform !== "win32" });
+  let asked = 0;
+  const tell = async (message) => {
+    const id = ++asked;
+    const answer = new Promise((resolve, reject) => {
+      const stop = (work) => (result) => {
+        server.off("message", read);
+        server.off("exit", gone);
+        work(result);
+      };
+      const read = (reply) => {
+        if (reply.id === id) (reply.error ? stop(reject) : stop(resolve))(reply.error && new Error(reply.error));
+      };
+      const gone = stop((code) => reject(new Error("The server process ended with " + code)));
+      server.on("message", read);
+      server.on("exit", gone);
+    });
+    server.send({ id, ...message });
+    await answer;
   };
-  globalThis.souqakDatabase = Promise.resolve({ transaction: unused, forAccount: () => unused, close: async () => {},
-    async query(_person, sql) {
-      if (!sql.includes("public_filter_facts") || factsFail) throw new Error("Synthetic read failure");
-      return { rows: [{ answer: facts() }] };
-    } });
-  const { default: next } = await import("next");
-  const app = next({ dev: true, webpack: true, hostname: "127.0.0.1", port, httpServer: server, quiet: true });
-  let browser;
-  t.after(async () => {
-    const closing = Date.now();
-    await within(browser?.close());
-    server.closeAllConnections();
-    await within(new Promise((resolve) => server.close(resolve)));
-    await within(app.close());
-    console.log("Teardown", Date.now() - closing, "ms");
-    // Next's development watcher can outlive close() and would keep this process, and a shared test slot, for ever.
-    setTimeout(() => process.exit(), 2000).unref();
-  });
-  await app.prepare();
-  const handle = app.getRequestHandler();
-  server.on("request", (request, response) => void handle(request, response));
+  const publish = (revision, withdrawn = []) => tell({ change: { revision, withdrawn } });
+  const failFacts = (factsFail) => tell({ change: { factsFail } });
+  [{ port }] = await within("Starting the server", () => Promise.race([once(server, "message"),
+    once(server, "exit").then(([code]) => { throw new Error("The server process ended with " + code); })]), 60000);
+  const origin = `http://127.0.0.1:${port}`;
+  console.log("Server process", server.pid, "port", port);
   await fetch(origin + "/?shop=1", { signal: AbortSignal.timeout(60000) }); // Compiles the page before the first timed step.
-  browser = await chromium.launch({ channel: "chrome", headless: true, timeout: 20000 });
+  // A browser server, because only that names its process.
+  browserServer = await chromium.launchServer({ channel: "chrome", headless: true, timeout: 20000 });
+  browser = await chromium.connect(browserServer.wsEndpoint());
 
   async function open(lang, width, query) {
-    publish("a");
-    factsFail = false;
+    await publish("a");
+    await failFacts(false);
     const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 },
       isMobile: width === 390, hasTouch: width === 390, reducedMotion: "reduce" });
     await context.addCookies([{ name: "souqak-lang", value: lang, url: origin }]);
@@ -122,11 +103,11 @@ test("the specification filter follows a catalog that changes under the open pag
     await t.test(`${lang} ${width}: numbers follow a withdrawal, and a withdrawn value is gone`, async () => {
       const { counts, cards, focus, done } = await open(lang, width, "shop=1");
       await expect(cards).toHaveCount(6);
-      publish("b", ["cup-one", "cup-red"]);
+      await publish("b", ["cup-one", "cup-red"]);
       await focus();
       await expect(cards).toHaveCount(4);
       await expect.poll(counts).toEqual(["color:blue 4"]);
-      publish("c");
+      await publish("c");
       await focus();
       await expect(cards).toHaveCount(6);
       await expect.poll(counts).toEqual(["color:blue 5", "color:red 1"]);
@@ -136,9 +117,9 @@ test("the specification filter follows a catalog that changes under the open pag
     await t.test(`${lang} ${width}: a second change during the specification read still ends in results`, async () => {
       const { page, counts, cards, focus, done } = await open(lang, width, "spec=color:blue");
       await expect(cards).toHaveCount(5);
-      publish("b", ["cup-one"]);
+      await publish("b", ["cup-one"]);
       await page.route(/\/api\/catalog\?/, async (route) => {
-        publish("c", ["cup-one", "cup-two"]);
+        await publish("c", ["cup-one", "cup-two"]);
         await route.continue();
       }, { times: 1 });
       await focus();
@@ -151,7 +132,7 @@ test("the specification filter follows a catalog that changes under the open pag
   await t.test("a change that is taken back during the read ends in results", async () => {
     const { page, cards, focus, done } = await open("en", 1366, "spec=color:blue");
     // Only the read of the specifications sees another revision, so the check after it finds nothing new.
-    publish("b", ["cup-one"]);
+    await publish("b", ["cup-one"]);
     await page.route(/\/api\/catalog\?/, async (route) => {
       const response = await route.fetch();
       await route.fulfill({ response, headers: { ...response.headers(), "x-catalog-revision": "c" } });
@@ -163,21 +144,21 @@ test("the specification filter follows a catalog that changes under the open pag
 
   await t.test("failed numbers are left out and a chosen specification offers Retry", async () => {
     const plain = await open("en", 1366, "shop=1");
-    factsFail = true;
-    publish("b", ["cup-red"]);
+    await failFacts(true);
+    await publish("b", ["cup-red"]);
     await plain.focus();
     await expect(plain.cards).toHaveCount(5);
     await expect.poll(plain.counts).toEqual([]);
     await plain.done();
 
     const chosen = await open("en", 1366, "spec=color:blue");
-    factsFail = true;
-    publish("b", ["cup-one"]);
+    await failFacts(true);
+    await publish("b", ["cup-one"]);
     await chosen.focus();
     const retry = chosen.page.getByRole("button", { name: "Retry", exact: true });
     await expect(retry).toBeVisible();
     await expect(chosen.cards).toHaveCount(0);
-    factsFail = false;
+    await failFacts(false);
     await retry.click();
     await expect(chosen.cards).toHaveCount(4);
     await chosen.done();
