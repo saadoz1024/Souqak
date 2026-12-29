@@ -6,6 +6,7 @@ import { findProducts, type FoundProducts } from "../../../../lib/server/product
 import { money } from "../../../../lib/supplier-format";
 import page from "./vendor-notifications.module.css";
 import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
+import { openProduct, ProductLink, productTitle } from "./vendor-product-details";
 import own from "./vendor-products.module.css";
 
 const statuses = {
@@ -25,8 +26,8 @@ type Period = keyof typeof periods;
 const statusNames = Object.keys(statuses) as Status[];
 const periodNames = Object.keys(periods) as Period[];
 
-/** The stored products of one store, to find and read. Nothing here changes a product, and no row leads to the
- * sample product at /vendor, which is not one of them. */
+/** The stored products of one store, to find and read, or one of them when "product" is in the address. Nothing here
+ * changes a product, and no row leads to the sample product at /vendor, which is not one of them. */
 export async function VendorProducts({ query }: { query: VendorQuery }) {
   const lang = await vendorLang();
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -35,22 +36,26 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
   const period = periodNames.find(name => name === query.period) ?? "all";
   const at = typeof query.page === "string" && /^[1-9][0-9]{0,5}$/.test(query.page) ? Number(query.page) : 1;
 
-  function address(store: string, { words = search, state = status, time = period, number = 1 }:
-    { words?: string; state?: string; time?: Period; number?: number } = {}) {
+  function address(store: string, { words = search, state = status, time = period, number = 1, product = [] }:
+    { words?: string; state?: string; time?: Period; number?: number; product?: string | string[] } = {}) {
     const params = new URLSearchParams({ tab: "products" });
     if (store) params.set("store", store);
     if (words) params.set("search", words);
     if (state) params.set("status", state);
     if (time !== "all") params.set("period", time);
     if (number > 1) params.set("page", String(number));
+    for (const id of [product].flat()) params.append("product", id);
     return `/vendor/home?${params}`;
   }
 
   const title = t("المنتجات", "Products");
-  const opened = await openVendorPage({ query, lang, tab: "products", title, here: store => address(store, { number: at }),
+  const asked = query.product;
+  const opened = await openVendorPage({ query, lang, tab: "products", title: asked === undefined ? title : productTitle[lang],
+    here: store => address(store, { number: at, product: asked }),
     failure: t("تعذّر تحميل المنتجات.", "Couldn’t load products.") });
   if (!opened.open) return opened.view;
   const { store, member, show, failed, denied } = opened;
+  if (asked !== undefined) return openProduct({ lang, asked, back: address(store, { number: at }), page: opened });
 
   const found = await findProducts(member, { search, status, period, page: at });
   if (!found.ok && found.code === "denied") return denied();
@@ -114,12 +119,14 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
         <thead><tr>
           <th scope="col">{t("المنتج", "Product")}</th><th scope="col">{t("الرقم", "Number")}</th>
           <th scope="col">{t("السعر", "Price")}</th><th scope="col">{t("الحالة", "Status")}</th>
+          {ProductLink && <th scope="col">{t("الإجراءات", "Actions")}</th>}
         </tr></thead>
         <tbody>{items.map(item => <tr key={item.id} data-product={item.id}>
-          <td><bdi className={own.name}>{lang === "ar" ? item.nameAr : item.nameEn}</bdi></td>
+          <td><bdi id={"name-" + item.id} className={own.name}>{lang === "ar" ? item.nameAr : item.nameEn}</bdi></td>
           <td data-label={t("الرقم", "Number")}><bdi>#{item.number}</bdi></td>
           <td data-label={t("السعر", "Price")}><bdi>{money(item.priceMinor, lang)}</bdi></td>
           <td data-label={t("الحالة", "Status")}><span className={own.status} data-status={item.status}>{statuses[item.status][lang]}</span></td>
+          {ProductLink && <td><ProductLink lang={lang} id={item.id} nameId={"name-" + item.id} href={address(store, { number: at, product: item.id })} /></td>}
         </tr>)}</tbody>
       </table> : <p className={styles.empty}>{chosen || counts.archived
         ? t("لا توجد منتجات مطابقة.", "No matching products.") : t("لا توجد منتجات في هذا المتجر.", "This store has no products.")}</p>}
