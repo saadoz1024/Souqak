@@ -109,7 +109,8 @@ export function VendorNotificationSettingsForm({ lang, saved, draft, state, onDr
       </section>;
     })}
     <div className={form.save}>
-      <button type="submit" className={styles.primary} aria-disabled={blocked || Boolean(problem)}>
+      {/* With wrong times it stays in use: pressing it leads to the time to correct. */}
+      <button type="submit" className={styles.primary} aria-disabled={blocked}>
         {state === "saving" ? t("جارٍ الحفظ…", "Saving…") : t("حفظ", "Save")}
       </button>
       <p role="status">{state === "saved" && !changed && t("تم حفظ التفضيلات.", "Preferences saved.")}</p>
