@@ -37,7 +37,7 @@ export function SupplierQuoteForm({ lang, owner, store, quote: given, products }
   const [open, setOpen] = useState<Attempt | null>(null);
   const [other, setOther] = useState(false);
   const busy = useRef(false), dirty = useRef(false), started = useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null), alert = useRef<HTMLParagraphElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null), alert = useRef<HTMLParagraphElement>(null), day = useRef<HTMLInputElement>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const list = "/supplier/quotes?" + new URLSearchParams({ store }), sum = totals(form);
 
@@ -82,7 +82,9 @@ export function SupplierQuoteForm({ lang, owner, store, quote: given, products }
 
   async function save() {
     if (busy.current) return;
-    const wrong = open ? {} : checkForm(form, false);
+    const wrong: Errors = open ? {} : checkForm(form, false);
+    // The browser gives a half-typed day as an empty one, so without this it would be gone without a word.
+    if (!open && day.current?.validity.badInput) wrong.validUntil = "invalid";
     if (Object.keys(wrong).length) return show(wrong);
     busy.current = true;
     const attempt: Attempt = open ?? { id: quote.id, body: { action: "draft", key: crypto.randomUUID(), revision: quote.revision, offer: offerOf(form) } };
@@ -108,7 +110,7 @@ export function SupplierQuoteForm({ lang, owner, store, quote: given, products }
 
   if (other) return <SupplierNotice lang={lang} kind="other" title={title} />;
   const Back = lang === "ar" ? ArrowRight : ArrowLeft, On = lang === "ar" ? ArrowLeft : ArrowRight;
-  const locked = !!open || saving;
+  const locked = !!open || saving, over = !errors.validUntil && !!form.terms.validUntil && form.terms.validUntil < today();
   const wrong = (field: string) => errors[field] ? { "aria-invalid": true, "aria-describedby": "error-" + field } : {};
   const error = (field: string) => errors[field] && <p id={"error-" + field} className={css.error}>{errorWords(field, errors[field]!, lang)}</p>;
   const lines = form.lines.map((line, n) => {
@@ -167,23 +169,23 @@ export function SupplierQuoteForm({ lang, owner, store, quote: given, products }
                 })}</tbody>
               </table></div>
               {error("lines")}
-            </> : (
-              <div className={css.terms}>
-                <div><label htmlFor="until">{t("آخر يوم لصلاحية العرض", "Last day of the quote")}</label>
-                  <span className={css.box}><input id="until" type="date" min={today()} max="2999-12-31" value={form.terms.validUntil} {...wrong("validUntil")} onChange={event => term("validUntil", event.target.value, "validUntil")} /><CalendarDays size={20} strokeWidth={1.5} aria-hidden="true" /></span>{error("validUntil")}</div>
-                <div><p className={css.label}>{t("العملة", "Currency")}</p><p className={css.box + " " + css.fixed}>{t("ريال سعودي (SAR)", "Saudi riyal (SAR)")}</p></div>
-                <div><label htmlFor="days">{t("مدة التسليم", "Delivery time")}</label>
-                  <span className={css.box}><select id="days" value={form.terms.days} {...wrong(errors.deliveryDaysMin ? "deliveryDaysMin" : "deliveryDaysMax")}
-                    onChange={event => { term("days", event.target.value, "deliveryDaysMin"); setErrors(({ deliveryDaysMax: _, ...rest }) => rest); }}>
-                    <option value="">{t("اختر المدة", "Choose")}</option>
-                    {[...new Set([...dayChoices, ...(form.terms.days ? [form.terms.days] : [])])].map(one => { const [min, max] = one.split("-").map(Number) as [number, number]; return <option key={one} value={one}>{daysWords(min, max, lang)}</option>; })}
-                  </select><ChevronDown size={20} strokeWidth={1.5} aria-hidden="true" /></span>{error("deliveryDaysMin") || error("deliveryDaysMax")}</div>
-                <Amount lang={lang} id="shipping" label={t("تكلفة الشحن", "Shipping cost")} value={form.terms.shipping} wrong={wrong("shippingMinor")} error={error("shippingMinor")} change={value => term("shipping", value, "shippingMinor")} />
-                <Amount lang={lang} id="discount" label={t("خصم على العرض كله (اختياري)", "Discount on the whole quote (optional)")} value={form.terms.discount} wrong={wrong("discountMinor")} error={error("discountMinor")} change={value => term("discount", value, "discountMinor")} />
-                <div className={css.wide}><label htmlFor="notes">{t("ملاحظات (اختياري)", "Notes (optional)")}</label>
-                  <textarea id="notes" rows={4} maxLength={2000} value={form.terms.notes} {...wrong("notes")} placeholder={t("أضف أي معلومات يحتاج التاجر إلى معرفتها", "Add anything the trader should know")} onChange={event => term("notes", event.target.value, "notes")} />{error("notes")}</div>
-              </div>
-            )}
+            </> : null}
+            {/* Kept in the page while the products show: only the browser knows a half-typed day. */}
+            <div className={css.terms} hidden={step === 2}>
+              <div><label htmlFor="until">{t("آخر يوم لصلاحية العرض", "Last day of the quote")}</label>
+                <span className={css.box}><input id="until" ref={day} type="date" min={today()} max="2999-12-31" value={form.terms.validUntil} aria-describedby={over ? "over" : undefined} {...wrong("validUntil")} onChange={event => term("validUntil", event.target.value, "validUntil")} /><CalendarDays size={20} strokeWidth={1.5} aria-hidden="true" /></span>{error("validUntil")}{over && <p id="over" className={css.warning}>{errorWords("validUntil", "in_past", lang)}</p>}</div>
+              <div><p className={css.label}>{t("العملة", "Currency")}</p><p className={css.box + " " + css.fixed}>{t("ريال سعودي (SAR)", "Saudi riyal (SAR)")}</p></div>
+              <div><label htmlFor="days">{t("مدة التسليم", "Delivery time")}</label>
+                <span className={css.box}><select id="days" value={form.terms.days} {...wrong(errors.deliveryDaysMin ? "deliveryDaysMin" : "deliveryDaysMax")}
+                  onChange={event => { term("days", event.target.value, "deliveryDaysMin"); setErrors(({ deliveryDaysMax: _, ...rest }) => rest); }}>
+                  <option value="">{t("اختر المدة", "Choose")}</option>
+                  {[...new Set([...dayChoices, ...(form.terms.days ? [form.terms.days] : [])])].map(one => { const [min, max] = one.split("-").map(Number) as [number, number]; return <option key={one} value={one}>{daysWords(min, max, lang)}</option>; })}
+                </select><ChevronDown size={20} strokeWidth={1.5} aria-hidden="true" /></span>{error("deliveryDaysMin") || error("deliveryDaysMax")}</div>
+              <Amount lang={lang} id="shipping" label={t("تكلفة الشحن", "Shipping cost")} value={form.terms.shipping} wrong={wrong("shippingMinor")} error={error("shippingMinor")} change={value => term("shipping", value, "shippingMinor")} />
+              <Amount lang={lang} id="discount" label={t("خصم على العرض كله (اختياري)", "Discount on the whole quote (optional)")} value={form.terms.discount} wrong={wrong("discountMinor")} error={error("discountMinor")} change={value => term("discount", value, "discountMinor")} />
+              <div className={css.wide}><label htmlFor="notes">{t("ملاحظات (اختياري)", "Notes (optional)")}</label>
+                <textarea id="notes" rows={4} maxLength={2000} value={form.terms.notes} {...wrong("notes")} placeholder={t("أضف أي معلومات يحتاج التاجر إلى معرفتها", "Add anything the trader should know")} onChange={event => term("notes", event.target.value, "notes")} />{error("notes")}</div>
+            </div>
           </section>
           <div className={css.beside}>
             <section className={css.trader} aria-labelledby="trader-title">
