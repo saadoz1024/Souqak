@@ -478,12 +478,63 @@ export default async function check({ origin, as, addPerson, people }) {
     /** An address with more than the limit counts its first hundred. The address itself is written again with the next change. */
     async function chosenAtMost() {
       await expect(page.getByTestId("choice-count")).toHaveAttribute("data-chosen", "100", { timeout: 30_000 });
+      await expect(page.getByTestId("choice-count")).toContainText(word.most);
       await expect(page.locator("[data-product] input:checked")).toHaveCount(0);
     }
 
-    // A right is taken away while the page is open, and given back.
-    await page.goto(origin + at(of(1, 3)));
-    await chosen(of(1, 3));
+    // Another right changes while the page is open: the page stays open, is loaded again once, and the choice is over.
+    let loads = 0;
+    page.on("load", () => { loads++; });
+    const shown = page.getByTestId("choice-count"), three = of(1, 3);
+    const write = [...rights, "vendor.catalog.write"];
+    const empty = async what => {
+      await expect(shown, what).toHaveAttribute("data-chosen", "0", { timeout: 30_000 });
+      await expect(page.locator("[data-product] input:checked"), what).toHaveCount(0);
+      await expect(clear(), what).toHaveCount(0);
+    };
+    await giveRights("v1-write", write);
+    for (const [what, version, next] of [["a right taken away", "v1-less", rights], ["a right given", "v1-more", write]]) {
+      await page.goto(origin + address({}, many));
+      for (const key of three) await tick(key).check();
+      const old = page.url();
+      // One page further, so that Back has the choice in its address.
+      await page.goto(origin + address({ page: "2", choose: new URL(old).searchParams.get("choose") }, many));
+      await expect(shown).toHaveAttribute("data-chosen", "3", { timeout: 30_000 });
+      loads = 0;
+      assert.equal(await comesBack(page), false, "the page was not taken away for the check");
+      await expect(shown).toHaveAttribute("data-chosen", "3");
+      assert.equal(loads, 0, "without a change of rights the page is not loaded again");
+      await giveRights(version, next);
+      assert.equal(await comesBack(page), false, "the page was not taken away for the check");
+      await empty(what);
+      await expect(page.locator("[data-product]")).toHaveCount(10);
+      assert.equal(await comesBack(page), false, "the page was not taken away for the check");
+      await empty(what);
+      assert.equal(loads, 1, what + ": loaded again once");
+      await page.goBack();
+      await expect(page).toHaveURL(old);
+      await empty(what + ", then Back");
+      await page.goto(old);
+      await empty(what + ", then the old address");
+    }
+    step("the choice ends when another right is taken or given, with one new load, and neither Back nor the old address returns it");
+
+    // Another stored page of the vendor home does not ask for the same rights.
+    await page.goto(origin + "/vendor/home?tab=orders&store=" + many);
+    const orders = page.locator("main p bdi").first();
+    await expect(orders).toBeVisible({ timeout: 30_000 });
+    loads = 0;
+    await giveRights("v1-orders", rights);
+    await comesBack(page);
+    await expect(orders).toBeVisible();
+    assert.equal(loads, 0, "the orders were loaded again");
+    step("the stored orders stay as they are when a right changes that they do not need");
+
+    // A right of the page itself is taken away while it is open, and given back.
+    // Chosen anew: the choice from before the changes above is over.
+    await page.goto(origin + address({}, many));
+    for (const key of three) await tick(key).check();
+    await chosen(three);
     const before = page.url();
     await giveRights("v2", rights.slice(1));
     assert.equal(await comesBack(page), false, "the page was not taken away for the check");

@@ -55,7 +55,7 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
   const keepChoice = (path: string) => withChoice(path, writtenChoice(query.choose));
   const title = t("المنتجات", "Products");
   const asked = query.product;
-  const opened = await openVendorPage({ query, lang, tab: "products", title,
+  const opened = await openVendorPage({ query, lang, tab: "products", title, sameRights: true,
     here: store => keepChoice(address(store, { number: at, product: asked })),
     failure: t("تعذّر تحميل المنتجات.", "Couldn’t load products.") });
   if (!opened.open) return opened.view;
