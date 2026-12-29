@@ -218,7 +218,12 @@ export default async function check({ origin, as, database, addPerson }) {
       const at = await open("colleague", "en"), { page, go } = at, asked = watch(at);
       const quote = await world.quote("requested", 6);
       await go(`${list}&about=quote&kind=quote&id=${quote}`);
+      assert.equal(page.url(), origin + list, "the subject leaves the address");
       await marks(page, 3, 1, 0, "the list alone");
+      await page.locator(`[data-chat="${chats.none}"]`).click();
+      await page.locator("main ol").waitFor();
+      await page.goBack();
+      await page.waitForURL(origin + list);
       assert.equal(await writing(page), 0);
       assert.equal(await page.locator("#chat-title").count(), 0, "no opening form");
       await go(`/supplier/conversations?store=sup-one&about=quote&kind=quote&id=${quote}&chat=${encodeURIComponent("../orders")}`);

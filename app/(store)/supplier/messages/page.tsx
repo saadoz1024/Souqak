@@ -22,11 +22,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SupplierMessagesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(await searchParams)) if (typeof value === "string") params.set(name, value);
-  const { show, find, chat } = readAddress(params), lang = await locale();
+  const { show, find, chat } = readAddress(params), lang = await locale(), asked = params.get("store") ?? "";
+  const address: ChatAddress = { show, find, chat, about: null };
+  // This page starts no chat. A subject also leaves the address, or Back in the browser would bring it in again.
+  if (["about", "kind", "id"].some(name => params.has(name))) redirect(asked ? chatAddress(path, asked, address) : path);
   return (
     <Suspense fallback={<SupplierFrame lang={lang} current="messages" signedIn={false}><SupplierNotice lang={lang} kind="loading" title={title} /></SupplierFrame>}>
-      {/* No subject: this page starts no chat. */}
-      <Content lang={lang} asked={params.get("store") ?? ""} address={{ show, find, chat, about: null }} />
+      <Content lang={lang} asked={asked} address={address} />
     </Suspense>
   );
 }
