@@ -62,17 +62,20 @@ type Send = (address: string, init: RequestInit) => Promise<Response>;
 const refusals = ["denied", "stale", "invalid", "unconfirmed", "signed_out", "other_account"] as const;
 export type ThresholdRefusal = typeof refusals[number] | "failed";
 
-async function ask(account: string, store: string, init: RequestInit, send: Send) {
-  const response = await send("/api/supplier/stock-threshold/" + store, { ...init, credentials: "same-origin", cache: "no-store",
+/** Whose number it is. Each kind of store has its own address and its own rights. */
+type Side = "supplier" | "vendor";
+
+async function ask(account: string, store: string, init: RequestInit, send: Send, side: Side) {
+  const response = await send(`/api/${side}/stock-threshold/${store}`, { ...init, credentials: "same-origin", cache: "no-store",
     headers: { ...forAccount(account), ...(init.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(20_000) });
   const answer = await response.json().catch(() => null) as { result?: Saved; error?: string } | null;
   return { response, saved: response.ok && typeof answer?.result?.revision === "string" ? answer.result : null, error: answer?.error };
 }
 
 /** `units` null: nothing is low any more. `revision`: the one the person was looking at. */
-export async function saveUnits(account: string, store: string, units: number | null, revision: string, send: Send = fetch): Promise<Saved | ThresholdRefusal> {
+export async function saveUnits(account: string, store: string, units: number | null, revision: string, send: Send = fetch, side: Side = "supplier"): Promise<Saved | ThresholdRefusal> {
   try {
-    const { response, saved, error } = await ask(account, store, { method: "POST", body: JSON.stringify({ units, revision }) }, send);
+    const { response, saved, error } = await ask(account, store, { method: "POST", body: JSON.stringify({ units, revision }) }, send, side);
     if (saved) return saved;
     // Without an answer of ours, as from a proxy or the sign-in page of a hotel, nobody knows whether it was saved.
     // "unavailable" is our own word for a change that the database did not keep.
@@ -83,9 +86,9 @@ export async function saveUnits(account: string, store: string, units: number | 
 }
 
 /** What is saved now. Null when it cannot be read. */
-export async function loadUnits(account: string, store: string, send: Send = fetch): Promise<Saved | null> {
+export async function loadUnits(account: string, store: string, send: Send = fetch, side: Side = "supplier"): Promise<Saved | null> {
   try {
-    return (await ask(account, store, { method: "GET" }, send)).saved;
+    return (await ask(account, store, { method: "GET" }, send, side)).saved;
   } catch {
     return null;
   }
