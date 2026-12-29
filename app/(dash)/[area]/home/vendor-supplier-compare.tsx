@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import type { SupplierProfile } from "../../../../lib/demo-contract";
+import { OpeningLink } from "./vendor-supplier-choice";
 import compare from "./vendor-supplier-compare.module.css";
 import page from "./vendor-suppliers.module.css";
 
@@ -52,7 +53,7 @@ export function SupplierComparison({ lang, pair, back, open, number, money }: {
         <thead role="rowgroup"><tr role="row">
           <td role="cell"><span className={compare.spoken}>{t("المورّد", "Supplier")}</span></td>
           {pair.map(({ id, name }) => <th key={id} role="columnheader" scope="col" data-testid={`compare-${id}-name`}>
-            <a href={open(id)}>{name[lang]}</a>
+            <OpeningLink id={"open-" + id} href={open(id)}>{name[lang]}</OpeningLink>
           </th>)}
         </tr></thead>
         <tbody role="rowgroup">{rows.map(([field, name, value]) => <tr key={field} role="row">

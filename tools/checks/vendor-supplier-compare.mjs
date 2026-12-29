@@ -188,7 +188,8 @@ export default async function check({ origin, as, addPerson }) {
     page.on("response", response => {
       const url = response.url();
       if (url === origin + signInPath) return;
-      if (!url.startsWith(origin + "/") || url.startsWith(origin + "/_next/static/")) return;
+      // Fixed files of the build and of the public folder, such as the icon of the tab. They are the same for everybody.
+      if (!url.startsWith(origin + "/") || ["/_next/static/", "/design/"].some(path => url.startsWith(origin + path))) return;
       if (response.status() === 204 || (response.status() >= 300 && response.status() < 400)) return;
       person.heard.push(hear(response, { url, listed: [...listedNow], closed: person.closed }));
     });
@@ -1107,6 +1108,31 @@ export default async function check({ origin, as, addPerson }) {
       await shot(page, `compare-keyboard-${lang}-${screen.width}`);
       await page.keyboard.press("Enter");
       await compares(page, [amber, slate], lang, what);
+      // The browser's Back returns to the control that opened the page: a supplier from the comparison, the comparison
+      // from the bar, and a supplier from its card.
+      const returned = async (control, where) => {
+        await expect(control, `${what}, Back to ${where}`).toBeFocused({ timeout: 20_000 });
+        await focusSeen(page, `${what}, Back to ${where}`);
+      };
+      const name = page.getByTestId(`compare-${slate.id}-name`).locator("a");
+      await go(page, "Tab", `compare-${slate.id}-name`, what);
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("profile")).toContainText(slate.name[lang]);
+      await page.goBack();
+      await returned(name, "the comparison");
+      await compares(page, [amber, slate], lang, what + ", Back from a supplier");
+      await page.goBack();
+      await returned(opener(page), "the bar");
+      await chosen(page, [amber, slate], four, what + ", Back from the comparison");
+      await go(page, "Tab", "open-" + quartz.id, what);
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("profile")).toContainText(quartz.name[lang]);
+      await page.goBack();
+      await returned(view(page, quartz), "the card");
+      await chosen(page, [amber, slate], four, what + ", Back from a card");
+      await go(page, "Shift+Tab", "compare-open", what);
+      await page.keyboard.press("Enter");
+      await compares(page, [amber, slate], lang, what);
       // Where the keyboard starts on a new page is not decided. It gets everywhere, and is seen.
       await go(page, "Tab", "compare-back", what);
       await page.keyboard.press("Enter");
@@ -1116,7 +1142,7 @@ export default async function check({ origin, as, addPerson }) {
       await page.keyboard.press("Enter");
       await chosen(page, [], four, what + ", cleared");
       await focusSeen(page, what + ", cleared");
-      step(`${what}: every control in its order both ways, choose, take back, compare, return and clear, and the focus is always seen`);
+      step(`${what}: every control in its order both ways, choose, take back, compare, return, Back and clear, and the focus is always seen`);
     }
     await page.setViewportSize(size);
   }

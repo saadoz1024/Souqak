@@ -73,18 +73,26 @@ export function SupplierChoiceBar({ lang, address, afterId }: { lang: Locale; ad
       </div>
       <div className={compare.controls}>
         <button type="button" className={styles.textButton} data-testid="compare-clear" onClick={clear}>{t("إلغاء الاختيار", "Clear choice")}</button>
-        {full ? <a id="compare-open" className={styles.primary} data-testid="compare-open"
-          href={withChoice(address + ids.map(id => "&compare=" + encodeURIComponent(id)).join(""), ids)}>{open}</a>
+        {full ? <OpeningLink id="compare-open" className={styles.primary} data-testid="compare-open"
+          href={withChoice(address + ids.map(id => "&compare=" + encodeURIComponent(id)).join(""), ids)}>{open}</OpeningLink>
           : <button type="button" className={`${styles.primary} ${compare.off}`} data-testid="compare-open" disabled aria-describedby="compare-hint">{open}</button>}
       </div>
     </div>}
   </>;
 }
 
+/** A link that the browser's Back returns to, by its id in the address. This page is drawn again then, and without it the
+ * keyboard would start at the top. */
+export function OpeningLink({ id, ...props }: ComponentPropsWithoutRef<"a">) {
+  return <a {...props} id={id} onClick={event => {
+    if (id && !(event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) history.replaceState(null, "", "#" + id);
+  }} />;
+}
+
 /** A link that takes the choice along. */
 export function ChoiceLink({ href, ...props }: ComponentPropsWithoutRef<"a"> & { href: string }) {
   const { chosen } = useContext(Chosen);
-  return <a {...props} href={withChoice(href, chosen.map(({ id }) => id))} />;
+  return <OpeningLink {...props} href={withChoice(href, chosen.map(({ id }) => id))} />;
 }
 
 /** The choice as fields of the filter form. */
