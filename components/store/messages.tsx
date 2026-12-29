@@ -247,14 +247,16 @@ export function Messages({ lang, desk, path, own, address: first, list: given, p
   );
 }
 
-/** In place of the chats: they are not open here, may not be read, or could not be read. `sudden`: it takes the place of open chats. */
-export function MessagesNotice({ lang, words, again = false, sudden = again }: { lang: Locale; words: string; again?: boolean; sudden?: boolean }) {
+/** In place of the chats: they are not open here, may not be read, or could not be read. `sudden`: it takes the place of open chats.
+ * `dashboard`: the address of the dashboard that leads back, in the place of the home page. */
+export function MessagesNotice({ lang, words, again = false, sudden = again, dashboard }: { lang: Locale; words: string; again?: boolean; sudden?: boolean; dashboard?: string }) {
   return (
     <div className={shared.page}>
       <div className={shared.head}><h1>{lang === "ar" ? "الدردشات" : "Chats"}</h1></div>
       <div className={shared.notice}>
         <p role={sudden ? "alert" : undefined}>{words}</p>
         {again ? <a href="" onClick={event => { event.preventDefault(); location.reload(); }}>{lang === "ar" ? "حمّل الصفحة من جديد" : "Load the page again"}</a>
+          : dashboard ? <a href={dashboard}>{lang === "ar" ? "العودة إلى اللوحة" : "Back to dashboard"}</a>
           : <a href="/">{lang === "ar" ? "العودة إلى الصفحة الرئيسية" : "Back to the home page"}</a>}
       </div>
     </div>
