@@ -37,12 +37,15 @@ export default async function check({ origin, as, database, addPerson }) {
   const journeys = [["ar", 1366], ["en", 1366], ["ar", 390], ["en", 390]];
   for (const [lang, width] of journeys) await shop(`${lang}-${width}`, { [`first-${lang}-${width}`]: {}, [`second-${lang}-${width}`]: {} });
   await shop("rights", { reader: { rights: home }, unentitled: { entitled: false }, catalog: { rights: [home[1], writer[2]] }, keeper: {} });
-  await shop("other", { stranger: {}, twice: {}, next: {} });
+  await shop("other", { stranger: {}, next: {} });
+  await shop("apart", { twice: {} });
   await shop("twice", { twice: {} });
   await shop("switch", { before: {}, next: {} });
   await shop("open", { ends: {}, stops: {} });
   await shop("load", { unread: {}, unsaved: {} });
   await shop("sends", { sends: {} });
+  await shop("cut", { cut: {} });
+  await shop("ended", { ended: {} });
 
   const facts = async store => (await admin(`SELECT (SELECT units FROM souqak.stock_thresholds WHERE merchant_id=$1) AS units,
     (SELECT revision::int FROM souqak.stock_thresholds WHERE merchant_id=$1) AS revision`, [store]))[0];
@@ -63,6 +66,14 @@ export default async function check({ origin, as, database, addPerson }) {
   const counts = async page => Object.fromEntries(await page.locator("[data-count]").evaluateAll(all => all.map(one => [one.dataset.count, one.textContent])));
   const comesBack = page => page.evaluate(() => dispatchEvent(new Event("focus")));
   const list = page => page.locator("tr[data-product]").first().waitFor();
+  /** The keyboard is where it was after the session was checked, which takes the page away and brings it back. */
+  const keepsFocus = async (page, id) => {
+    await settle(page);
+    const old = await page.locator("#" + id).elementHandle();
+    await old.focus();
+    await comesBack(page);
+    await page.waitForFunction(([id, old]) => !old.isConnected && document.activeElement?.id === id, [id, old]);
+  };
   /** What a filter or a link of the list leads to: its address, and then exactly these rows. */
   const leads = async (page, where, wanted) => {
     await page.waitForURL(url => Object.entries(where).every(([key, value]) => (url.searchParams.get(key) ?? "") === value));
@@ -86,7 +97,7 @@ export default async function check({ origin, as, database, addPerson }) {
   /** The page, what stays in it and what the server sends hold no product and no number of the store. */
   async function nothingOf(seen, path, marks) {
     const sent = await (await seen.context.request.get(origin + path)).text();
-    for (const html of [await seen.page.content(), sent]) for (const mark of [...marks, "data-count", "low-units", "data-threshold"]) assert.ok(!html.includes(mark), `${path} holds ${mark}`);
+    for (const html of [await seen.page.content(), sent]) for (const mark of [...marks, "data-count", "low-units", "data-threshold", "mayEdit"]) assert.ok(!html.includes(mark), `${path} holds ${mark}`);
   }
 
   const journey = (lang, width) => async () => {
@@ -129,12 +140,7 @@ export default async function check({ origin, as, database, addPerson }) {
     await page.goBack();
     await leads(page, { tab: "stock", page: "", stock: "", search: "" }, firstPage);
     // The keyboard stays on a link of the list while the session is checked.
-    for (const id of ["stock-filter-out", "stock-next"]) {
-      await settle(page);
-      await page.locator("#" + id).focus();
-      await comesBack(page);
-      await page.waitForFunction(id => document.activeElement?.id === id, id);
-    }
+    for (const id of ["stock-find", "stock-filter-out", "stock-next"]) await keepsFocus(page, id);
     // An old address with the low filter, while nothing counts as low.
     await page.goto(origin + stockPage(store, "&stock=low"));
     await page.getByText(t("لا توجد منتجات مطابقة.", "No matching products.")).waitFor();
@@ -145,6 +151,11 @@ export default async function check({ origin, as, database, addPerson }) {
     await page.goto(origin + stockPage(store, "&page=9"));
     await list(page);
     assert.deepEqual(await rows(page), ["1 in", "0 in"], "a page past the end shows the last one");
+    // A search with a second page has every link of the list at once.
+    await page.goto(origin + stockPage(store, `&search=${encodeURIComponent(t("سلعة", "Item"))}&page=2`));
+    await list(page);
+    assert.equal(await page.locator("#stock-previous, #stock-clear").count(), 2);
+    await sound(page, width, "main");
 
     // The settings: wrong numbers keep what was typed, also while the session is checked.
     await page.locator("[data-threshold] a").click();
@@ -169,6 +180,7 @@ export default async function check({ origin, as, database, addPerson }) {
     assert.equal((await facts(store)).units, 5);
     await sound(page, width, "main");
     await picture("settings-saved");
+    for (const id of ["low-save", "low-remove"]) await keepsFocus(page, id);
 
     // The list with the number: 1 to 5 is low, 6 is not.
     await link(t("المخزون", "Stock")).click();
@@ -257,6 +269,7 @@ export default async function check({ origin, as, database, addPerson }) {
       await page.goto(origin + settingsPage("stk-rights"));
       await shownNow(page, 5);
       assert.equal(await page.locator("main :is(form, input, button)").count(), 0);
+      assert.ok((await (await seen.context.request.get(origin + settingsPage("stk-rights"))).text()).includes("mayEdit"), "an allowed answer holds the mark that a refused one must not");
       await sound(page, 1366, "main");
       await shot(page, "settings-reader-en-1366", true);
       assert.equal((await send(seen, "reader", "stk-rights", "POST", { units: 9, revision: String(start.revision) })).status(), 403);
@@ -277,15 +290,16 @@ export default async function check({ origin, as, database, addPerson }) {
       return seen;
     },
     "two stores of one person keep their own number": async () => {
-      const seen = await open("twice", "en", 390), { page } = seen, start = await facts("stk-other");
+      await saves("stk-apart", "twice", 437);
+      const seen = await open("twice", "en", 390), { page } = seen, start = await facts("stk-apart");
       await page.goto(origin + "/vendor/home?tab=settings");
       await page.locator('main a[href*="store=stk-twice"]').filter({ hasText: "متجر twice" }).click();
       await shownNow(page, "none");
       await settle(page);
       await box(page).fill("77");
-      await page.goto(origin + settingsPage("stk-other"));
-      await page.locator("#low-now").waitFor();
-      assert.notEqual(await box(page).inputValue(), "77", "what was typed for one store is not in the other");
+      await page.goto(origin + settingsPage("stk-apart"));
+      await shownNow(page, 437);
+      assert.equal(await box(page).inputValue(), "437", "what was typed for one store is not in the other");
       await page.goto(origin + settingsPage("stk-twice"));
       await shownNow(page, "none");
       await settle(page);
@@ -293,7 +307,7 @@ export default async function check({ origin, as, database, addPerson }) {
       await press(page, "submit");
       await shownNow(page, 3);
       assert.equal((await facts("stk-twice")).units, 3);
-      if (start.units === 437) assert.deepEqual(await facts("stk-other"), start);
+      assert.deepEqual(await facts("stk-apart"), start);
       return seen;
     },
     "another account signs in in the same browser": async () => {
@@ -338,6 +352,60 @@ export default async function check({ origin, as, database, addPerson }) {
       await shownNow(page, 9);
       await page.getByRole("status").filter({ hasText: "The number is saved." }).waitFor();
       assert.deepEqual([sent, await facts(store)], [2, { units: 9, revision: 2 }]);
+      expected(seen);
+      return seen;
+    },
+    "a save that never arrives keeps what was typed": async () => {
+      await saves("stk-cut", "cut", 6);
+      const store = "stk-cut", seen = await open("cut", "ar", 390), { page } = seen, start = await facts(store);
+      await page.goto(origin + settingsPage(store));
+      await shownNow(page, 6);
+      await settle(page);
+      await box(page).fill("12");
+      await page.route("**" + api(store), route => route.abort());
+      await press(page, "submit");
+      await shownNow(page, "unknown");
+      await alert(page).getByText("لم يصلنا رد").waitFor();
+      assert.deepEqual([await box(page).inputValue(), await facts(store)], ["12", start]);
+      await comesBack(page);
+      await box(page).waitFor();
+      assert.equal(await box(page).inputValue(), "12", "also after the check of the session");
+      await sound(page, 390, "main");
+      await page.unroute("**" + api(store));
+      await press(page, "submit");
+      await shownNow(page, 12);
+      assert.equal((await facts(store)).units, 12);
+      expected(seen);
+      return seen;
+    },
+    "the session ends before saving, and the page says what happens to the number": async () => {
+      await saves("stk-ended", "ended", 6);
+      const store = "stk-ended", seen = await open("ended", "en", 390), { page, context } = seen, start = await facts(store);
+      await page.goto(origin + settingsPage(store));
+      await shownNow(page, 6);
+      await settle(page);
+      await box(page).fill("12");
+      await context.clearCookies({ name: /session/ });
+      await press(page, "submit");
+      await alert(page).getByText("Sign in, then write the number again and save it.").waitFor();
+      assert.ok(!(await page.locator("main").innerText()).includes("stays here"));
+      await sound(page, 390, "main");
+      await shot(page, "settings-signed-out-en-390", true);
+      const [other] = await Promise.all([context.waitForEvent("page"), alert(page).getByRole("link").click()]);
+      await other.waitForURL(url => url.pathname === "/sign-in");
+      await settle(other);
+      await other.fill("#email", people.ended.email);
+      await other.fill("#password", people.ended.password);
+      await other.press("#password", "Enter");
+      await other.waitForURL(url => url.pathname !== "/sign-in");
+      await other.close();
+      await comesBack(page);
+      await page.waitForFunction(() => document.querySelector("#low-units")?.value === "6");
+      assert.deepEqual(await facts(store), start);
+      await settle(page);
+      await box(page).fill("12");
+      await press(page, "submit");
+      await shownNow(page, 12);
       expected(seen);
       return seen;
     },

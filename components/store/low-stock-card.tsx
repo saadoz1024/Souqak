@@ -29,6 +29,8 @@ export function LowStockCard({ lang, side, account, store, threshold, mayEdit, c
   const [busy, setBusy] = useState(false);
   const sending = useRef(false), box = useRef<HTMLInputElement>(null), remover = useRef<HTMLButtonElement>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  /** The vendor's page takes the card away for a while, and finds the focus again by the id. */
+  const named = (id: string) => side === "vendor" ? id : undefined;
   const limit = thresholdLimit.toLocaleString("en-US");
 
   /** What is saved now. The button that takes the number away goes with it, and only then the focus needs another place. */
@@ -86,7 +88,9 @@ export function LowStockCard({ lang, side, account, store, threshold, mayEdit, c
       : t("تغيّر العدد المحفوظ قبل أن تحفظ، ولم يُحفظ ما كتبته. العدد المحفوظ الآن ظاهر أعلاه. احفظ مرة أخرى لتستبدله.", "The saved number changed before you saved, and yours was not saved. The number saved now is shown above. Save again to replace it."),
     invalid: t("لم يُقبل هذا العدد، ولم يُحفظ شيء.", "This number was not accepted, and nothing was saved."),
     unconfirmed: t("لم يصلنا رد، ولا نعرف إن حُفظ العدد. تحقق من اتصالك ثم احفظ مرة أخرى.", "No answer came back, so we do not know whether the number was saved. Check your connection, then save again."),
-    signed_out: t("انتهت جلستك، ولم يُحفظ شيء. سجّل الدخول في نافذة أخرى ثم احفظ مرة أخرى. ما كتبته باقٍ هنا.", "Your session ended, and nothing was saved. Sign in in another window, then save again. What you wrote stays here."),
+    // The vendor's page loads again under the new session, and what was typed goes with it.
+    signed_out: side === "vendor" ? t("انتهت جلستك، ولم يُحفظ شيء. سجّل الدخول، ثم اكتب العدد من جديد واحفظه.", "Your session ended, and nothing was saved. Sign in, then write the number again and save it.")
+      : t("انتهت جلستك، ولم يُحفظ شيء. سجّل الدخول في نافذة أخرى ثم احفظ مرة أخرى. ما كتبته باقٍ هنا.", "Your session ended, and nothing was saved. Sign in in another window, then save again. What you wrote stays here."),
     other_account: t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح، ولم يُحفظ شيء.", "Another account is signed in on this browser now. Nothing was saved."),
     failed: t("لم يُحفظ العدد. حاول مرة أخرى بعد قليل.", "The number was not saved. Try again in a moment."),
   };
@@ -107,8 +111,8 @@ export function LowStockCard({ lang, side, account, store, threshold, mayEdit, c
               <input ref={box} id="low-units" name="units" type="text" inputMode="numeric" autoComplete="off" maxLength={20} value={typed}
                 onChange={event => { setTyped(event.target.value); if (said) say(null); }}
                 aria-invalid={said?.kind === "wrong" || undefined} aria-describedby={said?.kind === "wrong" ? "low-now low-wrong" : "low-now"} />
-              <button type="submit" className={css.save} aria-disabled={busy || undefined}>{busy ? t("جارٍ الحفظ…", "Saving…") : t("حفظ العدد", "Save number")}</button>
-              {saved.units !== null && <button ref={remover} type="button" className={css.remove} aria-disabled={busy || undefined} onClick={() => void save(null)}>{t("إيقاف تمييز المخزون المنخفض", "Stop marking low stock")}</button>}
+              <button type="submit" id={named("low-save")} className={css.save} aria-disabled={busy || undefined}>{busy ? t("جارٍ الحفظ…", "Saving…") : t("حفظ العدد", "Save number")}</button>
+              {saved.units !== null && <button ref={remover} type="button" id={named("low-remove")} className={css.remove} aria-disabled={busy || undefined} onClick={() => void save(null)}>{t("إيقاف تمييز المخزون المنخفض", "Stop marking low stock")}</button>}
             </div>
             <div role="alert">
               {said?.kind === "wrong" && <p className={css.error} id="low-wrong">{wrong[said.why]}</p>}

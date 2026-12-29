@@ -58,7 +58,7 @@ export async function VendorStock({ query }: { query: VendorQuery }) {
       <label htmlFor="stock-search">{t("ابحث باسم المنتج", "Search by product name")}</label>
       <div className={own.field}>
         <input id="stock-search" type="search" name="search" defaultValue={search} maxLength={100} dir="auto" />
-        <button type="submit" className={styles.primary}><Search size={18} aria-hidden="true" />{t("بحث", "Search")}</button>
+        <button type="submit" id="stock-find" className={styles.primary}><Search size={18} aria-hidden="true" />{t("بحث", "Search")}</button>
       </div>
     </form>
     <nav className={`${styles.filters} ${page.filters}`} aria-label={t("تصفية حسب المخزون", "Filter by stock")}>
@@ -79,12 +79,12 @@ export async function VendorStock({ query }: { query: VendorQuery }) {
       : countProducts(total, lang)}</p>
     {items.length ? table(items) : <p className={styles.empty}>{search || state
       ? t("لا توجد منتجات مطابقة.", "No matching products.") : t("لا توجد منتجات في هذا المتجر.", "This store has no products.")}</p>}
-    {last > 1 && <nav className={page.links} aria-label={t("صفحات المخزون", "Stock pages")}>
+    {last > 1 && <nav className={`${page.links} ${css.more}`} aria-label={t("صفحات المخزون", "Stock pages")}>
       {at > 1 && <a id="stock-previous" href={address(store, { number: at - 1 })}>{t("السابق", "Previous")}</a>}
       <span className={own.pages}>{t(`صفحة ${at} من ${last}`, `Page ${at} of ${last}`)}</span>
       {at < last && <a id="stock-next" href={address(store, { number: at + 1 })}>{t("التالي", "Next")}</a>}
     </nav>}
-    {(search || state) && <p><a id="stock-clear" href={address(store, { find: "", stock: "" })}>{t("مسح البحث والفلاتر", "Clear search and filters")}</a></p>}
+    {(search || state) && <p className={css.more}><a id="stock-clear" href={address(store, { find: "", stock: "" })}>{t("مسح البحث والفلاتر", "Clear search and filters")}</a></p>}
   </section>);
 
   function table(rows: StockList["items"]) {

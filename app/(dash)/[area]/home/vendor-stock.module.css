@@ -16,7 +16,7 @@
 
 .limit { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--muted); font-size: .875rem; }
 /* 44 px that start between two pixels take a press on 43 only. */
-.limit a[href] { min-height: 46px; }
+:is(.limit, .more) a[href] { min-height: 46px; }
 .name { display: grid; gap: 2px; }
 .name small { color: var(--muted); font-size: .8125rem; }
 /* Named after the table, so that they win over the shared table and state in every order of the files. */
