@@ -30,6 +30,15 @@ export default async function check({ origin, as, database, addPerson }) {
     await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [people[id].accountId, store, rights.filter(one => one !== name)]);
     works[store].push(id);
   }
+  // All three rights, but in two stores. And a person who may open the home of one store and only the quotes of the other.
+  const spread = { split: [rights.slice(0, 2), rights.slice(2)], partly: [rights, rights.slice(0, 1)] };
+  for (const [name, held] of Object.entries(spread)) {
+    people[name] = await addPerson(name);
+    for (const [n, at] of [store, "sup-empty"].entries()) {
+      await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [people[name].accountId, at, held[n]]);
+      works[at].push(name);
+    }
+  }
   for (const [at, names] of Object.entries(works)) {
     await admin("INSERT INTO team_private.state (merchant_id, payload) VALUES ($1,$2)", [at,
       JSON.stringify({ members: names.map(name => [people[name].accountId, { membershipVersion: "v1" }]), pending: [], events: [] })]);
@@ -39,18 +48,11 @@ export default async function check({ origin, as, database, addPerson }) {
       if (name !== "without-inventory-read") await admin("INSERT INTO inventory.entitlements VALUES ($1,$2,'v1','inventory.read')", [people[name].accountId, at]);
     }
   }
-  // All three rights, but in two stores. And a person who may open the home of one store and only the quotes of the other.
-  for (const [name, one, other] of [["split", rights.slice(0, 2), rights.slice(2)], ["partly", rights, rights.slice(0, 1)]]) {
-    people[name] = await addPerson(name);
-    for (const [at, held] of [[store, one], ["sup-empty", other]]) await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [people[name].accountId, at, held]);
-  }
-  // The stock right belongs to the version of the membership that the state of the store names.
-  for (const at of [store, "sup-empty"]) {
-    await admin("UPDATE team_private.state SET payload = jsonb_set(payload::jsonb, '{members}', (payload::jsonb->'members') || $2::jsonb) WHERE merchant_id=$1",
-      [at, JSON.stringify(["split", "partly"].map(name => [people[name].accountId, { membershipVersion: "v1" }]))]);
-    for (const name of ["split", "partly"]) await admin("INSERT INTO inventory.entitlements VALUES ($1,$2,'v1','inventory.read')", [people[name].accountId, at]);
-  }
   await admin("INSERT INTO souqak.stock_thresholds (merchant_id, units) VALUES ($1,$2)", [store, threshold]);
+
+  // A later change of the team's state would write its own rights over these, and a refusal would prove nothing.
+  for (const [name, held] of Object.entries(spread)) assert.deepEqual(
+    (await admin("SELECT permissions FROM souqak.memberships WHERE user_id=$1 ORDER BY merchant_id DESC", [people[name].accountId])).map(one => one.permissions), held);
 
   // What is stored, counted without the functions that the pages use.
   const stored = { new: 3, low: 2, requested: 14, offered: 3, accepted: 4, expired: 2, declined: 1, draft: 1 };
@@ -201,7 +203,7 @@ export default async function check({ origin, as, database, addPerson }) {
     "only the store that can open the home": async () => {
       const seen = await open("partly", "en", 390), { page, go } = seen;
       await go(home);
-      assert.equal(page.url(), `${origin}${home}?store=${store}`, "no choice with one store");
+      await page.waitForURL(url => url.search === "?store=" + store);
       await card(page, "orders").waitFor();
       await go(`${home}?store=sup-empty`);
       assert.match(await page.locator("main").innerText(), denied.en);
