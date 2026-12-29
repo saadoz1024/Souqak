@@ -63,11 +63,44 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.locator('[data-spec="color"] legend')).toHaveText(lang === "ar" ? "اللون" : "Color");
     await expect(page.locator('[data-spec="color"] .facetCount')).toHaveText(["2", "2"]);
 
+    // As in W031: the section comes after every other filter, its first group is open and the others are closed.
+    const color = page.locator('[data-spec="color"]').getByRole("button");
+    const capacity = page.locator('[data-spec="capacity"]').getByRole("button");
+    const section = page.getByRole("region", { name: lang === "ar" ? "مواصفات المنتج" : "Product specifications" });
+    await expect(section.locator("[data-spec]")).toHaveCount(2);
+    expect(await section.evaluate((el) =>
+      el.nextElementSibling!.matches("button.primary") && !!el.previousElementSibling!.querySelector("#filter-store"))).toBe(true);
+    await expect(capacity).toHaveAttribute("aria-expanded", "true");
+    await expect(color).toHaveAttribute("aria-expanded", "false");
+    await expect(box("color:white")).toBeHidden();
+    await color.press("Enter");
+
+    // The counts stand at the far edge of their rows, also the discount counts.
+    for (const row of [box("color:blue"), page.locator('input[name="discount"][value="any"]')])
+      expect(await row.evaluate((input) => {
+        const label = input.closest("label")!.getBoundingClientRect();
+        const count = input.closest("label")!.querySelector(".facetCount")!.getBoundingClientRect();
+        return document.documentElement.dir === "rtl" ? count.left - label.left : label.right - count.right;
+      })).toBeLessThanOrEqual(10);
+
     // Two values of one attribute.
     await box("color:blue").check();
     await box("color:white").check();
-    const color = page.locator('[data-spec="color"]').getByRole("button");
-    const capacity = page.locator('[data-spec="capacity"]').getByRole("button");
+
+    // The search finds groups and values, does not send the form and keeps a tick that it hides.
+    const find = section.getByRole("searchbox");
+    await find.fill(lang === "ar" ? "كبيرة" : "large");
+    await expect(color).toBeHidden();
+    await expect(box("capacity:large")).toBeVisible();
+    await expect(box("capacity:small")).toBeHidden();
+    await find.press("Enter");
+    expect(chosen()).toEqual([]);
+    await find.fill("zzz");
+    await expect(section.getByRole("status")).toHaveText(lang === "ar" ? "لا توجد مواصفة مطابقة" : "No matching specification");
+    await find.fill("");
+    await expect(color).toHaveAttribute("aria-expanded", "false");
+    await color.press("Enter");
+    await expect(box("color:blue")).toBeChecked();
     await color.press("Space");
     await expect(color).toHaveAttribute("aria-expanded", "false");
     await expect(box("color:white")).toBeHidden();

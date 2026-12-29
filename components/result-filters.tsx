@@ -327,9 +327,9 @@ export function DiscountFilter({
               </>
             ) : discountLabel(value, ar)}
           </span>
-          <bdi className="facetCount">
+          <span className="facetCount">
             {list.filter((p) => matchesDiscount(p, value)).length}
-          </bdi>
+          </span>
         </label>
       ))}
     </fieldset>
@@ -346,58 +346,97 @@ export function SpecFilter({
   chosen: string[];
 }) {
   const id = useId();
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  // Only the groups that the person opened or closed. The others follow the rule below.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const ar = lang === "ar";
+  const title = ar ? "مواصفات المنتج" : "Product specifications";
+  const hint = ar ? "ابحث عن الفلتر" : "Search filters";
+  const wanted = search.trim().toLowerCase();
   const listed = new Set(
     groups.flatMap(({ slug, values }) => values.map(({ value }) => slug + ":" + value)),
   );
+  const found = groups.map((group) => {
+    const named = (ar ? group.nameAr : group.nameEn).toLowerCase().includes(wanted);
+    return group.values.map(
+      ({ nameAr, nameEn }) => named || (ar ? nameAr : nameEn).toLowerCase().includes(wanted),
+    );
+  });
   return (
     <>
       {/* A choice that cannot be shown now still belongs to the search. */}
       {chosen.filter((pair) => !listed.has(pair)).map((pair) => (
         <input type="hidden" key={pair} name="spec" value={pair} />
       ))}
-      {groups.map((group) => {
-        const expanded = !collapsed.includes(group.slug);
-        const valuesId = id + "-" + group.slug;
-        return (
-          <fieldset key={group.slug} className={styles.group} data-spec={group.slug}>
-            <legend>
-              <button
-                type="button"
-                className={styles.toggle}
-                aria-expanded={expanded}
-                aria-controls={valuesId}
-                onClick={() => setCollapsed((current) =>
-                  current.includes(group.slug)
-                    ? current.filter((slug) => slug !== group.slug)
-                    : [...current, group.slug],
-                )}
+      {groups.length > 0 && (
+        <section className={styles.specs} aria-labelledby={id}>
+          <h3 id={id}>{title}</h3>
+          <div className={styles.search}>
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label={hint}
+              placeholder={hint}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setToggled({});
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault();
+              }}
+            />
+          </div>
+          {groups.map((group, index) => {
+            // The first group starts open, and so does one that holds a choice or a search result.
+            const expanded = toggled[group.slug] ?? (wanted !== "" || index === 0 ||
+              group.values.some(({ value }) => chosen.includes(group.slug + ":" + value)));
+            const valuesId = id + "-" + group.slug;
+            return (
+              // Hidden, not removed: a tick that is not applied yet has to survive the search.
+              <fieldset
+                key={group.slug}
+                className={styles.group}
+                data-spec={group.slug}
+                hidden={!found[index].includes(true)}
               >
-                {ar ? group.nameAr : group.nameEn}
-                <ChevronDown size={16} aria-hidden="true" />
-              </button>
-            </legend>
-            <div id={valuesId} hidden={!expanded}>
-              {group.values.map(({ value, nameAr, nameEn, count }) => {
-                const pair = group.slug + ":" + value;
-                return (
-                  <label key={value} className={styles.value}>
-                    <input
-                      type="checkbox"
-                      name="spec"
-                      value={pair}
-                      defaultChecked={chosen.includes(pair)}
-                    />
-                    <bdi>{ar ? nameAr : nameEn}</bdi>
-                    <bdi className="facetCount">{count}</bdi>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        );
-      })}
+                <legend>
+                  <button
+                    type="button"
+                    className={styles.toggle}
+                    aria-expanded={expanded}
+                    aria-controls={valuesId}
+                    onClick={() => setToggled({ ...toggled, [group.slug]: !expanded })}
+                  >
+                    {ar ? group.nameAr : group.nameEn}
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </button>
+                </legend>
+                <div id={valuesId} className={styles.values} hidden={!expanded}>
+                  {group.values.map(({ value, nameAr, nameEn, count }, position) => {
+                    const pair = group.slug + ":" + value;
+                    return (
+                      <label key={value} className={styles.value} hidden={!found[index][position]}>
+                        <input
+                          type="checkbox"
+                          name="spec"
+                          value={pair}
+                          defaultChecked={chosen.includes(pair)}
+                        />
+                        <bdi>{ar ? nameAr : nameEn}</bdi>
+                        <span className="facetCount">{count}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            );
+          })}
+          <p role="status">
+            {!found.flat().includes(true) && (ar ? "لا توجد مواصفة مطابقة" : "No matching specification")}
+          </p>
+        </section>
+      )}
     </>
   );
 }

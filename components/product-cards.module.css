@@ -505,25 +505,22 @@
 .resultPages {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  margin-block-start: 16px;
-  text-align: center;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-start: 48px;
+  font-size: 14px;
 }
 
-.resultPages > * {
-  display: grid;
-  place-items: center;
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  padding-inline: 8px;
-  border-radius: 9px;
-}
-
-.resultPages [aria-current="page"] {
-  background: var(--selection);
-  color: var(--purple);
-  font-weight: 700;
+.resultPages .pageStep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 40px;
+  padding-inline: 16px;
+  border-radius: 20px;
+  background: var(--soft);
+  font-weight: 500;
 }
 
 .resultPages [aria-disabled="true"] {
@@ -531,7 +528,50 @@
   text-decoration: none;
 }
 
+.pageNumbers {
+  display: flex;
+  gap: 12px;
+}
+
+.pageNumbers > * {
+  display: grid;
+  place-items: center;
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.pageNumbers [aria-current="page"] {
+  border-color: var(--purple);
+  background: var(--purple);
+  color: white;
+}
+
+.resultPages a[href]:hover {
+  color: var(--purple);
+}
+
 .resultPages a[href]:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .resultPages .pageStep {
+    min-block-size: 44px;
+    border-radius: 22px;
+  }
+  /* Seven numbers do not fit between the two steps on a phone. */
+  .pageNumbers {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: center;
+    gap: 4px;
+  }
+  .pageNumbers > * {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    border-radius: 22px;
+  }
 }

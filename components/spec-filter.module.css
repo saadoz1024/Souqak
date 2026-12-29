@@ -1,7 +1,58 @@
+.specs {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.specs h3 {
+  margin: 8px 0 12px;
+  font-size: 24px;
+  line-height: 1.4;
+}
+
+.search {
+  position: relative;
+  margin-block-end: 8px;
+}
+
+.search svg {
+  position: absolute;
+  inset-block-start: 13px;
+  inset-inline-end: 16px;
+  pointer-events: none;
+}
+
+.specs .search input {
+  height: 44px;
+  margin: 0;
+  padding-inline: 16px 44px;
+  border-color: var(--line);
+  border-radius: 22px;
+}
+
+/* Twice the class, to win over the fieldset rules of the filter panel. */
+.specs .group.group {
+  padding: 8px 0;
+  border: 0;
+}
+
+/* The line belongs between two groups, so the first one that shows has none. */
+.specs .group.group:not([hidden]) ~ .group {
+  border-top: 1px dotted color-mix(in srgb, var(--muted) 50%, white);
+}
+
+/* A legend in its normal place would cut the line above it. */
+.specs .group.group legend {
+  float: inline-start;
+  width: 100%;
+  padding: 0;
+}
+
 .group .toggle {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -9,22 +60,37 @@
   color: inherit;
   font: inherit;
   text-align: start;
+  overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.group .toggle svg {
+  flex: none;
 }
 
 .group .toggle[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 
+.values {
+  clear: both;
+}
+
 .group .value {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 36px;
+  /* The chosen colour reaches past the text, which stays in line with the group names. */
+  margin-inline: -8px;
   padding-inline: 8px;
   border-radius: 9px;
   font-size: 13px;
   cursor: pointer;
+}
+
+.group .value[hidden] {
+  display: none;
 }
 
 .group .value:has(input:checked) {
@@ -50,4 +116,14 @@
 
 .group .value :global(.facetCount) {
   flex-shrink: 0;
+}
+
+.specs [role="status"] {
+  margin: 0;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  .group .value {
+    min-height: 44px;
+  }
 }

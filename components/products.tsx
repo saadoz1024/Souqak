@@ -1,5 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import { CircleAlert, Heart, LayoutGrid, List, LoaderCircle, RotateCw, Star, ShoppingBag } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, CircleAlert, Heart, LayoutGrid, List, LoaderCircle, RotateCw, Star, ShoppingBag } from "lucide-react";
 import type { Product, Locale } from "../lib/catalog";
 import {
   filterProducts,
@@ -381,11 +381,6 @@ export function Results({
             initial={discount}
             list={facet("discount")}
           />
-          <SpecFilter
-            lang={lang}
-            groups={specs?.groups ?? []}
-            chosen={chosenSpecs}
-          />
           <div className="filterChoice">
             <label htmlFor="filter-category">{ar ? "القسم" : "Category"}</label>
             <Choice
@@ -432,6 +427,11 @@ export function Results({
               ))}
             </Choice>
           </div>
+          <SpecFilter
+            lang={lang}
+            groups={specs?.groups ?? []}
+            chosen={chosenSpecs}
+          />
           {badFilter && (
             <p id="filter-error" role="alert">
               {ar
@@ -620,18 +620,22 @@ function ResultPages({ ar, params, page, pages }: {
   page: number;
   pages: number;
 }) {
-  const step = (target: number, label: string) => target < 1 || target > pages
-    ? <a role="link" aria-disabled="true">{label}</a>
-    : <a href={resultPageHref(params, target)}>{label}</a>;
+  const step = (target: number, children: ReactNode) => target < 1 || target > pages
+    ? <a className={styles.pageStep} role="link" aria-disabled="true">{children}</a>
+    : <a className={styles.pageStep} href={resultPageHref(params, target)}>{children}</a>;
+  // The arrows point to the outer edges in both directions of reading.
+  const [Back, Forward] = ar ? [ArrowRight, ArrowLeft] : [ArrowLeft, ArrowRight];
   return (
     <nav className={styles.resultPages} aria-label={ar ? "صفحات النتائج" : "Result pages"}>
-      {step(page - 1, ar ? "السابق" : "Previous")}
-      {pageNumbers(page, pages).map((number, index) => !number
-        ? <span key={"gap-" + index} aria-hidden="true">…</span>
-        : number === page
-          ? <span key={number} aria-current="page">{number}</span>
-          : <a key={number} href={resultPageHref(params, number)}>{number}</a>)}
-      {step(page + 1, ar ? "التالي" : "Next")}
+      {step(page - 1, <><Back size={16} aria-hidden="true" />{ar ? "السابق" : "Previous"}</>)}
+      <div className={styles.pageNumbers}>
+        {pageNumbers(page, pages).map((number, index) => !number
+          ? <span key={"gap-" + index} aria-hidden="true">…</span>
+          : number === page
+            ? <span key={number} aria-current="page">{number}</span>
+            : <a key={number} href={resultPageHref(params, number)}>{number}</a>)}
+      </div>
+      {step(page + 1, <>{ar ? "التالي" : "Next"}<Forward size={16} aria-hidden="true" /></>)}
     </nav>
   );
 }
