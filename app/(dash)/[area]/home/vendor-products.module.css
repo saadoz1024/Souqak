@@ -30,8 +30,22 @@
   font-size: .875rem;
 }
 
+/* Choosing products. The shared tick box has 13 px of its touch target before the mark. */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-height: 56px; margin-block-start: 8px; padding-block: 6px; }
+.pageBox { margin-inline-start: -13px; }
+.pick { display: flex; align-items: center; }
+.pick > label { flex: none; margin-inline-start: -13px; }
+:is(.pageBox, .pick) input:disabled { cursor: not-allowed; }
+:is(.pageBox, .pick) input:disabled + span { border-color: #c5c7d0; background: #eceef2; color: #686e7d; }
+.count { min-width: 0; font-size: .9375rem; }
+.count strong { font-weight: 600; }
+.count span { color: var(--muted); }
+.clear { margin-inline-start: auto; }
+
 .products { margin-block-end: 8px; }
-.name { font-weight: 600; }
+.bar + .products { margin-block-start: 0; }
+.products tr:has(input:checked) td { background: #f8f4fc; }
+.name { min-width: 0; font-weight: 600; }
 .pages { align-self: center; color: var(--muted); font-size: .875rem; }
 
 .status {
@@ -47,3 +61,11 @@
 
 .status[data-status="published"] { border-color: #abefc6; background: #ecfdf3; color: #067647; }
 .status[data-status="waiting"] { border-color: #ecd9a0; background: #fefce8; color: #6b5310; }
+
+@media (max-width: 760px) {
+  .bar { border-block-start: 1px solid var(--line); }
+  .pageBox { flex-basis: 100%; }
+  .count { flex: 1 1 0; }
+  .products tr { margin-inline: -16px; padding-inline: 16px; }
+  .products tr:has(input:checked) { background: #f8f4fc; }
+}

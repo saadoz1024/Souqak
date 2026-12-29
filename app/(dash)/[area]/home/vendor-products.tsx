@@ -3,13 +3,16 @@ import { Search } from "lucide-react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import { countProducts } from "../../../../lib/count";
 import { findProducts, type FoundProducts } from "../../../../lib/server/products";
+import { readProductChoice } from "../../../../lib/server/vendor-product-choice";
 import { money } from "../../../../lib/supplier-format";
 import page from "./vendor-notifications.module.css";
 import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
-import { openProduct, ProductLink, productTitle } from "./vendor-product-details";
+import { ProductChoiceBar, ProductChoiceField, ProductChoiceLink, ProductChoices, ProductTick } from "./vendor-product-choice";
+import { numbersIn, withChoice, writtenChoice } from "./vendor-product-choice-address";
+import { openProduct, ProductLink } from "./vendor-product-details";
 import own from "./vendor-products.module.css";
 
-const statuses = {
+export const statuses = {
   published: { ar: "منشور", en: "Published" },
   waiting: { ar: "بانتظار الموافقة", en: "Waiting for approval" },
   draft: { ar: "مسودة", en: "Draft" },
@@ -26,8 +29,8 @@ type Period = keyof typeof periods;
 const statusNames = Object.keys(statuses) as Status[];
 const periodNames = Object.keys(periods) as Period[];
 
-/** The stored products of one store, to find and read, or one of them when "product" is in the address. Nothing here
- * changes a product, and no row leads to the sample product at /vendor, which is not one of them. */
+/** The stored products of one store, to find, read and choose, and one of them when "product" is in the address. Nothing
+ * here changes a product, also not choosing it, and no row leads to the sample product at /vendor, which is not one of them. */
 export async function VendorProducts({ query }: { query: VendorQuery }) {
   const lang = await vendorLang();
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -48,28 +51,40 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
     return `/vendor/home?${params}`;
   }
 
+  // As the address has it. Who chose it and whether the products are still there is asked below.
+  const keepChoice = (path: string) => withChoice(path, writtenChoice(query.choose));
   const title = t("المنتجات", "Products");
   const asked = query.product;
-  const opened = await openVendorPage({ query, lang, tab: "products", title: asked === undefined ? title : productTitle[lang],
-    here: store => address(store, { number: at, product: asked }),
+  const opened = await openVendorPage({ query, lang, tab: "products", title,
+    here: store => keepChoice(address(store, { number: at, product: asked })),
     failure: t("تعذّر تحميل المنتجات.", "Couldn’t load products.") });
   if (!opened.open) return opened.view;
   const { store, member, show, failed, denied } = opened;
-  if (asked !== undefined) return openProduct({ lang, asked, back: address(store, { number: at }), page: opened });
+  const product = asked === undefined ? null : await openProduct({ lang, asked, back: keepChoice(address(store, { number: at })), page: opened });
+  if (product && "view" in product) return product.view;
 
   const found = await findProducts(member, { search, status, period, page: at });
   if (!found.ok && found.code === "denied") return denied();
   // Only the words can be refused: the rest of the address was read above.
   if (!found.ok && found.code !== "invalid") return failed();
   const list = found.ok ? found.value : null;
-  if (list && at > 1 && !list.items.length) redirect(address(store, { number: Math.max(1, Math.ceil(list.total / list.size)) }));
+  if (list && at > 1 && !list.items.length) redirect(keepChoice(address(store,
+    { number: Math.max(1, Math.ceil(list.total / list.size)), product: asked })));
 
-  return show(<section className={styles.panel} aria-label={title}>
+  // Also without a choice: the first one is made for the holder.
+  const choice = await readProductChoice(member, numbersIn(query.choose), { search: list ? search : "", status, period });
+  if (!choice.ok) return choice.code === "denied" ? denied() : failed();
+  const { holder, items: chosen } = choice.value;
+
+  // Refused words show no product at all, so they hide every chosen one.
+  return show(<ProductChoices key={holder} holder={holder} rows={list?.items.map(({ number }) => number) ?? []}
+    chosen={list ? chosen : chosen.map(({ number }) => ({ number, shown: false }))}><section className={styles.panel} aria-label={title}>
     <form className={own.find} action="/vendor/home" role="search">
       <input type="hidden" name="tab" value="products" />
       <input type="hidden" name="store" value={store} />
       {status && <input type="hidden" name="status" value={status} />}
       {period !== "all" && <input type="hidden" name="period" value={period} />}
+      <ProductChoiceField />
       <label htmlFor="product-search">{t("ابحث باسم المنتج", "Search by product name")}</label>
       <div className={own.field}>
         <input id="product-search" type="search" name="search" defaultValue={search} maxLength={200} dir="auto"
@@ -80,10 +95,10 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
         ? t("اكتب 200 حرف أو أقل.", "Use 200 characters or fewer.")
         : t("احذف الرموز غير المقروءة من البحث.", "Remove unreadable characters from the search.")}</p>}
     </form>
-    {list && results(list)}
-    {(search || status || period !== "all") && <p><a href={address(store, { words: "", state: "", time: "all" })}>
-      {t("مسح البحث والفلاتر", "Clear search and filters")}</a></p>}
-  </section>);
+    {list ? results(list) : <ProductChoiceBar lang={lang} />}
+    {(search || status || period !== "all") && <p><ProductChoiceLink href={address(store, { words: "", state: "", time: "all" })}>
+      {t("مسح البحث والفلاتر", "Clear search and filters")}</ProductChoiceLink></p>}
+  </section>{product?.drawer}</ProductChoices>);
 
   function results({ items, total, size, counts, undated }: FoundProducts) {
     const last = Math.max(1, Math.ceil(total / size));
@@ -93,16 +108,16 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
       { state: "", name: t("الكل", "All"), count: counts.all },
       ...statusNames.map(state => ({ state, name: statuses[state][lang], count: counts[state] })),
     ].filter(({ state, count }) => count > 0 || state === "" || state === "published" || state === "draft" || state === status);
-    const chosen = search || status || period !== "all";
+    const narrowed = search || status || period !== "all";
     return <>
       <div className={own.filters}>
         <nav className={`${styles.filters} ${page.filters}`} aria-label={t("تصفية حسب الحالة", "Filter by status")}>
-          {pills.map(({ state, name, count }) => <a key={state} href={address(store, { state })}
-            aria-current={state === status ? "true" : undefined}>{name}&nbsp;<bdi data-count={state || "all"}>{count}</bdi></a>)}
+          {pills.map(({ state, name, count }) => <ProductChoiceLink key={state} href={address(store, { state })}
+            aria-current={state === status ? "true" : undefined}>{name}&nbsp;<bdi data-count={state || "all"}>{count}</bdi></ProductChoiceLink>)}
         </nav>
         <nav className={`${styles.filters} ${page.filters}`} aria-label={t("تصفية حسب تاريخ الإنشاء", "Filter by creation date")}>
-          {periodNames.map(name => <a key={name} href={address(store, { time: name })}
-            aria-current={name === period ? "true" : undefined}>{periods[name][lang]}</a>)}
+          {periodNames.map(name => <ProductChoiceLink key={name} href={address(store, { time: name })}
+            aria-current={name === period ? "true" : undefined}>{periods[name][lang]}</ProductChoiceLink>)}
         </nav>
       </div>
       <p className={styles.results} role="status" data-testid="product-total" data-total={total}>{total > size
@@ -113,8 +128,9 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
       {period !== "all" && undated > 0 && <p className={own.note} data-testid="undated" data-undated={undated}>
         <span>{t(`خارج هذه الفترة لعدم تسجيل تاريخ الإنشاء: ${countProducts(undated, lang)}.`,
           `Left out of this period because no creation date is recorded: ${countProducts(undated, lang)}.`)}</span>
-        <a href={address(store, { time: "all" })}>{t("عرض كل الوقت", "Show all time")}</a>
+        <ProductChoiceLink href={address(store, { time: "all" })}>{t("عرض كل الوقت", "Show all time")}</ProductChoiceLink>
       </p>}
+      <ProductChoiceBar lang={lang} />
       {items.length ? <table className={`${styles.records} ${own.products}`} aria-label={title}>
         <thead><tr>
           <th scope="col">{t("المنتج", "Product")}</th><th scope="col">{t("الرقم", "Number")}</th>
@@ -122,18 +138,21 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
           {ProductLink && <th scope="col">{t("الإجراءات", "Actions")}</th>}
         </tr></thead>
         <tbody>{items.map(item => <tr key={item.id} data-product={item.id}>
-          <td><bdi id={"name-" + item.id} className={own.name}>{lang === "ar" ? item.nameAr : item.nameEn}</bdi></td>
+          <td><div className={own.pick}>
+            <ProductTick number={item.number} nameId={"name-" + item.id} />
+            <bdi id={"name-" + item.id} className={own.name}>{lang === "ar" ? item.nameAr : item.nameEn}</bdi>
+          </div></td>
           <td data-label={t("الرقم", "Number")}><bdi>#{item.number}</bdi></td>
           <td data-label={t("السعر", "Price")}><bdi>{money(item.priceMinor, lang)}</bdi></td>
           <td data-label={t("الحالة", "Status")}><span className={own.status} data-status={item.status}>{statuses[item.status][lang]}</span></td>
           {ProductLink && <td><ProductLink lang={lang} id={item.id} nameId={"name-" + item.id} href={address(store, { number: at, product: item.id })} /></td>}
         </tr>)}</tbody>
-      </table> : <p className={styles.empty}>{chosen || counts.archived
+      </table> : <p className={styles.empty}>{narrowed || counts.archived
         ? t("لا توجد منتجات مطابقة.", "No matching products.") : t("لا توجد منتجات في هذا المتجر.", "This store has no products.")}</p>}
       {last > 1 && <nav className={page.links} aria-label={t("صفحات المنتجات", "Product pages")}>
-        {at > 1 && <a href={address(store, { number: at - 1 })}>{t("السابق", "Previous")}</a>}
+        {at > 1 && <ProductChoiceLink href={address(store, { number: at - 1 })}>{t("السابق", "Previous")}</ProductChoiceLink>}
         <span className={own.pages}>{t(`صفحة ${at} من ${last}`, `Page ${at} of ${last}`)}</span>
-        {at < last && <a href={address(store, { number: at + 1 })}>{t("التالي", "Next")}</a>}
+        {at < last && <ProductChoiceLink href={address(store, { number: at + 1 })}>{t("التالي", "Next")}</ProductChoiceLink>}
       </nav>}
     </>;
   }
