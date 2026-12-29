@@ -176,6 +176,12 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
     put(favorite);
     const { problem } = await markChat(desk, chat, { favorite });
     if (!problem) return onRead();
+    if (problem === "lost") {
+      // It may have been saved. Only the server knows, and it may also refuse to say.
+      await look();
+      if (pages.get(chat)?.conversation.favorite === !favorite) setCut(true);
+      return onRead();
+    }
     put(!favorite);
     fail(problem);
   }

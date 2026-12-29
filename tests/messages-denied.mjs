@@ -1,5 +1,5 @@
 // An inbox that is open while the server stops letting somebody read it: nothing that was read may stay on the screen, and an answer
-// that comes late brings nothing back. The built app on a new embedded database with invented people, in Chrome. Run by hand:
+// that comes late brings nothing back. And a star whose answer was lost: the page asks the server what is true. The built app on a new embedded database with invented people, in Chrome. Run by hand:
 //   npm run build && node --test --test-force-exit tests/messages-denied.mjs      SOUQAK_SHOTS=<folder> keeps pictures.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -51,11 +51,14 @@ for (const n of [1, 2]) {
 const [A, B] = chats;
 const list = url => url.pathname === "/api/messages", thread = url => url.pathname === "/api/messages/" + A;
 
-/** Opens the inbox with both chats, and hands `work` what it needs to be late and to be refused. */
+const chatA = `${origin}/api/messages/${A}?business=${store}`, headers = { Origin: origin, "X-Souqak-Account": people.vendor.accountId };
+
+/** Opens the inbox with both chats and no star, and hands `work` what it needs to be late and to be refused. */
 async function inbox({ lang = "en", width = 1366, chat = A }, work) {
   await allow(read, send);
   const phone = width === 390, context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone });
   await context.addCookies(cookies);
+  assert.ok((await context.request.patch(chatA, { headers, data: { favorite: false } })).ok(), "no star at the start");
   const page = await context.newPage(), errors = [], held = [];
   page.on("pageerror", error => errors.push(error.message));
   let late = null;
@@ -142,6 +145,78 @@ test("the star is refused: the same", () => inbox({}, async ({ page, holding, lo
   await cleared("denied", "refused");
   await release();
   await cleared("denied", "after the late chat");
+}));
+
+/** A click on the star whose answer never comes. `saved`: the server did its part before. `then` happens before the page can ask anything. */
+async function loseStar({ page, context }, { saved, then = () => {} }) {
+  const truth = async () => (await (await context.request.get(chatA, { headers })).json()).result.conversation.favorite;
+  const statuses = [];
+  await page.route(thread, async route => {
+    if (route.request().method() !== "PATCH" || !("favorite" in route.request().postDataJSON())) return route.fallback();
+    if (saved) statuses.push((await route.fetch()).status());
+    const now = await truth();
+    await then();
+    statuses.push(now);
+    await route.abort("connectionreset");
+  });
+  const star = page.getByRole("button", { name: say.star.en });
+  assert.equal(await star.getAttribute("aria-pressed"), "false");
+  await star.click();
+  for (let i = 0; !statuses.includes(saved) && i < 100; i++) await page.waitForTimeout(50);
+  assert.deepEqual(statuses, saved ? [200, true] : [false], "what the server saved");
+  return star;
+}
+const pressed = (page, on) => page.locator(`main button[aria-pressed="${on}"]`).waitFor({ timeout: 3000 });
+const starred = (page, count) => page.locator("nav a").filter({ hasText: `Favourites (${count})` }).waitFor({ timeout: 3000 });
+const cut = page => page.getByText("The connection is broken.", { exact: false });
+
+test("the star was saved but its answer is lost: it stays, the list counts it, and the chat stays open and goes on", () => inbox({}, async tools => {
+  const { page, state } = tools, star = await loseStar(tools, { saved: true });
+  await starred(page, 1);
+  await pressed(page, true);
+  assert.deepEqual(await state(), { rows: 2, chat: true, words: true });
+  assert.ok(await page.locator("ol").getByText("PRIVATE words 1").isVisible(), "the messages are still there");
+  assert.equal(await page.locator("main [role=alert]").count(), 0, "nothing went wrong for the reader");
+  // The page still looks by itself.
+  await page.waitForResponse(response => thread(new URL(response.url())) && response.request().method() === "GET" && response.ok(), { timeout: 6000 });
+  assert.equal(await star.getAttribute("aria-pressed"), "true");
+  await page.reload();
+  await pressed(page, true);
+}));
+
+test("the star was not saved and its answer is lost: it goes back and says that the connection broke", () => inbox({}, async tools => {
+  const { page, state, picture } = tools;
+  await loseStar(tools, { saved: false });
+  await cut(page).waitFor({ timeout: 3000 });
+  await pressed(page, false);
+  await starred(page, 0);
+  assert.deepEqual(await state(), { rows: 2, chat: true, words: true });
+  await picture("star-lost");
+  await cut(page).waitFor({ state: "detached", timeout: 6000 });
+}));
+
+test("the star was saved, and neither its answer nor the next look arrives: the look after that settles it", () => inbox({}, async tools => {
+  const { page, state } = tools;
+  let broken = false;
+  await page.route(thread, route => broken && route.request().method() === "GET" ? route.abort("connectionreset") : route.fallback());
+  await loseStar(tools, { saved: true, then: () => { broken = true; } });
+  await cut(page).waitFor({ timeout: 3000 });
+  assert.deepEqual(await state(), { rows: 2, chat: true, words: true });
+  broken = false;
+  await cut(page).waitFor({ state: "detached", timeout: 6000 });
+  await pressed(page, true);
+}));
+
+test("the star was saved, its answer is lost and the right to read is gone: everything goes, and a late list brings nothing back", () => inbox({}, async tools => {
+  const { page, holding, look, release, cleared } = tools;
+  await holding(list, look);
+  const asked = [];
+  page.on("response", response => { if (thread(new URL(response.url()))) asked.push(response.request().method() + " " + response.status()); });
+  await loseStar(tools, { saved: true, then: () => allow(send) });
+  await cleared("denied", "refused");
+  assert.ok(asked.includes("GET 403"), "the page asked, and the server refused");
+  await release();
+  await cleared("denied", "after the late list");
 }));
 
 test("only the right to send is gone: everything can still be read", () => inbox({}, async ({ page, state, holding, look }) => {
