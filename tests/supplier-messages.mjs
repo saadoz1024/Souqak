@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { countUnread, listConversations, markConversation, readConversation } from "../lib/server/messages.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
-import { addChats, read } from "./fixtures/supplier-chats.mjs";
+import { addChats, addStores, read } from "./fixtures/supplier-chats.mjs";
 import { addSuppliers } from "./fixtures/supplier-people.mjs";
 
 const good = async result => { const answer = await result; assert.equal(answer.ok, true, JSON.stringify(answer)); return answer.value; };
@@ -12,6 +12,7 @@ const refused = async (result, code) => assert.deepEqual(await result, { ok: fal
 test("a supplier's store reads its own chats with its true unread counts", async t => {
   const { admin, db } = await embeddedApp(t);
   const world = await addSuppliers({ as: (_identity, sql, values) => admin(sql, values), database: db });
+  await addStores(admin);
   const held = { reader: [read, "supplier.quote.read"], colleague: [read, "supplier.quote.read"], alerts: ["supplier.quote.read", "supplier.order.read"] };
   for (const [name, permissions] of Object.entries(held)) {
     await admin("INSERT INTO souqak.identities (user_id) VALUES ($1)", ["chat-" + name]);

@@ -2,7 +2,7 @@
 // After a build: SOUQAK_MESSAGES=1 node tools/app-local.mjs <free port> tools/checks/supplier-messages.mjs
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { addChats, read, send } from "../../tests/fixtures/supplier-chats.mjs";
+import { addChats, addStores, read, send } from "../../tests/fixtures/supplier-chats.mjs";
 import { addSuppliers } from "../../tests/fixtures/supplier-people.mjs";
 import { openBrowser } from "./supplier-browser.mjs";
 
@@ -13,6 +13,7 @@ export default async function check({ origin, as, database, addPerson }) {
   assert.equal(process.env.SOUQAK_MESSAGES, "1", "this check needs the messages switched on");
   const admin = (sql, values) => as(null, sql, values);
   const world = await addSuppliers({ as, database });
+  await addStores(admin);
   const held = ["supplier.order.read", "supplier.quote.read", read];
   const cast = { arabic: { "sup-one": held },
     // May also send, and works in other stores, one of them a vendor's.

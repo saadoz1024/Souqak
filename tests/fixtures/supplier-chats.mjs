@@ -6,16 +6,19 @@ import { markConversation, sendMessage, startConversation } from "../../lib/serv
 export const read = "business.message.read", send = "business.message.send";
 const good = result => { if (!result.ok) throw Error("Test chat: " + JSON.stringify(result)); return result.value; };
 
+/** First of all, so that people can work there. */
+export const addStores = admin =>
+  admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ('sup-blank',true,'supplier','مورد بلا رسائل'), ('mill',true,'supplier','مورد آخر')");
+
 /** `sup-one` has three chats: with 3, 1 and 0 unread messages for each of `readers`. `sup-empty` has one with trader-4, and
- * trader-5 and a factory have one in which no supplier takes part. `sup-blank` has none. */
+ * trader-5 has one with `mill`, a supplier where none of these people works. `sup-blank` has none. */
 export async function addChats({ admin, database, world, readers }) {
   const actor = (accountId, merchantId, permissions = [read, send]) => ({ accountId, merchantId,
     memberships: [{ userId: accountId, merchantId, active: true, permissions }],
     query: (sql, values) => database.query({ personId: accountId, businessId: merchantId }, sql, values) });
   const trader = world.people.trader.accountId, seller = world.people.supplier.accountId;
   await admin("UPDATE souqak.memberships SET permissions = permissions || $2::text[] WHERE user_id = ANY($1)", [[trader, seller], [read, send]]);
-  await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ('sup-blank',true,'supplier','مورد بلا رسائل'), ('mill',true,'factory','مصنع تجريبي')");
-  for (const [store, kind, id] of [["sup-empty", "supplier", "new-supply"], ["mill", "factory", "test-mill"]]) {
+  for (const [store, kind, id] of [["sup-empty", "supplier", "new-supply"], ["mill", "supplier", "test-mill"]]) {
     await admin("INSERT INTO directory.profiles (merchant_id, kind, profile, active) VALUES ($1,$2,$3,true)", [store, kind, JSON.stringify({ id,
       name: { ar: "جهة تجريبية " + id, en: "Test " + id }, city: { ar: "جدة", en: "Jeddah" }, category: { ar: "أثاث", en: "Furniture" }, products: [], rating: 4, minimumHalalas: 0 })]);
     await admin("UPDATE directory.profiles SET listed = true, approved_revision = revision WHERE merchant_id = $1", [store]);
