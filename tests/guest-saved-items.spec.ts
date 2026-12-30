@@ -1,6 +1,36 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const product = "?product=iphone";
+const deviceKey = "souqak.demo.v1";
+
+function readCommittedSaves(page: Page) {
+  return page.evaluate((key) => new Promise<{ revision: string; saved: string[] }>((resolve, reject) => {
+    const open = indexedDB.open(key);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains("guest")) {
+        db.close();
+        reject(new Error("Guest storage has no committed records"));
+        return;
+      }
+      const transaction = db.transaction("guest", "readonly");
+      const read = transaction.objectStore("guest").get(key);
+      transaction.onabort = () => {
+        db.close();
+        reject(transaction.error);
+      };
+      transaction.oncomplete = () => {
+        db.close();
+        try {
+          resolve(JSON.parse(read.result));
+        } catch (error) {
+          reject(error);
+        }
+      };
+    };
+  }), deviceKey);
+}
 
 async function openGuestCatalog(page: Page, lang: "ar" | "en", baseURL: string) {
   const writeAttempts: string[] = [];
@@ -68,9 +98,26 @@ for (const lang of ["ar", "en"] as const) {
 
     await page.goto(listingURL);
     await expect(cardSave).toHaveAttribute("aria-pressed", "true");
+    const beforeRemoval = await readCommittedSaves(page);
+    expect(beforeRemoval.revision).toMatch(/\S/);
+    expect(beforeRemoval.saved).toContain("iphone");
     await cardSave.click();
     await expect(cardSave).toHaveAttribute("aria-pressed", "false");
+
+    const removed = await readCommittedSaves(page);
+    expect(removed.revision).toMatch(/\S/);
+    expect(removed.revision).not.toBe(beforeRemoval.revision);
+    expect(removed.saved).toEqual([]);
+
     await page.reload();
+    // The cart's empty message is rendered only after successful device hydration.
+    await page.getByTestId("cart").click();
+    const cart = page.getByRole("dialog");
+    await expect(cart.getByText(lang === "ar" ? "السلة فارغة" : "Your cart is empty", {
+      exact: true,
+    })).toBeVisible();
+    await cart.getByRole("button", { name: lang === "ar" ? "إغلاق" : "Close", exact: true }).click();
+    expect(await readCommittedSaves(page)).toEqual(removed);
     await checkSavedDrawer(page, lang, false);
     await expect(cardSave).toHaveAttribute("aria-pressed", "false");
     expect(writeAttempts).toEqual([]);
