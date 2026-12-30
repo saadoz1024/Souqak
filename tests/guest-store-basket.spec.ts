@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const copy = {
@@ -32,6 +32,7 @@ const copy = {
   },
 };
 type Lang = keyof typeof copy;
+const basketKey = "souqak.demo.v1";
 
 test.use({ serviceWorkers: "block" });
 
@@ -54,8 +55,146 @@ async function open(page: Page, path: string, lang: Lang) {
   await expect(page.locator("html")).toHaveAttribute("dir", copy[lang].dir);
 }
 
+async function guardWrites(page: Page) {
+  const writes: string[] = [];
+  await page.route("**/*", (route) => {
+    const request = route.request();
+    const method = request.method();
+    if (["GET", "HEAD", "OPTIONS"].includes(method)) return route.fallback();
+    writes.push(method + " " + new URL(request.url()).pathname);
+    return route.abort();
+  });
+  return writes;
+}
+
+async function seedWatch(page: Page, quantity: number) {
+  await page.addInitScript(
+    ({ key, quantity }) => {
+      const marker = key + ".quantity-fixture";
+      if (sessionStorage.getItem(marker)) return;
+      localStorage.setItem(
+        key,
+        JSON.stringify({ items: { watch: quantity }, saved: [] }),
+      );
+      sessionStorage.setItem(marker, "1");
+    },
+    { key: basketKey, quantity },
+  );
+}
+
+function storedBasket(page: Page) {
+  return page.evaluate(
+    (key) =>
+      new Promise<string>((resolve, reject) => {
+        const open = indexedDB.open(key, 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const read = db.transaction("guest").objectStore("guest").get(key);
+          read.onsuccess = () => {
+            db.close();
+            resolve(read.result);
+          };
+          read.onerror = () => {
+            db.close();
+            reject(read.error);
+          };
+        };
+      }),
+    basketKey,
+  );
+}
+
 for (const lang of ["ar", "en"] as const) {
   const text = copy[lang];
+
+  test(
+    "WEB-047/048 guest quantity limit and last-line Undo commit once " + lang,
+    async ({ page }) => {
+      const writes = await guardWrites(page);
+      await seedWatch(page, 98);
+      await open(page, "/?product=watch", lang);
+      const cart = page.getByTestId("cart");
+      const dialog = page.getByRole("dialog");
+      const line = dialog.getByTestId("cart-item");
+      const increase = line.getByRole("button", { name: text.increase });
+      const undo = dialog.getByRole("button", { name: text.undo, exact: true });
+      await expect(cart).toHaveAttribute("data-count", "98");
+      await cart.press("Enter");
+      const initial = await storedBasket(page);
+
+      await increase.press("Enter");
+      await expect(cart).toHaveAttribute("data-count", "99");
+      await expect(increase).toBeDisabled();
+      const capped = await storedBasket(page);
+      expect(capped).not.toBe(initial);
+      expect(JSON.parse(capped).items).toEqual({ watch: 99 });
+      await increase.press("Space");
+      expect(await storedBasket(page)).toBe(capped);
+
+      await line.getByRole("button", { name: text.remove }).press("Enter");
+      await expect(dialog.getByText(text.empty, { exact: true })).toBeVisible();
+      await expect(undo).toBeFocused();
+      const removed = await storedBasket(page);
+      expect(removed).not.toBe(capped);
+      expect(JSON.parse(removed).items).toEqual({});
+
+      await undo.press("Enter");
+      await expect(cart).toHaveAttribute("data-count", "99");
+      await expect(undo).toHaveCount(0);
+      const restored = await storedBasket(page);
+      expect(restored).not.toBe(capped);
+      expect(JSON.parse(restored).items).toEqual({ watch: 99 });
+      await page.reload();
+      await expect(cart).toHaveAttribute("data-count", "99");
+      await cart.press("Enter");
+      await expect(line.locator(".stepper b")).toHaveText("99");
+      await expect(undo).toHaveCount(0);
+      expect(await storedBasket(page)).toBe(restored);
+      expect(writes).toEqual([]);
+    },
+  );
+
+  test(
+    "WEB-047 guest quantity edit warns when the device write aborts " + lang,
+    async ({ page }) => {
+      const writes = await guardWrites(page);
+      await seedWatch(page, 1);
+      await open(page, "/?product=watch", lang);
+      const cart = page.getByTestId("cart");
+      const dialog = page.getByRole("dialog");
+      const line = dialog.getByTestId("cart-item");
+      await expect(cart).toHaveAttribute("data-count", "1");
+      await cart.press("Enter");
+      const committed = await storedBasket(page);
+      const decrease = line.getByRole("button", { name: text.decrease });
+      await expect(decrease).toBeDisabled();
+      await decrease.click({ force: true });
+      expect(await storedBasket(page)).toBe(committed);
+
+      await page.evaluate((key) => {
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (value, itemKey) {
+          const request = put.call(this, value, itemKey);
+          if (this.name === "guest" && itemKey === key)
+            this.transaction.abort();
+          return request;
+        };
+      }, basketKey);
+      await line.getByRole("button", { name: text.increase }).press("Enter");
+      await expect(dialog.getByRole("alert")).toContainText(text.warning);
+      await expect(line.locator(".stepper b")).toHaveText("2");
+      expect(await storedBasket(page)).toBe(committed);
+
+      await page.reload();
+      await expect(cart).toHaveAttribute("data-count", "1");
+      await cart.press("Enter");
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await expect(line.locator(".stepper b")).toHaveText("1");
+      expect(await storedBasket(page)).toBe(committed);
+      expect(writes).toEqual([]);
+    },
+  );
 
   test(
     "WEB-010/013 open the editorial store and scope its public catalog " + lang,
@@ -136,6 +275,64 @@ for (const lang of ["ar", "en"] as const) {
           await expect(page.getByTestId("add-cart")).toHaveCount(0);
         }
       });
+    },
+  );
+
+  test(
+    `WEB-022/039 adds one from a card and the chosen quantity from detail · ${lang}`,
+    async ({ page }, info) => {
+      const writes: string[] = [];
+      await page.route("**/*", async (route) => {
+        const request = route.request();
+        const method = request.method();
+        if (method === "GET" || method === "HEAD") {
+          await route.fallback();
+          return;
+        }
+        writes.push(`${method} ${new URL(request.url()).pathname}`);
+        await route.abort();
+      });
+
+      const activate = (control: Locator) =>
+        info.project.name === "phone" ? control.tap() : control.press("Enter");
+      await open(page, "/?store=apple", lang);
+      const link = page.locator("#item-watch");
+      const card = page.locator("article").filter({ has: link });
+      const addLabel = lang === "ar" ? "أضف إلى السلة" : "Add to cart";
+      const cardAdd = card.getByRole("button", {
+        name: `${addLabel} ${text.watch}`,
+        exact: true,
+      });
+      const cart = page.getByTestId("cart");
+      await expect(cart).toHaveAttribute("data-count", "0");
+      await activate(cardAdd);
+      await expect(cart).toHaveAttribute("data-count", "1");
+      await expect(cardAdd).toHaveAccessibleDescription(
+        lang === "ar" ? "في السلة: 1" : "In cart: 1",
+      );
+      await expect(page).toHaveURL(/\?store=apple$/);
+
+      await activate(link);
+      await expect(page.getByTestId("product-title")).toHaveText(text.watch);
+      const detailQuantity = page.locator("main .detail .stepper");
+      const increase = detailQuantity.getByRole("button", { name: text.increase });
+      await expect(detailQuantity.locator("b")).toHaveText("1");
+      await activate(increase);
+      await activate(increase);
+      await expect(detailQuantity.locator("b")).toHaveText("3");
+      await expect(cart).toHaveAttribute("data-count", "1");
+      await activate(page.getByTestId("add-cart"));
+      await expect(cart).toHaveAttribute("data-count", "4");
+
+      await page.reload();
+      await expect(cart).toHaveAttribute("data-count", "4");
+      await activate(cart);
+      const line = page.getByRole("dialog").getByTestId("cart-item");
+      await expect(line).toHaveCount(1);
+      await expect(line.getByRole("link", { name: text.watch, exact: true }))
+        .toHaveAttribute("href", "?product=watch");
+      await expect(line.locator(".stepper b")).toHaveText("4");
+      expect(writes).toEqual([]);
     },
   );
 
