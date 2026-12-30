@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>إضافة منتج جديد</title>
+    <link rel="stylesheet" href="fixture.css" />
+    <script src="fixture.js" defer></script>
+  </head>
+  <body>
+    <noscript>
+      <p lang="en" dir="ltr">
+        This offline preview needs JavaScript to show its text.
+      </p>
+    </noscript>
+    <main aria-labelledby="product-title">
+      <div class="editor">
+        <header>
+          <p class="muted"><span data-t="breadcrumb"></span></p>
+          <h1 id="product-title" data-t="title"></h1>
+        </header>
+        <ol class="steps" role="list">
+          <li aria-current="step">
+            <span aria-hidden="true">1</span><span data-t="step1"></span>
+          </li>
+          <li><span aria-hidden="true">2</span><span data-t="step2"></span></li>
+          <li><span aria-hidden="true">3</span><span data-t="step3"></span></li>
+          <li><span aria-hidden="true">4</span><span data-t="step4"></span></li>
+        </ol>
+
+        <section class="card" aria-labelledby="basic-info">
+          <h2 id="basic-info" data-t="step1"></h2>
+          <p class="muted" data-t="details"></p>
+          <div class="fields">
+            <label>
+              <span data-t="name"></span>
+              <input
+                type="text"
+                data-placeholder="example"
+                autocomplete="off"
+              />
+            </label>
+            <div class="description-row">
+              <label>
+                <span data-t="fullTitle"></span>
+                <textarea
+                  data-placeholder="description"
+                  aria-describedby="description-tip"
+                  autocomplete="off"
+                ></textarea>
+              </label>
+              <p class="tip" id="description-tip">
+                <strong data-t="tip"></strong>
+                <span data-t="advice"></span>
+              </p>
+            </div>
+            <div class="field-pair">
+              <label>
+                <span data-t="optionalBrand"></span>
+                <select autocomplete="off">
+                  <option value="" data-t="chooseBrand"></option>
+                  <option value="example" data-t="sampleBrand"></option>
+                </select>
+              </label>
+              <label>
+                <span data-t="category"></span>
+                <select autocomplete="off">
+                  <option value="" data-t="chooseCategory"></option>
+                  <option value="watches" data-t="watches"></option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="quick-specs">
+          <h2 id="quick-specs" data-t="specs"></h2>
+          <p class="muted" data-t="specsHelp"></p>
+          <div class="spec-row">
+            <select data-label="color" autocomplete="off">
+              <option value="" data-t="color"></option>
+              <option value="black" data-t="black"></option>
+              <option value="brown" data-t="brown"></option>
+            </select>
+            <button
+              type="button"
+              disabled
+              aria-describedby="notice"
+              data-t="addSpec"
+            ></button>
+          </div>
+        </section>
+
+        <footer>
+          <div class="actions">
+            <button
+              type="button"
+              disabled
+              aria-describedby="notice"
+              data-t="save"
+            ></button>
+            <button
+              class="primary"
+              type="button"
+              disabled
+              aria-describedby="notice"
+              data-t="next"
+            ></button>
+          </div>
+          <p id="notice" class="muted" data-t="notice"></p>
+        </footer>
+      </div>
+
+      <aside class="card preview" aria-labelledby="preview-title">
+        <h2 id="preview-title" data-t="preview"></h2>
+        <div class="illustration" aria-hidden="true">
+          <span class="watch"><span></span></span>
+          <span class="image-count" dir="ltr">1 / 4</span>
+        </div>
+        <div class="product">
+          <p class="price" data-t="price"></p>
+          <h3 data-t="sample"></h3>
+          <p class="muted" data-t="summary"></p>
+          <dl>
+            <div>
+              <dt data-t="category"></dt>
+              <dd><bdi data-t="watches"></bdi></dd>
+            </div>
+            <div>
+              <dt data-t="brand"></dt>
+              <dd><bdi data-t="sampleBrand"></bdi></dd>
+            </div>
+            <div>
+              <dt>SKU</dt>
+              <dd><bdi>DEMO-WATCH-001</bdi></dd>
+            </div>
+            <div>
+              <dt data-t="quantity"></dt>
+              <dd><bdi data-t="units"></bdi></dd>
+            </div>
+            <div>
+              <dt data-t="weight"></dt>
+              <dd><bdi data-t="kilograms"></bdi></dd>
+            </div>
+          </dl>
+          <button
+            class="primary"
+            type="button"
+            disabled
+            aria-describedby="notice"
+            data-t="cart"
+          ></button>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>
