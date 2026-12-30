@@ -6,8 +6,9 @@
 .figures li > span:last-child { gap: 2px; overflow-wrap: anywhere; }
 .figures li > span > span { line-height: 16px; }
 .figures b { font-variant-numeric: tabular-nums; }
-.figures [data-stage="being_prepared"] b, .figures [data-stage="ready_to_ship"] b { color: #8a6106; }
-.figures [data-stage="completed"] b { color: #067647; }
+.figures :is([data-stage="being_prepared"], [data-stage="ready_to_ship"], [data-stage="completed"]) b { color: #8a6106; }
+.figures [data-stage="being_prepared"] > span:first-child { color: #8a6106; background: #f8f5fa; }
+.figures [data-stage="ready_to_ship"] > span:first-child { color: #086b99; background: #fdf8f9; }
 .figures [data-stage="completed"] > span:first-child { background: #d3fcdf; }
 .filters { padding: 15px; border-color: #e9ebf0; }
 .row { flex-wrap: wrap; }
@@ -26,12 +27,15 @@
   .figures li { padding-block: 15px; }
   .filters { padding: 23px; border-color: var(--soft-line); }
   .filters .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .filters :is(.text input, .date) { font-size: 14px; font-weight: 400; line-height: 20px; }
+  .filters .text input::placeholder { color: var(--grey); }
+  .filters .date input { font-size: 13px; }
   .row .mobileStatus { display: none; }
   .statusTabs {
     display: flex;
     flex-wrap: wrap;
     padding-inline: 16px;
-    border-block-end: 1px solid #e9ebf0;
+    border-block-end: 6px solid #f9fafc;
   }
   .statusTabs label { position: relative; display: flex; flex: 1 1 0; min-inline-size: max-content; }
   .statusTabs input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
@@ -40,10 +44,10 @@
     flex: 1;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    min-block-size: 61px;
+    gap: 8px;
+    min-block-size: 56px;
     padding: 8px;
-    border-block-end: 2px solid transparent;
+    border-block-end: 4px double var(--line);
     color: #4e5663;
     font-size: 14px;
     line-height: 20px;
@@ -55,15 +59,23 @@
     border-radius: 999px;
     color: #1f242e;
     background: #f1f3f7;
-    font-size: 12px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
     text-align: center;
   }
-  .statusTabs input:checked + span { border-block-end-color: var(--purple); color: var(--purple); font-weight: 600; }
+  .statusTabs input:checked + span { border-block-end-color: var(--purple); color: var(--purple); font-weight: 500; }
   .statusTabs input:checked + span bdi { color: var(--purple); background: rgb(116 68 164 / 5%); }
   .statusTabs input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: -4px; }
+  .pager nav a { block-size: 38px; border-width: 2px; }
+  .pager nav a[aria-label] { inline-size: 38px; font-weight: 400; }
+  .pager select, .pager nav { font-variant-numeric: tabular-nums; }
   .panel .list th { border-radius: 0; }
   .panel .list td { block-size: 56px; }
   .panel .list .open { min-inline-size: 46px; min-block-size: 46px; }
+}
+
+@media (forced-colors: active) {
+  .statusTabs input:checked + span { border-block-end-color: Highlight; }
 }
 
 @media (min-width: 1240px) {
@@ -110,42 +122,53 @@
 .detailsHead .detailStatus { align-self: start; margin-block-start: 2px; padding-block: 3px; max-inline-size: 38%; white-space: normal; }
 .detailStatus[data-stage="new"] { border-color: #ecfdf3; color: #067647; background: #ecfdf3; }
 .detailsHead .close { inline-size: 46px; block-size: 46px; margin-block-start: -9px; color: #686e7d; }
-.traderCard {
+.details .traderCard {
   min-block-size: 156px;
-  padding: 16px 20px;
+  padding: 15px 19px;
+  border-width: 2px;
 }
 .traderAvatar {
   display: grid; place-items: center;
   inline-size: 36px; block-size: 36px; margin-block-end: 8px; border-radius: 50%;
   color: #fff; background: var(--purple); font-size: 16px; font-weight: 600;
 }
-.traderCard p:first-of-type { font-size: 14px; line-height: 20px; font-weight: 500; }
-.traderCard p + p { margin-block-start: 4px; }
+.traderCard p:first-of-type { color: var(--ink); font-size: 14px; line-height: 22px; font-weight: 500; }
+.traderCard p + p { margin-block-start: 4px; color: var(--grey); font-weight: 400; }
 .orderFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .orderFacts > div { padding: 16px 15px; border-radius: 12px; }
 .orderFacts dt { margin-block-end: 3px; }
 .orderFacts dd { line-height: 24px; }
 .details .orderSectionTitle { padding-inline: 8px; }
-.orderLines { gap: 6px; padding: 6px; }
-.orderLines li { align-items: start; }
-.orderLines li > div { align-self: stretch; gap: 6px; }
-.orderLines li p { color: #1f242e; }
+.details .orderLines { gap: 6px; padding: 6px; border-width: 2px; }
+.details .orderLines li { align-items: start; padding: 7px; border-width: 2px; }
+.details .orderLines li > div { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.orderLines li p { flex: 1; color: var(--ink); font-size: 14px; line-height: 20px; }
 .orderLines li > div > span, .orderLines li > div > div > span {
   min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere;
 }
+.orderLines li > div > span, .orderLines li > div > div > span:first-child {
+  border-width: 2px; padding-block: 1px; line-height: 18px;
+}
+.orderLines li > div > div { align-items: end; }
+.orderLines li > div > div > span:first-child { color: var(--grey); }
+.orderLines li small { line-height: 16px; }
+.orderLines li b { line-height: 20px; font-weight: 600; }
 .productIcon {
   display: grid; place-items: center; flex: none;
   inline-size: 92px; block-size: 92px; border-radius: 8px;
   background: #f1f3f7; color: #4e5663;
 }
-.orderSum > div { align-items: baseline; padding-block: 8px; }
-.orderSum dd { min-inline-size: 0; overflow-wrap: anywhere; text-align: end; }
-.orderSum dt { min-inline-size: 0; overflow-wrap: anywhere; }
-.orderSum > .orderShipping, .orderSum > div:last-child {
-  padding-block: 14px;
-  border-block-start: 1px dashed #d1d5de;
+.details .orderSum { padding: 6px 15px; border-width: 2px; }
+.orderSum > div { align-items: baseline; padding-block: 6px; }
+.orderSum dd { min-inline-size: 0; overflow-wrap: anywhere; text-align: end; font-variant-numeric: tabular-nums; }
+.orderSum dt { min-inline-size: 0; overflow-wrap: anywhere; font-weight: 400; }
+.orderSum > .orderShipping {
+  margin-block-start: 6px;
+  padding-block: 15px;
+  border-block-start: 1px dashed var(--line-strong);
 }
-.orderSum > div:last-child dt { font-weight: 600; }
+.orderSum > div:last-child { padding-block: 16px; }
+.orderSum > div:last-child dt { font-weight: 500; }
 
 @media (max-width: 1099px) {
   .list .open { min-inline-size: 46px; min-block-size: 46px; margin-inline: 0; }
@@ -156,7 +179,7 @@
   .detailsHead h2 { font-size: 18px; }
   .detailsHead p { margin-block-start: 4px; }
   .detailsHead .close { margin-block-start: -4px; margin-inline-end: -4px; }
-  .traderCard { min-block-size: 0; padding: 15px; }
+  .details .traderCard { min-block-size: 0; padding: 15px; }
   .productIcon { inline-size: 64px; block-size: 64px; }
 }
 
