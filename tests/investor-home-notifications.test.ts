@@ -16,15 +16,15 @@ const required = [
 ];
 
 test("Investor Home serves period-scoped notifications and denies the whole response after grant removal", async t => {
-  const previousOrigin = process.env.SOUQAK_DASHBOARD_ORIGIN;
+  const env = process.env;
   const [membership] = demoMemberships;
   const permissions = membership.permissions;
   t.after(() => {
     membership.permissions = permissions;
-    if (previousOrigin === undefined) delete process.env.SOUQAK_DASHBOARD_ORIGIN;
-    else process.env.SOUQAK_DASHBOARD_ORIGIN = previousOrigin;
+    process.env = env;
   });
-  process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
+  process.env = { ...env, SOUQAK_DASHBOARD_ORIGIN: origin };
+  delete process.env.SOUQAK_DATABASE_URL;
 
   const session = await bootstrap(new Request(origin + "/api/dashboard/session", { method: "POST", headers }));
   assert.equal(session.status, 204);
