@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { changeManufacturing, listManufacturing, readManufacturing } from "../lib/server/manufacturing.ts";
+import { changeManufacturing, createManufacturing, listManufacturing, readManufacturing } from "../lib/server/manufacturing.ts";
 
 // Written out here on purpose: the test must not read the list it checks.
 const needed = {
@@ -420,6 +420,35 @@ test("manufacturing requests, quotes, production and receipt", async t => {
     await db.exec("UPDATE souqak.stores SET active=false WHERE id='fab-a'");
     await refused(buyer, request.id, "accept", { offer: copy }, wrong({ offer: "unavailable" }));
     await db.exec("UPDATE souqak.stores SET active=true");
+  });
+
+  await t.test("SUP-019 rejects a stale packaging and notes edit through the HTTP handler", async () => {
+    const draft = await click(buyer, null, "create", wish);
+    const origin = "http://127.0.0.1:3000";
+    const handle = createManufacturing("supplier", async () => buyer, origin);
+    const url = `${origin}/api/supplier/manufacturing/${buyer.merchantId}/${draft.id}`;
+    const edit = (packaging, notes) => handle(new Request(url, {
+      method: "POST",
+      headers: { host: new URL(origin).host, origin, "content-type": "application/json" },
+      body: JSON.stringify({ ...wish, action: "edit", key: randomUUID(), revision: draft.revision, packaging, notes }),
+    }), buyer.merchantId, draft.id);
+
+    const currentNotes = "Keep dry\nStack flat";
+    const first = await edit("basic", currentNotes);
+    assert.equal(first.status, 200);
+    const { result } = await first.json();
+    assert.equal(result.revision, "2");
+    const before = await everything();
+
+    const stale = await edit("none", "Store outdoors");
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await stale.json(), { error: "stale", revision: result.revision });
+    assert.deepEqual(await everything(), before);
+
+    const saved = await requestOf(draft.id);
+    assert.equal(saved.revision, result.revision);
+    assert.equal(saved.specification.packaging, "basic");
+    assert.equal(saved.specification.notes, currentNotes);
   });
 
   await t.test("the second of two people gets a conflict with the new version", async () => {

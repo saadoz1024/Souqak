@@ -1,39 +1,67 @@
 "use client";
-import { Bell, ChevronDown, Globe, MessageCircle, ReceiptText } from "lucide-react";
+import { Bell, ChevronDown, Globe, MessageCircle, MessageCircleMore, ReceiptText, Search, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import type { Locale, Text } from "../../lib/catalog";
+import { useEffect, useState } from "react";
+import type { Locale, Product, Text } from "../../lib/catalog";
+import { visibleLabels } from "../../lib/labels";
 import { signOut } from "../../lib/sign-in";
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
 import frame from "./dashboard.module.css";
 import shared from "./products.module.css";
+import shell from "./supplier-frame.module.css";
 
 type Place = { key: string; icon: MenuIconName | typeof MessageCircle; ar: string; en: string; href?: string };
+const alertsPath = "/supplier/notifications";
+const settingsPath = "/supplier/settings";
 /** As drawn in S010. A place without an address has no real page yet. */
 const places: Place[] = [
   { key: "home", icon: "home", ar: "الرئيسية", en: "Home", href: "/supplier/overview" },
   { key: "orders", icon: "box", ar: "الطلبات", en: "Orders", href: "/supplier/orders" },
   { key: "products", icon: "bag", ar: "المنتجات", en: "Products", href: "/supplier/products" },
   { key: "quotes", icon: ReceiptText, ar: "عروض الأسعار", en: "Quotes", href: "/supplier/quotes" },
-  { key: "notifications", icon: Bell, ar: "التنبيهات", en: "Alerts", href: "/supplier/notifications" },
+  { key: "notifications", icon: Bell, ar: "التنبيهات", en: "Alerts", href: alertsPath },
   { key: "messages", icon: MessageCircle, ar: "الرسائل", en: "Messages", href: "/supplier/messages" },
   { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
   { key: "factories", icon: "factory", ar: "المصانع", en: "Factories", href: "/supplier/factories" },
   { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
   { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
-  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings", href: "/supplier/settings" },
+  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings", href: settingsPath },
 ];
 
 /** `store` keeps the menu in the same store, for a person with several. */
-export function SupplierFrame({ lang, current, signedIn, store, children }: {
-  lang: Locale; current: string; signedIn: boolean; store?: string; children: React.ReactNode;
+export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = false, children }: {
+  lang: Locale; current: string; signedIn: boolean; store?: string; catalogHeader?: boolean; children: React.ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [categories, setCategories] = useState<ReturnType<typeof visibleLabels>["categories"]>([]);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const next = lang === "ar" ? "en" : "ar";
+  const storeQuery = store ? "?store=" + store : "";
+  const alertsInHeader = catalogHeader && signedIn && Boolean(store) && current !== "notifications";
+  const searchLabel = t("ابحث عن منتج أو علامة تجارية", "Search for a product or brand");
+
+  useEffect(() => {
+    if (!catalogHeader) return;
+    const request = new AbortController();
+    fetch("/api/catalog", { signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]) })
+      .then(async response => {
+        if (!response.ok) return;
+        const { items }: { items: Product[] } = await response.json();
+        if (!request.signal.aborted) setCategories(visibleLabels(items).categories);
+      })
+      .catch(() => {
+        // A failed category lookup leaves all-category search available.
+      });
+    return () => request.abort();
+  }, [catalogHeader]);
+
+  function changeLanguage() {
+    document.cookie = `souqak-lang=${next}; Path=/; SameSite=Lax; Max-Age=31536000`;
+    router.refresh();
+  }
 
   async function leave() {
     if (busy) return;
@@ -44,31 +72,82 @@ export function SupplierFrame({ lang, current, signedIn, store, children }: {
     setFailed(true);
   }
 
+  // Refreshing the server content keeps the open draft and its input in place.
+  const language = (
+    <button type="button" className="language" lang={next} onClick={changeLanguage}>
+      {catalogHeader && lang === "ar"
+        ? <img src="/design/flag.svg" alt="" width={16} height={16} />
+        : <Globe size={20} strokeWidth={1.5} aria-hidden="true" />}
+      <span>{t(catalogHeader ? "EN" : "English", "العربية")}</span>
+      <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+  );
+  const logo = (
+    <a className={`logo ${shell.brand}`} href="/" aria-label={t("سوقك، الصفحة الرئيسية", "Souqak, home page")}>
+      <img src="/design/logo.svg" width={173} height={60} alt={t("سوقك", "Souqak")} />
+    </a>
+  );
+
   return (
     <>
-      <header className="main-bar">
-        <a className="logo" href="/" aria-label={t("سوقك، الصفحة الرئيسية", "Souqak, home page")}><img src="/design/logo.svg" alt="" /></a>
-        {/* Read again and not loaded again: what stands in a form stays. */}
-        <button type="button" className="language" lang={next} onClick={() => {
-          document.cookie = `souqak-lang=${next}; Path=/; SameSite=Lax; Max-Age=31536000`;
-          router.refresh();
-        }}><Globe size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("English", "العربية")}</span><ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /></button>
-      </header>
-      <div className={frame.body}>
+      {catalogHeader ? (
+        <header>
+          <div className="top-bar">
+            <nav className={`top-links ${shell.links}`} aria-label={t("روابط سوقك", "Souqak links")}>
+              <a href="/?shop=1">{t("مول", "Mall")}</a>
+              <a href="/about">{t("من نحن", "About us")}</a>
+            </nav>
+            {language}
+          </div>
+          <div className={`main-bar ${shell.catalogBar}`}>
+            {logo}
+            <form action="/search" role="search" className={`search ${shell.search}`} aria-label={searchLabel}>
+              <div className={shell.category}>
+                <select name="category" aria-label={t("فئة البحث", "Search category")}>
+                  <option value="">{t("جميع الفئات", "All categories")}</option>
+                  {categories.map(category => <option key={category.slug} value={category.slug}>{category[lang]}</option>)}
+                </select>
+                <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+              </div>
+              <div className="search-field">
+                <button type="submit" className={shell.searchButton} aria-label={t("بحث", "Search")}>
+                  <Search size={20} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+                <input type="search" name="q" dir="auto" aria-label={searchLabel} placeholder={searchLabel} required />
+              </div>
+            </form>
+            {alertsInHeader && (
+              <div className={shell.utilities}>
+                <a href={alertsPath + storeQuery} className="action" aria-label={t("التنبيهات", "Alerts")}>
+                  <img src="/design/bell.svg" alt="" width={24} height={24} />
+                </a>
+                <a href={settingsPath + storeQuery} className="action" aria-label={t("إعدادات المتجر", "Store settings")}>
+                  <span className={shell.storeIcon}><Store size={16} aria-hidden="true" /></span>
+                </a>
+              </div>
+            )}
+          </div>
+        </header>
+      ) : <header className="main-bar">{logo}{language}</header>}
+      <div className={catalogHeader ? `${frame.body} ${shell.body}` : frame.body}>
         <nav className={frame.side + " " + frame.phone} data-open={open || undefined} aria-labelledby="side-title">
           <button type="button" className={frame.toggle} aria-expanded={open} aria-controls="side-menu" onClick={() => setOpen(!open)}>
             <MenuIcon name="list" /><span>{t("قائمة المورد", "Supplier menu")}</span><MenuIcon name="down" />
           </button>
           <div className={frame.title}><p id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
-            <p className={frame.soon}>{t("الصفحات الأخرى غير متاحة بعد", "The other pages are not available yet")}</p></div>
+            <p className={catalogHeader ? "spoken" : frame.soon}>{t("الصفحات الأخرى غير متاحة بعد", "The other pages are not available yet")}</p></div>
           <div className={frame.menu} id="side-menu">
             <ul>
-              {places.map(({ key, icon: Icon, ar, en, href }) => {
+              {places.map(({ key, icon, ar, en, href }) => {
+                if (key === "notifications" && alertsInHeader) return null;
                 const now = key === current;
+                const Icon = catalogHeader && key === "messages" ? MessageCircleMore : icon;
                 const inside = <>{typeof Icon === "string" ? <MenuIcon name={Icon} /> : <Icon size={20} strokeWidth={1.25} aria-hidden="true" />}<span>{t(ar, en)}</span></>;
+                const homeAccent = catalogHeader && current === "factories" && key === "home";
+                const linkClass = `${frame.place}${now ? " " + frame.now : homeAccent ? " " + shell.homeAccent : ""}`;
                 return (
                   <li key={key}>
-                    {href ? <a className={now ? frame.place + " " + frame.now : frame.place} href={href + (store ? "?store=" + store : "")} aria-current={now ? "page" : undefined}>{inside}</a>
+                    {href ? <a className={linkClass} href={href + storeQuery} aria-current={now ? "page" : undefined}>{inside}</a>
                       : <span className={frame.place + " " + frame.later}>{inside}</span>}
                   </li>
                 );
