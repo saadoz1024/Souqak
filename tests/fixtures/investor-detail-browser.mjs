@@ -4,11 +4,11 @@ import { expect } from "@playwright/test";
 
 const screens = [
   {
-    lang: "en", paper: "Paper Mill", thread: "Open conversation",
+    lang: "en", paper: "Paper Mill", subject: "Conversation", thread: "Open conversation",
     denied: "Conversations are unavailable in this session.", unavailable: "This conversation is unavailable.",
   },
   {
-    lang: "ar", paper: "مصنع الورق", thread: "المحادثة المفتوحة",
+    lang: "ar", paper: "مصنع الورق", subject: "محادثة", thread: "المحادثة المفتوحة",
     denied: "لا يمكنك الوصول إلى المحادثات في هذه الجلسة.", unavailable: "هذه المحادثة غير متاحة.",
   },
 ];
@@ -35,7 +35,7 @@ export async function checkInvestorDetail(t, {
   };
 
   try {
-    for (const { lang, width, height, paper, thread, denied, unavailable } of matrix) {
+    for (const { lang, width, height, paper, subject, thread, denied, unavailable } of matrix) {
       const address = `${origin}/investor/conversations?lang=${lang}`;
       await t.test(`INV-016 refuses notification-only direct entry (${lang}, ${width}px)`, async () => {
         assert.equal((await noticeContext.request.get(origin + "/api/notifications/unread")).status(), 200);
@@ -74,11 +74,14 @@ export async function checkInvestorDetail(t, {
             if (route.request().method() === "PATCH") await setParticipant("test-one");
             await route.continue();
           });
+          const row = page.locator("main ul li")
+            .filter({ has: page.getByText(subject, { exact: true }) })
+            .filter({ has: page.getByText(paper, { exact: true }) });
+          await expect(row).toHaveCount(1);
           const read = page.waitForResponse(response => isThread(new URL(response.url())) &&
             response.request().method() === "GET");
           const receipt = page.waitForResponse(response => isThread(new URL(response.url())) &&
             response.request().method() === "PATCH");
-          const row = page.locator("main ul li").filter({ hasText: paper });
           const [fetched, refused] = await Promise.all([read, receipt, row.getByRole("button").click()]);
           assert.equal(fetched.status(), 200);
           assert.equal(refused.status(), 404);
