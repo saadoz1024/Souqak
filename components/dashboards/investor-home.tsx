@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import {
-  ArrowLeftRight, Bell, Check, ChevronLeft, ChevronRight,
+  ArrowLeftRight, ArrowUpRight, Bell, Check, ChevronLeft, ChevronRight,
   Bookmark, ClipboardCheck, Eye, Lightbulb, Search, Store,
 } from "lucide-react";
 import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contract";
@@ -176,6 +176,54 @@ function Details({ items, lang }: { items: DemoItem[]; lang: Lang }) {
   );
 }
 
+function StoreTable({ items, lang, inspect }: {
+  items: DemoItem[]; lang: Lang; inspect: (id: string, button: HTMLButtonElement) => void;
+}) {
+  const ar = lang === "ar";
+  const status = ar ? "الحالة" : "Status";
+  const date = ar ? "تاريخ السجل" : "Record date";
+
+  return (
+    <table className={styles.storeTable} role="table" data-testid="investor-overview-stores">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">{ar ? "المتجر" : "Store"}</th>
+          <th scope="col" role="columnheader">{status}</th>
+          <th scope="col" role="columnheader">{date}</th>
+          <th scope="col" role="columnheader">{ar ? "الإجراءات" : "Actions"}</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {items.map(item => (
+          <tr key={item.id} role="row">
+            <th scope="row" role="rowheader">
+              <span className={styles.storeName}>
+                <span className={styles.tile}><Store aria-hidden="true" /></span>
+                <bdi>{item.title[lang]}</bdi>
+              </span>
+            </th>
+            <td role="cell">
+              <small className={styles.cardLabel} aria-hidden="true">{status}</small>
+              <span className={styles.storeStatus}>{statusLabel(item.status, lang)}</span>
+            </td>
+            <td role="cell">
+              <small className={styles.cardLabel} aria-hidden="true">{date}</small>
+              <time dateTime={item.date}>{dateLabel(item.date, lang)}</time>
+            </td>
+            <td role="cell" className={styles.storeAction}>
+              <button type="button" data-testid={"row-" + item.id}
+                aria-label={(ar ? "عرض تفاصيل " : "View details for ") + item.title[lang]}
+                onClick={event => inspect(item.id, event.currentTarget)}>
+                <Eye size={18} aria-hidden="true" />
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function ItemList({ group, lang, status, onTab, featured = false }: {
   group: DemoTab; lang: Lang; status: string; onTab: PickTab; featured?: boolean;
 }) {
@@ -185,11 +233,15 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
   const [opened, setOpened] = useState<string[]>([]);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const stores = group.id === "stores" && !featured;
+  const portfolio = group.id === "stores" && featured;
+  const title = portfolio
+    ? (ar ? "المتاجر في قائمتك الاستثمارية" : "Stores in your investment list")
+    : group.label[lang];
   const choices = Array.from(new Set(group.items.map(item => item.status)));
   const term = query.trim().toLowerCase();
   const matching = group.items.filter(item => (!status || status === "all" || item.status === status) &&
     [item.title.ar, item.title.en, item.detail.ar, item.detail.en].some(value => value.toLowerCase().includes(term)));
-  const list = featured ? matching.slice(0, 3) : matching;
+  const list = featured ? matching.slice(0, portfolio ? 7 : 3) : matching;
   const selection = list.filter(item => chosen.includes(item.id));
   const details = list.filter(item => opened.includes(item.id));
   const compare = ar ? "مقارنة تفاصيل المتاجر" : "Compare store details";
@@ -211,10 +263,10 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
   }
 
   return (
-    <section className={styles.panel} aria-label={group.label[lang]}>
+    <section className={portfolio ? `${styles.panel} ${styles.portfolio}` : styles.panel} aria-label={title}>
       {featured ? (
         <div className={styles.between}>
-          <h2>{group.label[lang]}</h2>
+          <h2>{title}</h2>
           <button type="button" className={styles.link} onClick={() => onTab(group.id)}
             aria-label={(ar ? "عرض الكل، " : "View all, ") + group.label[lang]}>
             {ar ? "عرض الكل" : "View all"}
@@ -269,7 +321,10 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
           ? (ar ? "لا توجد سجلات في هذه الفترة." : "No records in this period.")
           : (ar ? "لا توجد نتائج مطابقة. غيّر البحث أو الحالة." : "No matches. Change the search or status.")}
       </p>}
-      <ul className={styles.list}>
+      {portfolio && list.length > 0 && (
+        <StoreTable items={list} lang={lang} inspect={(id, button) => inspect([id], button)} />
+      )}
+      {!portfolio && <ul className={styles.list}>
         {list.map(item => {
           const selected = chosen.includes(item.id);
           return (
@@ -289,7 +344,7 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
             </li>
           );
         })}
-      </ul>
+      </ul>}
       {details.length > 0 && details.length === opened.length && (
         <Drawer lang={lang} title={details.length === 1 ? details[0].title[lang] : compare} onClose={close}>
           <Details items={details} lang={lang} />
@@ -305,10 +360,22 @@ function Overview({ data, lang, onTab }: DashboardHomeProps) {
   const notices = data.tabs.find(group => group.id === "notifications");
   const opportunities = data.tabs.find(group => group.id === "opportunities");
   const shortcuts = [
-    opportunities && { key: "opportunities", label: opportunities.label[lang], Icon: Lightbulb, tab: opportunities.id },
-    stores && { key: "stores", label: ar ? "المتاجر المحفوظة" : "Saved stores", Icon: Bookmark, tab: stores.id },
-    stores && { key: "compare", label: ar ? "مقارنة المتاجر" : "Compare stores", Icon: ArrowLeftRight, tab: "compare" },
-    notices && { key: "notifications", label: notices.label[lang], Icon: Bell, tab: notices.id },
+    opportunities && {
+      key: "opportunities", label: opportunities.label[lang], Icon: Lightbulb, tab: opportunities.id,
+      detail: ar ? "استعرض الفرص وراجع تفاصيلها" : "Browse and review opportunities",
+    },
+    stores && {
+      key: "stores", label: ar ? "المتاجر المحفوظة" : "Saved stores", Icon: Bookmark, tab: stores.id,
+      detail: ar ? "اعرض المتاجر التي حفظتها" : "See the stores you saved",
+    },
+    stores && {
+      key: "compare", label: ar ? "مقارنة المتاجر" : "Compare stores", Icon: ArrowLeftRight, tab: "compare",
+      detail: ar ? "قارن متجرين جنبًا إلى جنب" : "Compare two stores side by side",
+    },
+    notices && {
+      key: "notifications", label: notices.label[lang], Icon: Bell, tab: notices.id,
+      detail: ar ? "اطّلع على آخر التحديثات" : "See recent updates",
+    },
   ];
 
   return (
@@ -333,8 +400,10 @@ function Overview({ data, lang, onTab }: DashboardHomeProps) {
             <button key={entry.key} type="button" data-testid={"quick-" + entry.key}
               onClick={() => onTab(entry.tab, entry.key === "stores" ? "saved" : undefined)}>
               <span className={styles.tile}><entry.Icon aria-hidden="true" /></span>
-              <span>{entry.label}</span>
-              {ar ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+              <span className={styles.shortcutText}>
+                <strong>{entry.label}</strong><small>{entry.detail}</small>
+              </span>
+              <ArrowUpRight size={15} aria-hidden="true" />
             </button>
           ))}
         </div>
@@ -357,11 +426,11 @@ export default function InvestorHome(props: DashboardHomeProps) {
     group?.label[lang] ?? (ar ? "قسم غير متاح" : "Section unavailable");
 
   return (
-    <div className={styles.home} data-testid="investor-home">
-      <div className={styles.heading}>
+    <div className={styles.home} data-testid="investor-home" data-investor-overview={home || undefined}>
+      <header className={styles.heading}>
         <h1>{title}</h1>
         <p>{ar ? "بيانات توضيحية للقراءة فقط" : "Illustrative data · Read only"} · {dateLabel(data.asOf, lang)}</p>
-      </div>
+      </header>
       {home ? (
         <Overview key={data.period} {...props} />
       ) : group ? (
