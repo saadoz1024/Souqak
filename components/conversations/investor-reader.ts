@@ -209,8 +209,8 @@ export function createInvestorConversationReader(
         const marked = await ask(`${address}?${new URLSearchParams({ business: asker.business })}`, asker, { read: last })
           .catch((): Refusal => ({ kind: "failed" }));
         if (!("kind" in marked)) item.unread = false;
-        // The right can go between the two requests. Then the messages are not shown either.
-        else if (marked.kind === "denied") return marked;
+        // Access to the thread can end between the two requests.
+        else if (marked.kind === "denied" || marked.kind === "unavailable") return marked;
       }
       return { kind: "detail", item, more };
     }
