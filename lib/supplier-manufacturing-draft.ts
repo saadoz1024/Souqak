@@ -81,9 +81,10 @@ export function readQuantity(typed: string): number | "invalid" | "too_high" {
 /** As the server cleans it. */
 const clean = (text: string) => text.replace(/\r\n?/g, "\n").trim();
 const named = (text: string) => readable(text) ? clean(text) : "";
+const sameLabel = ({ ar, en }: Label, stored?: Label | null) => stored?.ar === ar && stored.en === en;
 
 /** The server's own rules, so that the person reads them before a request. It checks again. */
-export function checkDraft(form: DraftForm, day: DraftDay): DraftErrors {
+export function checkDraft(form: DraftForm, day: DraftDay, saved?: SupplierRequest | null): DraftErrors {
   const errors: DraftErrors = {};
   const text = (field: string, value: string, limit: number, lines = false) => {
     const given = clean(value);
@@ -91,10 +92,20 @@ export function checkDraft(form: DraftForm, day: DraftDay): DraftErrors {
     else if (lengthOf(given) > limit) errors[field] = "too_long";
   };
   for (const name of labelFields) {
+    const stored = saved?.specification[name];
+    // Older drafts may hold a label that is not readable. Keep it until the person edits that pair.
+    if (sameLabel(form[name], stored)) continue;
     const { ar, en } = form[name];
+    const hasArabic = readable(ar), hasEnglish = readable(en);
+    // A saved pair clears only when both inputs are blank.
+    if (stored && !hasArabic && !hasEnglish) {
+      if (clean(ar)) errors[`${name}.ar`] = "invalid";
+      if (clean(en)) errors[`${name}.en`] = "invalid";
+      continue;
+    }
     // One language alone cannot be saved, and it is never copied into the other.
-    if (!named(ar) && named(en)) errors[`${name}.ar`] = "required"; else text(`${name}.ar`, ar, 120);
-    if (!named(en) && named(ar)) errors[`${name}.en`] = "required"; else text(`${name}.en`, en, 120);
+    if (!hasArabic && hasEnglish) errors[`${name}.ar`] = "required"; else text(`${name}.ar`, ar, 120);
+    if (!hasEnglish && hasArabic) errors[`${name}.en`] = "required"; else text(`${name}.en`, en, 120);
   }
   text("sku", form.sku, 64);
   if (form.quantity.trim()) { const count = readQuantity(form.quantity); if (typeof count === "string") errors.quantity = count; }
@@ -112,12 +123,16 @@ export type DraftInput = { factories: string[] } & Omit<Specification, "files">;
 export function draftInput(form: DraftForm, saved: SupplierRequest | null): DraftInput | null {
   if (saved && saved.specification.files === null) return null;
   const text = (value: string) => clean(value) || null;
-  const label = ({ ar, en }: Label) => named(ar) || named(en) ? { ar: named(ar), en: named(en) } : null;
+  const label = (name: LabelField) => {
+    const { ar, en } = form[name];
+    if (sameLabel(form[name], saved?.specification[name])) return { ar, en };
+    return named(ar) || named(en) ? { ar: named(ar), en: named(en) } : null;
+  };
   const count = form.quantity.trim() ? readQuantity(form.quantity) : null;
   if (typeof count === "string") throw new Error("A wrong quantity never leaves the form");
   return {
     factories: form.factories,
-    category: label(form.category), productType: label(form.productType), color: label(form.color), print: label(form.print), fabric: label(form.fabric),
+    category: label("category"), productType: label("productType"), color: label("color"), print: label("print"), fabric: label("fabric"),
     sku: text(form.sku), quantity: count, sizes: text(form.sizes), notes: text(form.notes),
     wishedOn: form.wishedOn || null, speed: form.speed || null, packaging: form.packaging || null, requirements: text(form.requirements),
     picture: saved?.specification.picture ?? null,

@@ -3,7 +3,7 @@
 // This file checks the permission and the input, and gives each wrong field its own code. The
 // functions in db/migrations/2026-12-24-20-manufacturing.sql check the permission again and decide
 // whether the step is possible now.
-import { lengthOf, readable } from "../manufacturing-text.ts";
+import { lengthOf } from "../manufacturing-text.ts";
 import { permits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
 import type { SavedFile } from "./files.ts";
@@ -180,11 +180,7 @@ const record = (fields: Fields, required: readonly string[] = []): Check => (val
 const slug = matching(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const uuid = matching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
 const file = matching(/^f-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
-const name: Check = (value, path, fail) => {
-  const clean = text(120)(value, path, fail);
-  return typeof clean === "string" && !readable(clean) ? fail(path, "required") : clean;
-};
-const label = record({ ar: name, en: name }, ["ar", "en"]);
+const label = record({ ar: text(120), en: text(120) }, ["ar", "en"]);
 const units = whole(1, 10_000_000);
 const notes = text(2000, true);
 

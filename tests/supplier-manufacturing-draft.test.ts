@@ -80,6 +80,28 @@ test("each wrong field is named, and the others are not", () => {
   assert.notEqual(errorWords("category.en", "required", "ar"), errorWords("category.ar", "required", "ar"));
 });
 
+test("unreadable edits cannot clear saved bilingual labels", () => {
+  for (const name of labelFields) {
+    for (const [changed, errors] of [
+      [label("\u200f", "\u200b"), { [`${name}.ar`]: "invalid", [`${name}.en`]: "invalid" }],
+      [label("", " \u200e "), { [`${name}.en`]: "invalid" }],
+    ] as const) {
+      assert.deepEqual(checkDraft({ ...formOf(full), [name]: changed }, day, full), errors);
+    }
+    const cleared = { ...formOf(full), [name]: label("", " ") };
+    assert.deepEqual(checkDraft(cleared, day, full), {});
+    assert.equal(draftInput(cleared, full)![name], null);
+  }
+});
+
+test("an unchanged legacy label survives an unrelated edit", () => {
+  const category = label("\u200f", "\u200b");
+  const saved = { ...full, specification: { ...full.specification, category } };
+  const edited = { ...formOf(saved), quantity: "750" };
+  assert.deepEqual(checkDraft(edited, day, saved), {});
+  assert.deepEqual(draftInput(edited, saved)!.category, category);
+});
+
 const says = (status: number, body?: unknown) => async () => body === undefined ? new Response("<html>", { status }) : Response.json(body, { status });
 test("a save says what is known, and nothing more", async () => {
   const attempt = { id, input, key, revision: "3" };

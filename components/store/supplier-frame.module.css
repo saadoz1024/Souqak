@@ -32,29 +32,6 @@
   color: var(--button-text);
 }
 
-.category select {
-  appearance: none;
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding-inline: 12px 30px;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-
-.category svg {
-  position: absolute;
-  inset-inline-end: 12px;
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
 .search :global(.search-field) {
   gap: 0;
   padding-inline-start: 0;
@@ -104,6 +81,10 @@
 }
 
 @media (min-width: 1101px) {
+  .category {
+    inline-size: clamp(184px, 36%, 224px);
+  }
+
   .catalogBar:global(.main-bar) {
     display: grid;
     grid-template-columns: 173px minmax(0, 840px) 169px;
@@ -128,10 +109,7 @@
 
 @media (max-width: 480px) {
   .category {
-    inline-size: 112px;
-  }
-
-  .category select {
+    inline-size: 128px;
     font-size: 12px;
   }
 

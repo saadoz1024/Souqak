@@ -45,6 +45,15 @@ const needsAtLimit = {
   requirements: `${"ق".repeat(999)}\n${"B".repeat(1000)}`,
 };
 
+test("a previously accepted factory plan reaches the same-key replay lookup", async () => {
+  const { value, calls } = actor({ outcome: "ok", request: { id } });
+  const legacy = { ...step, name: { ar: "\u200f", en: "\u200e" } };
+  assert.ok((await changeManufacturing("factory", value, id, act("plan", { quantity: 5, steps: [legacy] }))).ok);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.values[1], key);
+  assert.deepEqual(JSON.parse(calls[0]!.values[5] as string).steps, [legacy]);
+});
+
 for (const action of ["create", "edit"] as const) {
   const target = action === "create" ? null : id;
   const input = action === "create" ? { key } : act("edit");

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode, Ref } from "react";
-import { ArrowLeft, ArrowRight, Eye, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, Factory, MapPin, Package } from "lucide-react";
 import type { FactoryProfile } from "../../lib/demo-discovery-contract";
 import styles from "./supplier-factory-frames.module.css";
 
@@ -20,6 +20,8 @@ type ProfileProps = {
   onBack: () => void;
   actions?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
+  fullPage?: boolean;
+  productionNote?: string;
 };
 
 const labels = {
@@ -113,37 +115,44 @@ export function SupplierFactoryDirectory({ lang, factories, controls, onOpen }: 
   );
 }
 
-export function SupplierFactoryProfile({ lang, factory, onBack, actions, headingRef }: ProfileProps) {
+export function SupplierFactoryProfile({ lang, factory, onBack, actions, headingRef, fullPage, productionNote }: ProfileProps) {
   const copy = labels[lang];
   const BackArrow = lang === "ar" ? ArrowRight : ArrowLeft;
+  const Heading = fullPage ? "h1" : "h2";
+  const IdentityHeading = fullPage ? "h2" : "h3";
 
   return (
-    <section className={`${styles.frame} ${styles.profile}`} data-testid="factory-profile"
+    <section className={`${styles.frame} ${styles.profile}${fullPage ? " " + styles.fullPage : ""}`} data-testid="factory-profile"
       lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} aria-label={copy.details}>
       <header className={styles.profileHeader}>
         <button className={styles.back} type="button" onClick={onBack} data-testid="factory-back">
-          <BackArrow size={18} aria-hidden="true" />{copy.back}
+          <BackArrow size={18} aria-hidden="true" /><span className={fullPage ? "spoken" : undefined}>{copy.back}</span>
         </button>
-        <h2 ref={headingRef} tabIndex={-1} data-testid="factory-profile-heading">{copy.details}</h2>
+        <Heading ref={headingRef} tabIndex={-1} data-testid="factory-profile-heading">{copy.details}</Heading>
       </header>
 
       <div className={styles.summary}>
-        <div className={styles.profileCover} aria-hidden="true" />
+        <div className={styles.profileCover} aria-hidden="true">
+          {fullPage && <Factory size={52} strokeWidth={1.25} />}
+        </div>
         <div className={styles.summaryBody}>
-          <FactoryIdentity factory={factory} lang={lang} Heading="h3" />
+          <FactoryIdentity factory={factory} lang={lang} Heading={IdentityHeading} />
           <Capabilities factory={factory} lang={lang} />
           <FactoryFacts factory={factory} lang={lang} />
+          {productionNote && <p className={styles.productionNote}>{productionNote}</p>}
         </div>
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>
 
       <section className={styles.catalog} data-testid="factory-products">
-        <h3>{copy.products}</h3>
+        <IdentityHeading>{copy.products}</IdentityHeading>
         {factory.products.length > 0 ? (
           <ul className={styles.products}>
             {factory.products.map((product, index) => (
               <li key={index} className={styles.card}>
-                <div className={styles.productCover} aria-hidden="true" />
+                <div className={styles.productCover} aria-hidden="true">
+                  {fullPage && <Package size={40} strokeWidth={1.25} />}
+                </div>
                 <span>{product[lang]}</span>
               </li>
             ))}

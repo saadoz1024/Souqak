@@ -146,7 +146,7 @@ function SupplierManufacturing({ lang, owner, store, storeName, saved: given, fa
     if (code) { reported.current[field] = code; dirty.current = true; } else delete reported.current[field];
     setPartial(Object.keys(reported.current).length > 0);
   }
-  const check = () => ({ ...checkDraft(form, dayNow()), ...reported.current });
+  const check = () => ({ ...checkDraft(form, dayNow(), saved), ...reported.current });
 
   function show(found: DraftErrors) {
     const names = Object.keys(found), first = steps.find(one => names.some(name => stepOf(name) === one));

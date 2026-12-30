@@ -62,12 +62,14 @@ function position(
 export function Choice({
   categoryInfo,
   swatches,
+  filter,
   ...props
 }: ComponentPropsWithoutRef<"select"> & {
   categoryInfo?: ReadonlyMap<string, { image: string; count: number }>;
   swatches?: ReadonlyMap<string, string>;
+  filter?: { label: string; empty: string; initial: string; onCollapse?: (button: HTMLButtonElement) => void };
 }) {
-  const menuWidth = categoryInfo ? 312 : 220;
+  const menuWidth = categoryInfo || filter ? 312 : 220;
   const {
     id,
     disabled,
@@ -80,20 +82,32 @@ export function Choice({
     dir,
   } = props;
   const uid = useId(),
-    listId = uid + "-options";
+    listId = uid + "-options",
+    popupId = uid + "-popup";
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const filterInput = useRef<HTMLInputElement>(null);
   const search = useRef({ text: "", time: 0 });
   const [items, setItems] = useState<Item[]>([]);
   const [selected, setSelected] = useState(-1);
   const [active, setActive] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
   const enhance = !hidden && !multiple && !(size && size > 1);
   const ready = enhance && items.length > 0;
+  const hasTrigger = enhance && (ready || Boolean(filter));
+  const onCollapse = filter?.onCollapse;
   const open = ready && !disabled && active !== null;
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = filter && needle ? items.map(item => item.label.toLocaleLowerCase().includes(needle)) : null;
   const aria = Object.fromEntries(
     Object.entries(props).filter(([key]) => key.startsWith("aria-")),
   );
+
+  const popupName = {
+    "aria-label": props["aria-label"],
+    "aria-labelledby": props["aria-labelledby"] || (props["aria-label"] ? undefined : id ?? uid),
+  };
 
   useLayoutEffect(() => {
     const el = native.current!;
@@ -129,11 +143,13 @@ export function Choice({
     const place = () => {
       const rect = button.getBoundingClientRect();
       if (
+        !rect.width ||
         rect.bottom <= 0 ||
         rect.top >= window.innerHeight ||
         rect.right <= 0 ||
         rect.left >= document.documentElement.clientWidth
       ) {
+        if (!button.getClientRects().length && menu.contains(document.activeElement)) onCollapse?.(button);
         setActive(null);
         return;
       }
@@ -162,6 +178,7 @@ export function Choice({
         setActive(null);
     };
     place();
+    filterInput.current?.focus({ preventScroll: true });
     document.addEventListener("pointerdown", outside, true);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
@@ -170,12 +187,12 @@ export function Choice({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, menuWidth]);
+  }, [open, menuWidth, onCollapse]);
 
   useLayoutEffect(() => {
     if (open && active >= 0)
-      list.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [active, open]);
+      document.getElementById(listId + "-" + active)?.scrollIntoView({ block: "nearest" });
+  }, [active, listId, open]);
 
   function commit(index: number) {
     const el = native.current!;
@@ -188,12 +205,37 @@ export function Choice({
   }
   function expand() {
     search.current.text = "";
+    setQuery("");
     trigger.current?.focus({ preventScroll: true });
     setActive(
       items[selected] && !items[selected].disabled
         ? selected
         : move(items, -1, 1),
     );
+  }
+  function filterKeys(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    const key = event.key;
+    if (key === "Tab" && event.shiftKey) {
+      event.preventDefault();
+      setActive(null);
+      trigger.current?.focus({ preventScroll: true });
+    } else if (key === "ArrowDown" || key === "ArrowUp") {
+      event.preventDefault();
+      const step = key === "ArrowDown" ? 1 : -1;
+      const available = matches ? items.map((item, index) =>
+        matches[index] ? item : { ...item, disabled: true }) : items;
+      const from = active !== null && active >= 0 ? active : step === 1 ? -1 : items.length;
+      setActive(move(available, from, step));
+    } else if (key === "Enter" || key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (key === "Enter") {
+        if (active === null || active < 0 || matches?.[active] === false) return;
+        commit(active);
+      } else setActive(null);
+      trigger.current?.focus({ preventScroll: true });
+    }
   }
   function keyboard(e: KeyboardEvent<HTMLButtonElement>) {
     if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey) return;
@@ -237,34 +279,83 @@ export function Choice({
     }
   }
 
+  const options = open && items.map(({ label, disabled, value }, i) => {
+    if (matches?.[i] === false) return null;
+    const cover = categoryInfo?.get(value);
+    const swatch = swatches?.get(value);
+    return (
+      <div
+        data-category={cover ? value : undefined}
+        key={i}
+        id={listId + "-" + i}
+        role="option"
+        aria-selected={i === selected}
+        aria-disabled={disabled}
+        data-active={i === active}
+        className={styles.option}
+        onClick={() => {
+          if (!disabled) {
+            trigger.current?.focus({ preventScroll: true });
+            commit(i);
+          }
+        }}
+      >
+        {cover && (
+          <img src={cover.image} width={38} height={38} alt="" />
+        )}
+        <span className={swatch ? styles.swatchLabel : undefined}>
+          {swatch && (
+            <span
+              aria-hidden="true"
+              className={styles.swatch}
+              style={{ backgroundColor: swatch }}
+            />
+          )}
+          {label}
+        </span>
+        {cover && <small aria-hidden="true">{cover.count}</small>}
+        {i === selected && <Check size={18} aria-hidden="true" />}
+      </div>
+    );
+  });
+
   return (
     <>
-      {ready && (
+      {hasTrigger && (
         <button
           {...aria}
           type="button"
-          role="combobox"
+          role={filter ? undefined : "combobox"}
           id={id ?? uid}
           ref={trigger}
           dir={dir}
           tabIndex={props.tabIndex}
           title={props.title}
-          className={[styles.trigger, className].filter(Boolean).join(" ")}
-          disabled={disabled}
+          className={[styles.trigger, filter && styles.compactTrigger, className].filter(Boolean).join(" ")}
+          disabled={disabled || !ready}
           aria-expanded={open}
-          aria-controls={open ? listId : undefined}
-          aria-required={props.required || props["aria-required"]}
+          aria-haspopup={filter ? "dialog" : props["aria-haspopup"]}
+          aria-controls={open ? filter ? popupId : listId : undefined}
+          aria-describedby={filter
+            ? [props["aria-describedby"], uid + "-selection"].filter(Boolean).join(" ")
+            : props["aria-describedby"]}
+          aria-required={filter ? undefined : props.required || props["aria-required"]}
           aria-activedescendant={
-            open && active >= 0 ? listId + "-" + active : undefined
+            !filter && open && active >= 0 ? listId + "-" + active : undefined
           }
           onClick={() => {
             if (open) setActive(null);
             else expand();
           }}
-          onKeyDown={keyboard}
-          onBlur={() => setActive(null)}
+          onKeyDown={filter ? event => {
+            if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+            event.preventDefault();
+            expand();
+          } : keyboard}
+          onBlur={filter ? undefined : () => setActive(null)}
         >
-          <span className={swatches ? styles.swatchLabel : undefined}>
+          <span className={swatches ? styles.swatchLabel : undefined}
+            id={filter ? uid + "-selection" : undefined} title={filter ? items[selected]?.label : undefined}>
             {swatches && (
               <span
                 aria-hidden="true"
@@ -272,7 +363,7 @@ export function Choice({
                 style={{ backgroundColor: swatches.get(items[selected]?.value) }}
               />
             )}
-            {items[selected]?.label}
+            {items[selected]?.label ?? filter?.initial}
           </span>
           <ChevronDown size={17} aria-hidden="true" />
         </button>
@@ -280,9 +371,9 @@ export function Choice({
       <select
         {...props}
         ref={native}
-        id={ready ? undefined : id}
-        hidden={ready || hidden}
-        tabIndex={ready ? -1 : props.tabIndex}
+        id={hasTrigger ? undefined : id}
+        hidden={hasTrigger || hidden}
+        tabIndex={hasTrigger ? -1 : props.tabIndex}
         onChange={(e) => {
           setSelected(e.currentTarget.selectedIndex);
           props.onChange?.(e);
@@ -299,55 +390,42 @@ export function Choice({
           }
         }}
       />
-      {open &&
+      {open && filter && (
+        <div ref={list} className={`${styles.list} ${styles.filterPopup}`} role="dialog" id={popupId}
+          {...popupName}
+          onBlur={event => {
+            const button = trigger.current;
+            if (event.currentTarget.contains(event.relatedTarget) || event.relatedTarget === button) return;
+            if (!event.relatedTarget && button && !button.getClientRects().length && document.hasFocus())
+              onCollapse?.(button);
+            setActive(null);
+          }}>
+          <input ref={filterInput} type="text" role="combobox" dir="auto" autoComplete="off"
+            className={styles.filterInput} aria-label={filter.label} placeholder={filter.label}
+            aria-autocomplete="list" aria-expanded="true" aria-controls={listId}
+            aria-activedescendant={active >= 0 && matches?.[active] !== false ? listId + "-" + active : undefined}
+            value={query} onChange={event => {
+              setQuery(event.target.value);
+              setActive(-1);
+            }} onKeyDown={filterKeys} />
+          <div role="listbox" id={listId} {...popupName} tabIndex={-1}
+            onMouseDown={event => event.preventDefault()}>
+            {options}
+          </div>
+          {matches && !matches.includes(true) && <p role="status" className={styles.filterEmpty}>{filter.empty}</p>}
+        </div>
+      )}
+      {open && !filter &&
         createPortal(
           <div
             ref={list}
             className={styles.list}
             role="listbox"
             id={listId}
-            aria-label={props["aria-label"]}
-            aria-labelledby={props["aria-label"] ? undefined : (id ?? uid)}
+            {...popupName}
             onMouseDown={(e) => e.preventDefault()}
           >
-            {items.map(({ label, disabled, value }, i) => {
-              const cover = categoryInfo?.get(value);
-              const swatch = swatches?.get(value);
-              return (
-                <div
-                  data-category={cover ? value : undefined}
-                  key={i}
-                  id={listId + "-" + i}
-                  role="option"
-                  aria-selected={i === selected}
-                  aria-disabled={disabled}
-                  data-active={i === active}
-                  className={styles.option}
-                  onClick={() => {
-                    if (!disabled) {
-                      trigger.current?.focus({ preventScroll: true });
-                      commit(i);
-                    }
-                  }}
-                >
-                  {cover && (
-                    <img src={cover.image} width={38} height={38} alt="" />
-                  )}
-                  <span className={swatch ? styles.swatchLabel : undefined}>
-                    {swatch && (
-                      <span
-                        aria-hidden="true"
-                        className={styles.swatch}
-                        style={{ backgroundColor: swatch }}
-                      />
-                    )}
-                    {label}
-                  </span>
-                  {cover && <small aria-hidden="true">{cover.count}</small>}
-                  {i === selected && <Check size={18} aria-hidden="true" />}
-                </div>
-              );
-            })}
+            {options}
           </div>,
           trigger.current?.closest("header,main") ?? document.body,
         )}

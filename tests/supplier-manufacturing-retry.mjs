@@ -80,6 +80,26 @@ test("saving through the routes", async t => {
     assert.deepEqual([Number(at.saved.revision), await quantity(at.saved.id), await drafts()], [Number(was) + 1, 6, before]);
   });
 
+  await t.test("legacy bilingual labels survive a create replay and a quantity edit replay", async () => {
+    const category = { ar: "\u200f", en: "\u200e" }, productType = { ar: "هودي", en: "\u200e" };
+    const at = page(), before = await drafts();
+    at.open = { id: null, key: randomUUID(), input: { ...draftInput(at.form, null), category, productType, quantity: 5 } };
+    assert.equal(await at.press(lost), "unconfirmed");
+    assert.equal(await at.press(send), "saved");
+    assert.deepEqual([at.form.category, at.form.productType], [category, productType]);
+
+    const { id, revision } = at.saved;
+    at.form.quantity = "6";
+    assert.deepEqual(checkDraft(at.form, day, at.saved), {});
+    assert.equal(await at.press(lost), "unconfirmed");
+    assert.equal(await at.press(send), "saved");
+    assert.deepEqual([at.saved.id, Number(at.saved.revision), at.saved.specification.quantity, await drafts()],
+      [id, Number(revision) + 1, 6, before + 1]);
+    assert.deepEqual([at.saved.specification.category, at.saved.specification.productType], [category, productType]);
+    assert.deepEqual(checkDraft({ ...at.form, productType: { ...productType, ar: "قميص" } }, day, at.saved),
+      { "productType.en": "required" });
+  });
+
   await t.test("a committed factory draft can be replayed after the listing and directory access change", async () => {
     const before = await drafts(), at = page(null, { factories: ["sand-loom"], sku: "REPLAY-1", quantity: "5" });
     assert.equal(await askAccess(maker.accountId, shop, "sand-loom", send), null);

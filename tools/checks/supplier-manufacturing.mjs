@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { addManufacturing, factoryWork, noWork, otherShop, rights, shop } from "../../tests/fixtures/manufacturing-stores.mjs";
 import { openBrowser } from "./supplier-browser.mjs";
+import { trackRefusals } from "./supplier-browser-refusals.mjs";
 
 const start = `/supplier/manufacturing?store=${shop}&factory=sand-loom`;
 const typed = { "category-ar": "ملابس", "category-en": "Clothing", "productType-ar": "هودي", "productType-en": "Hoodie", sku: "HD-500", quantity: "500",
@@ -16,45 +17,103 @@ export default async function check({ origin, people, addPerson, as }) {
   const { join } = await addManufacturing(admin);
   const world = { people };
   const { open, rest, sound, shot, run } = await openBrowser({ origin, world });
+  const draftUrl = origin + "/api/supplier/manufacturing/" + shop;
+  const accessUrl = draftUrl + "/access";
+  const factoryAccessUrl = accessUrl + "?factory=sand-loom";
   const cases = {};
   for (const lang of ["ar", "en"]) for (const width of [1366, 390]) {
     const name = `maker-${lang}-${width}`, t = (ar, en) => lang === "ar" ? ar : en;
     await join((await addPerson(name)).accountId);
-    if (width === 1366) cases[`frame-${lang}`] = async () => {
+    cases[width === 1366 ? `frame-${lang}` : `picker-${lang}-390`] = async () => {
       const at = await open(name, lang, width), { page } = at;
       await at.go(start);
       const header = page.locator("header").filter({ has: page.getByRole("search") });
       const logo = header.getByRole("img", { name: t("سوقك", "Souqak"), exact: true });
       await logo.waitFor();
       assert.ok(await logo.evaluate(image => image.complete && image.naturalWidth > 0), "The supplier logo loads");
-      for (const [label, route] of [[t("التنبيهات", "Alerts"), "notifications"], [t("إعدادات المتجر", "Store settings"), "settings"]]) {
-        const link = header.getByRole("link", { name: label, exact: true });
-        assert.ok(await link.isVisible());
-        assert.equal(await link.getAttribute("href"), `/supplier/${route}?store=${shop}`);
+      if (width === 1366) {
+        for (const [label, route] of [[t("التنبيهات", "Alerts"), "notifications"], [t("إعدادات المتجر", "Store settings"), "settings"]]) {
+          const link = header.getByRole("link", { name: label, exact: true });
+          assert.ok(await link.isVisible());
+          assert.equal(await link.getAttribute("href"), `/supplier/${route}?store=${shop}`);
+        }
+        const sidebar = page.getByRole("navigation", { name: t("لوحة التحكم", "Dashboard"), exact: true });
+        const current = sidebar.locator("[aria-current=page]");
+        assert.equal(await current.count(), 1);
+        assert.equal(await current.getAttribute("href"), `/supplier/factories?store=${shop}`);
       }
-      const sidebar = page.getByRole("navigation", { name: t("لوحة التحكم", "Dashboard"), exact: true });
-      const current = sidebar.locator("[aria-current=page]");
-      assert.equal(await current.count(), 1);
-      assert.equal(await current.getAttribute("href"), `/supplier/factories?store=${shop}`);
       const breadcrumb = page.getByRole("navigation", { name: t("مسار الصفحة", "Breadcrumb"), exact: true });
       const currentDraft = breadcrumb.locator("[aria-current=page]");
       assert.equal(await currentDraft.count(), 1);
       assert.equal(await currentDraft.innerText(), t("مسودة جديدة", "New draft"));
-      assert.equal(await page.locator("[aria-current=page]").count(), 2);
+      if (width === 1366) assert.equal(await page.locator("[aria-current=page]").count(), 2);
       const search = header.getByRole("search");
-      const category = search.getByRole("combobox", { name: t("فئة البحث", "Search category") });
-      await category.locator('option[value="electronics"]').waitFor({ state: "attached" });
-      assert.equal(await category.locator('option[value="electronics"]').innerText(), t("إلكترونيات", "Electronics"));
-      await category.selectOption("electronics");
-      await category.focus();
+      const label = t("فئة البحث", "Search category");
+      const category = search.getByRole("button", { name: label, exact: true });
+      const native = search.locator("select");
+      const popup = search.getByRole("dialog", { name: label, exact: true });
+      const filter = popup.getByRole("combobox");
+      const electronics = t("إلكترونيات", "Electronics");
+      const longest = t("العناية بالحيوانات الأليفة", "Beauty & fragrance");
+      await native.locator('option[value="electronics"]').waitFor({ state: "attached" });
+      assert.equal(await native.locator('option[value="electronics"]').textContent(), electronics);
+      assert.ok((await category.boundingBox()).height >= 44);
+      if (width === 390) await category.tap(); else await category.press("Enter");
+      assert.ok(await filter.evaluate(node => node === document.activeElement));
+      const longOption = popup.getByRole("option", { name: longest, exact: true });
+      await longOption.waitFor();
+      assert.ok((await longOption.boundingBox()).height >= 44);
+      assert.ok(await longOption.locator("span").evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+      if (width === 390) await longOption.tap(); else await longOption.click();
+      assert.equal(await category.innerText(), longest);
+      if (width === 1366) {
+        assert.ok(await category.locator("span").evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+        await category.press("ArrowDown");
+      } else {
+        assert.equal(await category.evaluate(node => document.getElementById(node.getAttribute("aria-describedby"))?.textContent), longest);
+        await category.press("Enter");
+        const selected = popup.getByRole("option", { name: longest, exact: true, selected: true });
+        await selected.waitFor();
+        assert.ok(await selected.locator("span").evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+        const box = await popup.boundingBox();
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= 844);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await shot(page, `picker-open-${lang}-390`);
+      }
+      await filter.press("Escape");
+      await popup.waitFor({ state: "hidden" });
+      assert.ok(await category.evaluate(node => node === document.activeElement && node.matches(":focus-visible")));
+      const query = search.getByRole("searchbox");
+      await category.click();
+      await query.click();
+      await popup.waitFor({ state: "hidden" });
+      await category.press("Enter");
+      await filter.fill(electronics);
+      assert.equal(await popup.getByRole("option").count(), 1);
+      await filter.press("ArrowDown");
+      await filter.press("Enter");
+      assert.equal(await native.inputValue(), "electronics");
       await page.keyboard.press("Tab");
       const submit = search.getByRole("button", { name: t("بحث", "Search"), exact: true });
       assert.ok(await submit.evaluate(node => node === document.activeElement && node.matches(":focus-visible")));
-      const query = search.getByRole("searchbox");
       await query.fill("iPhone");
       await Promise.all([
         page.waitForURL(url => url.pathname === "/search" && url.searchParams.get("q") === "iPhone" &&
           url.searchParams.get("category") === "electronics"),
+        query.press("Enter"),
+      ]);
+      await page.route("**/api/catalog", route => route.fulfill({ json: { items: [], count: 0 } }));
+      await Promise.all([
+        page.waitForResponse(response => new URL(response.url()).pathname === "/api/catalog" && response.ok()),
+        at.go(start),
+      ]);
+      await category.press("Enter");
+      assert.equal(await popup.getByRole("option").count(), 1);
+      await filter.press("Escape");
+      await query.fill("iPhone");
+      await Promise.all([
+        page.waitForURL(url => url.pathname === "/search" && url.searchParams.get("q") === "iPhone" &&
+          !url.searchParams.has("category")),
         query.press("Enter"),
       ]);
       return at;
@@ -184,6 +243,7 @@ export default async function check({ origin, people, addPerson, as }) {
           assert.deepEqual(await values(), typed);
           await layout(1440);
           await sound(page, 1440, "main");
+          await page.locator("header a.logo img").evaluate(image => image.decode());
           await shot(page, "s016-filled-ar-1440x1382-viewport");
           await shot(page, "s016-filled-ar-1440x1382-full", true);
         } finally {
@@ -309,15 +369,13 @@ export default async function check({ origin, people, addPerson, as }) {
     page.on("request", request => request.method() === "POST" && request.url().includes("/api/supplier/manufacturing/") && sent.push(request.postDataJSON()));
     await at.go(start);
     const press = async text => { await page.getByRole("button", { name: text, exact: true }).click(); };
-    return { ...at, at, accountId, sent, t, press, quantity: page.locator("#draft-quantity"), sku: page.locator("#draft-sku"), banner: page.locator("main p[class*=unsent]"),
+    return { ...at, at, refusals: trackRefusals(at), accountId, sent, t, press, quantity: page.locator("#draft-quantity"), sku: page.locator("#draft-sku"), banner: page.locator("main p[class*=unsent]"),
       save: () => press(t("حفظ كمسودة", "Save as a draft")), saved: async () => { await page.getByText(t("تم حفظ المسودة.", "Draft saved."), { exact: true }).waitFor(); await rest(page); },
       says: async text => { await page.getByRole("alert").getByText(text).waitFor(); await rest(page); },
       id: () => new URL(page.url()).searchParams.get("draft"),
       focus: () => page.evaluate(() => dispatchEvent(new Event("focus"))),
       drafts: async sku => (await admin("SELECT id, quantity FROM manufacturing.requests WHERE sku=$1", [sku])) };
   }
-  // The browser writes every refusal into its console.
-  const quiet = ({ at }) => { at.errors.length = 0; return at; };
   /** Nothing that was typed or loaded is left, on the screen or in a box. */
   const emptied = async page => { assert.equal(await page.locator("main input, main textarea").count(), 0); assert.ok(!(await page.locator("main").innerText()).includes("SECRET")); };
 
@@ -365,9 +423,11 @@ export default async function check({ origin, people, addPerson, as }) {
     try {
       await listed(false);
       await turn(one); await stays(one, "KEPT-1");
-      await one.context.newPage().then(async page => { await page.goto(origin + start.replace("sand-loom", "palm-stitch")); await page.getByText("This factory is not available to your store now").waitFor(); await page.close(); });
+      const page = await one.context.newPage();
+      await page.goto(origin + start.replace("sand-loom", "palm-stitch"));
+      await page.getByText("This factory is not available to your store now").waitFor();
     } finally { await listed(true); }
-    return one.at;
+    return one.refusals.finish();
   };
   cases["language-deleted"] = async () => {
     const one = await stored("tongue-deleted", "KEPT-2"), id = one.id();
@@ -375,24 +435,36 @@ export default async function check({ origin, people, addPerson, as }) {
     const answer = await one.context.request.post(`${origin}/api/supplier/manufacturing/${shop}/${id}`, { headers: { Origin: origin, "X-Souqak-Account": one.accountId }, data: { action: "delete", key: randomUUID(), revision } });
     assert.equal(answer.status(), 200, await answer.text());
     await turn(one); await stays(one, "KEPT-2");
+    one.refusals.allow("POST", `${draftUrl}/${id}`, 404, "missing");
     await saveNow(one); await one.says("This draft is no longer in your store"); await stays(one, "KEPT-2");
     assert.deepEqual(await one.drafts("KEPT-2"), []);
-    return quiet(one);
+    return one.refusals.finish();
   };
   cases["language-sent"] = async () => {
     const one = await stored("tongue-sent", "KEPT-3");
     await admin(`UPDATE manufacturing.requests SET status='sent', sent_at=now(), category=$2, product_type=$2, packaging='none', speed='normal' WHERE id=$1`, [one.id(), JSON.stringify({ ar: "قميص", en: "Shirt" })]);
     await turn(one); await stays(one, "KEPT-3");
+    one.refusals.allow("POST", `${draftUrl}/${one.id()}`, 409, "stale");
     await saveNow(one); await one.says("Somebody else changed this draft"); await stays(one, "KEPT-3");
     assert.deepEqual((await one.drafts("KEPT-3")).map(({ quantity }) => quantity), [30]);
-    return quiet(one);
+    return one.refusals.finish();
   };
   cases["language-right-withdrawn"] = async () => {
     const one = await stored("tongue-former", "SECRET-former");
+    const id = one.id();
+    const draftRows = () => admin("SELECT to_jsonb(requests) AS row FROM manufacturing.requests WHERE id=$1", [id]);
+    const before = await draftRows(), writes = one.sent.length;
+    assert.equal(before.length, 1);
     await admin("UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1", [one.accountId, [rights[0]]]);
+    // A language refresh checks permissions on the server. Probe the existing page's access endpoint separately.
+    const access = await one.context.request.get(accessUrl, { headers: { "X-Souqak-Account": one.accountId } });
+    assert.equal(access.status(), 403);
+    assert.deepEqual(await access.json(), { error: "denied" });
     await turn(one); await emptied(one.page);
     await one.page.getByText("You do not have the right to open this page").waitFor();
-    return quiet(one);
+    assert.equal(one.sent.length, writes);
+    assert.deepEqual(await draftRows(), before, "withdrawing the right leaves the saved row intact");
+    return one.refusals.finish();
   };
   cases["language-other-account"] = async () => {
     const one = await begin("tongue-first"), two = await begin("tongue-second");
@@ -400,10 +472,39 @@ export default async function check({ origin, people, addPerson, as }) {
     const mine = (await two.context.cookies()).filter(({ name }) => name.includes("souqak-session"));
     assert.ok(mine.length);
     await one.context.addCookies(mine);
+    const access = await one.context.request.get(factoryAccessUrl, { headers: { "X-Souqak-Account": one.accountId } });
+    assert.equal(access.status(), 409);
+    assert.deepEqual(await access.json(), { error: "other_account" });
     await turn(one);
     assert.deepEqual([await one.sku.inputValue(), await one.page.locator("main").innerText().then(text => text.includes("SECRET"))], ["", false], "a form of the other account, empty");
+    assert.deepEqual([one.sent.length, two.sent.length, await one.drafts("SECRET-first")], [0, 0, []]);
+    await two.refusals.finish();
     await two.context.close();
-    return quiet(one);
+    assert.deepEqual(two.errors, []);
+    return one.refusals.finish();
+  };
+  cases["unreadable-label-edit"] = async () => {
+    const one = await begin("unreadable-label", "en"), { page } = one;
+    const categoryAr = page.locator("#draft-category-ar"), categoryEn = page.locator("#draft-category-en");
+    await categoryAr.fill(typed["category-ar"]);
+    await categoryEn.fill(typed["category-en"]);
+    await one.sku.fill("LABEL-KEEP");
+    await one.save(); await one.saved();
+    const id = one.id();
+    assert.ok(id);
+    const draftRows = () => admin("SELECT to_jsonb(requests) AS row FROM manufacturing.requests WHERE id=$1", [id]);
+    const before = await draftRows();
+    assert.equal(before.length, 1);
+    assert.deepEqual(before[0].row.category, { ar: typed["category-ar"], en: typed["category-en"] });
+    assert.equal(one.sent.length, 1);
+    await categoryAr.fill("\u200f");
+    await categoryEn.fill("\u200e");
+    await one.save();
+    await page.locator("#draft-category-ar[aria-invalid=true], #draft-category-en[aria-invalid=true]").first().waitFor();
+    await rest(page);
+    assert.equal(one.sent.length, 1, "an unreadable edit sends no write");
+    assert.deepEqual(await draftRows(), before, "the saved bilingual category and revision stay intact");
+    return one.refusals.finish();
   };
   // Alone at the end: nobody can read a draft meanwhile. That is no lost right.
   const alone = { "language-read-failed": async () => {
@@ -412,11 +513,11 @@ export default async function check({ origin, people, addPerson, as }) {
     try {
       await turn(one); await stays(one, "KEPT-4");
       const page = await one.context.newPage(); await page.goto(origin + new URL(one.page.url()).pathname + new URL(one.page.url()).search);
-      await page.getByText("This page could not be loaded just now").waitFor(); await page.close();
+      await page.getByText("This page could not be loaded just now").waitFor();
     } finally { await named("read_request_away", "read_request"); }
     await saveNow(one); await one.page.getByText("Draft saved.", { exact: true }).waitFor();
     assert.deepEqual((await one.drafts("KEPT-4")).map(({ quantity }) => quantity), [31]);
-    return quiet(one);
+    return one.refusals.finish();
   } };
   // The check on focus closes the page while a save runs. The good answer comes after it, and brings nothing back.
   for (const held of ["check", "answer"]) cases["right-withdrawn-during-" + held] = async () => {
@@ -428,12 +529,13 @@ export default async function check({ origin, people, addPerson, as }) {
     });
     await sku.fill(words); await one.save(); await arrived;
     await admin("UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1", [one.accountId, [rights[0]]]);
+    one.refusals.allow("GET", accessUrl, 403, "denied");
     await one.focus(); await page.getByRole("alert").getByText(lostRight.ar).waitFor();
     release(); await rest(page);
     await emptied(page); await page.getByRole("alert").getByText(lostRight.ar).waitFor();
     assert.equal(page.url(), before, "the address does not name the draft");
     assert.deepEqual([one.sent.length, (await one.drafts(words)).length], held === "check" ? [0, 0] : [1, 1]);
-    return quiet(one);
+    return one.refusals.finish();
   };
   // A new draft that began with a factory needs a clear yes before it is saved. Without one nothing is sent and nothing is lost.
   cases["check-failed"] = async () => {
@@ -442,6 +544,9 @@ export default async function check({ origin, people, addPerson, as }) {
     let answer;
     await page.route("**/api/supplier/manufacturing/*/access*", route => answer(route));
     await sku.fill("DOUBT-1"); await quantity.fill("8");
+    // Save always checks access. A focus check may already be in flight and be reused.
+    one.refusals.allow("GET", factoryAccessUrl, 503, "unavailable", { optional: 1 });
+    one.refusals.allow("GET", factoryAccessUrl, "net::ERR_FAILED", undefined, { optional: 1 });
     for (const wrong of [json(503, { error: "unavailable" }), json(200, {}), route => route.fulfill({ status: 200, contentType: "text/html", body: "<html>Welcome</html>" }), route => route.abort()]) {
       answer = wrong;
       await one.focus(); await rest(page);
@@ -452,6 +557,7 @@ export default async function check({ origin, people, addPerson, as }) {
     // The save goes out and its answer is lost. A directory access change cannot block its replay.
     answer = route => route.continue(); let lost = false;
     await page.route("**/api/supplier/manufacturing/" + shop, async route => { if (lost) return route.continue(); lost = true; await route.fetch(); await route.abort(); });
+    one.refusals.allow("POST", draftUrl, "net::ERR_FAILED");
     await one.save(); await one.says("لم يصلنا رد");
     const committedRows = () => admin("SELECT id, revision::text, quantity FROM manufacturing.requests WHERE merchant_id=$1 AND sku=$2", [shop, "DOUBT-1"]);
     const before = await committedRows();
@@ -472,7 +578,7 @@ export default async function check({ origin, people, addPerson, as }) {
     // A saved draft does not ask before a save.
     answer = json(503, { error: "unavailable" }); await quantity.fill("9"); await one.save(); await one.saved();
     assert.equal((await one.drafts("DOUBT-1"))[0].quantity, 9);
-    return quiet(one);
+    return one.refusals.finish();
   };
   cases["lost-answer"] = async () => {
     const one = await begin("unlucky"), { page, sku, quantity, banner } = one;
@@ -482,6 +588,8 @@ export default async function check({ origin, people, addPerson, as }) {
       if (n === 1) { await route.fetch(); return route.abort(); }
       return n === 2 ? route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"unavailable"}' }) : route.continue(); };
     await page.route("**/api/supplier/manufacturing/**", trouble);
+    one.refusals.allow("POST", draftUrl, "net::ERR_FAILED");
+    one.refusals.allow("POST", draftUrl, 503, "unavailable");
     const unknown = "لم يصلنا رد، وقد تكون المسودة حُفظت";
     await one.save(); await one.says(unknown);
     assert.ok(await sku.isDisabled(), "nothing may change while it is not known");
@@ -493,9 +601,11 @@ export default async function check({ origin, people, addPerson, as }) {
     assert.equal((await one.drafts("LOST-1")).length, 1);
     // The same for an edit.
     n = 0; await quantity.fill("6");
+    one.refusals.allow("POST", `${draftUrl}/${one.id()}`, "net::ERR_FAILED");
+    one.refusals.allow("POST", `${draftUrl}/${one.id()}`, 503, "unavailable");
     await one.save(); await one.says(unknown); await one.press("أعد المحاولة"); await one.says(unknown); await one.press("أعد المحاولة"); await one.saved();
     assert.deepEqual(await one.drafts("LOST-1"), [{ id: one.id(), quantity: 6 }]);
-    return quiet(one);
+    return one.refusals.finish();
   };
   cases["changed-by-another"] = async () => {
     const one = await begin("slow", "en", 390), { page, quantity, sku } = one;
@@ -503,6 +613,7 @@ export default async function check({ origin, people, addPerson, as }) {
     const id = one.id();
     await admin("UPDATE manufacturing.requests SET quantity=77 WHERE id=$1", [id]);
     await quantity.fill("6");
+    one.refusals.allow("POST", `${draftUrl}/${id}`, 409, "stale", { count: 2 });
     for (const _ of [1, 2]) {
       await one.save(); await one.says("Somebody else changed this draft");
       assert.deepEqual([await quantity.inputValue(), await one.drafts("STALE-1")], ["6", [{ id, quantity: 77 }]], "what was typed stays, and their change too");
@@ -514,38 +625,57 @@ export default async function check({ origin, people, addPerson, as }) {
     // Saved without an answer, then changed by somebody else: still one draft.
     const two = await begin("slower"); let lost = false;
     await two.page.route("**/api/supplier/manufacturing/**", async route => { if (lost || route.request().method() !== "POST") return route.continue(); lost = true; await route.fetch(); await route.abort(); });
+    two.refusals.allow("POST", draftUrl, "net::ERR_FAILED");
     await two.sku.fill("STALE-2"); await two.save(); await two.says("لم يصلنا رد");
-    await admin("UPDATE manufacturing.requests SET quantity=78 WHERE sku='STALE-2'");
-    await two.press("أعد المحاولة"); await two.says("غيّر شخص آخر هذه المسودة"); await two.save(); await two.says("غيّر شخص آخر هذه المسودة");
+    const [{ id: newer }] = await two.drafts("STALE-2");
+    await admin("UPDATE manufacturing.requests SET quantity=78 WHERE id=$1", [newer]);
+    await two.press("أعد المحاولة"); await two.says("غيّر شخص آخر هذه المسودة");
+    two.refusals.allow("POST", `${draftUrl}/${newer}`, 409, "stale");
+    await two.save(); await two.says("غيّر شخص آخر هذه المسودة");
     assert.deepEqual(await two.drafts("STALE-2"), [{ id: two.id(), quantity: 78 }]);
+    await two.refusals.finish();
     await two.context.close();
-    return quiet(one);
+    assert.deepEqual(two.errors, []);
+    return one.refusals.finish();
   };
   const lostRight = { ar: "لم تعد لديك صلاحية لمسودات التصنيع", en: "You no longer have the right" };
   for (const [n, how] of ["save", "focus"].entries()) cases["right-withdrawn-" + how] = async () => {
     const lang = ["ar", "en"][n], width = [390, 1366][n], one = await begin("former-" + how, lang, width), { page, sku } = one;
     await sku.fill("SECRET-" + how);
     // Offline, nobody can say: everything stays.
-    await one.context.setOffline(true); await one.focus(); await rest(page); assert.equal(await sku.inputValue(), "SECRET-" + how); await one.context.setOffline(false);
+    one.refusals.allow("GET", factoryAccessUrl, "net::ERR_INTERNET_DISCONNECTED");
+    await one.context.setOffline(true);
+    try {
+      await Promise.all([
+        page.waitForEvent("requestfailed", request => request.method() === "GET" && request.url() === factoryAccessUrl),
+        one.focus(),
+      ]);
+      await rest(page);
+      assert.equal(await sku.inputValue(), "SECRET-" + how);
+    } finally {
+      await one.context.setOffline(false);
+    }
     await one.focus(); await rest(page); assert.equal(await sku.inputValue(), "SECRET-" + how, "with the right it stays too");
     await admin("UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1", [one.accountId, [rights[0]]]);
+    one.refusals.allow("GET", factoryAccessUrl, 403, "denied");
     if (how === "save") await one.save(); else await one.focus();
     await page.getByRole("alert").getByText(lostRight[lang]).waitFor(); await rest(page);
     await emptied(page);
     assert.deepEqual(await one.drafts("SECRET-" + how), []);
     await shot(page, `right-withdrawn-${lang}-${width}`, true); await sound(page, width, "main");
-    return quiet(one);
+    return one.refusals.finish();
   };
   for (const how of ["save", "focus"]) cases["signed-out-" + how] = async () => {
     const one = await begin("leaver-" + how), { page, sku } = one, cookies = await one.context.cookies();
     await sku.fill("SECRET-out-" + how);
     await one.context.clearCookies(); await one.context.addCookies(cookies.filter(({ name }) => !name.includes("souqak-session")));
+    one.refusals.allow("GET", factoryAccessUrl, 401, "signed_out");
     if (how === "save") await one.save(); else await one.focus();
     await page.getByRole("alert").getByText("انتهت جلستك").waitFor(); await rest(page);
     await emptied(page);
     assert.match(await page.locator("main").getByRole("link", { name: "تسجيل الدخول", exact: true }).getAttribute("href"), /^\/sign-in\?next=%2Fsupplier%2Fmanufacturing/);
     assert.deepEqual(await one.drafts("SECRET-out-" + how), []);
-    return quiet(one);
+    return one.refusals.finish();
   };
   for (const lang of ["en", "ar"]) cases[lang === "en" ? "keyboard" : "keyboard-ar"] = async () => {
     const one = await begin(lang === "en" ? "typist" : "typist-ar", lang), { page, quantity, t } = one;

@@ -122,6 +122,7 @@ export default async function check({ origin, people, addPerson, as }) {
         await radio("عادية").click();
         await radio("تغليف مخصص").click();
         await page.locator("#step-delivery").focus();
+        await page.locator("header a.logo img").evaluate(image => image.decode());
         await look("s018-reference-state");
         assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), [1440, 1535]);
         const bounds = await page.evaluate(() => {
@@ -300,6 +301,10 @@ export default async function check({ origin, people, addPerson, as }) {
       await look("04-filled");
       await next();
       await page.locator("#step-review").waitFor();
+      const expectedReviewDate = new Intl.DateTimeFormat(t("ar-SA", "en-GB"), {
+        calendar: "gregory", timeZone: "UTC", day: "numeric", month: "long", year: "numeric",
+      }).format(new Date(`${future}T00:00:00Z`));
+      assert.equal(await value("wishedOn"), expectedReviewDate, "Review displays the chosen delivery date");
       assert.equal(await value("packaging"), none);
       assert.equal(await value("speed"), t("اقتصادية", "Economy"));
       assert.match(await value("requirements"), /Boxes of 20/);

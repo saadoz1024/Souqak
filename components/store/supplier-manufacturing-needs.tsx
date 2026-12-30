@@ -1,8 +1,8 @@
-import { Image as ImageIcon, ImagePlus } from "lucide-react";
 import type { Ref } from "react";
 import type { Locale } from "../../lib/catalog";
 import { countPieces } from "../../lib/supplier-format";
 import { readQuantity, type DraftForm, type LabelField, type StepProps } from "../../lib/supplier-manufacturing-draft";
+import { DesignMaterialsNotice } from "./supplier-design-materials";
 import { DraftField } from "./supplier-manufacturing-field";
 import base from "./supplier-quote-form.module.css";
 import css from "./supplier-manufacturing.module.css";
@@ -44,19 +44,7 @@ export function NeedsStep({ lang, form, errors, edit, hidden, headingRef }: Step
         <div className={base.terms + " " + css.needsGrid}>
           <div className={css.needsPair}>{pair("category")}</div>
           <div className={css.needsPair}>{pair("productType")}</div>
-          <div className={css.needsImages} role="group" aria-labelledby="draft-images">
-            <b id="draft-images">{t("صور المنتج", "Product images")}</b>
-            <p id="draft-images-why">{t("لا يمكن إضافة صور إلى هذه المسودة.", "Images cannot be added to this draft.")}</p>
-            <div className={css.needsTiles}>
-              {[0, 1, 2].map(position => (
-                <span key={position} aria-hidden="true"><ImageIcon size={24} strokeWidth={1.5} /></span>
-              ))}
-              <button type="button" disabled aria-describedby="draft-images-why">
-                <ImagePlus size={24} strokeWidth={1.5} aria-hidden="true" />
-                <span>{t("إضافة صورة", "Add image")}</span>
-              </button>
-            </div>
-          </div>
+          <DesignMaterialsNotice lang={lang} />
           <div className={css.needsCode}>{freeText("sku")}</div>
         </div>
       </section>

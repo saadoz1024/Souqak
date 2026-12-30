@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { Locale, Product, Text } from "../../lib/catalog";
 import { visibleLabels } from "../../lib/labels";
 import { signOut } from "../../lib/sign-in";
+import { MarketplaceCategory } from "../marketplace-category";
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
 import frame from "./dashboard.module.css";
 import shared from "./products.module.css";
@@ -37,6 +38,7 @@ export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = 
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [categories, setCategories] = useState<ReturnType<typeof visibleLabels>["categories"]>([]);
+  const [category, setCategory] = useState("");
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const next = lang === "ar" ? "en" : "ar";
   const storeQuery = store ? "?store=" + store : "";
@@ -103,11 +105,7 @@ export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = 
             {logo}
             <form action="/search" role="search" className={`search ${shell.search}`} aria-label={searchLabel}>
               <div className={shell.category}>
-                <select name="category" aria-label={t("فئة البحث", "Search category")}>
-                  <option value="">{t("جميع الفئات", "All categories")}</option>
-                  {categories.map(category => <option key={category.slug} value={category.slug}>{category[lang]}</option>)}
-                </select>
-                <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+                <MarketplaceCategory lang={lang} categories={categories} value={category} onChange={setCategory} />
               </div>
               <div className="search-field">
                 <button type="submit" className={shell.searchButton} aria-label={t("بحث", "Search")}>

@@ -33,7 +33,7 @@ export default async function FactoriesPage({ searchParams }: {
   if (door.kind === "open" && !asked) redirect(path + "?store=" + encodeURIComponent(door.store.id));
 
   return (
-    <SupplierFrame lang={lang} current="factories" signedIn={door.kind !== "closed" && door.kind !== "failed"} store={door.kind === "open" ? door.store.id : undefined}>
+    <SupplierFrame lang={lang} current="factories" signedIn={door.kind !== "closed" && door.kind !== "failed"} store={door.kind === "open" ? door.store.id : undefined} catalogHeader={door.kind === "open"}>
       {door.kind === "choose" ? <SupplierChoice lang={lang} title={title} href={path} stores={door.stores} />
         : door.kind === "open" ? <SupplierFactories key={door.store.id} lang={lang} title={title[lang]} store={door.store.id} factories={door.items}
           open={openedFactory(door.items, factory)} mayDraft={mayDraft(door.store)} />

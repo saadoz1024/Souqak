@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, SquarePlus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Locale, Text } from "../../lib/catalog";
 import type { FactoryProfile } from "../../lib/demo-discovery-contract";
@@ -85,7 +85,8 @@ export function SupplierFactories({ lang, title, store, factories, open, mayDraf
   /** The address names the open factory, so that coming back from its draft shows the same one. */
   function show(id: string) {
     setOpened(id);
-    history.replaceState(history.state, "", factoriesAddress(store, id));
+    // Let Next.js synchronize the address before a language change refreshes the route.
+    history.replaceState(null, "", factoriesAddress(store, id));
   }
 
   function back() {
@@ -103,10 +104,12 @@ export function SupplierFactories({ lang, title, store, factories, open, mayDraf
 
   return (
     <div className={styles.page} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} data-testid="supplier-factories">
-      <div className={styles.head}><h1>{title}</h1>
-        {mayDraft && !profile && <a className={buttons.line} href={draftAddress(store)}>{text.drafts}</a>}
-      </div>
-      {factories.length > 0 && <p className={directory.estimate}>{text.estimate}</p>}
+      {!profile && <>
+        <div className={styles.head}><h1>{title}</h1>
+          {mayDraft && <a className={buttons.line} href={draftAddress(store)}>{text.drafts}</a>}
+        </div>
+        {factories.length > 0 && <p className={directory.estimate}>{text.estimate}</p>}
+      </>}
       <div ref={list} hidden={Boolean(profile)}>
         {factories.length > 0 ? <>
           <div className={styles.filters}>
@@ -128,8 +131,11 @@ export function SupplierFactories({ lang, title, store, factories, open, mayDraf
         </> : <p role="status">{text.empty}</p>}
       </div>
       {profile && <SupplierFactoryProfile lang={lang} factory={profile} headingRef={heading} onBack={back}
+        fullPage productionNote={text.estimate}
         actions={mayDraft && <>
-          <a className={buttons.main + " " + directory.start} href={draftAddress(store, { factory: profile.id })} aria-describedby="draft-unsent">{text.draft}</a>
+          <a className={buttons.main + " " + directory.start} href={draftAddress(store, { factory: profile.id })} aria-describedby="draft-unsent">
+            <SquarePlus size={18} aria-hidden="true" />{text.draft}
+          </a>
           <p id="draft-unsent" className={directory.unsent}>{text.unsent}</p>
         </>} />}
     </div>

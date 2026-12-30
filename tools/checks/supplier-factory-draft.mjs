@@ -67,6 +67,22 @@ export default async function check({ origin, people, addPerson, as }) {
   }
 
   await run({
+    "profile-s015-ar-1440": async () => {
+      const at = await open("intentPhone", "ar", 1440), { page } = at;
+      const factory = factoryProfiles.find(({ id }) => id === "loom-tide");
+      await page.setViewportSize({ width: 1440, height: 1574 });
+      await at.go(listAt(store, factory.id));
+      const profile = page.getByTestId("factory-profile");
+      await profile.waitFor();
+      const profileText = await profile.innerText();
+      assert.ok(profileText.includes(factory.name.ar));
+      assert.ok(profileText.includes(factory.city.ar));
+      assert.equal(await page.getByRole("link", { name: words.ar.draft }).getAttribute("href"), draftAt(store, factory.id));
+      await sound(page, 1440, "main");
+      await page.locator("header a.logo img").evaluate(image => image.decode());
+      await shot(page, "s015-profile-ar-1440x1574");
+      return at;
+    },
     "way-in-and-back": async () => {
       const at = await open("intentMaker", "en", 1366), { page } = at, before = await stored();
       await at.go("/supplier/overview?store=" + store);
@@ -99,6 +115,42 @@ export default async function check({ origin, people, addPerson, as }) {
       await page.goBack();
       await page.waitForURL(url => url.pathname === "/supplier/overview");
       assert.deepEqual(await stored(), before, "opening and leaving stored nothing");
+      return at;
+    },
+    "profile-language-and-reload": async () => {
+      const at = await open("intentPhone", "en", 1366), { page } = at;
+      const directory = page.getByTestId("supplier-factories");
+      const profile = page.getByTestId("factory-profile");
+      const card = page.getByTestId("factory-card").filter({ hasText: cedar.name.en }).getByTestId("factory-open");
+      const listURL = origin + listAt(store), profileURL = origin + listAt(store, cedar.id);
+
+      await at.go(listAt(store));
+      await card.click();
+      await profile.waitFor();
+      assert.equal(page.url(), profileURL);
+      await page.locator('header button.language[lang="ar"]').click();
+      await directory.and(page.locator('[lang="ar"]')).waitFor();
+      await at.ready();
+      assert.equal(page.url(), profileURL, "switching to Arabic preserves the open factory address");
+      assert.ok((await profile.innerText()).includes(cedar.name.ar));
+      await page.reload();
+      await at.ready();
+      assert.equal(page.url(), profileURL);
+      assert.ok((await profile.innerText()).includes(cedar.name.ar), "reloading reopens the same factory in Arabic");
+
+      await page.getByTestId("factory-back").click();
+      await profile.waitFor({ state: "detached" });
+      assert.equal(page.url(), listURL);
+      await page.locator('header button.language[lang="en"]').click();
+      await directory.and(page.locator('[lang="en"]')).waitFor();
+      await at.ready();
+      assert.equal(page.url(), listURL, "switching to English preserves the list address");
+      assert.equal(await profile.count(), 0);
+      await page.reload();
+      await at.ready();
+      assert.equal(page.url(), listURL);
+      assert.equal(await profile.count(), 0, "reloading stays on the list");
+      await card.waitFor();
       return at;
     },
     "languages-and-sizes": async () => {
@@ -219,6 +271,66 @@ export default async function check({ origin, people, addPerson, as }) {
     },
   }, {
     // Alone at the end, because a factory closes for everybody.
+    "lost-answer-then-unlisted": async () => {
+      const at = await open("intentMaker", "en", 1366), { page } = at, before = await stored();
+      const notifications = async () => (await rows(admin("SELECT count(*)::int AS count FROM souqak.notifications")))[0].count;
+      const beforeNotifications = await notifications();
+      const create = origin + "/api/supplier/manufacturing/" + store, answers = [];
+      const sku = page.getByLabel("Product code", { exact: true });
+      await at.go(listAt(store, cedar.id));
+      await page.getByRole("link", { name: words.en.draft, exact: true }).click();
+      await page.waitForURL(origin + draftAt(store, cedar.id));
+      await at.ready();
+      await sku.fill("REPLAY-1");
+      await page.route(create, async route => {
+        if (route.request().method() !== "POST") return route.continue();
+        answers.push(route.request().postDataJSON());
+        if (answers.length > 1) return route.continue();
+        const committed = await route.fetch();
+        assert.equal(committed.status(), 201, "the first save reached the server");
+        // Deliver no usable acknowledgement to the browser after the write succeeds.
+        await route.fulfill({ status: 201, json: {} });
+      });
+      await page.getByRole("button", { name: words.en.save, exact: true }).click();
+      await page.getByText(/No answer came back, and the draft may be saved/).waitFor();
+      assert.equal(await sku.inputValue(), "REPLAY-1");
+      assert.equal(await sku.isDisabled(), true);
+      const drafts = () => rows(admin("SELECT id::text, revision::text, sku, status, factories FROM manufacturing.requests WHERE merchant_id=$1 AND sku=$2", [store, "REPLAY-1"]));
+      const committed = await drafts();
+      assert.equal(committed.length, 1);
+      const [{ id, revision }] = committed;
+      assert.match(revision, /^[1-9]\d*$/);
+      assert.deepEqual(committed, [{ id, revision, sku: "REPLAY-1", status: "draft", factories: [cedar.id] }]);
+
+      const events = () => rows(admin(
+        "SELECT id::text, merchant_id, actor, side, action, offer_id, detail FROM manufacturing.events WHERE request_id=$1 ORDER BY id", [id]));
+      const afterCreateEvents = await events();
+      assert.deepEqual(afterCreateEvents.map(({ id: eventId, ...event }) => event),
+        [{ merchant_id: store, actor: maker, side: "supplier", action: "create", offer_id: null, detail: {} }],
+        "the first save records one supplier create event for this draft");
+      const afterCreate = await stored();
+      assert.deepEqual(afterCreate, { ...before, requests: before.requests + 1, keys: before.keys + 1, events: before.events + 1 },
+        "the first save creates only the draft, its key and its supplier event");
+      assert.equal(await notifications(), beforeNotifications, "the initial save sends no notification");
+
+      await admin("UPDATE directory.profiles SET listed=false, approved_revision=NULL WHERE item->>'id'=$1", [cedar.id]);
+      try {
+        const [{ listed }] = await rows(admin("SELECT listed FROM directory.profiles WHERE item->>'id'=$1", [cedar.id]));
+        assert.equal(listed, false);
+        await page.getByRole("button", { name: "Try again", exact: true }).click();
+        await page.getByText("Draft saved.", { exact: true }).waitFor();
+        assert.deepEqual(answers, [answers[0], answers[0]], "the retry sends the same input and key");
+        assert.equal(new URL(page.url()).searchParams.get("draft"), id);
+        assert.equal(await sku.isEnabled(), true);
+        assert.deepEqual(await drafts(), committed, "the saved draft and revision are unchanged");
+        assert.deepEqual(await events(), afterCreateEvents, "the retry does not add or change any draft event");
+        assert.deepEqual(await stored(), afterCreate, "the retry adds no request, key, event or factory work");
+        assert.equal(await notifications(), beforeNotifications, "the retry sends no notification");
+      } finally {
+        await admin("UPDATE directory.profiles SET listed=true, approved_revision=revision WHERE item->>'id'=$1", [cedar.id]);
+      }
+      return at;
+    },
     "saved-then-closed": async () => {
       const at = await open("intentMaker", "en", 1366), { page } = at, before = await stored();
       await at.go(draftAt(store, dune.id));
