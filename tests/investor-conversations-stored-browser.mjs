@@ -11,6 +11,7 @@ import next from "next";
 import { conversationLabels, expectOpenChatDuringListChanges } from "./fixtures/investor-open-chat.mjs";
 import { checkControlFont, checkReadexI006, observeFontRequests } from "./fixtures/investor-readex-browser.mjs";
 import { checkInvestorDenialAndOverview } from "./fixtures/investor-denial-overview.mjs";
+import { checkInvestorDetail } from "./fixtures/investor-detail-browser.mjs";
 import { openTestPeople } from "./fixtures/test-people.mjs";
 
 const host = "127.0.0.1";
@@ -696,4 +697,10 @@ test("mounted investor search and durable unread", { timeout: 180_000 }, async t
   await guest.goto(origin + "/investor/conversations?lang=en");
   await expect(guest.getByText(screens.en.denied)).toBeVisible();
   await expect(guest.getByRole("searchbox")).toHaveCount(0);
+
+  await checkInvestorDetail(t, {
+    origin, sql, addPerson: fixture.addPerson, session, investor, paperId,
+    sendPaperReply: text => write(mill, supplier, `/api/messages/${paperId}?business=paper-mill`, { text }),
+    output: process.env.SOUQAK_INV015_CAPTURES,
+  });
 });
