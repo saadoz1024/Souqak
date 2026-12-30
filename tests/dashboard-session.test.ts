@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bootstrap, command, catalog } from "../lib/dashboard-server.ts";
+import { bootstrap, checkSession, command, catalog } from "../lib/dashboard-server.ts";
+import type { DashboardFixture } from "../lib/dashboard-policy.ts";
+import type { DemoHome } from "../lib/demo-contract.ts";
 
 const origin = "http://127.0.0.1:3140";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
@@ -43,13 +45,36 @@ function search(cookie: string, q = "cup") {
 test("each browser sees only its own eligible publication in both languages", async () => {
   const a = await start(),
     b = await start();
+  const readPublication = async (cookie: string) => {
+    const status = await command(req(cookie, { action: "vendor.catalog.read", id: "p1" }));
+    assert.equal(status.status, 200);
+    const record = await status.json();
+    const home = await command(req(cookie, { action: "vendor.home.read" }));
+    assert.equal(home.status, 200);
+    const dashboard: DemoHome = await home.json();
+    const products = dashboard.tabs.find(tab => tab.id === "products");
+    assert.ok(products);
+    const published = dashboard.kpis.find(kpi => kpi.id === "products-published");
+    assert.ok(published);
+    return { record, products: products.items.map(({ id, status }) => ({ id, status })), count: published.value };
+  };
   assert.notEqual(a, b);
+  const draft = await readPublication(a);
+  assert.deepEqual(draft.record, { id: "p1", slug: "cup", published: false });
+  assert.deepEqual(draft.products.filter(row => row.id === "p1"), [{ id: "p1", status: "draft" }]);
   assert.equal((await search(a).json()).count, 0);
   assert.deepEqual(await (await command(req(a, publish))).json(), {
     id: "p1",
     published: true,
   });
   assert.equal((await bootstrap(req(a))).headers.has("set-cookie"), false);
+  const published = {
+    record: { ...draft.record, published: true },
+    products: draft.products.map(row => row.id === "p1" ? { ...row, status: "published" } : row),
+    count: draft.count + 1,
+  };
+  assert.deepEqual(await readPublication(a), published);
+  assert.deepEqual(await readPublication(b), draft);
   for (const q of ["cup", "كوب"]) {
     const res = search(a, q);
     assert.equal(res.headers.get("cache-control"), "no-store");
@@ -63,6 +88,8 @@ test("each browser sees only its own eligible publication in both languages", as
     assert.equal((await search(b, q).json()).count, 0);
   }
   assert.equal((await command(req(a, publish))).status, 404);
+  assert.deepEqual(await readPublication(a), published);
+  assert.equal((await search(a).json()).count, 1);
 });
 
 test("no session, cross-origin commands, wrong targets and caller grants fail closed", async () => {
@@ -95,6 +122,57 @@ test("no session, cross-origin commands, wrong targets and caller grants fail cl
     (await command(req(a, { action: "investor.metrics.read" }))).status,
     200,
   );
+});
+
+test("publication rechecks the selected membership after reading the command body", async (t) => {
+  const cookie = await start();
+  const sessionId = cookie.slice(cookie.indexOf("=") + 1);
+  const sessions: Map<string, { fixture: DashboardFixture }> =
+    Reflect.get(globalThis, "souqakLocalDashboards");
+  const record = sessions.get(sessionId);
+  assert.ok(record);
+  t.after(() => {
+    sessions.delete(sessionId);
+    observed.delete(cookie);
+  });
+
+  let selection = record.fixture.selection();
+  const membership = selection.membership;
+  assert.ok(membership);
+  record.fixture = { ...record.fixture, selection: () => selection };
+  const staleInstance = observed.get(cookie);
+  assert.ok(staleInstance);
+
+  const pending = req(cookie, publish);
+  const body = Promise.withResolvers<typeof publish>();
+  const parsing = t.mock.method(pending, "json", () => body.promise);
+  const response = command(pending);
+  assert.equal(parsing.mock.callCount(), 1);
+  // Reselect the same sample with the same grants and browser credential.
+  selection = { ...selection, membership: { ...membership } };
+  body.resolve(publish);
+
+  const denied = await response;
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.has("set-cookie"), false);
+  assert.deepEqual(await denied.json(), { error: "unavailable" });
+  const session = checkSession(new Request(origin + "/api/dashboard/session", {
+    headers: { cookie, host: new URL(origin).host },
+  }));
+  assert.equal(session.status, 204);
+  const currentInstance = session.headers.get("X-Session-Instance");
+  assert.ok(currentInstance && currentInstance !== staleInstance);
+  observed.set(cookie, currentInstance);
+
+  const wrongSample = await command(req(cookie, { ...publish, id: "cup" }));
+  assert.equal(wrongSample.status, 404);
+  assert.deepEqual(await wrongSample.json(), { error: "unavailable" });
+  assert.deepEqual(await (await command(req(cookie, { action: "vendor.catalog.read", id: publish.id }))).json(),
+    { id: publish.id, slug: "cup", published: false });
+  assert.equal((await search(cookie).json()).count, 0);
+  const allowed = await command(req(cookie, publish));
+  assert.equal(allowed.status, 200);
+  assert.deepEqual(await allowed.json(), { id: publish.id, published: true });
 });
 
 test("two preview ports cannot replace each other's browser fixture", async () => {
