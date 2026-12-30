@@ -231,5 +231,9 @@
   [
     "2026-12-31-read-vendor-product-active-store.sql",
     "87e055404cb6c0abb2da6b458aaeae39e2f06435a37aa9272f49269f47ba60a3"
+  ],
+  [
+    "2026-12-31-stored-factory-attachment-references.sql",
+    "83ff7a98ff334887c7b5cc1071a0cbf5c596b761ab603422973c90e1125069b2"
   ]
 ]
