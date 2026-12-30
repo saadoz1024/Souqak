@@ -219,7 +219,7 @@ export default async function check({ origin, as, addPerson, people }) {
     await at({ search: "PRODUCT 1" });
     await shows(page, { rows: [12, 10, 1], counts: { all: 3, published: 1, waiting: 1, draft: 1, archived: 1 } });
     await field.fill("منتج تجريبي ٣");
-    await page.getByRole("button", { name: words.submit, exact: true }).click();
+    await page.locator("main").getByRole("button", { name: words.submit, exact: true }).click();
     await shows(page, { rows: [3], counts: { all: 1, published: 1 } });
     await field.fill("<b>%_nothing</b>");
     await field.press("Enter");
@@ -259,7 +259,7 @@ export default async function check({ origin, as, addPerson, people }) {
     const { context, page, problems } = await visitor("en", { width: 1366, height: 900 });
     await page.goto(origin + "/vendor/home?tab=notifications&store=" + store);
     await signIn(page, people.vendor);
-    await page.getByRole("navigation", { name: "Vendor dashboard navigation" }).getByRole("link", { name: "Products", exact: true }).click({ timeout: 30_000 });
+    await page.getByRole("navigation", { name: "Dashboard", exact: true }).getByRole("link", { name: "Products", exact: true }).click({ timeout: 30_000 });
     await expect(page).toHaveURL(origin + address());
     await expect(page.getByRole("heading", { level: 1, name: "Products" })).toBeVisible();
     await shows(page, { rows: everything.slice(0, 10), total: 11, counts: all });
@@ -610,12 +610,19 @@ export default async function check({ origin, as, addPerson, people }) {
     await page.goto(origin + address());
     await signIn(page, people.vendor);
     await expect(page.locator("[data-product]")).toHaveCount(10, { timeout: 30_000 });
-    const messages = page.getByRole("link", { name: "الرسائل", exact: true });
-    await expect(messages).toHaveAttribute("href", "/vendor/conversations?lang=ar");
+    const messages = page.locator("#vendor-frame-messages");
+    await expect(messages).toHaveCount(0);
     await as(null, "UPDATE souqak.memberships SET permissions=array_append(permissions,'business.message.read') WHERE user_id=$1 AND merchant_id=$2", [people.vendor.accountId, store]);
     await page.reload();
-    await expect(messages).toHaveAttribute("href", "/vendor/conversations?lang=ar&store=" + store, { timeout: 30_000 });
-    step("the Messages link names the store only for a person who may read its messages");
+    if (process.env.SOUQAK_MESSAGES === "1") {
+      await page.getByRole("button", { name: "قائمة المتجر" }).click();
+      await expect(messages).toBeVisible();
+      await expect(messages).toHaveAttribute("href", "/vendor/conversations?lang=ar&store=" + store, { timeout: 30_000 });
+      step("the enabled Messages link names the store only for a person who may read its messages");
+    } else {
+      await expect(messages).toHaveCount(0);
+      step("the Messages link stays unavailable while the service is disabled");
+    }
 
     await page.locator("#product-search").fill("not sent yet");
     await as(null, "UPDATE souqak.memberships SET permissions=array_remove(permissions,$2) WHERE user_id=$1", [people.vendor.accountId, rights[0]]);

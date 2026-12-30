@@ -350,6 +350,7 @@ export default async function check({ origin, as, addPerson }) {
       await expect(history).toBeVisible();
       await page.goBack();
       await expect(opened).toBeFocused();
+      assert.equal(await page.evaluate(() => history.state?.souqakPlace), undefined, "only a notice keeps its place");
       await expect(panel).toHaveCount(from ? 1 : 0);
     }
     // The title starts where the filters below it start.

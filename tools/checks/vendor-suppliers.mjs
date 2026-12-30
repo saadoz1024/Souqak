@@ -505,6 +505,7 @@ export default async function check({ origin, as, addPerson }) {
         await back();
         await shows(page, found, "after going back");
         await keeps(page, wanted);
+        assert.equal(await page.evaluate(() => history.state?.souqakPlace), undefined, "only a notice keeps its place");
       }
     }
     step("a card opens its supplier, and both ways back return to the same results with their filters, on every screen");

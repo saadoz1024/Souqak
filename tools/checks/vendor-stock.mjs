@@ -118,7 +118,9 @@ export default async function check({ origin, as, database, addPerson }) {
     await link(t("المنتجات", "Products")).click();
     await page.waitForURL(url => url.searchParams.get("tab") === "products");
     await list(page);
-    await link(t("المخزون", "Stock")).click();
+    const menu = page.getByRole("button", { name: t("قائمة المتجر", "Store menu") });
+    if (await menu.isVisible()) await menu.click();
+    await page.locator("#vendor-frame-stock").click();
     await page.waitForURL(origin + stockPage(store));
     await list(page);
 

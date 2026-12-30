@@ -100,6 +100,9 @@ const label = en => ({ ar: `${en} بالعربية`, en });
 test("a factory's requests stay with its own members", { timeout: 120_000 }, async t => {
   const { a, db, admin } = await startServer(t);
   await admin("UPDATE souqak.memberships SET permissions = $2 WHERE user_id = $1", [a.id, supplierRights]);
+  // Who names a factory in a draft must also be allowed to see the factories.
+  await admin("INSERT INTO dashboard.entitlements VALUES ($1,'shop-a','supplier','home') ON CONFLICT DO NOTHING", [a.id]);
+  await admin("INSERT INTO directory.entitlements VALUES ($1,'shop-a','supplier.factories.read') ON CONFLICT DO NOTHING", [a.id]);
   await admin("INSERT INTO souqak.stores (id, active) VALUES ('fab-a', true), ('fab-b', true)");
   await admin("INSERT INTO souqak.identities (user_id) VALUES ('person-anna'), ('person-bob'), ('person-dual'), ('person-files-a'), ('person-files-b')");
   await admin(`INSERT INTO souqak.memberships VALUES ('person-anna', 'fab-a', true, $1), ('person-bob', 'fab-b', true, $1),

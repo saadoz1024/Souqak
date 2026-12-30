@@ -11,37 +11,46 @@ import own from "./vendor-product-drawer.module.css";
 
 /** V054, to read: one product over the list it was opened from, in the drawer of V012 (vendor-order-drawer.tsx). Its address
  * holds the list's own choices, so closing it is going to the address of the list. */
-export function VendorProductDrawer({ lang, number, closeHref, children }: {
+export function VendorProductDrawer({ lang, number, closeHref, children, footer }: {
   lang: Locale;
   number?: number;
   closeHref: string;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
   const box = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null);
+  const focused = useRef<HTMLElement | null>(null);
   const leave = () => location.assign(closeHref);
 
   useLayoutEffect(() => {
     const dialog = box.current!;
     dialog.showModal();
-    title.current!.focus({ preventScroll: true });
-    return () => dialog.close();
+    (focused.current ?? title.current!).focus({ preventScroll: true });
+    return () => {
+      // If React restarts this effect on the same drawer, keep focus that was already restored.
+      const active = document.activeElement;
+      focused.current = active instanceof HTMLElement && dialog.contains(active) ? active : null;
+      dialog.close();
+    };
   }, []);
 
-  return <dialog ref={box} className={`${drawer.drawer} ${connected.connected} ${order.drawer}`} aria-labelledby="product-title"
+  return <dialog ref={box} className={`${drawer.drawer} ${connected.connected} ${order.drawer} ${own.panel}`} aria-labelledby="product-title"
     onCancel={event => { event.preventDefault(); leave(); }}
     onClick={event => { if (event.target === event.currentTarget) leave(); }}>
     <div className={drawer.sheet}>
       <header className={drawer.head}>
         <div>
-          <h2 id="product-title" ref={title} tabIndex={-1}>{lang === "ar" ? "تفاصيل المنتج" : "Product details"}</h2>
+          <h2 id="product-title" ref={title} tabIndex={-1} data-recheck-initial-focus="">{lang === "ar" ? "تفاصيل المنتج" : "Product details"}</h2>
           {number !== undefined && <p><bdi>#{number}</bdi></p>}
         </div>
-        <a className={drawer.x} href={closeHref} data-testid="back" aria-label={lang === "ar" ? "العودة إلى المنتجات" : "Back to products"}>
+        <a id="product-close" className={drawer.x} href={closeHref} data-testid="back"
+          aria-label={lang === "ar" ? "العودة إلى المنتجات" : "Back to products"}>
           <X size={24} strokeWidth={1.5} aria-hidden="true" />
         </a>
       </header>
       {/* It scrolls, so the keyboard has to reach it. */}
-      <div className={drawer.body} tabIndex={0} role="group" aria-labelledby="product-title">{children}</div>
+      <div className={`${drawer.body} ${own.body}`} tabIndex={0} role="group" aria-labelledby="product-title">{children}</div>
+      {footer && <footer className={`${drawer.foot} ${own.foot}`}>{footer}</footer>}
     </div>
   </dialog>;
 }

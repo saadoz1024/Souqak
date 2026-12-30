@@ -1,6 +1,6 @@
 // The rules of souqak.read_vendor_product, for tests/ven-014-product-details.mjs and its native twin. Synthetic data only.
 import assert from "node:assert/strict";
-import { readProduct, readVendorProduct } from "../../lib/server/products.ts";
+import { findProducts, readProduct, readVendorProduct } from "../../lib/server/products.ts";
 
 const both = ["vendor.catalog.read", "vendor.order.read"];
 const denied = { ok: false, code: "denied" }, missing = { ok: false, code: "missing" };
@@ -26,6 +26,7 @@ export async function checkVendorProduct(t, { admin, db, a, b }) {
   for (const [id, store, published] of [["live", "shop-a", true], ["draft", "shop-a"], ["waiting", "shop-a"], ["old", "shop-a"],
     ["gone", "shop-a"], ["theirs", "shop-b", true], ["supplied", "shop-supplier"]]) await add("ven14-" + id, store, published);
   await admin("UPDATE souqak.products SET waiting=true, sent_at=now() WHERE id='ven14-waiting'");
+  await admin("INSERT INTO souqak.product_details (product_id, merchant_id, sku, revision) VALUES ('ven14-waiting','shop-a',NULL,1)");
   await admin("UPDATE souqak.products SET archived_at=now() WHERE id='ven14-old'");
   await admin("DELETE FROM souqak.products WHERE id='ven14-gone'");
   const [top, cups] = ["1", "2"].map(n => "t-00000000-0000-4000-8000-00000000000" + n);
@@ -49,6 +50,21 @@ export async function checkVendorProduct(t, { admin, db, a, b }) {
   await t.test("every status is the stored one, archived included", async () => {
     for (const [id, status] of [["live", "published"], ["draft", "draft"], ["waiting", "waiting"], ["old", "archived"]])
       assert.equal((await readVendorProduct(seller, "ven14-" + id)).value.status, status, id);
+  });
+
+  await t.test("a product without an SKU stays in the list and opens with a null SKU", async () => {
+    const listed = await findProducts(seller, { search: "Oak cup" });
+    assert.equal(listed.ok, true);
+    for (const id of ["ven14-live", "ven14-waiting"]) {
+      const row = listed.value.items.find(item => item.id === id);
+      assert.ok(row, id);
+      const opened = await readVendorProduct(seller, id);
+      assert.equal(opened.ok, true, id);
+      const { number, nameAr, nameEn, priceMinor, status, sku } = opened.value;
+      assert.partialDeepStrictEqual(row, { id, number, nameAr, nameEn, priceMinor, status });
+      assert.equal(Object.hasOwn(row, "sku"), false, id);
+      assert.equal(sku, null, id);
+    }
   });
 
   await t.test("another store's product, a deleted draft, an unknown ID and what is no ID get one answer", async () => {
@@ -92,6 +108,19 @@ export async function checkVendorProduct(t, { admin, db, a, b }) {
     assert.deepEqual(await readVendorProduct(member(a, "shop-b"), "ven14-theirs"), denied);
     const { rows } = await db.query({ personId: a.id }, "SELECT souqak.read_vendor_product('ven14-live') AS answer", []);
     assert.deepEqual(rows, [{ answer: { outcome: "denied" } }], "no store chosen");
+  });
+
+  await t.test("deactivating a store refuses a product read even while both rights remain", async () => {
+    await admin("UPDATE souqak.stores SET active=false WHERE id='shop-a'");
+    try {
+      for (const id of ["ven14-live", "ven14-theirs", "ven14-never", null])
+        assert.deepEqual(await readVendorProduct(seller, id), denied);
+      const { rows } = await seller.query("SELECT souqak.read_vendor_product('ven14-live') AS answer", []);
+      assert.deepEqual(rows, [{ answer: { outcome: "denied" } }]);
+    } finally {
+      await admin("UPDATE souqak.stores SET active=true WHERE id='shop-a'");
+    }
+    assert.equal((await readVendorProduct(seller, "ven14-live")).ok, true);
   });
 
   assert.deepEqual(await snapshot(), before, "reading changed a product or its history");

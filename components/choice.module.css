@@ -19,6 +19,24 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.trigger.compactTrigger {
+  min-height: 44px;
+  gap: 6px;
+  padding: 8px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  font: inherit;
+}
+.compactTrigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compactTrigger:focus-visible {
+  outline-offset: -3px;
+}
 .trigger svg,
 .option svg {
   flex: none;
@@ -83,6 +101,45 @@
   border: 1px solid #797685;
   border-radius: 13px;
   box-shadow: 0 10px 26px rgb(12 10 32 / 15%);
+}
+.filterPopup {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #1f242e;
+  --purple: #7444a4;
+  --selection: rgb(116 68 164 / 5%);
+  --soft: #f6f8fa;
+  padding: 8px;
+  border-radius: 12px;
+  box-shadow: 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214;
+}
+.filterPopup [role="listbox"] {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.filterInput {
+  display: block;
+  flex: none;
+  inline-size: 100%;
+  min-block-size: 44px;
+  margin-block-end: 4px;
+  padding-inline: 12px;
+  border: 1px solid #8d93a2;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font-size: 14px;
+}
+.filterInput:placeholder-shown {
+  direction: inherit;
+  text-align: start;
+}
+.filterEmpty {
+  padding: 12px;
+  color: #686e7d;
+  font-size: 14px;
 }
 .option {
   display: flex;

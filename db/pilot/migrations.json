@@ -221,7 +221,15 @@
     "38f7e996219ff79716b07fce1c5d48944bd1fa50a7994b93781fc18c323fa408"
   ],
   [
+    "2026-12-30-draft-factory-right.sql",
+    "861f540d8852bedf93b40034621aab7d5b56665dc0e2a7189a15b4a0591dc345"
+  ],
+  [
     "2026-12-30-read-vendor-product.sql",
     "6ee6068b298585227f5797575a623f66e7edf9452a9d5dabdb0f953d43f85e47"
+  ],
+  [
+    "2026-12-31-read-vendor-product-active-store.sql",
+    "87e055404cb6c0abb2da6b458aaeae39e2f06435a37aa9272f49269f47ba60a3"
   ]
 ]
