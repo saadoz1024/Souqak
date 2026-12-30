@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' file:; script-src 'self' file:; font-src 'self' file:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>صور المنتج · إضافة منتج جديد</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="fixture.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <div class="columns">
+        <div class="editor">
+          <header>
+            <nav class="crumbs" aria-label="المنتجات">
+              <ol>
+                <li>المنتجات</li>
+                <li>إضافة منتج جديد</li>
+              </ol>
+            </nav>
+            <h1>إضافة منتج جديد</h1>
+          </header>
+          <ol class="card steps" aria-label="خطوات إضافة المنتج">
+            <li><span class="disc">1</span><span>المعلومات الأساسية</span></li>
+            <li aria-current="step">
+              <span class="disc">2</span><span>الصور</span>
+            </li>
+            <li><span class="disc">3</span><span>السعر والمخزون</span></li>
+            <li><span class="disc">4</span><span>الشحن والنشر</span></li>
+          </ol>
+          <section class="card images" aria-labelledby="images-title">
+            <div>
+              <h2 id="images-title">صور المنتج</h2>
+              <p class="muted">
+                أضف صور واضحة لمنتجك، الصورة الأولى ستكون الرئيسية.
+              </p>
+            </div>
+            <p class="tinted" id="offline-reason">
+              معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير
+              متاحة.
+            </p>
+            <div class="dropzone">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M12 16V4m-5 5 5-5 5 5M5 20h14" />
+              </svg>
+              <button
+                type="button"
+                disabled
+                aria-describedby="offline-reason"
+                title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+              >
+                قم بإسقاط ملفاتك هنا، أو انقر للتصفح
+              </button>
+              <p class="muted">
+                الأبعاد: 600 × 600 بكسل. الحجم: 10 ميغابايت. التنسيق: JPG، PNG.
+              </p>
+              <p class="muted">الحد الأقصى 8 صور</p>
+            </div>
+            <h3 id="samples-title">صور توضيحية لمنتج تجريبي</h3>
+            <ul class="tiles" aria-labelledby="samples-title">
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+                  aria-label="إزالة الصورة 1"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>الصورة الرئيسية</small>
+              </li>
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+                  aria-label="إزالة الصورة 2"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>2</small>
+              </li>
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+                  aria-label="إزالة الصورة 3"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>3</small>
+              </li>
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+                  aria-label="إزالة الصورة 4"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>4</small>
+              </li>
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+                  aria-label="إزالة الصورة 5"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>5</small>
+              </li>
+              <li>
+                <button
+                  class="tile add"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+                >
+                  <span aria-hidden="true">+</span><span>إضافة صورة</span>
+                </button>
+              </li>
+            </ul>
+            <div class="tinted tips">
+              <h3>للحصول على صور أفضل</h3>
+              <ul class="tips">
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 12 5 5 9-10" /></svg
+                  ><span>أضف صور من زوايا مختلفة للمنتج</span>
+                </li>
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 12 5 5 9-10" /></svg
+                  ><span>استخدم إضاءة جيدة.</span>
+                </li>
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 12 5 5 9-10" /></svg
+                  ><span>الصورة الأولى ستكون صورة المنتج الرئيسية.</span>
+                </li>
+              </ul>
+            </div>
+          </section>
+          <div class="actions">
+            <button
+              class="primary"
+              type="button"
+              disabled
+              aria-describedby="offline-reason"
+              title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+            >
+              التالي
+            </button>
+            <button
+              type="button"
+              disabled
+              aria-describedby="offline-reason"
+              title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+            >
+              العودة
+            </button>
+            <button
+              type="button"
+              disabled
+              aria-describedby="offline-reason"
+              title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+            >
+              حفظ كمسودة
+            </button>
+          </div>
+        </div>
+        <aside class="card preview" aria-labelledby="preview-title">
+          <h2 id="preview-title">معاينة المنتج</h2>
+          <div class="stage">
+            <span class="watch" aria-hidden="true"></span
+            ><bdi dir="ltr">1 / 4</bdi>
+          </div>
+          <h3>ساعة موجة التجريبية</h3>
+          <p class="price">123.00 ر.س</p>
+          <p class="muted">ساعة خيالية تُستخدم لتوضيح هذه الشاشة فقط.</p>
+          <dl>
+            <div>
+              <dt>الفئة</dt>
+              <dd>ساعات</dd>
+            </div>
+            <div>
+              <dt>العلامة التجارية</dt>
+              <dd>علامة تجريبية</dd>
+            </div>
+            <div>
+              <dt>رمز المنتج</dt>
+              <dd><bdi>DEMO-000</bdi></dd>
+            </div>
+            <div>
+              <dt>الكمية المتاحة</dt>
+              <dd>12</dd>
+            </div>
+            <div>
+              <dt>وزن المنتج</dt>
+              <dd>85 غ</dd>
+            </div>
+          </dl>
+          <button
+            class="primary"
+            type="button"
+            disabled
+            aria-describedby="offline-reason"
+            title="معاينة محلية للعرض فقط. رفع الصور وتعديلها والتنقل والحفظ غير متاحة."
+          >
+            أضف إلى السلة
+          </button>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>

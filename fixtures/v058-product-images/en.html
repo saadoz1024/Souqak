@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' file:; script-src 'self' file:; font-src 'self' file:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product images · Add a new product</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="fixture.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <div class="columns">
+        <div class="editor">
+          <header>
+            <nav class="crumbs" aria-label="Products">
+              <ol>
+                <li>Products</li>
+                <li>Add a new product</li>
+              </ol>
+            </nav>
+            <h1>Add a new product</h1>
+          </header>
+          <ol class="card steps" aria-label="Product steps">
+            <li><span class="disc">1</span><span>Basic information</span></li>
+            <li aria-current="step">
+              <span class="disc">2</span><span>Images</span>
+            </li>
+            <li><span class="disc">3</span><span>Price and inventory</span></li>
+            <li>
+              <span class="disc">4</span><span>Shipping and publishing</span>
+            </li>
+          </ol>
+          <section class="card images" aria-labelledby="images-title">
+            <div>
+              <h2 id="images-title">Product images</h2>
+              <p class="muted">
+                Add clear photos of your product. The first image is the main
+                image.
+              </p>
+            </div>
+            <p class="tinted" id="offline-reason">
+              Read-only offline preview. Uploads, editing, navigation and saving
+              are unavailable.
+            </p>
+            <div class="dropzone">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M12 16V4m-5 5 5-5 5 5M5 20h14" />
+              </svg>
+              <button
+                type="button"
+                disabled
+                aria-describedby="offline-reason"
+                title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+              >
+                Drop your files here or click to browse
+              </button>
+              <p class="muted">600 × 600 pixels. Up to 10 MB. JPG or PNG.</p>
+              <p class="muted">Up to 8 images</p>
+            </div>
+            <h3 id="samples-title">Illustrations of a fictional product</h3>
+            <ul class="tiles" aria-labelledby="samples-title">
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+                  aria-label="Remove image 1"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>Main image</small>
+              </li>
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+                  aria-label="Remove image 2"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>2</small>
+              </li>
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+                  aria-label="Remove image 3"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>3</small>
+              </li>
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+                  aria-label="Remove image 4"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>4</small>
+              </li>
+              <li class="tile">
+                <span class="watch" aria-hidden="true"></span
+                ><button
+                  class="remove"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+                  aria-label="Remove image 5"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg></button
+                ><small>5</small>
+              </li>
+              <li>
+                <button
+                  class="tile add"
+                  type="button"
+                  disabled
+                  aria-describedby="offline-reason"
+                  title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+                >
+                  <span aria-hidden="true">+</span><span>Add image</span>
+                </button>
+              </li>
+            </ul>
+            <div class="tinted tips">
+              <h3>For better photos</h3>
+              <ul class="tips">
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 12 5 5 9-10" /></svg
+                  ><span>Show your product from different angles.</span>
+                </li>
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 12 5 5 9-10" /></svg
+                  ><span>Use good lighting.</span>
+                </li>
+                <li>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 12 5 5 9-10" /></svg
+                  ><span
+                    >The first photo appears as the main product image.</span
+                  >
+                </li>
+              </ul>
+            </div>
+          </section>
+          <div class="actions">
+            <button
+              class="primary"
+              type="button"
+              disabled
+              aria-describedby="offline-reason"
+              title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              disabled
+              aria-describedby="offline-reason"
+              title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              disabled
+              aria-describedby="offline-reason"
+              title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+            >
+              Save as draft
+            </button>
+          </div>
+        </div>
+        <aside class="card preview" aria-labelledby="preview-title">
+          <h2 id="preview-title">Product preview</h2>
+          <div class="stage">
+            <span class="watch" aria-hidden="true"></span
+            ><bdi dir="ltr">1 / 4</bdi>
+          </div>
+          <h3>Sample Wave watch</h3>
+          <p class="price">SAR 123.00</p>
+          <p class="muted">
+            A made-up watch used only to illustrate this screen.
+          </p>
+          <dl>
+            <div>
+              <dt>Category</dt>
+              <dd>Watches</dd>
+            </div>
+            <div>
+              <dt>Brand</dt>
+              <dd>Example Brand</dd>
+            </div>
+            <div>
+              <dt>SKU</dt>
+              <dd>DEMO-000</dd>
+            </div>
+            <div>
+              <dt>Available quantity</dt>
+              <dd>12</dd>
+            </div>
+            <div>
+              <dt>Product weight</dt>
+              <dd>85 g</dd>
+            </div>
+          </dl>
+          <button
+            class="primary"
+            type="button"
+            disabled
+            aria-describedby="offline-reason"
+            title="Read-only offline preview. Uploads, editing, navigation and saving are unavailable."
+          >
+            Add to cart
+          </button>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>
