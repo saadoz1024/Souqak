@@ -11,7 +11,7 @@ const origin = "http://127.0.0.1:3000", base = { host: "127.0.0.1:3000", origin 
 const day = { today: "2026-12-29", savedWish: null };
 
 test("saving through the routes", async t => {
-  const { as, addPerson, close } = await openTestPeople({ origin });
+  const { as, addPerson, close, database } = await openTestPeople({ origin });
   t.after(close);
   const admin = (sql, values) => as(null, sql, values), { join } = await addManufacturing(admin);
   const signIn = (await import("../app/api/account/sign-in/route.ts")).POST;
@@ -83,7 +83,18 @@ test("saving through the routes", async t => {
   await t.test("legacy bilingual labels survive a create replay and a quantity edit replay", async () => {
     const category = { ar: "\u200f", en: "\u200e" }, productType = { ar: "هودي", en: "\u200e" };
     const at = page(), before = await drafts();
-    at.open = { id: null, key: randomUUID(), input: { ...draftInput(at.form, null), category, productType, quantity: 5 } };
+    const input = { ...draftInput(at.form, null), category, productType, quantity: 5 };
+    const key = randomUUID();
+    at.open = { id: null, key, input };
+    assert.equal(await at.press(send), "invalid");
+    assert.equal(await drafts(), before);
+
+    // Recreate the lost reply from an older app, which sent these labels without visibility findings.
+    const { rows: [{ answer }] } = await database.query({ personId: maker.accountId, businessId: shop },
+      "SELECT manufacturing.change_request($1,$2,NULL,'create',NULL,$3) AS answer",
+      [shop, key, JSON.stringify({ factories: input.factories, category, productType, quantity: input.quantity })]);
+    assert.equal(answer.outcome, "ok");
+    at.open = { id: null, key, input };
     assert.equal(await at.press(lost), "unconfirmed");
     assert.equal(await at.press(send), "saved");
     assert.deepEqual([at.form.category, at.form.productType], [category, productType]);
