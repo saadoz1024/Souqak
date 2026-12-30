@@ -69,7 +69,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
           commands.push(route.request().postDataJSON());
           return route.continue();
         });
+        const bootstrap = page.waitForResponse(response =>
+          response.url().endsWith("/api/dashboard/session") && response.request().method() === "POST",
+        );
         await openVendor(page, lang);
+        const observedInstance = (await bootstrap).headers()["x-session-instance"];
+        expect(observedInstance).toMatch(/^[a-f0-9]{32}$/);
         const start = button(page, review);
         await expect(start).toBeVisible();
         const details = page.getByRole("dialog").locator("dl");
@@ -92,15 +97,21 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
         for (const command of commands) expect(command).toEqual(read);
 
         await start.click();
+        const publication = page.waitForResponse(response =>
+          response.url().endsWith("/api/dashboard") && response.request().postDataJSON().action === publish.action,
+        );
         await button(page, confirm).click();
+        const response = await publication;
+        expect(response.status()).toBe(200);
+        expect(response.request().headers()["x-session-instance"]).toBe(observedInstance);
         const link = page.getByRole("dialog").locator('a[href="/search?q=cup"]');
         await expect(link).toHaveText(lang === "ar" ? "البحث في المتجر" : "Search storefront");
         await expect(start).toHaveCount(0);
         await checkLayout(page);
         expect(commands.filter(command => command.action !== read.action)).toEqual([publish]);
-        const response = await page.request.get("/api/catalog?q=cup");
-        expect(response.ok()).toBe(true);
-        const result = await response.json();
+        const catalog = await page.request.get("/api/catalog?q=cup");
+        expect(catalog.ok()).toBe(true);
+        const result = await catalog.json();
         expect(result.count).toBe(1);
         expect(result.items).toContainEqual(expect.objectContaining({ slug: "cup" }));
         for (const field of ["capacity", "stock", "volume", "units"]) {
@@ -115,6 +126,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
         await expect(page.locator("#item-cup")).toContainText(
           lang === "ar" ? "كوب خزفي أزرق" : "Blue ceramic mug",
         );
+        await page.goto("/vendor/home?tab=products");
+        const home = page.getByTestId("vendor-home");
+        const row = home.getByRole("row").filter({ has: page.getByTestId("row-p1") });
+        const publishedStatus = row.getByRole("cell", {
+          name: /^(?:(?:الحالة )?منشور|(?:Status )?Published)$/,
+        });
+        await expect(publishedStatus).toBeVisible();
+        await page.reload();
+        await expect(publishedStatus).toBeVisible();
+        expect(commands.filter(command => command.action === publish.action)).toEqual([publish]);
       });
 
       test("read and publication denials leave no private detail or conflicting address", async ({ page }) => {
