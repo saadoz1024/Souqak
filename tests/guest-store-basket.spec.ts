@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const copy = {
@@ -136,6 +136,64 @@ for (const lang of ["ar", "en"] as const) {
           await expect(page.getByTestId("add-cart")).toHaveCount(0);
         }
       });
+    },
+  );
+
+  test(
+    `WEB-022/039 adds one from a card and the chosen quantity from detail · ${lang}`,
+    async ({ page }, info) => {
+      const writes: string[] = [];
+      await page.route("**/*", async (route) => {
+        const request = route.request();
+        const method = request.method();
+        if (method === "GET" || method === "HEAD") {
+          await route.fallback();
+          return;
+        }
+        writes.push(`${method} ${new URL(request.url()).pathname}`);
+        await route.abort();
+      });
+
+      const activate = (control: Locator) =>
+        info.project.name === "phone" ? control.tap() : control.press("Enter");
+      await open(page, "/?store=apple", lang);
+      const link = page.locator("#item-watch");
+      const card = page.locator("article").filter({ has: link });
+      const addLabel = lang === "ar" ? "أضف إلى السلة" : "Add to cart";
+      const cardAdd = card.getByRole("button", {
+        name: `${addLabel} ${text.watch}`,
+        exact: true,
+      });
+      const cart = page.getByTestId("cart");
+      await expect(cart).toHaveAttribute("data-count", "0");
+      await activate(cardAdd);
+      await expect(cart).toHaveAttribute("data-count", "1");
+      await expect(cardAdd).toHaveAccessibleDescription(
+        lang === "ar" ? "في السلة: 1" : "In cart: 1",
+      );
+      await expect(page).toHaveURL(/\?store=apple$/);
+
+      await activate(link);
+      await expect(page.getByTestId("product-title")).toHaveText(text.watch);
+      const detailQuantity = page.locator("main .detail .stepper");
+      const increase = detailQuantity.getByRole("button", { name: text.increase });
+      await expect(detailQuantity.locator("b")).toHaveText("1");
+      await activate(increase);
+      await activate(increase);
+      await expect(detailQuantity.locator("b")).toHaveText("3");
+      await expect(cart).toHaveAttribute("data-count", "1");
+      await activate(page.getByTestId("add-cart"));
+      await expect(cart).toHaveAttribute("data-count", "4");
+
+      await page.reload();
+      await expect(cart).toHaveAttribute("data-count", "4");
+      await activate(cart);
+      const line = page.getByRole("dialog").getByTestId("cart-item");
+      await expect(line).toHaveCount(1);
+      await expect(line.getByRole("link", { name: text.watch, exact: true }))
+        .toHaveAttribute("href", "?product=watch");
+      await expect(line.locator(".stepper b")).toHaveText("4");
+      expect(writes).toEqual([]);
     },
   );
 
