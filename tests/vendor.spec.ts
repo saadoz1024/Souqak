@@ -129,9 +129,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
         await page.goto("/vendor/home?tab=products");
         const home = page.getByTestId("vendor-home");
         const row = home.getByRole("row").filter({ has: page.getByTestId("row-p1") });
-        await expect(row.getByRole("cell", { name: /^(منشور|Published)$/ })).toBeVisible();
+        const publishedStatus = row.getByRole("cell", {
+          name: /^(?:(?:الحالة )?منشور|(?:Status )?Published)$/,
+        });
+        await expect(publishedStatus).toBeVisible();
         await page.reload();
-        await expect(row.getByRole("cell", { name: /^(منشور|Published)$/ })).toBeVisible();
+        await expect(publishedStatus).toBeVisible();
         expect(commands.filter(command => command.action === publish.action)).toEqual([publish]);
       });
 
