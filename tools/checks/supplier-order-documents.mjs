@@ -8,6 +8,7 @@ import { openBrowser } from "./supplier-browser.mjs";
 const list = "/supplier/orders?store=sup-one", read = "supplier.order.read", see = "supplier.document.read";
 const words = {
   title: { ar: "المستندات", en: "Documents" },
+  pluralLabel: { ar: "مراجع المستندات", en: "Document references" },
   label: { ar: "مرجع المستند", en: "Document reference" },
   none: { ar: "لا يوجد مستند متاح لهذا الطلب.", en: "No document is available for this order." },
   denied: { ar: "ليست لديك صلاحية الاطلاع على مستندات الطلبات.", en: "You do not have the right to see order documents." },
@@ -52,8 +53,9 @@ export default async function check({ origin, as, database }) {
     await box(page).waitFor();
     assert.equal(await box(page).locator("h3").innerText(), words.title[lang]);
     if (Array.isArray(wanted)) {
-      assert.equal(await box(page).locator("dt").innerText(), words.label[lang]);
+      assert.equal(await box(page).locator("dt").innerText(), words[wanted.length > 1 ? "pluralLabel" : "label"][lang]);
       assert.deepEqual(await box(page).locator("dd").allInnerTexts(), wanted);
+      assert.deepEqual(await box(page).locator('dd > bdi[dir="ltr"]').allTextContents(), wanted);
     } else {
       assert.equal(await box(page).locator("p").innerText(), words[wanted][lang]);
       assert.equal(await box(page).locator("dd").count(), 0);

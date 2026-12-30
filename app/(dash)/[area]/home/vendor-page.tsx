@@ -42,6 +42,7 @@ const required = ["vendor.order.read", "vendor.catalog.read"];
 const mayOpen = ({ active, permissions }: Business) => active && required.every(name => permissions.includes(name));
 const mayRead = (member: Member) => required.every(name =>
   permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, name, member.merchantId));
+const rightsIn = ({ permissions }: Business) => [...permissions].sort().join();
 const storeId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const sessionBinding = (cookie: string) => createHash("sha256").update("vendor-home\0").update(cookie).digest("hex");
 
@@ -64,7 +65,7 @@ export async function canOpenVendorPages() {
 }
 
 /** Asks who is here and for which store, before anything of the store is read. */
-export async function openVendorPage({ query, lang, tab, title, failure, here, stock = false }: {
+export async function openVendorPage({ query, lang, tab, title, failure, here, stock = false, sameRights = false }: {
   query: VendorQuery;
   lang: Locale;
   tab: VendorTab | "preferences";
@@ -75,6 +76,8 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   here: (store: string) => string;
   /** The page shows stock numbers. Their own right, and the right to change them, are then checked again with the session. */
   stock?: boolean;
+  /** The page holds something that ends with any change of the person's rights in the store. It is then loaded again. */
+  sameRights?: boolean;
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
@@ -128,7 +131,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   if (member === null || !signed) return signIn();
   if (!mayRead(member)) return closed(denied());
   const openedFor = member.accountId, maySave = maySaveVendorThreshold(member);
-  const binding = sessionBinding(signed);
+  const binding = sessionBinding(signed), openedWith = rightsIn(business);
   async function verifyAccess(): Promise<Access> {
     "use server";
     try {
@@ -139,7 +142,8 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
       if (!presented || sessionBinding(presented) !== binding) return "ended";
       incoming.set(accountHeader, openedFor);
       const held = await now.who.businesses(incoming);
-      if (!held?.some(item => item.id === store && mayOpen(item))) return "ended";
+      const current = held?.find(item => item.id === store && mayOpen(item));
+      if (!current || (sameRights && rightsIn(current) !== openedWith)) return "ended";
       if (!stock) return "allowed";
       const reader = await now.who.member(incoming, store);
       // Loaded again when the right to change came or went, so that the page never offers what is refused.

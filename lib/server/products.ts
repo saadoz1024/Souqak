@@ -227,6 +227,14 @@ export async function listProducts(actor: Actor, input: unknown = {}): Promise<R
 /** Days in Riyadh, today included. */
 const periodDays: Readonly<Record<string, number | null>> = { "7d": 7, "30d": 30, "90d": 90, all: null };
 
+/** The first day of a period that findProducts() knows, or null for all time. */
+export function firstDay(period: string, now: number): string | null {
+  const days = periodDays[period];
+  // Riyadh is three hours ahead of UTC all year.
+  return days === null || days === undefined ? null
+    : new Date(now + 3 * 3_600_000 - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+}
+
 export type FoundProducts = Pick<ProductList, "total" | "page" | "size"> & {
   /** Newest first, without the stock. An archived product appears only when `status` asks for it. */
   items: Omit<ListedProduct, "stock">[];
@@ -247,12 +255,9 @@ export async function findProducts(actor: Actor, input: Record<string, unknown> 
   if (typeof period !== "string" || !Object.hasOwn(periodDays, period)) errors.period = "invalid";
   if ("errors" in checked || Object.keys(errors).length) return invalid(errors);
   if (!may(actor, "read")) return refuse("denied");
-  const days = periodDays[period as string];
-  // Riyadh is three hours ahead of UTC all year.
-  const from = days === null ? null : new Date(now + 3 * 3_600_000 - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const { search = null, status = null, page = "1", size = "10" } = checked.filter as Partial<Record<string, string>>;
   return call(actor, "SELECT souqak.find_products($1,$2,$3::date,$4::integer,$5::integer) AS answer",
-    [search, status, from, page, size],
+    [search, status, firstDay(period as string, now), page, size],
     ({ items, total, counts, undated }) =>
       ({ items, total, page: Number(page), size: Number(size), counts, undated }) as FoundProducts);
 }

@@ -2,6 +2,7 @@
 // After a build: node tools/app-local.mjs <free port> tools/checks/supplier-orders.mjs
 // Parts can run side by side on ports of their own: SOUQAK_PICTURES=ready SOUQAK_STEPS="journey ar" (or "journey en", "^(?!journey)").
 import assert from "node:assert/strict";
+import { expect } from "@playwright/test";
 import { readSellerOrder } from "../../lib/server/fulfilment.ts";
 import { money } from "../../lib/supplier-format.ts";
 import { stageWords } from "../../lib/supplier-orders.ts";
@@ -33,13 +34,17 @@ export default async function check({ origin, as, database }) {
     }
     assert.deepEqual(seen, { busy: false, ids: expected, query: filters }, what);
   };
-  const field = (page, name) => page.locator(`form[role="search"] input[name="${name}"]`);
-  const dates = page => page.locator('form[role="search"] input[type="date"]');
-  const status = page => page.locator('form[role="search"] select');
+  const field = (page, name) => page.locator(`main form[role="search"] input[name="${name}"]`);
+  const dates = page => page.locator('main form[role="search"] input[type="date"]');
 
   const journey = (lang, width, person) => async () => {
     const seen = await open(null, lang, width), { page, drawer } = seen, side = lang === "ar" ? 0 : 1;
     watch(seen);
+    const statusLabel = lang === "ar" ? "حالة الطلب" : "Order status";
+    const tabs = page.locator("main").getByRole("radiogroup", { name: statusLabel, exact: true });
+    const picker = page.locator('main form[role="search"]').getByRole("combobox", { name: statusLabel, exact: true });
+    const status = page.locator(`main form[role="search"] select[aria-label="${statusLabel}"]`);
+    const wide = width >= 1100;
     // Signing in leads back here, and the menu of the quotes leads here too.
     await page.goto(origin + "/supplier/orders");
     await page.waitForURL(url => url.pathname === "/sign-in");
@@ -68,10 +73,26 @@ export default async function check({ origin, as, database }) {
     await dates(page).nth(0).fill(day);
     await dates(page).nth(1).fill(day);
     await shows(page, [otherTrader, prepared, pair, midnight], { from: day, to: day }, "one day");
-    const options = await status(page).locator("option").allInnerTexts();
-    assert.deepEqual(options.slice(1), Object.entries(stageWords).map(([stage, words]) => `${words[side]} (${{ new: 3, being_prepared: 1 }[stage] ?? 0})`), "a count for every status");
+    const expected = [
+      [lang === "ar" ? "الكل" : "All", 4],
+      ...Object.entries(stageWords).map(([stage, words]) => [words[side], { new: 3, being_prepared: 1 }[stage] ?? 0]),
+    ];
+    assert.equal(await tabs.isVisible(), wide);
+    assert.equal(await picker.isVisible(), !wide);
     assert.deepEqual(await figures(), ["1", "1", "1", "1"], "the figures stay those of the store");
-    await status(page).selectOption("new");
+    if (wide) {
+      const radios = tabs.getByRole("radio");
+      const labels = await radios.evaluateAll(inputs => inputs.map(input => input.labels[0].textContent.trim()));
+      assert.deepEqual(labels, expected.map(([label, count]) => `${label} ${count}`), "a count for every status");
+      assert.equal(await radios.first().isChecked(), true);
+      await radios.first().press("ArrowDown");
+      assert.equal(await radios.nth(1).evaluate(input => input === document.activeElement), true);
+    } else {
+      assert.deepEqual(await status.locator("option").allTextContents(), expected.map(([label, count]) => `${label} (${count})`), "a count for every status");
+      await picker.press("Enter");
+      const menu = page.getByRole("listbox", { name: statusLabel, exact: true });
+      await menu.getByRole("option", { name: `${stageWords.new[side]} (3)`, exact: true }).click();
+    }
     await shows(page, [otherTrader, pair, midnight], { stage: "new", from: day, to: day }, "and one status");
     await sound(page, width, "main");
     await shot(page, `found-${lang}-${width}`, true);
@@ -95,7 +116,7 @@ export default async function check({ origin, as, database }) {
     await shows(page, [otherTrader, pair, midnight], { stage: "new", from: day, to: day, order: "" }, "closing keeps the filters");
     await page.reload();
     await seen.ready();
-    assert.deepEqual([await field(page, "product").inputValue(), await dates(page).nth(0).inputValue(), await dates(page).nth(1).inputValue(), await status(page).inputValue()], [["بلوط", "OAK"][side], day, day, "new"], "a loaded page shows its filters");
+    assert.deepEqual([await field(page, "product").inputValue(), await dates(page).nth(0).inputValue(), await dates(page).nth(1).inputValue(), await (wide ? tabs.locator("input:checked") : status).inputValue()], [["بلوط", "OAK"][side], day, day, "new"], "a loaded page shows its filters");
 
     // No result, and the way back to everything.
     await rest(page);
@@ -141,7 +162,120 @@ export default async function check({ origin, as, database }) {
   };
   const denied = /You do not have the right to open this page/;
 
+  const marketplace = (lang, width) => async () => {
+    const seen = await open("supplier", lang, width), { page, go } = seen;
+    const here = "/supplier/orders?store=sup-one";
+    await go(here);
+    const search = page.locator('header form[action="/search"]');
+    const label = lang === "ar" ? "فئة البحث" : "Search category";
+    const initial = lang === "ar" ? "جميع الفئات" : "All categories";
+    const picker = search.getByRole("button", { name: label });
+    const popup = search.getByRole("dialog", { name: label, exact: true });
+    const category = search.locator('select option[value="electronics"]');
+    const query = search.getByRole("searchbox");
+    await category.waitFor({ state: "attached" });
+    const electronics = await category.textContent();
+    await expect(picker).toHaveAccessibleName(`${initial} (${label})`);
+    await sound(page, width, "header");
+    assert.ok((await picker.boundingBox()).height >= 44);
+    if (width === 390) await picker.tap(); else await picker.press("Enter");
+    const filter = popup.getByRole("combobox");
+    const options = popup.getByRole("listbox", { name: label, exact: true });
+    await options.waitFor();
+    assert.ok(await filter.evaluate(node => node === document.activeElement));
+    await sound(page, width, "header");
+    assert.ok(await popup.evaluate(node => {
+      const { left, right, top, bottom } = node.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight;
+    }), "the open picker fits in the viewport");
+    await filter.fill(electronics);
+    const option = popup.getByRole("option", { name: electronics, exact: true });
+    if (width === 390) await option.tap(); else {
+      await filter.press("ArrowDown");
+      await page.keyboard.press("Enter");
+    }
+    await popup.waitFor({ state: "hidden" });
+    assert.equal(await picker.innerText(), electronics);
+    await expect(picker).toHaveAccessibleName(`${electronics} (${label})`);
+    await sound(page, width, "header");
+    await picker.press("Enter");
+    await options.getByRole("option", { name: electronics, exact: true, selected: true }).waitFor();
+    await filter.press("Escape");
+    await popup.waitFor({ state: "hidden" });
+    await expect(picker).toBeFocused();
+    await expect(picker).toHaveAccessibleName(`${electronics} (${label})`);
+    const submit = async expected => {
+      await query.fill("iPhone");
+      await Promise.all([
+        page.waitForURL(url => url.pathname === "/search" && url.searchParams.get("q") === "iPhone" &&
+          url.searchParams.get("category") === expected),
+        query.press("Enter"),
+      ]);
+    };
+    await submit("electronics");
+    await go(here);
+    await picker.press("Enter");
+    await options.getByRole("option", { name: electronics, exact: true }).click();
+    await picker.press("Enter");
+    await options.getByRole("option", { name: initial, exact: true }).click();
+    await expect(picker).toHaveAccessibleName(`${initial} (${label})`);
+    await submit(null);
+    await page.route("**/api/catalog", route => route.fulfill({ json: { items: [], count: 0 } }));
+    await go(here);
+    await expect(picker).toHaveAccessibleName(`${initial} (${label})`);
+    await picker.press("Enter");
+    assert.equal(await popup.getByRole("option").count(), 1);
+    await popup.getByRole("combobox").press("Escape");
+    await popup.waitFor({ state: "hidden" });
+    assert.ok(await picker.evaluate(node => node === document.activeElement && node.matches(":focus-visible")));
+    await submit(null);
+    return seen;
+  };
+
+  const responsiveStatus = lang => async () => {
+    const seen = await open("supplier", lang, 390), { page, go } = seen;
+    const side = lang === "ar" ? 0 : 1;
+    const label = lang === "ar" ? "حالة الطلب" : "Order status";
+    const stage = stageWords.being_prepared[side];
+    const picker = page.locator("main").getByRole("combobox", { name: label, exact: true });
+    const popup = page.getByRole("listbox", { name: label, exact: true });
+    const radios = page.getByRole("radiogroup", { name: label, exact: true }).getByRole("radio");
+    const checked = () => radios.and(page.locator("input:checked"));
+    await go("/supplier/orders?store=sup-one&stage=being_prepared");
+    assert.ok((await picker.boundingBox()).height >= 46);
+    await expect(picker).toHaveAccessibleDescription(stage);
+    await picker.press("Enter");
+    await popup.getByRole("option", { name: stage + " (1)", exact: true, selected: true }).waitFor();
+    assert.ok(await popup.evaluate(node => [...node.querySelectorAll('[role="option"]')].every(option => option.scrollWidth <= option.clientWidth + 1)));
+    await page.setViewportSize({ width: 1099, height: 900 });
+    await popup.waitFor();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await popup.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.matches('input[name="order-stage"]:checked'));
+    await expect(checked()).toBeFocused();
+    assert.equal(await checked().inputValue(), "being_prepared");
+    await checked().press("ArrowDown");
+    await page.waitForURL(url => url.searchParams.get("stage") === "ready_to_ship");
+    await page.setViewportSize({ width: 1099, height: 900 });
+    await expect(picker).toBeFocused();
+    await expect(picker).toHaveAccessibleDescription(stageWords.ready_to_ship[side]);
+    await picker.press("ArrowUp");
+    await page.waitForURL(url => url.searchParams.get("stage") === "being_prepared");
+    const search = field(page, "search");
+    await search.focus();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(search).toBeFocused();
+    await sound(page, 1100, "main");
+    return seen;
+  };
+
   await run({
+    "responsive status ar": responsiveStatus("ar"),
+    "responsive status en": responsiveStatus("en"),
+    "marketplace picker ar 1366": marketplace("ar", 1366),
+    "marketplace picker en 1366": marketplace("en", 1366),
+    "marketplace picker ar 390": marketplace("ar", 390),
+    "marketplace picker en 390": marketplace("en", 390),
     "journey ar 1366": journey("ar", 1366, "supplier"),
     "journey en 1366": journey("en", 1366, "supplierReads"),
     "journey ar 390": journey("ar", 390, "supplier"),

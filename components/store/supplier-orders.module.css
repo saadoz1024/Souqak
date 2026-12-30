@@ -1,23 +1,167 @@
-/* S010. The list and its filters are those of products.module.css, the drawer (S011) that of supplier-drawer.module.css. */
+/* Orders (S010) and its detail sheet (S011) use the shared controls and local layout. */
 .title:focus { outline: 0; }
+.pageHead .title { font-size: 18px; }
+.pageHead .title + p { font-size: 14px; line-height: 20px; }
+.figures li { border-color: var(--soft-line); }
+.figures li > span:last-child { gap: 2px; overflow-wrap: anywhere; }
+.figures li > span > span { line-height: 16px; }
+.figures b { font-variant-numeric: tabular-nums; }
+.figures [data-stage="being_prepared"] b, .figures [data-stage="ready_to_ship"] b { color: #8a6106; }
+.figures [data-stage="completed"] b { color: #067647; }
+.figures [data-stage="completed"] > span:first-child { background: #d3fcdf; }
+.filters { padding: 15px; border-color: #e9ebf0; }
 .row { flex-wrap: wrap; }
 .text { flex: 1 0 calc(50% - 8px); }
 .choice { flex: 1 1 0; inline-size: auto; }
+.mobileStatus { flex: 1 0 100%; min-inline-size: 0; }
+.mobileStatus :is(select, .statusTrigger) { inline-size: 100%; min-block-size: 46px; }
+.statusTabs { display: none; }
+.pager > div { margin-block-start: 24px; }
 .date input { flex: 1; align-self: stretch; min-inline-size: 0; margin: 0; padding: 0 4px; padding-inline-end: 28px; border: 0; border-radius: 8px; outline: 0; color: #1f242e; background: none; font: 14px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
 /* The whole field opens the calendar. The drawn icon replaces the browser's own. */
 .date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; inline-size: auto; block-size: auto; opacity: 0; cursor: pointer; }
 .date:has([aria-invalid]) { border-color: #c93527; }
 .error { margin-block-start: 8px; color: #c93527; font-size: 12px; line-height: 18px; }
-.list th:nth-child(1) { inline-size: 15%; }
-.list th:nth-child(2) { inline-size: 17%; }
-.list th:nth-child(5) { inline-size: 14%; }
-.list th:nth-child(7) { inline-size: 14%; }
-.list th:nth-child(8) { inline-size: 9%; }
-.list td { font-size: 14px; line-height: 20px; }
-.list th, .list td { padding-inline: 12px; }
-.list td b { font-weight: 500; white-space: nowrap; }
+@media (min-width: 1100px) {
+  .figures li { padding-block: 15px; }
+  .filters { padding: 23px; border-color: var(--soft-line); }
+  .filters .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .row .mobileStatus { display: none; }
+  .statusTabs {
+    display: flex;
+    flex-wrap: wrap;
+    padding-inline: 16px;
+    border-block-end: 1px solid #e9ebf0;
+  }
+  .statusTabs label { position: relative; display: flex; flex: 1 1 0; min-inline-size: max-content; }
+  .statusTabs input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+  .statusTabs label > span {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-block-size: 61px;
+    padding: 8px;
+    border-block-end: 2px solid transparent;
+    color: #4e5663;
+    font-size: 14px;
+    line-height: 20px;
+    cursor: pointer;
+  }
+  .statusTabs bdi {
+    min-inline-size: 20px;
+    padding-inline: 4px;
+    border-radius: 999px;
+    color: #1f242e;
+    background: #f1f3f7;
+    font-size: 12px;
+    text-align: center;
+  }
+  .statusTabs input:checked + span { border-block-end-color: var(--purple); color: var(--purple); font-weight: 600; }
+  .statusTabs input:checked + span bdi { color: var(--purple); background: rgb(116 68 164 / 5%); }
+  .statusTabs input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: -4px; }
+  .panel .list th { border-radius: 0; }
+  .panel .list td { block-size: 56px; }
+  .panel .list .open { min-inline-size: 46px; min-block-size: 46px; }
+}
+
+@media (min-width: 1240px) {
+  .filters .row { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); }
+  .pager > div { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); margin-block-start: 28px; }
+  .pager nav { grid-column: 2; }
+  .pager > div > div { grid-column: 3; grid-row: 1; justify-self: end; }
+}
+
+.panel { background: #fff; }
+.panel::after { border-color: var(--soft-line); }
+.list th:nth-child(1) { inline-size: 14%; }
+.list th:nth-child(2) { inline-size: 22%; }
+.list th:nth-child(3) { inline-size: 18%; }
+.list th:nth-child(4) { inline-size: 11%; }
+.list th:nth-child(5) { inline-size: 8%; }
+.list th:nth-child(6) { inline-size: 8%; }
+.list th:nth-child(7) { inline-size: 11%; }
+.list th:nth-child(8) { inline-size: 8%; }
+.list th:first-child { border-start-start-radius: 16px; }
+.list th:last-child { border-start-end-radius: 16px; }
+.list th { background: #f6f8fa; font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.list td { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.list th, .list td { padding-inline: 16px; }
+.list td b { font-weight: 600; }
+.list td.value { font-weight: 500; font-variant-numeric: tabular-nums; }
 .list td button:last-child { color: var(--purple); }
+.list td > span { white-space: normal; }
+.list .stage { max-inline-size: 100%; padding-inline: 12px; overflow-wrap: anywhere; text-align: center; }
+.list :is(th, td):last-child { text-align: center; }
+.list .open { margin-inline: auto; }
+.traderCell { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.traderCell > bdi { min-inline-size: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.traderIcon {
+  display: grid; place-items: center; flex: none;
+  inline-size: 32px; block-size: 32px; border-radius: 50%;
+  color: var(--purple); background: #f1f3f7;
+}
+
+.details { box-shadow: inset 0 0 0 1px #e9ebf0; }
+.details .detailsHead { padding-block: 30px 24px; }
+.detailsHead h2 { font-size: 20px; line-height: 28px; }
+.detailsHead p { margin-block-start: 7px; line-height: 22px; overflow-wrap: anywhere; }
+.detailsHead .detailStatus { align-self: start; margin-block-start: 2px; padding-block: 3px; max-inline-size: 38%; white-space: normal; }
+.detailStatus[data-stage="new"] { border-color: #ecfdf3; color: #067647; background: #ecfdf3; }
+.detailsHead .close { inline-size: 46px; block-size: 46px; margin-block-start: -9px; color: #686e7d; }
+.traderCard {
+  min-block-size: 156px;
+  padding: 16px 20px;
+}
+.traderAvatar {
+  display: grid; place-items: center;
+  inline-size: 36px; block-size: 36px; margin-block-end: 8px; border-radius: 50%;
+  color: #fff; background: var(--purple); font-size: 16px; font-weight: 600;
+}
+.traderCard p:first-of-type { font-size: 14px; line-height: 20px; font-weight: 500; }
+.traderCard p + p { margin-block-start: 4px; }
+.orderFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.orderFacts > div { padding: 16px 15px; border-radius: 12px; }
+.orderFacts dt { margin-block-end: 3px; }
+.orderFacts dd { line-height: 24px; }
+.details .orderSectionTitle { padding-inline: 8px; }
+.orderLines { gap: 6px; padding: 6px; }
+.orderLines li { align-items: start; }
+.orderLines li > div { align-self: stretch; gap: 6px; }
+.orderLines li p { color: #1f242e; }
+.orderLines li > div > span, .orderLines li > div > div > span {
+  min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere;
+}
+.productIcon {
+  display: grid; place-items: center; flex: none;
+  inline-size: 92px; block-size: 92px; border-radius: 8px;
+  background: #f1f3f7; color: #4e5663;
+}
+.orderSum > div { align-items: baseline; padding-block: 8px; }
+.orderSum dd { min-inline-size: 0; overflow-wrap: anywhere; text-align: end; }
+.orderSum dt { min-inline-size: 0; overflow-wrap: anywhere; }
+.orderSum > .orderShipping, .orderSum > div:last-child {
+  padding-block: 14px;
+  border-block-start: 1px dashed #d1d5de;
+}
+.orderSum > div:last-child dt { font-weight: 600; }
+
+@media (max-width: 1099px) {
+  .list .open { min-inline-size: 46px; min-block-size: 46px; margin-inline: 0; }
+}
+
+@media (max-width: 640px) {
+  .details .detailsHead { padding-block: 20px 16px; gap: 8px; }
+  .detailsHead h2 { font-size: 18px; }
+  .detailsHead p { margin-block-start: 4px; }
+  .detailsHead .close { margin-block-start: -4px; margin-inline-end: -4px; }
+  .traderCard { min-block-size: 0; padding: 15px; }
+  .productIcon { inline-size: 64px; block-size: 64px; }
+}
 
 @container (max-width: 1000px) {
   .list td, .list td > * { overflow-wrap: anywhere; }
+  .list .traderCell { flex-wrap: wrap; justify-content: end; text-align: end; }
+  .list .open { margin-inline: 0; }
 }

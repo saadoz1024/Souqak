@@ -46,7 +46,7 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
     redirect("/sign-in?next=" + encodeURIComponent(here) + (ended ? "&ended=1" : ""));
   }
   if (door.kind === "open" && !asked) redirect(ordersAddress(door.business.id, address, { page: address.page }));
-  const frame = (content: React.ReactNode) => <SupplierFrame lang={lang} current="orders" signedIn={door.kind !== "closed" && door.kind !== "failed"} store={asked}>{content}</SupplierFrame>;
+  const frame = (content: React.ReactNode) => <SupplierFrame lang={lang} current="orders" signedIn={door.kind !== "closed" && door.kind !== "failed"} store={asked} catalogHeader={door.kind === "open"}>{content}</SupplierFrame>;
   if (door.kind === "choose") return frame(<SupplierChoice lang={lang} title={title} href="/supplier/orders" stores={door.stores} />);
   if (door.kind !== "open") return frame(<SupplierNotice lang={lang} kind={door.kind} title={title} />);
 
