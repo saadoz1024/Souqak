@@ -60,12 +60,14 @@ export default async function check({ origin, people, addPerson, as }) {
           await page.locator("#step-review:focus").waitFor();
 
           const review = page.locator('section[aria-labelledby="step-review"]');
-          assert.equal(await review.locator('[data-line="sku"] dd').textContent(), name);
-          assert.equal(await review.locator('[data-line="requirements"] dd bdi').textContent(), text);
+          const needs = review.getByRole("region", { name: t("المنتج والمواصفات", "Product and specifications") });
+          const delivery = review.getByRole("region", { name: t("التسليم والتغليف", "Delivery and packaging") });
+          assert.equal(await needs.locator('[data-line="sku"] dd').textContent(), name);
+          assert.equal(await delivery.locator('[data-line="requirements"] dd bdi').textContent(), text);
           await review.getByText(t("راجع ما كتبته قبل الحفظ.", "Check what you wrote before you save it."), { exact: true }).waitFor();
           await page.getByText(t("هذه المسودة لم تُرسل، ولا يراها أي مصنع.", "This draft is not sent, and no factory sees it."), { exact: false }).waitFor();
           const footer = page.locator("[data-draft] > fieldset + div");
-          assert.deepEqual(await footer.getByRole("button").allTextContents(), [t("العودة", "Back"), t("حفظ كمسودة", "Save as a draft")]);
+          assert.deepEqual(await footer.getByRole("button").allTextContents(), [t("حفظ كمسودة", "Save as a draft"), t("العودة", "Back")]);
           assert.equal(await footer.getByRole("link").count(), 0);
           assert.equal(page.url(), origin + start);
           assert.deepEqual(await drafts(), before, "opening Review changes no draft");

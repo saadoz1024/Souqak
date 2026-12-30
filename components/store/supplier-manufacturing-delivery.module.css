@@ -137,13 +137,6 @@ div.terms textarea::placeholder { color: #525b6c; }
   .option { min-block-size: 94px; padding: 12px 7px; }
   .choiceIcon { inline-size: 34px; block-size: 34px; }
 
-  /* Review has Back then Save in the shared markup. A lone retry keeps its normal layout. */
-  :global([data-draft]):has(.terms):has(section[aria-labelledby="step-review"]:not([hidden]))
-    > fieldset + div > div:has(> button:first-child + button:last-child) {
-    flex-direction: column-reverse;
-    reading-flow: flex-visual;
-  }
-
   :global([data-draft]):has(section:not([hidden]) > .terms)
     > fieldset + div > div:has(> button:nth-child(3):last-child) {
     display: grid;

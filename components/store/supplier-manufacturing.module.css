@@ -75,6 +75,13 @@
 .side small { color: var(--grey); font-size: 12px; line-height: 18px; }
 .side li + li { margin-block-start: 8px; }
 .none { color: var(--grey); font-weight: 400; }
+.reviewStep > div { margin-block-end: 8px; }
+.reviewStep h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.reviewStep h2:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+section.reviewGroup { padding: 20px; border-color: #e9ebf0; }
+.reviewGroup + .reviewGroup { margin-block-start: 16px; }
+.reviewGroup h3 { margin-block-end: 8px; font-size: 16px; font-weight: 600; }
+div.reviewButtons { justify-content: space-between; }
 .review { margin: 0; }
 .review > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 16px; padding-block: 12px; border-block-end: 1px solid #f1f3f7; }
 .review > div:last-child { border-block-end: 0; }
@@ -101,12 +108,13 @@
   p.said { text-align: start; }
   .drafts a { grid-template-columns: minmax(0, 1fr) auto; }
   .drafts a > span:first-child { grid-column: 1 / -1; }
+  section.reviewGroup { padding: 14px; }
   .review > div { grid-template-columns: minmax(0, 1fr); }
 }
 
-.needsColumns, .needsCards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+:is(.needsColumns, .reviewColumns), .needsCards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .needsCards[hidden] { display: none; }
-.needsColumns > .factory, .needsColumns > .factory + div { grid-area: auto; }
+:is(.needsColumns, .reviewColumns) > .factory, :is(.needsColumns, .reviewColumns) > .factory + div { grid-area: auto; }
 div.needsHead { margin-block-end: 14px; }
 .needsHead p { margin-block-start: 2px; }
 div.needsGrid { padding: 0; border: 0; }
@@ -158,10 +166,10 @@ div.needsGrid label { font-weight: 400; }
   .needsGrid .needsQuantity input[inputmode] { inline-size: 144px; }
 }
 @media (min-width: 1100px) {
-  .needsColumns, .needsCards { gap: 16px; }
-  .needsColumns > .factory { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding-block: 15px; }
-  .needsColumns > .factory > * { margin: 0; }
-  .needsColumns > .factory > p { margin-inline-start: auto; }
+  :is(.needsColumns, .reviewColumns), .needsCards { gap: 16px; }
+  :is(.needsColumns, .reviewColumns) > .factory { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding-block: 15px; }
+  :is(.needsColumns, .reviewColumns) > .factory > * { margin: 0; }
+  :is(.needsColumns, .reviewColumns) > .factory > p { margin-inline-start: auto; }
   .needsCards > section { padding-block: 19px; }
   div.needsGrid { row-gap: 16px; }
   .needsGrid textarea { block-size: 50px; min-block-size: 50px; }

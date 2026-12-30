@@ -243,7 +243,7 @@ function SupplierManufacturing({ lang, owner, store, storeName, saved: given, fa
       {/* While an answer is missing nothing may be changed: the same request has to go out again. */}
       <fieldset className={base.fields} disabled={locked}>
         <legend className="spoken">{t(...stepWords[step])}</legend>
-        <div className={step === "needs" ? css.needsColumns : base.columns}>
+        <div className={step === "needs" ? css.needsColumns : step === "review" ? css.reviewColumns : base.columns}>
           <aside className={base.card + " " + css.factory} aria-labelledby="factory-title">
             <h2 id="factory-title">{t("المصنع المختار", "Chosen factory")}</h2>
             <ul className={css.side}>{chosen.length ? chosen.map(one => (
@@ -257,12 +257,21 @@ function SupplierManufacturing({ lang, owner, store, storeName, saved: given, fa
             {steps.map(one => one === "needs" ? (
               <NeedsStep key={one} {...props} hidden={one !== step} headingRef={one === step ? heading : undefined} />
             ) : (
-              <section key={one} className={base.card} hidden={one !== step} aria-labelledby={"step-" + one}>
+              <section key={one} className={one === "review" ? css.reviewStep : base.card} hidden={one !== step} aria-labelledby={"step-" + one}>
                 <div className={base.cardHead}><h2 id={"step-" + one} ref={one === step ? heading : undefined} tabIndex={-1}>{t(...stepWords[one])}</h2>
                   {one === "review" && <p>{!saved ? t("راجع ما كتبته قبل الحفظ.", "Check what you wrote before you save it.")
                     : unsaved ? t("راجع تعديلاتك قبل حفظها.", "Check your changes before you save them.") : t("هذا هو المحفوظ في المسودة.", "This is what the draft holds.")}</p>}</div>
                 {one === "delivery" ? <DeliveryStep {...props} />
-                  : <dl className={css.review}><NeedsReview lang={lang} form={form} />{deliveryOpen && <DeliveryReview {...props} />}</dl>}
+                  : <>
+                    <section className={base.card + " " + css.reviewGroup} aria-labelledby="review-needs">
+                      <h3 id="review-needs">{t(...stepWords.needs)}</h3>
+                      <dl className={css.review}><NeedsReview lang={lang} form={form} /></dl>
+                    </section>
+                    {deliveryOpen && <section className={base.card + " " + css.reviewGroup} aria-labelledby="review-delivery">
+                      <h3 id="review-delivery">{t(...stepWords.delivery)}</h3>
+                      <dl className={css.review}><DeliveryReview {...props} /></dl>
+                    </section>}
+                  </>}
               </section>
             ))}
           </div>
@@ -274,13 +283,13 @@ function SupplierManufacturing({ lang, owner, store, storeName, saved: given, fa
           {said && (said.refusal ? refusalWords(said.refusal, lang) : t("تم حفظ المسودة.", "Draft saved."))}{said?.more && " " + said.more}
           {/* In a new window, so that what was typed here can be compared. */}
           {saved && (said?.refusal === "stale" || said?.refusal === "status" || said?.more) && <> <a target="_blank" href={draftAddress(store, { draft: saved.id })}>{t("افتح المسودة كما هي الآن في نافذة جديدة", "Open the draft as it is now, in a new window")}</a></>}</p>
-        <div className={base.buttons}>
+        <div className={base.buttons + (step === "review" && !open ? " " + css.reviewButtons : "")}>
           {open && said?.refusal === "reused" ? <a className={quotes.main} target="_blank" href={draftAddress(store)}>{t("افتح المسودات في نافذة جديدة", "Open the drafts in a new window")}</a>
             : open ? <button type="button" className={quotes.main} aria-disabled={saving || undefined} onClick={() => void save()}>{saving ? t("جارٍ الحفظ…", "Saving…") : t("أعد المحاولة", "Try again")}</button> : <>
-            {step === "delivery" && saveAction}
+            {step !== "needs" && saveAction}
             {before ? <button type="button" className={quotes.line} aria-disabled={locked || undefined} onClick={() => { if (!locked) go(before); }}><Back size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("العودة", "Back")}</span></button>
               : <a className={quotes.line} href={factory && !saved ? factoriesAddress(store, factory.id) : draftAddress(store)}>{t("إلغاء", "Cancel")}</a>}
-            {step !== "delivery" && saveAction}
+            {step === "needs" && saveAction}
             {after && <button type="button" className={quotes.main} aria-disabled={locked || undefined} onClick={() => { if (!locked) go(after); }}><span>{t("التالي", "Next")}</span><On size={20} strokeWidth={1.5} aria-hidden="true" /></button>}
           </>}
         </div>
