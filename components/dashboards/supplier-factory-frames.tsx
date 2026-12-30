@@ -26,13 +26,13 @@ type ProfileProps = {
 
 const labels = {
   ar: {
-    open: "عرض المصنع", details: "تفاصيل المصنع", back: "العودة إلى المصانع",
+    open: "عرض المصنع", details: "تفاصيل المصنع", back: "العودة إلى المصانع", backShort: "رجوع", backName: "رجوع إلى المصانع",
     skills: "التخصصات", lead: "مدة الإنتاج", minimum: "الحد الأدنى للطلب",
     days: "يوم", units: "وحدة", products: "المنتجات القابلة للتصنيع",
     noProducts: "لا توجد منتجات لعرضها.",
   },
   en: {
-    open: "View factory", details: "Factory details", back: "Back to factories",
+    open: "View factory", details: "Factory details", back: "Back to factories", backShort: "Back", backName: "Back to factories",
     skills: "Capabilities", lead: "Production time", minimum: "Minimum quantity",
     days: "days", units: "units", products: "Products available for manufacturing",
     noProducts: "No products to display.",
@@ -125,8 +125,9 @@ export function SupplierFactoryProfile({ lang, factory, onBack, actions, heading
     <section className={`${styles.frame} ${styles.profile}${fullPage ? " " + styles.fullPage : ""}`} data-testid="factory-profile"
       lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} aria-label={copy.details}>
       <header className={styles.profileHeader}>
-        <button className={styles.back} type="button" onClick={onBack} data-testid="factory-back">
-          <BackArrow size={18} aria-hidden="true" /><span className={fullPage ? "spoken" : undefined}>{copy.back}</span>
+        <button className={styles.back} type="button" onClick={onBack} data-testid="factory-back"
+          aria-label={fullPage ? copy.backName : undefined}>
+          <BackArrow size={18} aria-hidden="true" /><span>{fullPage ? copy.backShort : copy.back}</span>
         </button>
         <Heading ref={headingRef} tabIndex={-1} data-testid="factory-profile-heading">{copy.details}</Heading>
       </header>

@@ -153,11 +153,8 @@
 }
 
 .fullPage .back {
-  flex: none;
-  padding: 0;
-  border: 0;
+  max-inline-size: 100%;
   border-radius: 12px;
-  color: var(--ink);
 }
 
 .fullPage .summary {

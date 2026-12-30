@@ -156,15 +156,32 @@ export default async function check({ origin, people, addPerson, as }) {
       return at;
     },
     "languages-and-sizes": async () => {
-      await Promise.all(["ar", "en"].flatMap(lang => [390, 1366].map(async width => {
+      await Promise.all(["ar", "en"].flatMap(lang => [320, 390, 1366].map(async width => {
         const at = await open("intentPhone", lang, width), { page } = at, end = `${lang}-${width}`;
         await at.go(listAt(store));
         await shot(page, "entrance-list-" + end, true);
         await at.go(listAt(store, cedar.id));
         const link = page.getByRole("link", { name: words[lang].draft });
+        const backText = lang === "ar" ? "رجوع" : "Back";
+        const backName = lang === "ar" ? "رجوع إلى المصانع" : "Back to factories";
+        const back = page.getByTestId("factory-back").and(page.getByRole("button", { name: backName, exact: true }));
+        const backLabel = back.locator("span").filter({ hasText: backText });
+        await backLabel.waitFor();
+        assert.equal(await backLabel.innerText(), backText);
+        assert.ok(await backLabel.evaluate(label => {
+          const { width, height } = label.getBoundingClientRect();
+          const { clip, clipPath, visibility } = getComputedStyle(label);
+          return width > 1 && height > 1 && clip === "auto" && clipPath === "none" && visibility === "visible";
+        }), "the localized Back label is visible on screen");
         assert.ok((await text(page)).includes(words[lang].unsent));
         await shot(page, "entrance-profile-" + end, true);
         await sound(page, width, "main");
+        await back.click();
+        await page.waitForURL(origin + listAt(store));
+        const card = page.getByTestId("factory-card").filter({ hasText: cedar.name[lang] }).getByTestId("factory-open");
+        assert.equal(await card.evaluate(node => node === document.activeElement), true, "Back restores focus to this factory");
+        await card.click();
+        await page.waitForURL(origin + listAt(store, cedar.id));
         await link.click();
         await page.waitForURL(origin + draftAt(store, cedar.id));
         await at.ready();
