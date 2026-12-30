@@ -95,7 +95,7 @@ export async function openBrowser({ origin, world }) {
       try {
         const late = new Promise((_, stop) => setTimeout(stop, 60_000, Error("longer than a minute")).unref());
         const at = await Promise.race([work(), late]);
-        if (at) { assert.deepEqual(at.errors, []); await at.context.close(); }
+        if (at) { await at.context.close(); assert.deepEqual(at.errors, []); }
         count++;
         console.log(`ok   ${name} ${((Date.now() - began) / 1000).toFixed(1)}s`);
       } catch (error) {
