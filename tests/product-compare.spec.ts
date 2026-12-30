@@ -1,15 +1,22 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-for (const lang of ["ar", "en"]) {
-  test(`compare two current results without leaving the list (${lang})`, async ({ page }) => {
+for (const lang of ["ar", "en"] as const) {
+  test(`WEB-046 compares two current guest results without leaving the list (${lang})`, async ({ page }) => {
     await page.goto("/?category=electronics&sort=price-asc");
     if (lang === "en") await page.getByTestId("language").click();
+    const ar = lang === "ar";
+    const products = page.getByTestId("product-link");
+    const compareButtons = page.getByTestId(/^compare-/);
     const first = page.getByTestId("compare-cases");
     const second = page.getByTestId("compare-charger");
     const dialog = page.getByRole("dialog");
-    await expect(page.getByTestId("product-link")).toHaveCount(6);
+    await expect(products).toHaveCount(6);
+    await expect(compareButtons).toHaveCount(6);
     await expect(page.locator("#item-cases")).toHaveAttribute("href", "?product=cases");
+    const firstName = await page.locator("#item-cases h2").innerText();
+    const secondName = await page.locator("#item-charger h2").innerText();
+    await expect(first).toHaveAccessibleName(`${ar ? "قارن" : "Compare"}: ${firstName}`);
     const before = await page.evaluate(() => [location.href, history.length, JSON.stringify(localStorage)]);
     const requests: string[] = [];
     page.on("request", (request) => {
@@ -18,18 +25,25 @@ for (const lang of ["ar", "en"]) {
 
     await first.press("Enter");
     await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: firstName })).toHaveText(ar
+      ? `اختر منتجاً آخر لمقارنته مع ${firstName}`
+      : `Select another product to compare with ${firstName}`);
+    await expect(second).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(second).toHaveAccessibleName(`${ar ? "قارن الآن" : "Compare now"}: ${secondName}`);
     await first.press("Space");
     await expect(first).toHaveAttribute("aria-pressed", "false");
+    await expect(second).not.toHaveAttribute("aria-haspopup", "dialog");
+    await expect(dialog).toHaveCount(0);
     await first.press("Space");
     await second.press("Enter");
-    await expect(dialog).toHaveAccessibleName(lang === "ar" ? "مقارنة المنتجين" : "Compare products");
-    const close = dialog.getByRole("button");
+    const dialogName = ar ? "مقارنة المنتجين" : "Compare products";
+    await expect(dialog).toHaveAccessibleName(dialogName);
+    const close = dialog.getByRole("button", { name: ar ? "إغلاق المقارنة" : "Close comparison" });
+    const details = dialog.getByRole("region", { name: ar ? "تفاصيل المنتجين" : "Product details" });
     await expect(close).toBeFocused();
-    const table = dialog.getByRole("table");
-    for (const slug of ["cases", "charger"]) {
-      const title = await page.locator(`#item-${slug} h2`).textContent();
-      await expect(table).toContainText(title!);
-    }
+    const table = dialog.getByRole("table", { name: dialogName });
+    await expect(table.getByRole("columnheader")).toHaveText([ar ? "المنتج" : "Product", firstName, secondName]);
     await expect(table).toContainText("99.00");
     await expect(table).toContainText("145.00");
     await expect(table).toContainText("4.4");
@@ -39,11 +53,13 @@ for (const lang of ["ar", "en"]) {
     expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     expect(await table.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await page.keyboard.press("Tab");
-    await expect(dialog.getByRole("region")).toBeFocused();
+    await expect(details).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(close).toBeFocused();
     await page.keyboard.press("Shift+Tab");
-    await expect(dialog.getByRole("region")).toBeFocused();
+    await expect(details).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(close).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(second).toBeFocused();
@@ -55,10 +71,23 @@ for (const lang of ["ar", "en"]) {
     expect(await page.evaluate(() => [location.href, history.length, JSON.stringify(localStorage)])).toEqual(before);
     expect(requests).toEqual([]);
     await first.press("Enter");
-    await page.getByTestId("search").fill("AirPods");
-    await page.getByTestId("search").press("Enter");
-    await expect(page.getByTestId("product-link")).toHaveCount(1);
-    await expect(page.locator('[data-testid^="compare-"]')).toHaveCount(0);
+    const search = page.getByTestId("search");
+    await search.fill("AirPods");
+    await search.press("Enter");
+    await expect(products).toHaveCount(1);
+    await expect(products.first()).toHaveAttribute("href", "?product=airpods");
+    await expect(compareButtons).toHaveCount(0);
+    await expect(dialog).toHaveCount(0);
+    await search.fill("no-product-web-046");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/q=no-product-web-046/);
+    await expect(page.locator("#empty-recovery")).toBeVisible();
+    await expect(products).toHaveCount(0);
+    await expect(compareButtons).toHaveCount(0);
+    await expect(dialog).toHaveCount(0);
+    await page.goBack();
+    await expect(products).toHaveCount(1);
+    await expect(compareButtons).toHaveCount(0);
     await page.goBack();
     await expect(first).toHaveAttribute("aria-pressed", "false");
     await first.press("Enter");
