@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'sha256-yx+GdACySkClP/XQbjshNYOCrROhW57gWv/yPVj9/cU='; style-src 'sha256-o76ejI4r5AOH6DqDW5DPuzyhMxLoilhlLzuKIEaVP6s='; base-uri 'none'; form-action 'none'"
+    />
+    <title>الاستثمار في متجرك</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #241b34;
+        --muted: #5b5466;
+        --purple: #7444a4;
+        --wash: #f9fafc;
+        --lavender: #f1eaf8;
+        --line: #e4dfea;
+        --white: #fff;
+        font:
+          15px/1.5 Arial,
+          Tahoma,
+          sans-serif;
+        color: var(--ink);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p,
+      dd,
+      ul {
+        margin: 0;
+      }
+      body {
+        background: var(--wash);
+      }
+      body:has(dialog[open]) {
+        overflow: hidden;
+      }
+      h1 {
+        font-size: 28px;
+      }
+      h2 {
+        font-size: 19px;
+      }
+      h3 {
+        font-size: 16px;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button,
+      input {
+        min-height: 44px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 12px;
+        background: var(--white);
+        color: var(--ink);
+      }
+      :disabled {
+        cursor: default;
+        opacity: 1;
+      }
+      button:disabled,
+      input:disabled {
+        color: var(--muted);
+        background: #f6f3f8;
+      }
+      input::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      :focus-visible {
+        outline: 3px solid var(--purple);
+        outline-offset: 3px;
+      }
+      p,
+      dd,
+      th,
+      td {
+        overflow-wrap: anywhere;
+      }
+      .muted {
+        color: var(--muted);
+      }
+
+      .site-header,
+      .sidebar {
+        background: var(--white);
+      }
+      .utility,
+      .masthead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding-inline: 40px;
+        border-block-end: 1px solid var(--line);
+      }
+      .utility {
+        min-height: 60px;
+      }
+      .masthead {
+        min-height: 100px;
+      }
+      .utility ul,
+      .sidebar ul {
+        list-style: none;
+        padding: 0;
+      }
+      .utility ul {
+        display: flex;
+        gap: 20px;
+      }
+      .brand {
+        color: var(--purple);
+        font-size: 29px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .masthead input {
+        width: min(64vw, 840px);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+      }
+      .sidebar {
+        padding: 24px 16px;
+        border-inline-end: 1px solid var(--line);
+      }
+      .sidebar h2 {
+        margin: 8px 8px 24px;
+      }
+      .sidebar li {
+        padding: 12px;
+        margin-block: 3px;
+        color: var(--muted);
+      }
+      .sidebar [aria-current] {
+        background: var(--purple);
+        color: var(--white);
+        border-radius: 8px;
+        font-weight: 700;
+      }
+      main {
+        min-width: 0;
+        padding: 24px 40px 36px;
+      }
+      .page-heading {
+        min-height: 72px;
+      }
+      .tip {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 18px;
+        align-items: center;
+        min-height: 136px;
+        padding: 20px 30px;
+        background: var(--purple);
+        color: var(--white);
+        border-radius: 12px;
+      }
+      .tip p {
+        margin-block-start: 4px;
+      }
+      .tip-icon {
+        display: grid;
+        place-items: center;
+        width: 76px;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: var(--white);
+        color: var(--purple);
+        font-size: 32px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin-block: 20px 16px;
+      }
+      .metric,
+      .filters,
+      .results,
+      .identity,
+      .facts,
+      .message {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .metric {
+        padding: 24px 18px;
+        min-height: 150px;
+      }
+      .metric strong {
+        display: block;
+        margin-block-start: 10px;
+        font-size: 27px;
+      }
+      .metric-icon {
+        color: var(--purple);
+        font-size: 21px;
+      }
+      .filters {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 18px;
+        margin-block-end: 16px;
+      }
+      .filters input {
+        flex: 1 1 170px;
+        min-width: 0;
+      }
+      .results header,
+      .pagination,
+      .identity {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .results header,
+      .pagination {
+        padding: 14px 18px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: start;
+      }
+      th {
+        background: var(--lavender);
+        text-align: start;
+      }
+      th,
+      td {
+        padding: 14px 12px;
+        border-block-end: 1px solid var(--line);
+      }
+      tbody th {
+        background: var(--white);
+      }
+      .status {
+        display: inline-block;
+        width: fit-content;
+        border-radius: 20px;
+        padding: 4px 10px;
+        background: var(--lavender);
+        color: #593180;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .status.review {
+        background: #fff2cf;
+        color: #604500;
+      }
+      .status.interested {
+        background: #e6f5eb;
+        color: #245838;
+      }
+      .avatar {
+        display: inline-grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 9px;
+        background: var(--lavender);
+        color: var(--purple);
+        flex: none;
+        margin-inline-end: 6px;
+      }
+      .identity {
+        justify-content: start;
+      }
+      .mobile-label {
+        display: none;
+      }
+
+      dialog {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        margin-inline-start: auto;
+        padding: 0;
+        width: min(454px, 100%);
+        height: 100dvh;
+        max-width: none;
+        max-height: none;
+        border: 0;
+        color: var(--ink);
+        background: var(--white);
+        overflow: auto;
+      }
+      dialog::backdrop {
+        background: rgb(12 10 32 / 48%);
+      }
+      .drawer {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-height: 100%;
+        padding: 24px;
+      }
+      .drawer-header {
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .drawer-header h2 {
+        margin-block-end: 6px;
+      }
+      .close {
+        min-width: 44px;
+        font-size: 22px;
+        cursor: pointer;
+      }
+      .identity,
+      .facts,
+      .message {
+        padding: 16px;
+      }
+      .facts dl {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-block-end: 0;
+      }
+      .facts dt,
+      .identity p {
+        color: var(--muted);
+      }
+      .facts dd {
+        font-weight: 700;
+      }
+      .message p {
+        margin-block-start: 8px;
+      }
+      .drawer footer {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-block-start: auto;
+        padding-block-start: 8px;
+      }
+      .drawer footer button:first-child {
+        background: var(--lavender);
+      }
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 175px minmax(0, 1fr);
+        }
+        main {
+          padding-inline: 20px;
+        }
+        .metrics {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 700px) {
+        .utility,
+        .masthead input,
+        .sidebar {
+          display: none;
+        }
+        .masthead {
+          min-height: 62px;
+          padding-inline: 16px;
+        }
+        .brand {
+          font-size: 23px;
+        }
+        .layout {
+          display: block;
+        }
+        main {
+          padding: 16px;
+        }
+        h1 {
+          font-size: 24px;
+        }
+        .tip {
+          grid-template-columns: auto 1fr;
+          padding: 16px;
+          gap: 12px;
+        }
+        .tip-icon {
+          width: 44px;
+          font-size: 22px;
+        }
+        .tip button {
+          grid-column: 1 / -1;
+        }
+        .metrics {
+          gap: 10px;
+        }
+        .metric {
+          min-height: 96px;
+          padding: 12px;
+        }
+        .metric strong {
+          margin-block-start: 4px;
+          font-size: 23px;
+        }
+        .filters {
+          padding: 12px;
+        }
+        .filters input {
+          flex-basis: 100%;
+        }
+        table,
+        tbody,
+        tr,
+        td,
+        tbody th {
+          display: block;
+        }
+        thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        tbody {
+          display: grid;
+          gap: 10px;
+          padding: 0 12px 12px;
+        }
+        tbody tr {
+          padding: 10px;
+          border: 1px solid var(--line);
+          border-radius: 8px;
+        }
+        tbody th,
+        td {
+          border: 0;
+          padding: 4px;
+        }
+        td {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+        }
+        .mobile-label {
+          display: inline;
+          color: var(--muted);
+        }
+        .drawer {
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="shell"></div>
+    <dialog aria-labelledby="detail-title"></dialog>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const english = params.get("lang") === "en";
+      const t = (ar, en) => (english ? en : ar);
+      const title = t("الاستثمار في متجرك", "Investment in your store");
+      const detailTitle = t(
+        "تفاصيل طلب الاستثمار",
+        "Investment request details",
+      );
+      const detail = params.get("frame") === "detail";
+      document.documentElement.lang = english ? "en" : "ar";
+      document.documentElement.dir = english ? "ltr" : "rtl";
+      document.title = detail ? detailTitle : title;
+
+      const preview = t(
+        "عرض تجريبي ببيانات خيالية. الإجراءات غير متاحة.",
+        "Preview with fictional data. Actions are unavailable.",
+      );
+      const listTitle = t(
+        "المستثمرون المهتمون بك",
+        "Investors interested in your store",
+      );
+      const columns = [
+        t("المستثمر", "Investor"),
+        t("نوع الاستثمار", "Investment type"),
+        t("حجم الاستثمار المتوقع", "Expected investment"),
+        t("الحالة", "Status"),
+        t("تاريخ الطلب", "Request date"),
+        t("الإجراء", "Action"),
+      ];
+      const records = [
+        {
+          name: t("آفاق بنفسج التجريبية", "Violet Horizon Sample Ventures"),
+          type: t("شراكة وتوسع", "Expansion partnership"),
+          amount: [300000, 700000],
+          status: ["new", t("جديد", "New")],
+          date: 18,
+        },
+        {
+          name: t("مدار السدر التجريبية", "Sidr Orbit Sample Capital"),
+          type: t("تمويل نمو", "Growth funding"),
+          amount: [150000, 400000],
+          status: ["review", t("قيد المراجعة", "In review")],
+          date: 16,
+        },
+        {
+          name: t("مرافئ الندى التجريبية", "Dew Harbor Sample Partners"),
+          type: t("شراكة تشغيلية", "Operating partnership"),
+          amount: [250000, 500000],
+          status: ["interested", t("مهتم", "Interested")],
+          date: 14,
+        },
+      ];
+      const locale = english ? "en-GB" : "ar-SA";
+      const money = new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency: "SAR",
+        currencyDisplay: "code",
+        maximumFractionDigits: 0,
+      });
+      const date = new Intl.DateTimeFormat(locale, {
+        calendar: "gregory",
+        dateStyle: "medium",
+        timeZone: "UTC",
+      });
+      const amount = (record) =>
+        "<bdi>" + money.formatRange(...record.amount) + "</bdi>";
+      const requestDate = (record) =>
+        date.format(new Date(Date.UTC(2026, 10, record.date)));
+      const status = (record) =>
+        '<span class="status ' +
+        record.status[0] +
+        '">' +
+        record.status[1] +
+        "</span>";
+      const disabled = (label) =>
+        "<button type='button' disabled>" + label + "</button>";
+      const avatar = (record) =>
+        '<span class="avatar" aria-hidden="true">' + record.name[0] + "</span>";
+      const items = (labels) =>
+        labels.map((label) => "<li>" + label + "</li>").join("");
+      const sections = [
+        t("الرئيسية", "Home"),
+        t("الطلبات", "Orders"),
+        t("المنتجات", "Products"),
+        t("الموردون", "Suppliers"),
+        t("الاستثمار", "Investment"),
+        t("المصانع", "Factories"),
+        t("المنتجات الرقمية", "Digital products"),
+        t("الفئات والسمات", "Categories and attributes"),
+        t("العملاء", "Customers"),
+        t("المحفظة", "Wallet"),
+        t("إعدادات المتجر", "Store settings"),
+      ];
+      const metrics = [
+        ["◉", t("مشاهدات ملفك", "Profile views"), 1260],
+        ["☆", t("تقييم المستثمرين", "Investor rating"), 4.6],
+        ["▤", t("طلبات الاستثمار", "Investment requests"), records.length],
+        ["◇", t("مستثمر مهتم", "Interested investors"), 12],
+      ];
+      const number = new Intl.NumberFormat(locale);
+      const recordRow = (record) => {
+        const cells = [
+          record.type,
+          amount(record),
+          status(record),
+          requestDate(record),
+          disabled(t("عرض", "View")),
+        ];
+        return (
+          '<tr role="row"><th role="rowheader" scope="row">' +
+          avatar(record) +
+          record.name +
+          "</th>" +
+          cells
+            .map(
+              (cell, index) =>
+                '<td role="cell"><span class="mobile-label" aria-hidden="true">' +
+                columns[index + 1] +
+                "</span><span>" +
+                cell +
+                "</span></td>",
+            )
+            .join("") +
+          "</tr>"
+        );
+      };
+
+      document.querySelector("#shell").innerHTML = `
+        <header class="site-header">
+          <div class="utility muted">
+            <ul>${items([t("مول", "Mall"), t("عضويتنا", "Membership"), t("من نحن", "About"), t("اتصل بنا", "Contact"), t("أكواد خصم", "Discount codes")])}</ul>
+            <span>${t("العربية", "English")}</span>
+          </div>
+          <div class="masthead">
+            <span class="brand">${t("سوقك", "Souqak")}</span>
+            <input type="search" disabled aria-label="${t("بحث في سوقك", "Search Souqak")}" placeholder="${t("ابحث في سوقك", "Search Souqak")}" />
+          </div>
+        </header>
+        <div class="layout">
+          <aside class="sidebar" aria-label="${t("لوحة التحكم", "Dashboard")}">
+            <h2>${t("لوحة التحكم", "Dashboard")}</h2>
+            <ul>${sections.map((label, index) => (index === 4 ? '<li aria-current="page">' + label + "</li>" : "<li>" + label + "</li>")).join("")}</ul>
+          </aside>
+          <main>
+            <header class="page-heading">
+              <h1 tabindex="-1">${title}</h1>
+              <p class="muted">${t("تابع المستثمرين المهتمين بمتجرك وطلبات الاستثمار", "Track interest in your store and review investment requests")}</p>
+            </header>
+            <section class="tip" aria-labelledby="tip-title">
+              <span class="tip-icon" aria-hidden="true">◇</span>
+              <div><h2 id="tip-title">${t("نصيحة", "Tip")}</h2>
+                <p>${t("أكمل ملف متجرك لمساعدة المستثمرين المناسبين في العثور عليك.", "Complete your store profile to help relevant investors find you.")}</p></div>
+              ${disabled(t("تحسين ملفك الاستثماري", "Improve investment profile"))}
+            </section>
+            <div class="metrics">
+              ${metrics
+                .map(
+                  ([icon, label, value]) =>
+                    '<div class="metric"><span class="metric-icon" aria-hidden="true">' +
+                    icon +
+                    '</span><p class="muted">' +
+                    label +
+                    "</p><strong>" +
+                    number.format(value) +
+                    "</strong></div>",
+                )
+                .join("")}
+            </div>
+            <div class="filters" aria-label="${t("الفلاتر", "Filters")}" role="group">
+              <input type="search" disabled aria-label="${t("ابحث عن مستثمر أو شركة", "Search for an investor or company")}" placeholder="${t("ابحث عن مستثمر أو شركة", "Search for an investor or company")}" />
+              ${disabled(t("النوع · الكل", "Type · All"))}
+              ${disabled(t("الحالة · الكل", "Status · All"))}
+              ${disabled(t("نطاق الاستثمار · الكل", "Investment range · All"))}
+            </div>
+            <section class="results" aria-labelledby="list-title">
+              <header><h2 id="list-title">${listTitle}</h2>${disabled(t("عرض الكل", "View all"))}</header>
+              <table aria-labelledby="list-title" role="table">
+                <thead role="rowgroup"><tr role="row">${columns.map((column) => '<th role="columnheader" scope="col">' + column + "</th>").join("")}</tr></thead>
+                <tbody role="rowgroup">${records.map(recordRow).join("")}</tbody>
+              </table>
+              <div class="pagination">
+                <p class="muted">${t("عرض جميع النتائج التجريبية", "Showing all sample results")}</p>
+                ${disabled(t("التالي", "Next"))}
+              </div>
+            </section>
+            <p class="muted">${preview}</p>
+          </main>
+        </div>`;
+
+      if (detail) {
+        const record = records[0];
+        const dialog = document.querySelector("dialog");
+        const fields = [
+          [
+            t("نوع المستثمر", "Investor type"),
+            t("شركة استثمار", "Investment company"),
+          ],
+          [t("نوع الاهتمام", "Type of interest"), record.type],
+          [t("حجم الاستثمار المتوقع", "Expected investment"), amount(record)],
+          [
+            t("الهدف من الاستثمار", "Investment goal"),
+            t("التوسع في السوق السعودي", "Expand in the Saudi market"),
+          ],
+          [t("تاريخ الطلب", "Request date"), requestDate(record)],
+        ];
+        dialog.innerHTML = `
+          <div class="drawer">
+            <header class="drawer-header">
+              <div><h2 id="detail-title">${detailTitle}</h2>${status(record)}</div>
+              <button type="button" class="close" autofocus aria-label="${t("إغلاق التفاصيل", "Close details")}">×</button>
+            </header>
+            <div class="identity">${avatar(record)}
+              <div><h3>${record.name}</h3><p>${t("شركة خيالية", "Fictional company")}</p></div>
+            </div>
+            <section class="facts">
+              <h3>${t("تفاصيل الطلب", "Request details")}</h3>
+              <dl>${fields.map(([label, value]) => "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>").join("")}</dl>
+            </section>
+            <section class="message">
+              <h3>${t("رسالة المستثمر", "Investor message")}</h3>
+              <p>${t("نود مناقشة شراكة تجريبية تساعد متجرك على التوسع في أسواق جديدة.", "We would like to discuss a sample partnership to help your store expand into new markets.")}</p>
+            </section>
+            <p class="muted">${preview}</p>
+            <footer>
+              ${disabled(t("مراسلة المستثمر", "Message investor"))}
+              ${disabled(t("رفض الطلب", "Decline request"))}
+            </footer>
+          </div>`;
+        dialog
+          .querySelector(".close")
+          .addEventListener("click", () => dialog.close());
+        dialog.addEventListener("close", () => {
+          document.title = title;
+          document.querySelector("h1").focus({ preventScroll: true });
+        });
+        dialog.showModal();
+      }
+    </script>
+  </body>
+</html>
