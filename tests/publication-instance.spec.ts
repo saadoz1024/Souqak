@@ -1,9 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+
+async function catalogState(client: APIRequestContext, count: number) {
+  const [search, detail] = await Promise.all([
+    client.get("/api/catalog?q=cup"),
+    client.get("/api/catalog?product=cup"),
+  ]);
+  expect(search.status()).toBe(200);
+  expect((await search.json()).count).toBe(count);
+  expect(detail.status()).toBe(count === 0 ? 404 : 200);
+  const revision = search.headers()["x-catalog-revision"];
+  expect(revision).toBeTruthy();
+  expect(detail.headers()["x-catalog-revision"]).toBe(revision);
+  return revision;
+}
 
 for (const lang of ["ar", "en"]) {
   test(
     "confirmation cannot publish into a replacement session " + lang,
-    async ({ page, context, baseURL }) => {
+    async ({ page, context, request, baseURL }) => {
       const commands: string[] = [];
       page.on("request", (req) => {
         if (req.url().endsWith("/api/dashboard"))
@@ -26,6 +40,12 @@ for (const lang of ["ar", "en"]) {
       await review.click();
       const initial = (await first).headers()["x-session-instance"];
       expect(initial).toMatch(/^[a-f0-9]{32}$/);
+      const baseline = await catalogState(request, 0);
+      const unpublished = async () => {
+        expect(await catalogState(context.request, 0)).toBe(baseline);
+        expect(await catalogState(request, 0)).toBe(baseline);
+      };
+      await unpublished();
       await context.clearCookies({ name: /^souqak-dashboard-preview-/ });
       const replacement = await context.request.post("/api/dashboard/session", {
         headers: { Origin: baseURL! },
@@ -43,9 +63,7 @@ for (const lang of ["ar", "en"]) {
       expect(refused.request().headers()["x-session-instance"]).toBe(initial);
       await expect(page.getByTestId("restart-session")).toBeFocused();
       await expect(page.locator("main article,main tbody tr")).toHaveCount(0);
-      const visible = async () =>
-        (await (await context.request.get("/api/catalog?q=cup")).json()).count;
-      expect(await visible()).toBe(0);
+      await unpublished();
       await page.keyboard.press("Enter");
       await expect(review).toBeVisible();
       expect(commands).toEqual([
@@ -53,11 +71,13 @@ for (const lang of ["ar", "en"]) {
         "vendor.catalog.publish",
         "vendor.catalog.read",
       ]);
-      expect(await visible()).toBe(0);
+      await unpublished();
       await review.click();
       await confirm.click();
       await expect(drawer.locator('a[href="/search?q=cup"]')).toBeVisible();
-      expect(await visible()).toBe(1);
+      expect(await catalogState(context.request, 1)).not.toBe(baseline);
+      expect(await catalogState(request, 0)).toBe(baseline);
+      expect((await request.storageState()).cookies).toEqual([]);
     },
   );
 }
