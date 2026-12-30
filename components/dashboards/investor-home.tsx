@@ -35,9 +35,9 @@ function format(value: number, lang: Lang, unit: DemoKpi["unit"] = "count") {
   return number;
 }
 
-function dateLabel(iso: string, lang: Lang) {
+function dateLabel(iso: string, lang: Lang, short = false) {
   return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", {
-    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+    day: "numeric", month: "short", year: short ? undefined : "numeric", timeZone: "UTC",
   });
 }
 
@@ -60,17 +60,17 @@ function DailyChart({ points, lang }: { points: DemoPoint[]; lang: Lang }) {
   const y = (value: number) => 100 - value / ceiling * 100;
   const line = points.map((entry, index) => x(index) + "," + y(entry.value)).join(" ");
   const summary = dateLabel(point.date, lang) + " · " + format(point.value, lang);
+  const dates = [...new Set([0, Math.round(last / 2), last])];
 
   return (
     <section className={styles.panel} data-testid="daily-chart">
-      <div className={styles.between}>
+      <div className={styles.chartHeading}>
         <h2>{title}</h2>
+        <span className={styles.legend}>{ar ? "عدد المتاجر" : "Store count"}</span>
         <bdi className={styles.point}>{summary}</bdi>
       </div>
-      <p>{ar ? "كل يوم يعرض عدد المتاجر المسجّلة في قائمتك بذلك التاريخ." :
-        "Each point counts stores in your list dated that day."}</p>
       <div className={styles.figure} dir="ltr">
-        <div className={styles.axis}>
+        <div className={styles.axis} aria-hidden="true">
           <span>{format(ceiling, lang)}</span><span>{format(0, lang)}</span>
         </div>
         <div className={styles.plot}>
@@ -82,7 +82,8 @@ function DailyChart({ points, lang }: { points: DemoPoint[]; lang: Lang }) {
               </linearGradient>
             </defs>
             {[0, 25, 50, 75, 100].map(level => (
-              <line key={level} y1={level} y2={level} x2="100" stroke="var(--line)" vectorEffect="non-scaling-stroke" />
+              <line key={level} y1={level} y2={level} x2="100" stroke="var(--line)"
+                strokeDasharray={level === 100 ? undefined : "4 4"} vectorEffect="non-scaling-stroke" />
             ))}
             {last > 0 && <>
               <polygon points={"0,100 " + line + " 100,100"} fill={"url(#" + fill + ")"} />
@@ -94,15 +95,13 @@ function DailyChart({ points, lang }: { points: DemoPoint[]; lang: Lang }) {
           </svg>
           <span className={styles.dot} style={{ left: x(selected) + "%", top: y(point.value) + "%" }} />
         </div>
-      </div>
-      {last > 0 && <>
-        <input className={styles.scrub} type="range" dir="ltr" min={0} max={last} value={selected}
+        {last > 0 && <div className={styles.dates} aria-hidden="true">
+          {dates.map(index => <bdi key={index}>{dateLabel(points[index].date, lang, true)}</bdi>)}
+        </div>}
+        {last > 0 && <input className={styles.scrub} type="range" min={0} max={last} value={selected}
           aria-label={ar ? "اختر يومًا لعرض العدد" : "Choose a day to inspect its count"}
-          aria-valuetext={summary} onChange={event => setPosition(event.currentTarget.valueAsNumber)} />
-        <div className={styles.dates} dir="ltr">
-          <bdi>{dateLabel(points[0].date, lang)}</bdi><bdi>{dateLabel(points[last].date, lang)}</bdi>
-        </div>
-      </>}
+          aria-valuetext={summary} onChange={event => setPosition(event.currentTarget.valueAsNumber)} />}
+      </div>
       <details className={styles.values}>
         <summary>{ar ? "عرض الأعداد اليومية" : "View daily counts"}</summary>
         <div className={styles.scroll}>
@@ -120,11 +119,27 @@ function DailyChart({ points, lang }: { points: DemoPoint[]; lang: Lang }) {
 
 const icons = { stores: Store, opportunities: Lightbulb, notifications: Bell };
 
-function ItemRow({ item, lang, group, inspect }: {
-  item: DemoItem; lang: Lang; group: string; inspect: (button: HTMLButtonElement) => void;
+function ItemRow({ item, lang, group, inspect, noticePreview }: {
+  item: DemoItem; lang: Lang; group: string; inspect: (button: HTMLButtonElement) => void; noticePreview: boolean;
 }) {
   const Icon = icons[group as keyof typeof icons] ?? Store;
   const Arrow = lang === "ar" ? ChevronLeft : ChevronRight;
+  if (noticePreview) {
+    return (
+      <button type="button" data-testid={"row-" + item.id} className={styles.notice}
+        onClick={event => inspect(event.currentTarget)}>
+        <span className={styles.tile} data-unread={item.status === "unread" || undefined}>
+          <Icon aria-hidden="true" />
+          <span className={styles.noticeStatus}>{statusLabel(item.status, lang)}</span>
+        </span>
+        <span className={styles.name}>
+          <strong>{item.title[lang]}</strong>
+          <small className={styles.noticeDetail}>{item.detail[lang]}</small>
+        </span>
+        <time dateTime={item.date}>{dateLabel(item.date, lang, true)}</time>
+      </button>
+    );
+  }
   return (
     <button type="button" data-testid={"row-" + item.id} className={styles.row} onClick={event => inspect(event.currentTarget)}>
       <span className={styles.tile}><Icon aria-hidden="true" /></span>
@@ -234,6 +249,7 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
   const trigger = useRef<HTMLButtonElement | null>(null);
   const stores = group.id === "stores" && !featured;
   const portfolio = group.id === "stores" && featured;
+  const noticePreview = group.id === "notifications" && featured;
   const title = portfolio
     ? (ar ? "المتاجر في قائمتك الاستثمارية" : "Stores in your investment list")
     : group.label[lang];
@@ -241,7 +257,7 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
   const term = query.trim().toLowerCase();
   const matching = group.items.filter(item => (!status || status === "all" || item.status === status) &&
     [item.title.ar, item.title.en, item.detail.ar, item.detail.en].some(value => value.toLowerCase().includes(term)));
-  const list = featured ? matching.slice(0, portfolio ? 7 : 3) : matching;
+  const list = featured ? matching.slice(0, portfolio ? 7 : 4) : matching;
   const selection = list.filter(item => chosen.includes(item.id));
   const details = list.filter(item => opened.includes(item.id));
   const compare = ar ? "مقارنة تفاصيل المتاجر" : "Compare store details";
@@ -324,12 +340,12 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
       {portfolio && list.length > 0 && (
         <StoreTable items={list} lang={lang} inspect={(id, button) => inspect([id], button)} />
       )}
-      {!portfolio && <ul className={styles.list}>
+      {!portfolio && <ul className={noticePreview ? styles.noticeList : styles.list}>
         {list.map(item => {
           const selected = chosen.includes(item.id);
           return (
             <li key={item.id}>
-              <ItemRow item={item} group={group.id} lang={lang}
+              <ItemRow item={item} group={group.id} lang={lang} noticePreview={noticePreview}
                 inspect={button => inspect([item.id], button)} />
               {stores && (
                 <button type="button" className={styles.choose} data-testid={"choose-" + item.id}
@@ -410,8 +426,8 @@ function Overview({ data, lang, onTab }: DashboardHomeProps) {
       </section>
       {stores && <ItemList group={stores} lang={lang} status="" onTab={onTab} featured />}
       <div className={styles.activity}>
-        <DailyChart points={data.series} lang={lang} />
         {notices && <ItemList group={notices} lang={lang} status="" onTab={onTab} featured />}
+        <DailyChart points={data.series} lang={lang} />
       </div>
     </>
   );
