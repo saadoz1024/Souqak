@@ -16,6 +16,7 @@ export default async function check({ origin, as, database }) {
   // Older ones with a product of their own, more than one page of them. The newest comes first.
   const linen = [];
   for (let n = 1; n <= 12; n++) linen.unshift(await place(`2026-01-${String(n).padStart(2, "0")}T09:00:00Z`, [{ productId: "linen-sheet", quantity: n }]));
+  const totalOrders = Object.keys(orders).length + linen.length;
   const newest = [after, completed, shipped, otherTrader, prepared, pair, midnight, early, ...linen].slice(0, 10);
   const states = JSON.stringify(await snapshot());
   const read = async id => good(await readSellerOrder(supplier, "supplier", id));
@@ -61,6 +62,9 @@ export default async function check({ origin, as, database }) {
     await seen.ready();
     assert.equal(await page.locator("main h1").innerText(), heading[lang]);
     await shows(page, newest, {}, "everything, the newest first");
+    const orderCount = page.locator("#supplier-orders-total");
+    const totalLabel = lang === "ar" ? "إجمالي الطلبات" : "Total orders";
+    await expect(orderCount).toHaveText(`${totalLabel}: ${totalOrders}`);
     const figures = () => page.locator("main ul li[data-stage] b").allInnerTexts();
     assert.deepEqual(await figures(), ["1", "1", "1", "1"]);
     await sound(page, width, "main");
@@ -94,6 +98,7 @@ export default async function check({ origin, as, database }) {
       await menu.getByRole("option", { name: `${stageWords.new[side]} (3)`, exact: true }).click();
     }
     await shows(page, [otherTrader, pair, midnight], { stage: "new", from: day, to: day }, "and one status");
+    await expect(orderCount).toHaveText(`${totalLabel}: ${totalOrders}`);
     await sound(page, width, "main");
     await shot(page, `found-${lang}-${width}`, true);
 
@@ -177,7 +182,20 @@ export default async function check({ origin, as, database }) {
     const electronics = await category.textContent();
     await expect(picker).toHaveAccessibleName(`${initial} (${label})`);
     await sound(page, width, "header");
-    assert.ok((await picker.boundingBox()).height >= 44);
+    const target = await picker.boundingBox();
+    assert.ok(target.width >= 44 && target.height >= 44);
+    const menu = page.locator("#side-menu");
+    const menuToggle = page.locator('button[aria-controls="side-menu"]');
+    if (width < 1100) await menuToggle.click();
+    const ordersLink = menu.getByRole("link", { name: heading[lang], exact: true });
+    await expect(ordersLink).toHaveAccessibleDescription(`${lang === "ar" ? "إجمالي الطلبات" : "Total orders"}: ${totalOrders}`);
+    if (width < 1100) await menuToggle.click();
+    if (width >= 1100) {
+      assert.ok(target.width <= 150, "the Orders category control leaves room for the search field");
+      const lastLink = await menu.locator("li").last().boundingBox();
+      const signOut = await menu.getByRole("button", { name: lang === "ar" ? "تسجيل الخروج" : "Log out", exact: true }).boundingBox();
+      assert.ok(signOut.y > lastLink.y + lastLink.height && signOut.y < 1020, "sign-out follows the Orders rail items");
+    }
     if (width === 390) await picker.tap(); else await picker.press("Enter");
     const filter = popup.getByRole("combobox");
     const options = popup.getByRole("listbox", { name: label, exact: true });
@@ -265,7 +283,17 @@ export default async function check({ origin, as, database }) {
     await search.focus();
     await page.setViewportSize({ width: 1100, height: 900 });
     await expect(search).toBeFocused();
-    await sound(page, 1100, "main");
+    const category = page.locator('header form[action="/search"]').getByRole("button", {
+      name: lang === "ar" ? "جميع الفئات (فئة البحث)" : "All categories (Search category)", exact: true,
+    });
+    for (const width of [1100, 1101]) {
+      await page.setViewportSize({ width, height: 900 });
+      const target = await category.boundingBox();
+      assert.ok(target.width >= 44 && target.width <= 150 && target.height >= 44);
+      assert.ok(await category.locator("span").evaluate(label => label.scrollWidth <= label.clientWidth + 1));
+      await sound(page, width, "header");
+      await sound(page, width, "main");
+    }
     return seen;
   };
 
@@ -295,6 +323,7 @@ export default async function check({ origin, as, database }) {
       const seen = await open("supplierEmpty", "en", 1366), { page, go } = seen;
       await go("/supplier/orders?store=sup-empty");
       assert.match(await page.locator("main").innerText(), /No orders yet/);
+      await expect(page.locator("#supplier-orders-total")).toHaveText("Total orders: 0");
       await go(`/supplier/orders?store=sup-empty&product=oak&from=${day}&to=${day}`);
       assert.match(await page.locator("main").innerText(), /No order matches/);
       await nothingOf(page);
@@ -311,6 +340,7 @@ export default async function check({ origin, as, database }) {
       for (const path of ["/supplier/orders", "/supplier/orders?store=sup-one&product=oak&order=" + pair]) {
         await go(path);
         assert.match(await page.locator("main").innerText(), denied);
+        await expect(page.locator("#supplier-orders-total")).toHaveCount(0);
         await nothingOf(page);
       }
       await sound(page, 390, "main");
