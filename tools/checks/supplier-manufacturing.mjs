@@ -49,7 +49,8 @@ export default async function check({ origin, people, addPerson, as }) {
       if (width === 1366) assert.equal(await page.locator("[aria-current=page]").count(), 2);
       const search = header.getByRole("search");
       const label = t("فئة البحث", "Search category");
-      const category = search.getByRole("button", { name: label, exact: true });
+      const category = search.getByRole("button", { name: label });
+      const categoryNamed = value => search.getByRole("button", { name: `${value} (${label})`, exact: true });
       const native = search.locator("select");
       const popup = search.getByRole("dialog", { name: label, exact: true });
       const filter = popup.getByRole("combobox");
@@ -57,6 +58,7 @@ export default async function check({ origin, people, addPerson, as }) {
       const longest = t("العناية بالحيوانات الأليفة", "Beauty & fragrance");
       await native.locator('option[value="electronics"]').waitFor({ state: "attached" });
       assert.equal(await native.locator('option[value="electronics"]').textContent(), electronics);
+      await categoryNamed(t("جميع الفئات", "All categories")).waitFor();
       assert.ok((await category.boundingBox()).height >= 44);
       if (width === 390) await category.tap(); else await category.press("Enter");
       assert.ok(await filter.evaluate(node => node === document.activeElement));
@@ -66,6 +68,7 @@ export default async function check({ origin, people, addPerson, as }) {
       assert.ok(await longOption.locator("span").evaluate(node => node.scrollWidth <= node.clientWidth + 1));
       if (width === 390) await longOption.tap(); else await longOption.click();
       assert.equal(await category.innerText(), longest);
+      await categoryNamed(longest).waitFor();
       if (width === 1366) {
         assert.ok(await category.locator("span").evaluate(node => node.scrollWidth <= node.clientWidth + 1));
         await category.press("ArrowDown");

@@ -13,6 +13,8 @@ export function MarketplaceCategory({ lang, categories, value, onChange, fallbac
 }) {
   const ar = lang === "ar";
   const all = ar ? "جميع الفئات" : "All categories";
+  const label = ar ? "فئة البحث" : "Search category";
+  const selection = categories.find(category => category.slug === value)?.[lang] ?? all;
   const focusSearch = useCallback((button: HTMLButtonElement) => {
     const query = button.form?.querySelector<HTMLInputElement>('input[name="q"]');
     if (query?.getClientRects().length) query.focus({ preventScroll: true });
@@ -23,9 +25,10 @@ export function MarketplaceCategory({ lang, categories, value, onChange, fallbac
       name={value ? "category" : undefined}
       value={value}
       onChange={event => onChange(event.currentTarget.value)}
-      aria-label={ar ? "فئة البحث" : "Search category"}
+      aria-label={`${selection} (${label})`}
       filter={{
         initial: all,
+        popupLabel: label,
         onCollapse: focusSearch,
         label: ar ? "ابحث في الفئات" : "Filter categories",
         empty: ar ? "لا توجد فئات مطابقة" : "No matching categories",

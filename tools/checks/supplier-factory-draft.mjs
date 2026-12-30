@@ -136,6 +136,7 @@ export default async function check({ origin, people, addPerson, as }) {
       await page.reload();
       await at.ready();
       assert.equal(page.url(), profileURL);
+      assert.equal(await directory.getAttribute("lang"), "ar");
       assert.ok((await profile.innerText()).includes(cedar.name.ar), "reloading reopens the same factory in Arabic");
 
       await page.getByTestId("factory-back").click();
@@ -149,6 +150,7 @@ export default async function check({ origin, people, addPerson, as }) {
       await page.reload();
       await at.ready();
       assert.equal(page.url(), listURL);
+      assert.equal(await directory.getAttribute("lang"), "en");
       assert.equal(await profile.count(), 0, "reloading stays on the list");
       await card.waitFor();
       return at;
@@ -302,12 +304,13 @@ export default async function check({ origin, people, addPerson, as }) {
       assert.match(revision, /^[1-9]\d*$/);
       assert.deepEqual(committed, [{ id, revision, sku: "REPLAY-1", status: "draft", factories: [cedar.id] }]);
 
-      const events = () => rows(admin(
-        "SELECT id::text, merchant_id, actor, side, action, offer_id, detail FROM manufacturing.events WHERE request_id=$1 ORDER BY id", [id]));
+      const events = async () => (await rows(admin(
+        "SELECT to_jsonb(e) AS row FROM manufacturing.events e WHERE request_id=$1 ORDER BY id", [id]))).map(({ row }) => row);
       const afterCreateEvents = await events();
-      assert.deepEqual(afterCreateEvents.map(({ id: eventId, ...event }) => event),
-        [{ merchant_id: store, actor: maker, side: "supplier", action: "create", offer_id: null, detail: {} }],
+      assert.deepEqual(afterCreateEvents.map(({ id: eventId, at, ...event }) => event),
+        [{ request_id: id, merchant_id: store, actor: maker, side: "supplier", action: "create", offer_id: null, detail: {} }],
         "the first save records one supplier create event for this draft");
+      assert.ok(Number.isFinite(Date.parse(afterCreateEvents[0].at)));
       const afterCreate = await stored();
       assert.deepEqual(afterCreate, { ...before, requests: before.requests + 1, keys: before.keys + 1, events: before.events + 1 },
         "the first save creates only the draft, its key and its supplier event");

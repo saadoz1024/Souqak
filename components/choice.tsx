@@ -67,7 +67,13 @@ export function Choice({
 }: ComponentPropsWithoutRef<"select"> & {
   categoryInfo?: ReadonlyMap<string, { image: string; count: number }>;
   swatches?: ReadonlyMap<string, string>;
-  filter?: { label: string; empty: string; initial: string; onCollapse?: (button: HTMLButtonElement) => void };
+  filter?: {
+    label: string;
+    empty: string;
+    initial: string;
+    popupLabel?: string;
+    onCollapse?: (button: HTMLButtonElement) => void;
+  };
 }) {
   const menuWidth = categoryInfo || filter ? 312 : 220;
   const {
@@ -104,7 +110,7 @@ export function Choice({
     Object.entries(props).filter(([key]) => key.startsWith("aria-")),
   );
 
-  const popupName = {
+  const popupName = filter?.popupLabel ? { "aria-label": filter.popupLabel } : {
     "aria-label": props["aria-label"],
     "aria-labelledby": props["aria-labelledby"] || (props["aria-label"] ? undefined : id ?? uid),
   };
