@@ -1,0 +1,380 @@
+:root {
+  --ink: #161524;
+  --purple: #674096;
+  --line: #e5e7ee;
+  --soft: #f3f5f8;
+  --muted: #555866;
+  --field-line: #797184;
+  color: var(--ink);
+  background: #f9fafc;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+:root:lang(ar) {
+  font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 716px) minmax(0, 370px);
+  align-items: start;
+  justify-content: center;
+  gap: 20px;
+  max-width: 1170px;
+  margin-inline: auto;
+  padding: 32px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.875rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+.editor {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.breadcrumb,
+.subtitle {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.steps,
+.card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+}
+
+.card {
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 18px 12px;
+  list-style: none;
+}
+
+.steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.steps li:not(:last-child)::after {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-start: calc(50% + 22px);
+  width: max(0px, calc(100% - 36px));
+  height: 1px;
+  background: #cfc7d8;
+  content: "";
+}
+
+.steps li span {
+  display: grid;
+  place-items: center;
+  inline-size: 33px;
+  block-size: 33px;
+  border-radius: 50%;
+  background: var(--soft);
+  font-weight: 700;
+}
+
+.steps li[aria-current] {
+  color: var(--purple);
+  font-weight: 700;
+}
+
+.steps li[aria-current] span {
+  color: white;
+  background: var(--purple);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-block-start: 16px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  font-weight: 600;
+}
+
+input[type="text"] {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 9px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--soft);
+}
+
+input[type="text"]:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-block-start: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+input[role="switch"] {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 70% 50%, #fff 0 6px, transparent 7px),
+    radial-gradient(circle at 11px 50%, var(--purple) 10px, transparent 11px),
+    radial-gradient(circle at 33px 50%, var(--purple) 10px, transparent 11px),
+    linear-gradient(var(--purple), var(--purple)) center / 22px 22px no-repeat;
+}
+
+[dir="rtl"] input[role="switch"] {
+  transform: scaleX(-1);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choices {
+  margin-block: 12px 16px;
+}
+
+.option-chip {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--soft);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  text-align: start;
+  font-weight: 700;
+  padding-block-end: 8px;
+}
+
+th,
+td {
+  text-align: start;
+  border-block-end: 1px solid var(--line);
+  padding: 6px;
+}
+
+thead {
+  background: var(--soft);
+}
+
+.option-remove {
+  width: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.option-remove::before {
+  content: "\00d7";
+}
+
+.preview {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.preview h2 {
+  padding: 16px;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  min-height: 225px;
+  place-items: center;
+  background: radial-gradient(ellipse, #f7f2fa, #e4d8ec);
+}
+
+.count {
+  position: absolute;
+  inset-inline-end: 12px;
+  inset-block-end: 12px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: white;
+  font-size: 0.875rem;
+}
+
+.watch {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 175px;
+  border-radius: 9px;
+  background: #5c433a;
+  transform: rotate(22deg);
+}
+
+.watch span {
+  position: relative;
+  width: 79px;
+  height: 79px;
+  border: 5px solid #929092;
+  border-radius: 50%;
+  background: #24232b;
+}
+
+.watch span::before,
+.watch span::after {
+  position: absolute;
+  inset-block-end: 50%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 23px;
+  background: #e4d8c7;
+  content: "";
+  transform: rotate(45deg);
+  transform-origin: bottom;
+}
+
+.watch span::after {
+  height: 17px;
+  transform: rotate(-60deg);
+}
+
+.details {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+
+.price {
+  color: var(--purple);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 6px;
+  border-block-end: 1px solid var(--line);
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  text-align: end;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps {
+    padding-inline: 8px;
+  }
+
+  .steps li {
+    font-size: 0.75rem;
+  }
+
+  table {
+    font-size: 0.75rem;
+  }
+
+  th,
+  td {
+    padding-inline: 3px;
+  }
+}

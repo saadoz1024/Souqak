@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' file:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>إضافة منتج جديد</title>
+    <link rel="stylesheet" href="product-options.css" />
+  </head>
+  <body>
+    <main aria-labelledby="product-title">
+      <div class="editor">
+        <header>
+          <p class="breadcrumb">المنتجات / إضافة منتج جديد</p>
+          <h1 id="product-title">إضافة منتج جديد</h1>
+        </header>
+        <ol class="steps" role="list">
+          <li><span aria-hidden="true">1</span>المعلومات الأساسية</li>
+          <li><span aria-hidden="true">2</span>الصور</li>
+          <li aria-current="step">
+            <span aria-hidden="true">3</span>السعر والمخزون
+          </li>
+          <li><span aria-hidden="true">4</span>الشحن والنشر</li>
+        </ol>
+        <p id="options-notice" class="subtitle">
+          معاينة محلية ببيانات تجريبية. التعديل والحفظ والنشر والتنقل غير متاحة.
+        </p>
+        <section class="card" aria-labelledby="options-price">
+          <h2 id="options-price">السعر</h2>
+          <p class="subtitle">حدد سعر البيع</p>
+          <div class="fields">
+            <label>
+              سعر البيع
+              <input type="text" readonly value="١٣٥٫٠٠ ر.س." />
+            </label>
+            <label>
+              السعر قبل الخصم (اختياري)
+              <input type="text" readonly value="١٧٥٫٠٠ ر.س." />
+            </label>
+            <label>
+              تكلفة المنتج (اختياري)
+              <input type="text" readonly value="٩٢٫٠٠ ر.س." />
+            </label>
+          </div>
+          <p class="range">
+            <span>نطاق السعر المقترح</span> <bdi>٣٤–٤٠ دولار</bdi>
+          </p>
+        </section>
+        <section class="card" aria-labelledby="options-stock">
+          <h2 id="options-stock">المخزون</h2>
+          <p class="subtitle">الكمية المتاحة للمخزون</p>
+          <div class="fields">
+            <label>
+              الكمية المتاحة
+              <input type="text" readonly value="٢٠" />
+            </label>
+            <label>
+              رمز المنتج
+              <input type="text" readonly value="DEMO-WATCH" />
+            </label>
+            <label>
+              الحد الأدنى للطلب (اختياري)
+              <input type="text" readonly value="٢" />
+            </label>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="options-settings">
+          <div class="setting">
+            <h2 id="options-settings">هل المنتج له سمات؟</h2>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="هل المنتج له سمات؟"
+              aria-describedby="options-notice"
+              checked
+              disabled
+            />
+          </div>
+          <p class="subtitle">يمكنك إضافة سمات للمنتج مثل اللون أو المقاس.</p>
+          <div class="actions choices">
+            <span class="option-chip">لون</span>
+            <span class="option-chip">مقاس</span>
+            <button
+              class="control"
+              type="button"
+              disabled
+              aria-describedby="options-notice"
+            >
+              إنشاء سمة جديدة
+            </button>
+          </div>
+          <table>
+            <caption>
+              سمات المنتج
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">السمة</th>
+                <th scope="col">SKU</th>
+                <th scope="col">السعر</th>
+                <th scope="col">الكمية</th>
+                <th scope="col">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">أسود</th>
+                <td><bdi>DEMO-01</bdi></td>
+                <td><bdi>١٣٥٫٠٠ ر.س.</bdi></td>
+                <td>٨</td>
+                <td>
+                  <button
+                    class="control option-remove"
+                    type="button"
+                    disabled
+                    aria-describedby="options-notice"
+                    aria-label="حذف · أسود"
+                  ></button>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">بني</th>
+                <td><bdi>DEMO-02</bdi></td>
+                <td><bdi>١٣٨٫٠٠ ر.س.</bdi></td>
+                <td>٧</td>
+                <td>
+                  <button
+                    class="control option-remove"
+                    type="button"
+                    disabled
+                    aria-describedby="options-notice"
+                    aria-label="حذف · بني"
+                  ></button>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">سماوي</th>
+                <td><bdi>DEMO-03</bdi></td>
+                <td><bdi>١٤٢٫٠٠ ر.س.</bdi></td>
+                <td>٥</td>
+                <td>
+                  <button
+                    class="control option-remove"
+                    type="button"
+                    disabled
+                    aria-describedby="options-notice"
+                    aria-label="حذف · سماوي"
+                  ></button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <footer class="actions">
+          <button
+            class="control"
+            type="button"
+            disabled
+            aria-describedby="options-notice"
+          >
+            العودة
+          </button>
+          <button
+            class="control"
+            type="button"
+            disabled
+            aria-describedby="options-notice"
+          >
+            حفظ كمسودة
+          </button>
+          <button
+            class="primary"
+            type="button"
+            disabled
+            aria-describedby="options-notice"
+          >
+            التالي
+          </button>
+        </footer>
+      </div>
+      <aside class="card preview" aria-labelledby="preview-title">
+        <h2 id="preview-title">معاينة المنتج</h2>
+        <div class="art" aria-hidden="true">
+          <span class="watch"><span></span></span>
+          <span class="count" dir="ltr">1 / 4</span>
+        </div>
+        <div class="details">
+          <p class="price"><bdi>٨٤٩٫٩٩ دولار</bdi></p>
+          <h3>ساعة بسوار جلدي</h3>
+          <p class="subtitle">
+            ساعة تجريبية بقرص بسيط وسوار جلدي للاستخدام اليومي.
+          </p>
+          <dl>
+            <div>
+              <dt>التصنيف</dt>
+              <dd><bdi>الساعات</bdi></dd>
+            </div>
+            <div>
+              <dt>العلامة التجارية</dt>
+              <dd><bdi>علامة تجريبية</bdi></dd>
+            </div>
+            <div>
+              <dt>SKU</dt>
+              <dd><bdi>DEMO-WATCH-001</bdi></dd>
+            </div>
+            <div>
+              <dt>الكمية المتاحة</dt>
+              <dd><bdi>٢٥ قطعة</bdi></dd>
+            </div>
+            <div>
+              <dt>وزن المنتج</dt>
+              <dd><bdi>٠٫٢٥ كجم</bdi></dd>
+            </div>
+          </dl>
+          <button
+            class="primary"
+            type="button"
+            disabled
+            aria-describedby="options-notice"
+          >
+            أضف إلى السلة
+          </button>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>
