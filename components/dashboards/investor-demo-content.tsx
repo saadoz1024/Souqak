@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DemoHome, DemoPeriod } from "../../lib/demo-contract";
 import type { StoreComparison } from "../../lib/demo-discovery-contract";
@@ -20,6 +20,7 @@ type DemoProps = {
 
 function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
   const [period, setPeriod] = useState(initialPeriod);
+  const [comparisonIds, setComparisonIds] = useState<[string, string]>(["", ""]);
   const analysis = view === "comparison" || view === "analytics";
   const query = analysis ? "?period=" + period : "";
   const [revision, setRevision] = useState(0);
@@ -27,6 +28,8 @@ function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
     query: string; revision: number; data: DemoHome | StoreComparison | "denied" | "failed";
   }>();
   const refresh = useCallback(() => setRevision(value => value + 1), []);
+  const periodControlId = useId();
+  const restorePeriodFocus = useRef(false);
 
   useLayoutEffect(() => {
     const hidePreviousResult = () => flushSync(refresh);
@@ -63,6 +66,20 @@ function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
   }, [query, revision]);
 
   const data = response?.query === query && response.revision === revision ? response.data : undefined;
+  useLayoutEffect(() => {
+    if (data === undefined || !restorePeriodFocus.current) return;
+    if (typeof data !== "object" || view !== "comparison") {
+      restorePeriodFocus.current = false;
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      restorePeriodFocus.current = false;
+      if (document.activeElement === document.body) {
+        document.getElementById(periodControlId)?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [data, periodControlId, view]);
   const ar = lang === "ar";
   const hrefFor = (destination: InvestorDemoView) => investorDemoHref(destination, lang);
   if (typeof data !== "object") {
@@ -85,11 +102,15 @@ function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
   };
   const props = { lang, hrefFor: analysisHref, watchlist: { data, setPeriod: (next: DemoPeriod) => {
     if (next !== period) {
+      restorePeriodFocus.current = view === "comparison" && document.activeElement?.id === periodControlId;
       setPeriod(next);
       refresh();
     }
   } } };
-  return view === "comparison" ? <InvestorDemoComparison {...props} /> : <InvestorDemoAnalytics {...props} />;
+  return view === "comparison"
+    ? <InvestorDemoComparison {...props} periodControlId={periodControlId}
+      selection={{ ids: comparisonIds, setIds: setComparisonIds }} />
+    : <InvestorDemoAnalytics {...props} />;
 }
 
 export function InvestorDemoContent({ lang, view, chatBrand, chatSession, watchlist, initialPeriod }: DemoProps) {

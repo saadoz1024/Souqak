@@ -29,7 +29,7 @@ export default async function InvestorDemoPage({ params, searchParams }: {
   const period = watchlist && (requestedPeriod === "7d" || requestedPeriod === "90d" ||
     requestedPeriod === "all") ? requestedPeriod : "30d";
   const chatBrand = view === "chat" ? await readInvestorDemoBrand() : undefined;
-  return <InvestorDemoShell lang={lang} view={view}>
+  return <InvestorDemoShell lang={lang} view={view} scopedComparison={watchlist && view === "comparison"}>
     <InvestorDemoContent key={view + lang + period} lang={lang} view={view} chatBrand={chatBrand}
       chatSession={chatSession?.instance} watchlist={watchlist} initialPeriod={period} />
   </InvestorDemoShell>;

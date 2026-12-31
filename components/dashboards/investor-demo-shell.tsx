@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  Bell, BriefcaseBusiness, ChevronDown, Factory, FileText, House, LogOut, MessageSquare,
+  Bell, BriefcaseBusiness, ChevronDown, Columns2, Factory, FileText, House, LogOut, MessageSquare,
   Package, Search, Settings, ShoppingCart, Store, UserRound, Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -38,7 +38,7 @@ const railItems = [
   { ar: "استكشف المتاجر", en: "Explore stores", icon: Store, view: "directory" },
   { ar: "العملاء", en: "Customers", icon: Users },
   { ar: "إعدادات المتجر", en: "Store settings", icon: Settings },
-  { ar: "تسجيل الخروج", en: "Sign out", icon: LogOut },
+  { ar: "تسجيل الخروج", en: "Sign out", icon: LogOut, signOut: true },
 ] as const;
 
 const analysisLinks = ["comparison", "analytics"] as const;
@@ -47,15 +47,16 @@ export function investorDemoHref(view: InvestorDemoView, lang: InvestorDemoLangu
   return `/investor/demo/${view}${lang === "en" ? "?lang=en" : ""}`;
 }
 
-export function InvestorDemoShell({ lang, view, children }: {
+export function InvestorDemoShell({ lang, view, children, scopedComparison }: {
   lang: InvestorDemoLanguage;
   view: InvestorDemoView;
   children: ReactNode;
+  scopedComparison?: boolean;
 }) {
   const text = labels[lang];
   return (
     <div className={styles.shell} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <a className="dash-skip" href="#investor-demo-content">{text.skip}</a>
+      <a className={scopedComparison ? styles.skipLink : "dash-skip"} href="#investor-demo-content">{text.skip}</a>
       <header className={styles.header}>
         <div className={styles.upper}>
           <div className={styles.headerLabels}>{text.links.map(label => <span key={label}>{label}</span>)}</div>
@@ -75,7 +76,7 @@ export function InvestorDemoShell({ lang, view, children }: {
           </div>
         </div>
       </header>
-      <div className={styles.layout}>
+      <div className={`${styles.layout}${scopedComparison ? ` ${styles.comparisonLayout}` : ""}`}>
         <aside className={styles.rail}>
           <p>{text.overview}</p>
           <nav aria-label={text.navigation}>
@@ -85,11 +86,15 @@ export function InvestorDemoShell({ lang, view, children }: {
               return "view" in item ? (
                 <Link key={item.en} href={investorDemoHref(item.view, lang)} prefetch={false}
                   aria-current={item.view === view ? "page" : undefined}>{label}</Link>
-              ) : <span className={styles.inert} key={item.en} aria-disabled="true">{label}</span>;
+              ) : <span className={"signOut" in item ? `${styles.inert} ${styles.signOut}` : styles.inert}
+                key={item.en} aria-disabled="true">{label}</span>;
             })}
             {analysisLinks.map(item => (
               <Link key={item} className={styles.previewLink} href={investorDemoHref(item, lang)} prefetch={false}
-                aria-current={item === view ? "page" : undefined}>{text[item]}</Link>
+                aria-current={item === view ? "page" : undefined}>
+                {scopedComparison && item === "comparison" && <Columns2 size={19} aria-hidden="true" />}
+                {text[item]}
+              </Link>
             ))}
           </nav>
           <p className={styles.preview}>{text.preview}</p>
