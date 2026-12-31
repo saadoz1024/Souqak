@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src data:"
+    />
+    <link rel="icon" href="data:," />
+    <title>تخصيص المظهر — مراجعة محلية</title>
+    <style>
+      @font-face {
+        font-family: "Alexandria Fixture";
+        src: url("/fonts/arabic.woff2") format("woff2");
+        font-weight: 100 900;
+        unicode-range:
+          U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF,
+          U+FE70-FEFF;
+      }
+      @font-face {
+        font-family: "Alexandria Fixture";
+        src: url("/fonts/latin.woff2") format("woff2");
+        font-weight: 100 900;
+        unicode-range: U+0000-00FF, U+2000-206F;
+      }
+      :root {
+        --ink: #1f242e;
+        --muted: #5f6573;
+        --line: #f1f3f7;
+        --rule: #e9ebf0;
+        --bg: #f9fafc;
+        --brand: #7444a4;
+        --off: #7c8290;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/20px "Alexandria Fixture",
+          sans-serif;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        min-height: 640px;
+        padding: 24px 40px;
+      }
+      header {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        height: 72px;
+        flex: none;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+      }
+      button[aria-disabled="true"] {
+        cursor: not-allowed;
+      }
+      :focus-visible {
+        outline: 3px solid var(--brand);
+        outline-offset: 2px;
+      }
+      .back {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin-top: 4px;
+        background: #fff;
+        border-radius: 12px;
+        color: var(--off);
+      }
+      [dir="ltr"] .back svg {
+        transform: scaleX(-1);
+      }
+      .title {
+        flex: none;
+      }
+      h1 {
+        font-size: 18px;
+        line-height: 28px;
+        font-weight: 600;
+      }
+      .title p {
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .reasons {
+        flex: 1;
+        min-width: 0;
+        list-style: none;
+        padding: 0 12px;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 17px;
+        text-align: end;
+      }
+      .actions {
+        flex: none;
+        display: flex;
+        gap: 12px;
+        margin-top: 2px;
+      }
+      .action {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 48px;
+        min-width: 144px;
+        padding: 0 20px;
+        border: 1px solid var(--off);
+        border-radius: 12px;
+        color: #4a505c;
+        font-weight: 500;
+      }
+      .action.view {
+        min-width: 148px;
+      }
+      .action.save {
+        background: var(--rule);
+        font-size: 15px;
+      }
+      .work {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 361px minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        gap: 12px;
+      }
+      .card {
+        min-width: 0;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 23px;
+      }
+      [role="tablist"] {
+        display: flex;
+        height: 38px;
+        border-bottom: 1px solid var(--rule);
+      }
+      [role="tab"] {
+        flex: 1;
+        min-width: 0;
+        padding: 0 4px 16px;
+        /* Alexandria is wider than the design font: 13px keeps the three tabs on one row. */
+        font-size: 13px;
+        color: var(--muted);
+        white-space: nowrap;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+      }
+      [role="tab"][aria-selected="true"] {
+        color: var(--brand);
+        border-bottom-color: var(--brand);
+        font-weight: 500;
+      }
+      [role="tabpanel"] {
+        padding-top: 24px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .preview {
+        display: flex;
+        flex-direction: column;
+        padding-bottom: 0;
+        overflow: hidden;
+      }
+      h2 {
+        font-size: 14px;
+        line-height: 16px;
+        font-weight: 600;
+        margin-bottom: 24px;
+      }
+
+      /* A generic wireframe, not the design's picture: blocks only, no artwork, words or branding.
+         It scales as one image: --u is one design pixel of its 937px width. */
+      .frame {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-bottom: 0;
+        border-radius: 12px 12px 0 0;
+        container-type: inline-size;
+      }
+      .store {
+        --u: calc(100cqw / 937);
+        --block: #d5d8e0;
+        --soft: #e9ebf0;
+        display: grid;
+        grid-template-rows: calc(108 * var(--u)) calc(472 * var(--u)) auto;
+      }
+      .store i {
+        display: block;
+        flex: none;
+        border-radius: 99px;
+        background: var(--block);
+      }
+      .bar,
+      .brand,
+      .nav,
+      .icons {
+        display: flex;
+        align-items: center;
+      }
+      .bar {
+        padding: 0 calc(22 * var(--u));
+      }
+      .brand {
+        gap: calc(12 * var(--u));
+      }
+      .brand i:first-child {
+        width: calc(36 * var(--u));
+        height: calc(36 * var(--u));
+        border-radius: calc(8 * var(--u));
+        background: var(--brand);
+      }
+      .brand i:last-child {
+        width: calc(64 * var(--u));
+        height: calc(14 * var(--u));
+      }
+      .nav {
+        flex: 1;
+        justify-content: center;
+        gap: calc(32 * var(--u));
+      }
+      .nav i {
+        width: calc(48 * var(--u));
+        height: calc(9 * var(--u));
+      }
+      .icons {
+        gap: calc(20 * var(--u));
+      }
+      .icons i {
+        width: calc(22 * var(--u));
+        height: calc(22 * var(--u));
+      }
+      .hero {
+        position: relative;
+        direction: ltr;
+        background: var(--soft);
+      }
+      .art {
+        position: absolute;
+        left: calc(118 * var(--u));
+        top: calc(94 * var(--u));
+        width: calc(430 * var(--u));
+        height: calc(300 * var(--u));
+        display: grid;
+        place-items: center;
+        border-radius: calc(20 * var(--u));
+        background: var(--block);
+      }
+      .store .art i {
+        width: 30%;
+        aspect-ratio: 1;
+        background: #fff;
+      }
+      .copy {
+        position: absolute;
+        right: calc(62 * var(--u));
+        top: calc(136 * var(--u));
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        width: calc(310 * var(--u));
+      }
+      .store .copy .head {
+        width: 72%;
+        height: calc(34 * var(--u));
+        background: #4a505c;
+      }
+      .store .copy .head.accent {
+        width: 80%;
+        margin-top: calc(26 * var(--u));
+        background: var(--brand);
+      }
+      .store .copy .lead {
+        width: 92%;
+        height: calc(10 * var(--u));
+        margin-top: calc(40 * var(--u));
+        background: #aeb3be;
+      }
+      .store .copy .cta {
+        width: calc(140 * var(--u));
+        height: calc(52 * var(--u));
+        margin-top: calc(34 * var(--u));
+        border-radius: calc(9 * var(--u));
+        background: var(--brand);
+      }
+      .store .arrow {
+        position: absolute;
+        top: calc(228 * var(--u));
+        width: calc(36 * var(--u));
+        height: calc(36 * var(--u));
+        background: #fff;
+      }
+      .dots {
+        position: absolute;
+        left: calc(402 * var(--u));
+        top: calc(437 * var(--u));
+        display: flex;
+        gap: calc(6 * var(--u));
+      }
+      .store .dots i {
+        width: calc(20 * var(--u));
+        height: calc(6 * var(--u));
+        background: #fff;
+      }
+      .store .dots i:last-child {
+        width: calc(8 * var(--u));
+        background: var(--brand);
+      }
+      .features {
+        display: flex;
+        justify-content: space-around;
+        align-items: flex-start;
+        height: calc(220 * var(--u));
+        padding: calc(45 * var(--u)) 0 0;
+        list-style: none;
+      }
+      .features li {
+        display: grid;
+        justify-items: center;
+        gap: calc(18 * var(--u));
+      }
+      .features i:first-child {
+        width: calc(46 * var(--u));
+        height: calc(46 * var(--u));
+      }
+      .store .features i:first-child {
+        border-radius: calc(14 * var(--u));
+        background: var(--soft);
+      }
+      .features i:last-child {
+        width: calc(90 * var(--u));
+        height: calc(11 * var(--u));
+      }
+
+      @media (max-width: 899px) {
+        main {
+          height: auto;
+          min-height: 100vh;
+          padding: 16px;
+        }
+        header {
+          flex-wrap: wrap;
+          height: auto;
+          margin-bottom: 16px;
+        }
+        .title {
+          flex: 1;
+          min-width: 0;
+        }
+        .actions {
+          order: 1;
+          width: 100%;
+        }
+        .action {
+          flex: 1;
+          min-width: 0 !important;
+          padding: 0 8px;
+        }
+        .reasons {
+          order: 2;
+          flex-basis: 100%;
+          padding: 0;
+          text-align: start;
+        }
+        .work {
+          display: flex;
+          flex-direction: column;
+        }
+        .card {
+          padding: 15px;
+        }
+        [role="tablist"] {
+          height: 45px;
+        }
+        [role="tab"] {
+          padding-bottom: 0;
+          font-size: 13px;
+        }
+        h2 {
+          margin-bottom: 12px;
+        }
+        .preview {
+          padding-bottom: 15px;
+        }
+        .frame {
+          border-bottom: 1px solid var(--line);
+          border-radius: 12px;
+        }
+        /* A shrunk desktop wireframe would be too small to read as a layout, so it reflows. */
+        .store {
+          --u: calc(100cqw / 360);
+          grid-template-rows: auto auto auto;
+        }
+        .bar {
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 12px;
+        }
+        .brand {
+          gap: 8px;
+        }
+        .brand i:first-child {
+          width: 28px;
+          height: 28px;
+          border-radius: 6px;
+        }
+        .brand i:last-child {
+          width: 52px;
+          height: 12px;
+        }
+        .icons {
+          gap: 14px;
+        }
+        .icons i {
+          width: 20px;
+          height: 20px;
+        }
+        .nav {
+          order: 3;
+          flex-basis: 100%;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 4px 0;
+        }
+        .nav i {
+          width: 44px;
+          height: 8px;
+        }
+        .hero {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 20px 16px;
+        }
+        .art {
+          position: static;
+          order: 2;
+          width: 80%;
+          height: 150px;
+          margin-top: 20px;
+          border-radius: 14px;
+        }
+        .copy {
+          position: static;
+          width: 100%;
+          align-items: center;
+        }
+        .store .copy .head {
+          width: 60%;
+          height: 20px;
+        }
+        .store .copy .head.accent {
+          width: 66%;
+          margin-top: 10px;
+        }
+        .store .copy .lead {
+          width: 76%;
+          height: 8px;
+          margin-top: 16px;
+        }
+        .store .copy .cta {
+          width: 112px;
+          height: 34px;
+          margin-top: 16px;
+          border-radius: 8px;
+        }
+        .store .arrow,
+        .dots {
+          display: none;
+        }
+        .features {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 20px 8px;
+          height: auto;
+          padding: 20px 8px;
+        }
+        .features li {
+          gap: 8px;
+        }
+        .features i:first-child {
+          width: 40px;
+          height: 40px;
+        }
+        .store .features i:first-child {
+          border-radius: 12px;
+        }
+        .features i:last-child {
+          width: 80px;
+          height: 9px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <button
+          type="button"
+          class="back"
+          aria-disabled="true"
+          aria-describedby="r-back"
+          data-label="back"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M3 10h13M11 5l5 5-5 5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <div class="title">
+          <h1 data-t="title"></h1>
+          <p data-t="sub"></p>
+        </div>
+        <ul class="reasons">
+          <li id="r-save" data-t="rSave"></li>
+          <li id="r-view" data-t="rView"></li>
+          <li id="r-back" data-t="rBack"></li>
+        </ul>
+        <div class="actions">
+          <button
+            type="button"
+            class="action view"
+            aria-disabled="true"
+            aria-describedby="r-view"
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+              <path
+                d="M9 4H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-4M12 3h5v5M17 3l-7 7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span data-t="view"></span>
+          </button>
+          <button
+            type="button"
+            class="action save"
+            aria-disabled="true"
+            aria-describedby="r-save"
+            data-t="save"
+          ></button>
+        </div>
+      </header>
+
+      <div class="work">
+        <section class="card">
+          <div role="tablist" data-label="tabs">
+            <button
+              role="tab"
+              id="t-custom"
+              aria-controls="p-custom"
+              data-t="custom"
+            ></button>
+            <button
+              role="tab"
+              id="t-fonts"
+              aria-controls="p-fonts"
+              data-t="fonts"
+            ></button>
+            <button
+              role="tab"
+              id="t-advanced"
+              aria-controls="p-advanced"
+              data-t="advanced"
+            ></button>
+          </div>
+          <div
+            role="tabpanel"
+            id="p-custom"
+            aria-labelledby="t-custom"
+            tabindex="0"
+          >
+            <p data-t="pCustom"></p>
+          </div>
+          <div
+            role="tabpanel"
+            id="p-fonts"
+            aria-labelledby="t-fonts"
+            tabindex="0"
+            hidden
+          >
+            <p data-t="pFonts"></p>
+          </div>
+          <div
+            role="tabpanel"
+            id="p-advanced"
+            aria-labelledby="t-advanced"
+            tabindex="0"
+            hidden
+          >
+            <p data-t="pAdvanced"></p>
+          </div>
+        </section>
+
+        <section class="card preview" aria-labelledby="preview-title">
+          <h2 id="preview-title" data-t="preview"></h2>
+          <!-- A wireframe of a store page: nothing inside it can be operated. -->
+          <div class="frame" role="img" data-label="picture">
+            <div class="store" aria-hidden="true">
+              <div class="bar">
+                <div class="brand"><i></i><i></i></div>
+                <div class="nav"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="icons"><i></i><i></i><i></i></div>
+              </div>
+              <div class="hero">
+                <div class="art"><i></i></div>
+                <div class="copy">
+                  <i class="head"></i><i class="head accent"></i
+                  ><i class="lead"></i><i class="cta"></i>
+                </div>
+                <i class="arrow" style="left: calc(26 * var(--u))"></i>
+                <i class="arrow" style="right: calc(24 * var(--u))"></i>
+                <span class="dots"><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
+              <ul class="features">
+                <li><i></i><i></i></li>
+                <li><i></i><i></i></li>
+                <li><i></i><i></i></li>
+                <li><i></i><i></i></li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script>
+      const text = {
+        ar: {
+          page: "تخصيص المظهر — مراجعة محلية",
+          title: "الثيم الافتراضي",
+          sub: "اختر تصميمًا فريدًا يعكس علامتك التجارية وقم بتخصيصه ليناسب رؤيتك.",
+          save: "حفظ التغييرات",
+          view: "عرض المتجر",
+          back: "رجوع",
+          rSave: "الحفظ غير متاح: هذه مراجعة محلية بلا خادم أو صلاحية.",
+          rView: "عرض المتجر غير متاح: لا يوجد متجر منشور.",
+          rBack: "الرجوع غير متاح: الشاشة معزولة بلا مسار.",
+          tabs: "أقسام الثيم",
+          custom: "التخصيص",
+          fonts: "الخطوط",
+          advanced: "إعدادات متقدمة",
+          pCustom: "خيارات التخصيص غير متاحة: لم يُعتمد تصميمها بعد.",
+          pFonts: "خيارات الخطوط غير متاحة: لم يُعتمد تصميمها بعد.",
+          pAdvanced: "الإعدادات المتقدمة غير متاحة: لم يُعتمد تصميمها بعد.",
+          preview: "معاينة الموقع",
+          picture:
+            "رسم تخطيطي غير تفاعلي لصفحة متجر: شريط تنقل، ولافتة رئيسية، وأربع خانات للمزايا.",
+        },
+        en: {
+          page: "Appearance customization — local review",
+          title: "Default theme",
+          sub: "Pick a design that reflects your brand and tailor it to your vision.",
+          save: "Save changes",
+          view: "View store",
+          back: "Back",
+          rSave: "Saving is off: local review, no server or permission.",
+          rView: "View store is off: no published store.",
+          rBack: "Back is off: this screen has no route.",
+          tabs: "Theme sections",
+          custom: "Customization",
+          fonts: "Fonts",
+          advanced: "Advanced",
+          pCustom:
+            "Customization options are off: not designed or approved yet.",
+          pFonts: "Font options are off: not designed or approved yet.",
+          pAdvanced: "Advanced settings are off: not designed or approved yet.",
+          preview: "Site preview",
+          picture:
+            "Non-interactive wireframe of a store page: a navigation bar, a main banner, and four benefit blocks.",
+        },
+      };
+      const lang =
+        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar";
+      const t = text[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.title = t.page;
+      for (const el of document.querySelectorAll("[data-t]"))
+        el.textContent = t[el.dataset.t];
+      for (const el of document.querySelectorAll("[data-label]"))
+        el.setAttribute("aria-label", t[el.dataset.label]);
+
+      // Tab choice lives only in this page: nothing is stored or sent.
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      function select(chosen) {
+        for (const tab of tabs) {
+          const on = tab === chosen;
+          tab.type = "button";
+          tab.setAttribute("aria-selected", String(on));
+          tab.tabIndex = on ? 0 : -1;
+          document.getElementById(tab.getAttribute("aria-controls")).hidden =
+            !on;
+        }
+      }
+      select(tabs[0]);
+      for (const tab of tabs) {
+        tab.addEventListener("click", () => select(tab));
+        tab.addEventListener("keydown", (event) => {
+          const next = lang === "ar" ? "ArrowLeft" : "ArrowRight";
+          const previous = lang === "ar" ? "ArrowRight" : "ArrowLeft";
+          const at = tabs.indexOf(tab);
+          const to = {
+            [next]: (at + 1) % tabs.length,
+            [previous]: (at + tabs.length - 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1,
+          }[event.key];
+          if (to === undefined) return;
+          event.preventDefault();
+          select(tabs[to]);
+          tabs[to].focus();
+        });
+      }
+    </script>
+  </body>
+</html>
