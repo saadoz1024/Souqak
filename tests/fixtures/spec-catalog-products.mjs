@@ -8,7 +8,10 @@ export const entries = ["cup-one", "cup-two", "cup-three", "cup-four", "cup-five
 }));
 export const restricted = [
   { ...entries[0], slug: "draft-cup", image: imagePath("draft-cup"), published: false },
-  { ...entries[0], slug: "inactive-cup", image: imagePath("inactive-cup"), activeStore: false },
+  {
+    ...entries[0], slug: "inactive-cup", image: imagePath("inactive-cup"),
+    name: { ar: "كوب خزفي منقوش", en: "Engraved ceramic cup" }, activeStore: false,
+  },
 ];
 
 // The catalog validates each image URL against the product slug. All six synthetic URLs

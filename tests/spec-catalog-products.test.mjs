@@ -18,6 +18,24 @@ test("the specification fixture projects six products and excludes valid restric
   }
 });
 
+test("WEB-033 reset would expose the matching product if its store were active", () => {
+  const inactive = restricted.find(({ slug }) => slug === "inactive-cup");
+  assert.ok(inactive && isProduct(inactive));
+  assert.equal(inactive.published, true);
+  assert.equal(inactive.activeStore, false);
+  const active = restricted.map((entry) => entry === inactive ? { ...entry, activeStore: true } : entry);
+  const empty = { count: 0, items: [] };
+  for (const q of Object.values(inactive.name)) {
+    const reset = new URLSearchParams({ q, sort: "price-asc" });
+    const filtered = new URLSearchParams({ q, category: "home", min: "10", max: "20", sort: "price-asc" });
+    assert.deepEqual(queryCatalog([...entries, ...active], filtered), empty);
+    assert.deepEqual(queryCatalog([...entries, ...restricted], reset), empty);
+    const { count, items } = queryCatalog([...entries, ...active], reset);
+    assert.equal(count, 1);
+    assert.deepEqual(items.map(({ slug }) => slug), [inactive.slug]);
+  }
+});
+
 test("the six public fixture image URLs return the tracked WebP bytes", async (t) => {
   const server = createServer((request, response) => {
     if (!serveSpecCatalogImage(request, response)) response.writeHead(404).end();
