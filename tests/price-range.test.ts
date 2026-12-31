@@ -54,3 +54,22 @@ test("exact boundaries, zero hits and clearing just the amount respect the publi
   p.delete("max");
   assert.equal(queryCatalog(entries, p).count, 6);
 });
+
+test("grouped fractional bounds include both endpoint halalas and exclude their neighbors", () => {
+  const fixture = [389900, 389901, 389902, 389903].map((priceHalalas) => {
+    const slug = `price-${priceHalalas}`;
+    return { ...entries[0]!, slug, image: `/design/${slug}.webp`, priceHalalas };
+  });
+  for (const [min, max] of [
+    ["3,899.01", "3,899.02"],
+    ["٣٬٨٩٩٫٠١", "٣٬٨٩٩٫٠٢"],
+    ["۳٬۸۹۹٫۰۱", "۳٬۸۹۹٫۰۲"],
+  ]) {
+    const params = new URLSearchParams({ min, max });
+    assert.deepEqual(
+      queryCatalog(fixture, params).items.map((item) => item.priceHalalas),
+      [389901, 389902],
+      `${min}–${max}`,
+    );
+  }
+});
