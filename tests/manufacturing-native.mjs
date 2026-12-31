@@ -217,35 +217,31 @@ test("a factory's requests stay with its own members", { timeout: 120_000 }, asy
   const specification = async (who, id) => (await good(read(who, id))).specification;
 
   await t.test("a member with the file right gets the request's files, the picture first", async () => {
-    assert.deepEqual(await readRequestFiles(ownerA, await specification(ownerA, ofA.id)), filesOfA);
+    assert.deepEqual(await readRequestFiles(ownerA, ofA.id), filesOfA);
   });
 
   await t.test("a member without the file right gets no files", async () => {
     const viewer = member("person-dual", "fab-a");
     const own = await specification(viewer, ofA.id);
     assert.deepEqual([own.picture, own.files], [null, null]);
-    assert.equal(await readRequestFiles(viewer, own), null);
-    // Even when this person knows the ids.
-    assert.deepEqual(await readRequestFiles(viewer, await specification(ownerA, ofA.id)), []);
+    assert.equal(await readRequestFiles(viewer, ofA.id), null);
   });
 
   await t.test("a member of another factory gets only the files of the own request", async () => {
     const ownerB = member("person-files-b", "fab-b", fileRights);
-    assert.deepEqual(await readRequestFiles(ownerB, await specification(ownerB, ofB.id)), filesOfB);
-    assert.deepEqual(await readRequestFiles(ownerB, await specification(ownerA, ofA.id)), []);
+    assert.deepEqual(await readRequestFiles(ownerB, ofB.id), filesOfB);
+    assert.equal(await readRequestFiles(ownerB, ofA.id), null);
   });
 
   await t.test("the files are gone when the file right or the membership has ended", async () => {
-    const earlier = await specification(ownerA, ofA.id);
     const change = (active, permissions) => admin(`UPDATE souqak.memberships SET active = $1, permissions = $2
       WHERE user_id = 'person-files-a' AND merchant_id = 'fab-a'`, [active, permissions]);
     await change(true, factoryRights);
-    assert.deepEqual(await readRequestFiles(ownerA, earlier), []);
-    assert.equal(await readRequestFiles(ownerA, await specification(ownerA, ofA.id)), null);
+    assert.equal(await readRequestFiles(ownerA, ofA.id), null);
     await change(true, fileRights);
-    assert.deepEqual(await readRequestFiles(ownerA, earlier), filesOfA);
+    assert.deepEqual(await readRequestFiles(ownerA, ofA.id), filesOfA);
     await change(false, fileRights);
-    assert.deepEqual(await readRequestFiles(ownerA, earlier), []);
+    assert.equal(await readRequestFiles(ownerA, ofA.id), null);
     assert.deepEqual(await read(ownerA, ofA.id), { ok: false, code: "denied" });
   });
 });
