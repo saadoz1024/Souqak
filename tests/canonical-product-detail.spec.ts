@@ -3,12 +3,14 @@ import { expect, test } from "@playwright/test";
 const claims = {
   ar: [
     /الأكثر\s+مبيع(?:ً?ا)?|(?:تم\s+بيع|بيع)\s+[0-9٠-٩۰-۹]+|[0-9٠-٩۰-۹]+\s+(?:مبيعات|عملية\s+بيع)/u,
+    /[0-9٠-٩۰-۹]+(?:[,٬][0-9٠-٩۰-۹]{3})*\s+(?:وحد(?:ة|ات)|قطع(?:ة)?)\s+بِ?يْ?عَ?تْ?/u,
     /متوفر\s+في\s+المخزون|نفد\s+(?:المخزون|من\s+المخزون)|(?:بقي|تبق[ىي]|متبقي)\s+[0-9٠-٩۰-۹]+/u,
     /(?:شحن|توصيل)\s+مجاني|(?:الشحن|التوصيل|يصل)\s+(?:خلال|اليوم|غد(?:ً?ا)?|في\s+نفس\s+اليوم)/u,
   ],
   en: [
-    // Ratings in related cards can precede a separate seller attribution.
+    // A bare count and seller must share a line. Related card ratings can precede a seller on another line.
     /\b(?:best[ -]?sell(?:er|ing)|\d[\d,.]*\+?\s+(?:sold(?!\s+by\b)|sales|(?:units|items)\s+(?:sold|sales))|sold\s+\d[\d,.]*)\b/i,
+    /(?<![\w.,])\d+(?:,\d{3})*\+?[ \t\u00a0]+sold[ \t\u00a0]+by\b/i,
     /\b(?:in stock|out of stock|low stock|sold out|\d+\s+(?:(?:units|items)\s+)?(?:left|remaining))\b/i,
     /\b(?:free (?:shipping|delivery)|(?:ships?|shipping|delivers?|delivery|arrives?)\s+(?:in\s+\d|within|by|today|tomorrow)|(?:same[ -]day|next[ -]day|\d+[ -]day) (?:shipping|delivery))\b/i,
   ],
@@ -17,7 +19,7 @@ const claims = {
 for (const lang of ["ar", "en"] as const) {
   test(`WEB-035 canonical unavailable products have the same guest result · ${lang}`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     const missingPath = `/product/web-035-missing?lang=${lang}`;
     const missing = await page.goto(missingPath);
     expect(missing?.status()).toBe(404);
@@ -33,6 +35,9 @@ for (const lang of ["ar", "en"] as const) {
     await expect(page.getByTestId("add-cart")).toHaveCount(0);
     for (const claim of claims[lang]) {
       await expect(body).not.toContainText(claim, { useInnerText: true });
+    }
+    if (process.env.WEB035_CAPTURE === "1") {
+      await testInfo.attach("missing-product", { body: await page.screenshot(), contentType: "image/png" });
     }
 
     // Sample catalog fixtures cover an unpublished listing and an inactive store.
@@ -51,9 +56,9 @@ for (const lang of ["ar", "en"] as const) {
     }
   });
 
-  test(`WEB-035 eligible canonical detail has no unsupported claims · ${lang}`, async ({
+  test(`WEB-035 eligible canonical detail shows price and seller without unsupported claims · ${lang}`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     const path = `/product/iphone?lang=${lang}`;
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
@@ -65,8 +70,19 @@ for (const lang of ["ar", "en"] as const) {
       lang === "ar" ? "آيفون 17 مع معالج A19، سعة 256 جيجابايت" : "Apple iPhone 17, 256 GB",
     );
     await expect(title).toBeVisible();
+    const price = main.locator(".detail .info").getByTestId("product-price");
+    await expect(price).toBeVisible();
+    await expect(price).toHaveText(lang === "ar" ? "3,899.00 ر.س" : "3,899.00 SAR");
+
+    const seller = main.locator("#product-store");
+    await expect(seller).toBeVisible();
+    await expect(seller).toHaveAccessibleName(lang === "ar" ? "متجر آبل" : "Apple Store");
+    await expect(seller).toHaveAttribute("href", "?store=apple");
     for (const claim of claims[lang]) {
       await expect(main).not.toContainText(claim, { useInnerText: true });
+    }
+    if (process.env.WEB035_CAPTURE === "1") {
+      await testInfo.attach("eligible-product", { body: await page.screenshot(), contentType: "image/png" });
     }
   });
 }
