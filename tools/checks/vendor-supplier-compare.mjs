@@ -1113,6 +1113,7 @@ export default async function check({ origin, as, addPerson }) {
       const returned = async (control, where) => {
         await expect(control, `${what}, Back to ${where}`).toBeFocused({ timeout: 20_000 });
         await focusSeen(page, `${what}, Back to ${where}`);
+        assert.equal(await page.evaluate(() => history.state?.souqakPlace), undefined, "only a notice keeps its place");
       };
       const name = page.getByTestId(`compare-${slate.id}-name`).locator("a");
       await go(page, "Tab", `compare-${slate.id}-name`, what);

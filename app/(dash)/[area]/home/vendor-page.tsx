@@ -4,12 +4,17 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
-import { permits } from "../../../../lib/membership";
+import { permits, shopperPermits } from "../../../../lib/membership";
+import { messagesOpen } from "../../../../lib/server/messages";
+import { countNotices } from "../../../../lib/server/notifications";
+import { findStoreOrders } from "../../../../lib/server/orders";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { maySaveVendorThreshold, readVendorThreshold } from "../../../../lib/server/vendor-stock";
-import { FactoryAccess, FactoryLoadRetry } from "./factory-protected-request";
+import { FactoryAccess, FactoryAccessStatus, FactoryLoadRetry } from "./factory-protected-request";
+import { VendorFrameB, type VendorFrameLinks } from "./vendor-frame-b";
 import { KeepTyped } from "./vendor-keep-typed";
 import page from "./vendor-notifications.module.css";
+import products from "./vendor-products.module.css";
 import { vendorPages } from "./vendor-pages";
 import type { VendorTab } from "./vendor-tabs";
 
@@ -81,9 +86,16 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
+  const layoutB = tab === "products" || tab === "notifications";
   // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
   let writes = false;
-  const frame = (content: ReactNode) => <main className="overview">
+  const body = (content: ReactNode) => <div className={`${styles.home} ${page.page}${tab === "products" ? " " + products.productsPage : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+    <h1>{title}</h1>
+    {content}
+  </div>;
+  const frame = (content: ReactNode) => layoutB
+    ? <VendorFrameB lang={lang} title={title}>{body(content)}</VendorFrameB>
+    : <main className="overview">
     <title>{`${title} | ${t("سوقك", "Souqak")}`}</title>
     <div className={`${styles.home} ${page.page}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
       <nav className={page.links} aria-label={t("التنقل في لوحة التاجر", "Vendor dashboard navigation")}>
@@ -143,7 +155,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
       incoming.set(accountHeader, openedFor);
       const held = await now.who.businesses(incoming);
       const current = held?.find(item => item.id === store && mayOpen(item));
-      if (!current || (sameRights && rightsIn(current) !== openedWith)) return "ended";
+      if (!current || ((sameRights || layoutB) && rightsIn(current) !== openedWith)) return "ended";
       if (!stock) return "allowed";
       const reader = await now.who.member(incoming, store);
       // Loaded again when the right to change came or went, so that the page never offers what is refused.
@@ -155,11 +167,22 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
     }
   }
 
-  const showForm = (content: ReactNode) => frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{content}</FactoryAccess>);
+  const showForm = (content: ReactNode) => {
+    if (!layoutB) return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{content}</FactoryAccess>);
+    return <FactoryAccess lang={lang} verifyAction={verifyAccess} status={false}>
+      <VendorPageFrameB lang={lang} title={title} current={tab} member={member}
+        chooseStore={choices.length > 1 ? `/vendor/home?tab=${tab}` : undefined}>
+        {body(<><FactoryAccessStatus lang={lang} />{content}</>)}
+      </VendorPageFrameB>
+    </FactoryAccess>;
+  };
   return {
     open: true, store, business, member, failed, denied, showForm,
     show: content => showForm(<KeepTyped>
-      <p className={styles.caption}><bdi>{business.name[lang]}</bdi></p>
+      <p className={tab === "products" ? `${styles.caption} ${products.storeCaption}` : styles.caption}>
+        {tab === "products" && <span className={products.storePrefix}>{t("منتجات متجر", "Products for")}{" "}</span>}
+        <bdi>{business.name[lang]}</bdi>
+      </p>
       {content}
     </KeepTyped>),
   };
@@ -169,7 +192,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
 function links(store: string) {
   const pages = vendorPages();
   const at = (tab: string, more = "") => `/vendor/home?tab=${tab}${store && "&store=" + store}${more}`;
-  return [
+  const places: { key: VendorTab | "preferences"; href: string; ar: string; en: string }[] = [
     { key: "home", href: pages.home ? at("home") : "/vendor/home", ar: "نظرة عامة", en: "Overview" },
     { key: "orders", href: at("orders"), ar: "الطلبات", en: "Orders" },
     { key: "products", href: at("products"), ar: "المنتجات", en: "Products" },
@@ -178,5 +201,36 @@ function links(store: string) {
     { key: "notifications", href: at("notifications"), ar: "الإشعارات", en: "Notifications" },
     { key: "preferences", href: at("notifications", "&view=settings"), ar: "تفضيلات الإشعارات", en: "Notification preferences" },
     { key: "settings", href: at("settings"), ar: "إعدادات المتجر", en: "Store settings" },
-  ].filter(({ key }) => key === "home" || key === "preferences" || pages[key as VendorTab]);
+  ];
+  return places.filter(({ key }) => key === "home" || key === "preferences" || pages[key]);
+}
+
+async function VendorPageFrameB({ lang, title, current, member, chooseStore, children }: {
+  lang: Locale;
+  title: string;
+  current: "products" | "notifications";
+  member: Member;
+  chooseStore?: string;
+  children: ReactNode;
+}) {
+  const store = member.merchantId;
+  const linksForStore: VendorFrameLinks = {};
+  for (const { key, href } of links(store)) {
+    if (key !== "preferences") linksForStore[key] = href;
+  }
+  const mayMessage = messagesOpen(process.env)
+    && permits({ userId: member.accountId, merchantId: store }, member.memberships, "business.message.read", store);
+  if (mayMessage) linksForStore.messages = `/vendor/conversations?${new URLSearchParams({ lang, store })}`;
+
+  const mayReadNotices = shopperPermits(member.accountId, "shopper.notification.read");
+  if (!mayReadNotices) delete linksForStore.notifications;
+
+  const [orders, notices] = await Promise.all([
+    findStoreOrders(member, { status: "new", size: "1" }).catch(() => undefined),
+    mayReadNotices ? countNotices(member).catch(() => undefined) : undefined,
+  ]);
+  const checked = (value: number | undefined) => value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  return <VendorFrameB lang={lang} title={title} current={current} links={linksForStore} chooseStore={chooseStore}
+    counts={{ orders: checked(orders?.ok ? orders.value.counts.new : undefined),
+      notices: checked(notices?.ok ? notices.value.unread : undefined) }}>{children}</VendorFrameB>;
 }

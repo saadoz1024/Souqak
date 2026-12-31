@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Search } from "lucide-react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import { countProducts } from "../../../../lib/count";
 import { findProducts, type FoundProducts } from "../../../../lib/server/products";
@@ -10,6 +10,7 @@ import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
 import { ProductChoiceBar, ProductChoiceField, ProductChoiceLink, ProductChoices, ProductTick } from "./vendor-product-choice";
 import { numbersIn, withChoice, writtenChoice } from "./vendor-product-choice-address";
 import { openProduct, ProductLink } from "./vendor-product-details";
+import { VendorProductSummary } from "./vendor-product-summary";
 import own from "./vendor-products.module.css";
 
 export const statuses = {
@@ -34,6 +35,9 @@ const periodNames = Object.keys(periods) as Period[];
 export async function VendorProducts({ query }: { query: VendorQuery }) {
   const lang = await vendorLang();
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const searchLabel = t("ابحث باسم المنتج", "Search by product name");
+  const categoryLabel = t("الفئة", "Category");
+  const unavailable = t("غير متاح هنا", "Unavailable here");
   const search = typeof query.search === "string" ? query.search.trim() : "";
   const status = statusNames.find(name => name === query.status) ?? "";
   const period = periodNames.find(name => name === query.period) ?? "all";
@@ -75,42 +79,34 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
   const choice = await readProductChoice(member, numbersIn(query.choose), { search: list ? search : "", status, period });
   if (!choice.ok) return choice.code === "denied" ? denied() : failed();
   const { holder, items: chosen } = choice.value;
+  // Every product that is not archived is in exactly one of the others, so they add up to the first.
+  const pills = list ? [
+    { state: "", name: t("الكل", "All"), count: list.counts.all },
+    ...statusNames.map(state => ({ state, name: statuses[state][lang], count: list.counts[state] })),
+  ].filter(({ state, count }) => count > 0 || state === "" || state === "published" || state === "draft" || state === status) : [];
 
   // Refused words show no product at all, so they hide every chosen one.
   return show(<ProductChoices key={holder} holder={holder} rows={list?.items.map(({ number }) => number) ?? []}
-    chosen={list ? chosen : chosen.map(({ number }) => ({ number, shown: false }))}><section className={styles.panel} aria-label={title}>
-    <form className={own.find} action="/vendor/home" role="search">
-      <input type="hidden" name="tab" value="products" />
-      <input type="hidden" name="store" value={store} />
-      {status && <input type="hidden" name="status" value={status} />}
-      {period !== "all" && <input type="hidden" name="period" value={period} />}
-      <ProductChoiceField />
-      <label htmlFor="product-search">{t("ابحث باسم المنتج", "Search by product name")}</label>
-      <div className={own.field}>
-        <input id="product-search" type="search" name="search" defaultValue={search} maxLength={200} dir="auto"
-          aria-invalid={!list || undefined} aria-describedby={list ? undefined : "product-search-problem"} />
-        <button type="submit" className={styles.primary}><Search size={18} aria-hidden="true" />{t("بحث", "Search")}</button>
-      </div>
-      {!list && <p id="product-search-problem" role="alert">{search.length > 200
-        ? t("اكتب 200 حرف أو أقل.", "Use 200 characters or fewer.")
-        : t("احذف الرموز غير المقروءة من البحث.", "Remove unreadable characters from the search.")}</p>}
-    </form>
-    {list ? results(list) : <ProductChoiceBar lang={lang} />}
-    {(search || status || period !== "all") && <p><ProductChoiceLink href={address(store, { words: "", state: "", time: "all" })}>
-      {t("مسح البحث والفلاتر", "Clear search and filters")}</ProductChoiceLink></p>}
-  </section>{product?.drawer}</ProductChoices>);
-
-  function results({ items, total, size, counts, undated }: FoundProducts) {
-    const last = Math.max(1, Math.ceil(total / size));
-    const first = (at - 1) * size;
-    // Every product that is not archived is in exactly one of the others, so they add up to the first.
-    const pills = [
-      { state: "", name: t("الكل", "All"), count: counts.all },
-      ...statusNames.map(state => ({ state, name: statuses[state][lang], count: counts[state] })),
-    ].filter(({ state, count }) => count > 0 || state === "" || state === "published" || state === "draft" || state === status);
-    const narrowed = search || status || period !== "all";
-    return <>
-      <div className={own.filters}>
+    chosen={list ? chosen : chosen.map(({ number }) => ({ number, shown: false }))}><section className={own.list} aria-label={title}>
+    {list && <VendorProductSummary lang={lang} counts={list.counts} />}
+    <div className={`${styles.panel} ${own.filterCard}`}>
+      <form className={own.find} action="/vendor/home" role="search">
+        <input type="hidden" name="tab" value="products" />
+        <input type="hidden" name="store" value={store} />
+        {status && <input type="hidden" name="status" value={status} />}
+        {period !== "all" && <input type="hidden" name="period" value={period} />}
+        <ProductChoiceField />
+        <label id="product-search-label" htmlFor="product-search">{searchLabel}</label>
+        <div className={own.field}>
+          <input id="product-search" type="search" name="search" defaultValue={search} maxLength={200} dir="auto"
+            placeholder={searchLabel} aria-labelledby="product-search-label" aria-invalid={!list || undefined} aria-describedby={list ? undefined : "product-search-problem"} />
+          <button type="submit" className={`${styles.secondary} ${own.searchButton}`}><Search size={18} aria-hidden="true" />{t("بحث", "Search")}</button>
+        </div>
+        {!list && <p id="product-search-problem" role="alert">{search.length > 200
+          ? t("اكتب 200 حرف أو أقل.", "Use 200 characters or fewer.")
+          : t("احذف الرموز غير المقروءة من البحث.", "Remove unreadable characters from the search.")}</p>}
+      </form>
+      {list && <div className={own.filters}>
         <nav className={`${styles.filters} ${page.filters}`} aria-label={t("تصفية حسب الحالة", "Filter by status")}>
           {pills.map(({ state, name, count }) => <ProductChoiceLink key={state} href={address(store, { state })}
             aria-current={state === status ? "true" : undefined}>{name}&nbsp;<bdi data-count={state || "all"}>{count}</bdi></ProductChoiceLink>)}
@@ -119,8 +115,25 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
           {periodNames.map(name => <ProductChoiceLink key={name} href={address(store, { time: name })}
             aria-current={name === period ? "true" : undefined}>{periods[name][lang]}</ProductChoiceLink>)}
         </nav>
-      </div>
-      <p className={styles.results} role="status" data-testid="product-total" data-total={total}>{total > size
+      </div>}
+    </div>
+    {list ? results(list) : <ProductChoiceBar lang={lang} />}
+    {(search || status || period !== "all") && <p><ProductChoiceLink href={address(store, { words: "", state: "", time: "all" })}>
+      {t("مسح البحث والفلاتر", "Clear search and filters")}</ProductChoiceLink></p>}
+  </section>{product?.drawer}</ProductChoices>);
+
+  function results({ items, total, size, counts, undated }: FoundProducts) {
+    const last = Math.max(1, Math.ceil(total / size));
+    const first = (at - 1) * size;
+    const narrowed = search || status || period !== "all";
+    const windowStart = Math.max(2, Math.min(at - 1, last - 3));
+    const pages = last <= 5 ? Array.from({ length: last }, (_, index) => index + 1)
+      : [1, windowStart, windowStart + 1, windowStart + 2, last];
+    const currentPage = t(`صفحة ${at} من ${last}`, `Page ${at} of ${last}`);
+    const Previous = lang === "ar" ? ChevronRight : ChevronLeft;
+    const Next = lang === "ar" ? ChevronLeft : ChevronRight;
+    return <div className={own.resultList}>
+      <p className={`${styles.results} ${own.range}`} role="status" data-testid="product-total" data-total={total}>{total > size
         ? t(`عرض ${first + 1} إلى ${first + items.length} من ${countProducts(total, lang)}`,
           `Showing ${first + 1} to ${first + items.length} of ${countProducts(total, lang)}`)
         : countProducts(total, lang)}
@@ -130,30 +143,50 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
           `Left out of this period because no creation date is recorded: ${countProducts(undated, lang)}.`)}</span>
         <ProductChoiceLink href={address(store, { time: "all" })}>{t("عرض كل الوقت", "Show all time")}</ProductChoiceLink>
       </p>}
-      <ProductChoiceBar lang={lang} />
-      {items.length ? <table className={`${styles.records} ${own.products}`} aria-label={title}>
-        <thead><tr>
-          <th scope="col">{t("المنتج", "Product")}</th><th scope="col">{t("الرقم", "Number")}</th>
-          <th scope="col">{t("السعر", "Price")}</th><th scope="col">{t("الحالة", "Status")}</th>
-          {ProductLink && <th scope="col">{t("الإجراءات", "Actions")}</th>}
-        </tr></thead>
-        <tbody>{items.map(item => <tr key={item.id} data-product={item.id}>
-          <td><div className={own.pick}>
-            <ProductTick number={item.number} nameId={"name-" + item.id} />
-            <bdi id={"name-" + item.id} className={own.name}>{lang === "ar" ? item.nameAr : item.nameEn}</bdi>
-          </div></td>
-          <td data-label={t("الرقم", "Number")}><bdi>#{item.number}</bdi></td>
-          <td data-label={t("السعر", "Price")}><bdi>{money(item.priceMinor, lang)}</bdi></td>
-          <td data-label={t("الحالة", "Status")}><span className={own.status} data-status={item.status}>{statuses[item.status][lang]}</span></td>
-          {ProductLink && <td><ProductLink lang={lang} id={item.id} nameId={"name-" + item.id} href={address(store, { number: at, product: item.id })} /></td>}
-        </tr>)}</tbody>
-      </table> : <p className={styles.empty}>{narrowed || counts.archived
-        ? t("لا توجد منتجات مطابقة.", "No matching products.") : t("لا توجد منتجات في هذا المتجر.", "This store has no products.")}</p>}
-      {last > 1 && <nav className={page.links} aria-label={t("صفحات المنتجات", "Product pages")}>
-        {at > 1 && <ProductChoiceLink href={address(store, { number: at - 1 })}>{t("السابق", "Previous")}</ProductChoiceLink>}
-        <span className={own.pages}>{t(`صفحة ${at} من ${last}`, `Page ${at} of ${last}`)}</span>
-        {at < last && <ProductChoiceLink href={address(store, { number: at + 1 })}>{t("التالي", "Next")}</ProductChoiceLink>}
+      <div className={own.tableCard}>
+        <ProductChoiceBar lang={lang} />
+        {items.length ? <div className={own.tableScroll} role="region" aria-label={t("صفوف المنتجات", "Product rows")} tabIndex={0}>
+          <table className={`${styles.records} ${own.products}`} aria-label={title}>
+            <thead><tr>
+              <th scope="col">{t("المنتج", "Product")}</th><th scope="col">{t("السعر", "Price")}</th>
+              <th scope="col">{categoryLabel}</th><th scope="col">{t("الحالة", "Status")}</th>
+              <th scope="col">{t("الإجراءات", "Actions")}</th>
+            </tr></thead>
+            <tbody>{items.map(item => <tr key={item.id} data-product={item.id}>
+              <td><div className={own.pick}>
+                <ProductTick number={item.number} nameId={"name-" + item.id} />
+                <span className={own.thumbnail} role="img" aria-label={t("صورة المنتج غير متاحة هنا", "Product image unavailable here")}>
+                  <ImageOff size={19} aria-hidden="true" />
+                </span>
+                <div className={own.identity}>
+                  <bdi id={"name-" + item.id} className={own.name}>{lang === "ar" ? item.nameAr : item.nameEn}</bdi>
+                  <div className={own.metadata}>
+                    <span>{t("رمز المنتج غير متاح هنا", "SKU unavailable here")}</span><bdi>#{item.number}</bdi>
+                  </div>
+                </div>
+              </div></td>
+              <td className={own.price} data-label={t("السعر", "Price")}><bdi>{money(item.priceMinor, lang)}</bdi></td>
+              <td className={own.category} data-label={categoryLabel}>{unavailable}</td>
+              <td data-label={t("الحالة", "Status")}><span className={own.status} data-status={item.status}>{statuses[item.status][lang]}</span></td>
+              <td><ProductLink lang={lang} id={item.id} nameId={"name-" + item.id} href={address(store, { number: at, product: item.id })} /></td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <p className={styles.empty}>{narrowed || counts.archived
+          ? t("لا توجد منتجات مطابقة.", "No matching products.") : t("لا توجد منتجات في هذا المتجر.", "This store has no products.")}</p>}
+      </div>
+      {last > 1 && <nav className={`${page.links} ${own.pagination}`} aria-label={t("صفحات المنتجات", "Product pages")}>
+        {at > 1 && <ProductChoiceLink href={address(store, { number: at - 1 })}><Previous size={16} aria-hidden="true" />{t("السابق", "Previous")}</ProductChoiceLink>}
+        <span className={own.pageCount}>{currentPage}</span>
+        <div className={own.numberedPages}>
+          {pages.map((number, index) => <div key={number} className={own.pageEntry}>
+            {index > 0 && number - pages[index - 1] > 1 && <span aria-hidden="true">…</span>}
+            {number === at
+              ? <span className={own.currentPage} aria-current="page"><span aria-hidden="true">{number}</span><span className={`${own.visuallyHidden} spoken`}>{currentPage}</span></span>
+              : <ProductChoiceLink href={address(store, { number })} aria-label={t(`صفحة ${number}`, `Page ${number}`)}>{number}</ProductChoiceLink>}
+          </div>)}
+        </div>
+        {at < last && <ProductChoiceLink href={address(store, { number: at + 1 })}>{t("التالي", "Next")}<Next size={16} aria-hidden="true" /></ProductChoiceLink>}
       </nav>}
-    </>;
+    </div>;
   }
 }

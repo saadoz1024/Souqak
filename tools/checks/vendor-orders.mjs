@@ -65,9 +65,9 @@ export default async function check({ origin, as, addPerson, database }) {
   const { open, sound, shot, run, settle } = await openBrowser({ origin, world: { people } });
   const base = "/vendor/home?tab=orders&store=shop-a";
   const words = {
-    ar: { title: "الطلبات", heads: ["رقم الطلب", "المنتجات", "التاريخ", "الإجمالي", "الحالة"], period: "الفترة", status: "الحالة", week: "آخر 7 أيام", next: "التالي", clear: "مسح البحث والفلاتر", none: "لا توجد طلبات مطابقة.",
+    ar: { title: "الطلبات", navigation: "التنقل في لوحة التاجر", heads: ["رقم الطلب", "المنتجات", "التاريخ", "الإجمالي", "الحالة"], period: "الفترة", status: "الحالة", week: "آخر 7 أيام", next: "التالي", clear: "مسح البحث والفلاتر", none: "لا توجد طلبات مطابقة.",
       oak: "بلوط", cup: "كوب بلوط", denied: "لا يمكنك عرض هذه اللوحة.", states: { all: "الكل", new: "جديد", processing: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغى" } },
-    en: { title: "Orders", heads: ["Order number", "Products", "Date", "Total", "Status"], period: "Period", status: "Status", week: "Last 7 days", next: "Next", clear: "Clear search and filters", none: "No matching orders.",
+    en: { title: "Orders", navigation: "Vendor dashboard navigation", heads: ["Order number", "Products", "Date", "Total", "Status"], period: "Period", status: "Status", week: "Last 7 days", next: "Next", clear: "Clear search and filters", none: "No matching orders.",
       oak: "OAK", cup: "Oak Cup", denied: "You can’t view this dashboard.", states: { all: "All", new: "New", processing: "Processing", completed: "Completed", cancelled: "Cancelled" } },
   };
 
@@ -135,7 +135,8 @@ export default async function check({ origin, as, addPerson, database }) {
       .then(texts => texts.map(text => text.replace(/\s+/g, " ").trim())), Object.entries(w.states).map(([key, word]) => `${word} ${expected[key] ?? 0}`));
 
     await go("/vendor/home?tab=notifications&store=shop-a");
-    await page.getByRole("link", { name: w.title, exact: true }).click();
+    await page.getByRole("navigation", { name: w.navigation, exact: true })
+      .getByRole("link", { name: w.title, exact: true }).click();
     await shows(page, all.slice(0, 10), {}, "everything, the newest first");
     await counts({ all: 13, new: 9, processing: 2, completed: 1, cancelled: 1 });
     await rows(page, lang, all.slice(0, 10));

@@ -1,0 +1,187 @@
+/* Inbox layout. The dashboard's native checkboxes and action buttons supply the behavior. */
+.panel.panel { padding: 0; border-radius: 16px; }
+
+.statuses { display: flex; border-block-end: 1px solid var(--line); }
+.statuses a {
+  position: relative;
+  flex: 0 1 172px;
+  justify-content: center;
+  padding: 8px;
+  min-block-size: 56px;
+  color: var(--ink);
+  text-align: center;
+}
+.statuses a[aria-current] {
+  color: var(--purple);
+  background: linear-gradient(white, #f1eafa);
+  box-shadow: inset 0 -2px var(--purple);
+}
+.statuses a:focus-visible { outline-offset: -5px; border-radius: 8px; }
+
+.body { padding: 16px; }
+.topics { display: flex; flex-wrap: wrap; gap: 8px; }
+.topics a {
+  justify-content: center;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  color: #4e5663;
+}
+nav.statuses a, nav.topics a { font-size: .875rem; font-weight: 550; text-decoration: none; }
+.topics a[aria-current] { border-color: var(--purple); background: #f8f4fc; color: var(--purple); }
+:is(.statuses, .topics) a:hover { color: var(--purple); text-decoration: underline; }
+
+.body .count { margin-block: 12px; inline-size: fit-content; }
+.count:focus-visible { outline-offset: 2px; }
+.inbox { border: 1px solid var(--line); border-radius: 16px; }
+.inbox .told:not(:empty), .inbox .problem {
+  margin: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid #abefc6;
+  border-radius: 12px;
+  background: #ecfdf3;
+  color: #067647;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.inbox .problem { border-color: #eab1bf; background: #fdf8f9; color: #9d2546; }
+.inbox .none { padding: 10px 16px; border-block-end: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
+
+.bar, .all, .actions { display: flex; align-items: center; gap: 4px 12px; }
+.bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-block-size: 60px;
+  padding: 8px 16px;
+  border-radius: 15px 15px 0 0;
+  background: #f9fafc;
+  color: #4e5663;
+}
+.bar[data-chosen] { background: #f4effb; color: var(--ink); }
+.all { gap: 4px; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.all .box { margin-inline-start: -8px; }
+.actions { flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: .75rem; }
+.actions .clear { font-size: .875rem; }
+.actions .mark { padding-inline: 20px; border-radius: 12px; font-size: .875rem; }
+.actions .mark[aria-disabled="true"] { background: #e6e2ec; color: #5b5668; cursor: default; }
+
+.box { cursor: pointer; }
+.box .tick { inline-size: 17px; block-size: 17px; border-color: #8d93a2; background: white; }
+:is(.bar, .row:has(input:checked)) .box input:not(:checked):not(:indeterminate) + .tick {
+  border-color: #7f8594;
+}
+.box input:is(:checked, :indeterminate) + .tick { border-color: var(--purple); background: var(--purple); }
+
+.list { margin: 0; padding: 0; list-style: none; }
+.row {
+  display: grid;
+  grid-template-columns: 44px 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 84px;
+  padding-block: 6px 8px;
+  padding-inline: 8px 16px;
+  border-block-start: 1px solid #f1f3f7;
+}
+.row:has(input:checked) { background: #f8f4fc; }
+.row:has(input:checked) .icon { background: rgb(116 68 164 / 5%); }
+.row:last-child { border-radius: 0 0 15px 15px; }
+.icon {
+  grid-column: 2;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  background: #f8f4fc;
+  color: var(--purple);
+}
+.record { grid-column: 3; min-inline-size: 0; color: #4e5663; font-size: .875rem; }
+.record .open { min-inline-size: 44px; min-block-size: 44px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.record .open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.meta { color: var(--muted); font-size: .75rem; }
+.badge {
+  grid-column: 4;
+  justify-self: end;
+  padding: 2px 12px;
+  border: 1px solid #f3ecf9;
+  border-radius: 12px;
+  background: #f3ecf9;
+  color: var(--purple);
+  font-size: .75rem;
+}
+.row[data-read="true"] .open { color: #4e5663; font-weight: 500; }
+.row[data-read="true"] :is(.badge, .icon) { background: #f9fafc; color: var(--muted); }
+.row[data-read="true"] .badge { border-color: var(--line); }
+
+@media (min-width: 1100px) {
+  .panel.panel { margin-inline-end: 16px; }
+  .statuses a { min-block-size: 56px; }
+  .body { padding-block-start: 12px; }
+  nav.statuses a, nav.topics a { font-size: .8125rem; font-weight: 500; }
+  nav.topics a {
+    position: relative;
+    isolation: isolate;
+    padding-block: 0;
+    border-color: transparent;
+    background: transparent;
+    font-weight: 400;
+  }
+  nav.topics a[aria-current] { font-weight: 500; }
+  .topics a::before {
+    position: absolute;
+    inset: 3px -1px;
+    z-index: -1;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    pointer-events: none;
+    content: "";
+  }
+  .topics a[aria-current]::before {
+    border-color: var(--purple);
+    background: rgb(116 68 164 / 5%);
+  }
+  .body .count { margin-block: 9px; }
+
+  .all { gap: 0; font-size: .8125rem; font-weight: 500; }
+  .all .box { margin-inline-start: -14px; }
+  .actions :is(.clear, .mark) { font-size: .8125rem; font-weight: 500; }
+
+  .row {
+    grid-template-columns: 26px 44px minmax(0, 1fr) auto;
+    column-gap: 12px;
+    min-block-size: 85px;
+    padding-block: 2px;
+  }
+  .row > .box { margin-inline-start: -6px; }
+  .record { display: grid; justify-items: start; font-size: .8125rem; line-height: 18px; }
+  .meta { line-height: 18px; }
+}
+
+@media (max-width: 760px) {
+  .statuses a { flex: 1; }
+  .body { padding: 16px 0 0; }
+  .body :is(.topics, .count) { margin-inline: 16px; }
+  .inbox { border-inline: 0; }
+  .actions { flex: 1 1 auto; justify-content: space-between; }
+  .actions .mark { padding-inline: 16px; }
+  .bar[data-chosen] { column-gap: 4px; }
+  .bar[data-chosen] .all { gap: 0; font-size: .8125rem; }
+  .bar[data-chosen] .all .box { margin-inline-start: -12px; }
+  .bar[data-chosen] .actions { column-gap: 2px; justify-content: flex-end; }
+  .bar[data-chosen] .actions :is(.clear, .mark) { font-size: .8125rem; }
+  .bar[data-chosen] .actions .clear { padding-inline: 6px; }
+  .bar[data-chosen] .actions .mark { padding-inline: 12px; }
+  .row { grid-template-columns: 44px 40px minmax(0, 1fr); align-items: start; }
+  .row .icon { inline-size: 40px; block-size: 40px; }
+  .row .badge { grid-column: 3; justify-self: start; }
+}
+
+@media (forced-colors: active) {
+  .statuses a[aria-current], .topics a[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
+  :is(.statuses, .topics) a[aria-current]:focus-visible { outline: 3px dashed Highlight; outline-offset: -3px; }
+  .box .tick { border-color: ButtonText; }
+  .box input:is(:checked, :indeterminate) + .tick { border-color: Highlight; }
+  .actions .mark[aria-disabled="true"] { color: GrayText; }
+}

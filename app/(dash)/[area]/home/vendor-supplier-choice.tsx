@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { createContext, useContext, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from "react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
+import { keepOpeningPlace } from "./opening-place";
 import compare from "./vendor-supplier-compare.module.css";
 import { choiceLimit, choiceName, chosenSuppliers, withChoice } from "./vendor-suppliers-filter";
 
@@ -82,10 +83,12 @@ export function SupplierChoiceBar({ lang, address, afterId }: { lang: Locale; ad
 }
 
 /** A link that the browser's Back returns to, by its id in the address. This page is drawn again then, and without it the
- * keyboard would start at the top. */
-export function OpeningLink({ id, ...props }: ComponentPropsWithoutRef<"a">) {
+ * keyboard would start at the top. With `keepPlace`, Back also restores the exact scroll. */
+export function OpeningLink({ id, keepPlace, ...props }: ComponentPropsWithoutRef<"a"> & { keepPlace?: boolean }) {
   return <a {...props} id={id} onClick={event => {
-    if (id && !(event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) history.replaceState(null, "", "#" + id);
+    if (!id || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (keepPlace) keepOpeningPlace(event.currentTarget);
+    else history.replaceState(null, "", "#" + id);
   }} />;
 }
 
