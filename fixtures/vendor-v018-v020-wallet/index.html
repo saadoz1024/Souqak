@@ -1,0 +1,1681 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'sha256-a5M7Eoj0+veziBUaJ18gSZROTYA/qAvTFS4yyBrvlX0='; style-src 'sha256-z8fDMRL5KrM2sslpXS3dtbVLzmMZYw3bEYn4iqnAm8A='; base-uri 'none'; form-action 'none'"
+    />
+    <title>المحفظة</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1f242e;
+        --muted: #636978;
+        --purple: #7444a4;
+        --deep: #392265;
+        --tint: #f8f6fa;
+        --wash: #f9fafc;
+        --line: #f1f3f7;
+        --edge: #e9ebf0;
+        --white: #fff;
+        font:
+          14px/20px "Segoe UI",
+          Tahoma,
+          Arial,
+          sans-serif;
+        color: var(--ink);
+        background: var(--wash);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      dl,
+      dd {
+        margin: 0;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      body:has(dialog[open]) {
+        overflow: hidden;
+      }
+      button,
+      input {
+        margin: 0;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        background: transparent;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      :disabled {
+        cursor: not-allowed;
+        opacity: 1;
+        -webkit-text-fill-color: currentcolor;
+      }
+      :focus-visible {
+        outline: 3px solid var(--purple);
+        outline-offset: 2px;
+      }
+      svg {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentcolor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .small {
+        font-size: 12px;
+        line-height: 16px;
+      }
+
+      .utility,
+      .masthead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-inline: 40px;
+        background: var(--white);
+        border-block-end: 1px solid var(--edge);
+      }
+      .utility {
+        height: 60px;
+      }
+      .utility ul {
+        display: flex;
+        gap: 20px;
+        color: var(--muted);
+      }
+      .language {
+        font-weight: 500;
+        direction: ltr;
+      }
+      .language svg {
+        width: 16px;
+        height: 16px;
+      }
+      .masthead {
+        height: 100px;
+        gap: 24px;
+      }
+      .brand {
+        width: 173px;
+        color: var(--deep);
+        font-size: 38px;
+        line-height: 48px;
+        font-weight: 800;
+        text-align: start;
+      }
+      .search {
+        display: flex;
+        flex: 0 1 840px;
+        height: 48px;
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .category {
+        width: 126px;
+        flex: none;
+        background: #f6f8fa;
+        color: #4e5663;
+      }
+      .category svg {
+        width: 16px;
+        height: 16px;
+      }
+      .search input {
+        flex: 1;
+        min-width: 0;
+        padding-inline: 12px;
+        font-size: 16px;
+      }
+      .search input::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .search > svg {
+        align-self: center;
+        width: 24px;
+        height: 24px;
+        margin-inline-end: 12px;
+        color: var(--muted);
+      }
+      .tools {
+        display: flex;
+        flex-direction: row-reverse;
+        gap: 12px;
+        width: 168px;
+      }
+      .tools button {
+        position: relative;
+        width: 48px;
+        height: 48px;
+        border: 1px solid #d1d5de;
+        border-radius: 12px;
+        color: var(--muted);
+      }
+      .avatar {
+        width: 28px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: #d2d2d2;
+        color: var(--ink);
+      }
+      .count {
+        position: absolute;
+        inset-block-start: 3px;
+        inset-inline-end: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #d0294a;
+        color: var(--white);
+        font-size: 12px;
+        line-height: 20px;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 270px minmax(0, 1fr);
+      }
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        min-height: 1308px;
+        padding-block: 40px 24px;
+        padding-inline: 40px 24px;
+        background: var(--white);
+      }
+      .sidebar h2 {
+        margin-block-end: 24px;
+        font-size: 20px;
+        line-height: 30px;
+        color: #0c0a20;
+      }
+      .sidebar li {
+        margin-block-end: 8px;
+      }
+      .sidebar button,
+      .logout {
+        width: 100%;
+        min-height: 48px;
+        padding-inline: 12px;
+        border-radius: 8px;
+        justify-content: flex-start;
+        color: var(--muted);
+        text-align: start;
+      }
+      .sidebar button > .label {
+        flex: 1;
+      }
+      .sidebar button > svg {
+        order: -1;
+      }
+      .sidebar [aria-current] {
+        background: var(--tint);
+        color: var(--purple);
+        font-weight: 600;
+      }
+      .sidebar .badge-count {
+        order: 1;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--purple);
+        color: var(--white);
+        font-size: 11px;
+        text-align: center;
+      }
+      .sidebar .logout {
+        width: auto;
+        margin-block-start: auto;
+        color: #c81e14;
+        font-weight: 600;
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        gap: 16px;
+        min-width: 0;
+        padding-block: 24px;
+        padding-inline: 24px 40px;
+      }
+      .page-head {
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 52px;
+        margin-block-end: 4px;
+      }
+      h1 {
+        font-size: 18px;
+        line-height: 28px;
+        margin-block-end: 4px;
+      }
+      .notice {
+        text-align: end;
+      }
+      .example {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 20px;
+        border: 1px solid #f9dbaf;
+        background: #fef6ee;
+        color: #93370d;
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 600;
+      }
+      .card {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+      }
+      h2,
+      h3 {
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .stat {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 8px;
+        height: 156px;
+        padding: 20px;
+        overflow: hidden;
+      }
+      .stat-top,
+      .stat-bottom {
+        position: relative;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .stat-top {
+        align-items: start;
+      }
+      .stat-bottom {
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .circle {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        margin-block-end: 4px;
+        border-radius: 50%;
+      }
+      .blue {
+        background: #f0f9ff;
+        color: #0b7fb4;
+      }
+      .green {
+        background: #f3fef6;
+        color: #16803c;
+      }
+      .period {
+        min-width: 71px;
+        height: 32px;
+        padding-inline: 10px;
+        border: 1px solid #cdd5df;
+        border-radius: 8px;
+        color: #5d6777;
+        font-size: 12px;
+      }
+      .period svg {
+        width: 16px;
+        height: 16px;
+      }
+      .figure {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        font-size: 32px;
+        line-height: 36px;
+        font-weight: 600;
+      }
+      .figure small {
+        font-size: 13px;
+      }
+      .trend {
+        display: flex;
+        gap: 4px;
+      }
+      .percent {
+        display: inline-flex;
+        align-items: center;
+        color: #067647;
+        direction: ltr;
+      }
+      .percent svg {
+        width: 16px;
+        height: 16px;
+      }
+      .balance {
+        border-color: var(--white);
+        background: linear-gradient(120deg, var(--purple), var(--deep));
+        color: var(--white);
+      }
+      .balance .soft {
+        color: #e3e6ec;
+      }
+      .balance .circle {
+        background: rgb(255 255 255 / 8%);
+      }
+      .balance .watermark {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        width: 152px;
+        height: 152px;
+        opacity: 0.08;
+      }
+      .white-button {
+        height: 40px;
+        padding-inline: 16px;
+        border-radius: 8px;
+        background: var(--white);
+        color: var(--purple);
+        font-weight: 600;
+      }
+
+      /* English labels are longer: the button leaves the row so the label keeps its full width. */
+      [dir="ltr"] .balance .white-button {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        white-space: nowrap;
+      }
+      /* An amount never separates from its currency; the label beside it wraps instead. */
+      .figure,
+      .amount,
+      .trend bdi,
+      .summary dd,
+      .panel-balance strong,
+      .tip {
+        white-space: nowrap;
+      }
+
+      /* These two read as unavailable; other disabled controls keep the design colours. */
+      .white-button:disabled,
+      .panel-foot .confirm:disabled {
+        border-color: #d6d8de;
+        background: #d6d8de;
+        color: #454a57;
+      }
+      /* Between these widths a note cannot sit beside its figure, so all three cards put it underneath. */
+      @media (min-width: 1151px) and (max-width: 1360px) {
+        .stat,
+        .stat-bottom {
+          gap: 0;
+        }
+        .stat-bottom {
+          flex-direction: column;
+          flex-wrap: nowrap;
+          align-items: flex-start;
+        }
+      }
+
+      .actions {
+        height: 173px;
+        padding: 23px 19px 11px;
+      }
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .actions h2 {
+        font-size: 18px;
+        line-height: 25px;
+      }
+      .action-list {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-block-start: 12px;
+      }
+      .action-list button {
+        position: relative;
+        justify-content: flex-start;
+        gap: 12px;
+        min-height: 88px;
+        padding: 16px 20px;
+        border-radius: 12px;
+        background: var(--wash);
+        text-align: start;
+      }
+      .action-list strong {
+        display: block;
+        font-weight: 600;
+        margin-block-end: 4px;
+      }
+      .action-icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: #f4eff8;
+        color: var(--purple);
+      }
+      .action-icon svg {
+        width: 24px;
+        height: 24px;
+      }
+      .action-list .corner {
+        position: absolute;
+        inset-block-start: 12px;
+        inset-inline-end: 12px;
+        color: var(--purple);
+      }
+      [dir="ltr"] .corner {
+        transform: scaleX(-1);
+      }
+
+      .middle {
+        display: grid;
+        grid-template-columns: minmax(0, 729fr) minmax(0, 361fr);
+        gap: 16px;
+      }
+      .chart,
+      .payment {
+        min-height: 319px;
+        padding: 19px;
+      }
+      .payment {
+        display: flex;
+        flex-direction: column;
+        background: linear-gradient(#f3edf9, var(--white) 200px);
+      }
+      .payment h2 {
+        margin-block-end: 12px;
+        line-height: 20px;
+      }
+      .method {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 192px;
+        margin-block-end: 15px;
+        padding: 19px;
+        border: 1px solid #eef2f6;
+        border-radius: 16px;
+        background: var(--white);
+      }
+      .account {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .account > div {
+        flex: 1;
+        min-width: 0;
+      }
+      .bank-icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 64px;
+        height: 64px;
+        border-radius: 12px;
+        background: var(--line);
+        color: var(--deep);
+      }
+      .bank-icon svg {
+        width: 32px;
+        height: 32px;
+      }
+      .billing li {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-block-start: 6px;
+        color: var(--muted);
+      }
+      .billing svg {
+        width: 14px;
+        height: 14px;
+      }
+      .wide {
+        width: 100%;
+        min-height: 40px;
+        border-radius: 8px;
+        background: var(--wash);
+        color: var(--purple);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .compare {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .chart-head {
+        flex-wrap: wrap;
+      }
+      .plot {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 4px 8px;
+        margin-block-start: 20px;
+        direction: ltr;
+        color: #4e5663;
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 500;
+      }
+      .y-axis {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: 197px;
+      }
+      .canvas {
+        position: relative;
+        height: 197px;
+      }
+      .canvas svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        stroke-width: 1;
+      }
+      .canvas path {
+        vector-effect: non-scaling-stroke;
+      }
+      .point {
+        position: absolute;
+        left: calc(10% - 10px);
+        top: 70px;
+        width: 20px;
+        height: 20px;
+        border: 3px solid var(--white);
+        border-radius: 50%;
+        background: var(--purple);
+      }
+      .tip {
+        position: absolute;
+        left: calc(10% - 42px);
+        top: 30px;
+        min-width: 84px;
+        padding: 7px 8px;
+        border: 1px solid var(--edge);
+        border-radius: 8px;
+        background: var(--white);
+        color: var(--ink);
+        font-size: 14px;
+        text-align: center;
+      }
+      .x-axis {
+        grid-column: 2;
+        display: flex;
+        justify-content: space-between;
+        padding-inline: 6px;
+      }
+
+      .transactions {
+        min-height: 492px;
+        overflow: hidden;
+      }
+      .table-head {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 12px;
+        height: 77px;
+        padding-inline: 15px;
+      }
+      .table-head h2 {
+        justify-self: start;
+        font-size: 18px;
+      }
+      .filter {
+        justify-self: end;
+        width: 96px;
+        height: 42px;
+        border: 1px solid var(--edge);
+        border-radius: 8px;
+      }
+      .filter svg {
+        width: 16px;
+        height: 16px;
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 158px);
+        border: 1px solid var(--edge);
+        border-radius: 8px;
+      }
+      .tabs button {
+        height: 36px;
+        color: var(--muted);
+        border-block-end: 2px solid transparent;
+      }
+      .tabs small {
+        color: var(--ink);
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .tabs [aria-pressed="true"],
+      .tabs [aria-pressed="true"] small {
+        color: var(--purple);
+        font-weight: 600;
+      }
+      .tabs [aria-pressed="true"] {
+        border-color: var(--purple);
+      }
+      table {
+        width: 100%;
+        margin-block: 8px;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      th,
+      td {
+        height: 56px;
+        padding: 0 16px;
+        border: 1px solid var(--line);
+        text-align: start;
+        font-weight: 400;
+        overflow-wrap: anywhere;
+      }
+      thead th {
+        height: 44px;
+        background: #fafbfc;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      col.wide-col {
+        width: 19.35%;
+      }
+      col.order-col {
+        width: 13.85%;
+      }
+      col.action-col {
+        width: 8.75%;
+      }
+      td.actions-cell {
+        padding-inline: 15px;
+      }
+      .row-actions {
+        display: flex;
+        gap: 8px;
+      }
+      .row-actions button {
+        width: 28px;
+        height: 28px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: var(--muted);
+      }
+      .order {
+        color: var(--purple);
+        font-weight: 600;
+      }
+      .amount {
+        font-weight: 600;
+      }
+      .negative {
+        color: #b52f50;
+      }
+      .status {
+        display: inline-block;
+        padding: 6px 15px;
+        border: 1px solid;
+        border-radius: 100px;
+        font-size: 12px;
+        line-height: 18px;
+        white-space: nowrap;
+      }
+      .rejected {
+        background: #fdf8f9;
+        border-color: #eab1bf;
+        color: #b52f50;
+      }
+      .transit {
+        background: #fef6ee;
+        border-color: #f9dbaf;
+        color: #a83c0f;
+      }
+      .paid {
+        background: #ecfdf3;
+        border-color: #abefc6;
+        color: #067647;
+      }
+      .mobile-label {
+        display: none;
+      }
+      .pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        min-height: 72px;
+        padding: 8px 15px 14px;
+        color: var(--muted);
+      }
+      .per-page {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .per-page button {
+        width: 64px;
+        height: 42px;
+        border: 1px solid var(--edge);
+        border-radius: 8px;
+      }
+      .per-page svg {
+        width: 16px;
+        height: 16px;
+      }
+      .pager {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+      .pager .step {
+        height: 36px;
+        padding-inline: 12px;
+        border: 1px solid var(--edge);
+        border-radius: 8px;
+        font-weight: 600;
+      }
+      .pages {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        direction: ltr;
+      }
+      .pages button {
+        min-width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        color: var(--ink);
+      }
+      .pages [aria-current] {
+        background: #242730;
+        color: var(--white);
+      }
+      [dir="ltr"] .flip {
+        transform: scaleX(-1);
+      }
+
+      dialog {
+        width: min(525px, calc(100% - 24px));
+        max-width: none;
+        max-height: calc(100dvh - 24px);
+        padding: 0;
+        border: 1px solid var(--edge);
+        border-radius: 20px;
+        color: var(--ink);
+        background: var(--white);
+        overflow: hidden;
+      }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      dialog::backdrop {
+        background: rgb(12 10 32 / 20%);
+      }
+      .panel-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        flex: none;
+        height: 95px;
+        padding: 23px 23px 0;
+      }
+      .panel-title {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        margin-block-end: 8px;
+      }
+      .panel-head h2 {
+        font-size: 18px;
+      }
+      .close {
+        position: relative;
+        flex: none;
+        width: 44px;
+        height: 44px;
+        margin-block-start: 2px;
+        margin-inline-end: -4px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      .close::before {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        border: 1px solid #d1d5de;
+        border-radius: 8px;
+      }
+      .panel-head > div:first-child {
+        min-width: 0;
+      }
+      .panel-body {
+        min-height: 0;
+        overflow: auto;
+      }
+      .panel-body:focus-visible {
+        outline-offset: -3px;
+      }
+      .panel-body section {
+        margin: 0 23px 24px;
+      }
+      .panel-balance {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 102px;
+        padding: 16px 24px;
+        border-radius: 16px;
+        background: linear-gradient(110deg, #e9dff5, var(--wash));
+      }
+      .panel-balance .muted {
+        color: #555b69;
+      }
+      .panel-balance strong {
+        display: block;
+        font-size: 20px;
+        line-height: 32px;
+      }
+      .panel-balance > svg {
+        width: 70px;
+        height: 70px;
+        color: var(--purple);
+        margin-inline-end: 24px;
+      }
+      h3 {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 400;
+      }
+      .saved {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 80px;
+        margin-block-start: 12px;
+        padding-block: 7px;
+        padding-inline: 7px 15px;
+        border: 1px solid var(--edge);
+        border-radius: 14px;
+      }
+      .saved > div {
+        flex: 1;
+        min-width: 0;
+      }
+      .saved strong {
+        display: block;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .change {
+        width: 69px;
+        height: 42px;
+        border: 1px solid var(--purple);
+        border-radius: 8px;
+        background: var(--tint);
+        color: var(--purple);
+        font-weight: 600;
+      }
+      .amount-label {
+        display: block;
+      }
+      .amount-field {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 48px;
+        margin-block: 8px;
+        padding-inline: 11px;
+        border: 1px solid var(--purple);
+        border-radius: 8px;
+      }
+      .amount-field span {
+        padding-inline-end: 8px;
+        border-inline-end: 1px solid #d1d5de;
+        font-weight: 600;
+      }
+      .amount-field input {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+        font-weight: 600;
+        text-align: start;
+      }
+      .chips {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+        direction: ltr;
+      }
+      .chips button {
+        height: 30px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: var(--tint);
+        font-size: 12px;
+      }
+      .chips [aria-pressed="true"] {
+        border-color: var(--purple);
+        color: var(--purple);
+      }
+      .panel-body .summary {
+        margin-block-end: 12px;
+        padding: 15px 15px 20px;
+        border: 1px solid var(--edge);
+        border-radius: 14px;
+        background: var(--wash);
+      }
+      .summary h3 {
+        margin-block-end: 16px;
+      }
+      .summary dl div {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        min-height: 20px;
+        margin-block-end: 12px;
+        color: #555463;
+      }
+      .summary dd {
+        color: #0c0a20;
+        font-weight: 600;
+      }
+      .summary dl .total {
+        min-height: 44px;
+        margin: 4px 0 -1px;
+        padding-block-start: 15px;
+        border-block-start: 1px solid #ceced2;
+        color: var(--purple);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .summary .total dd {
+        color: var(--purple);
+        font-size: 18px;
+      }
+      .panel-body .arrival {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 42px;
+        margin-block-end: 32px;
+        padding: 6px 12px;
+        border-radius: 8px;
+        background: var(--tint);
+        color: var(--muted);
+        text-align: center;
+      }
+      .arrival svg {
+        width: 18px;
+        height: 18px;
+        color: var(--purple);
+      }
+      .panel-foot {
+        min-height: 95px;
+        padding: 23px 23px 0;
+        border-block-start: 1px solid var(--edge);
+      }
+      .panel-foot div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 76px;
+        gap: 16px;
+      }
+      .panel-foot button {
+        min-height: 48px;
+        border: 1px solid var(--purple);
+        border-radius: 8px;
+        color: var(--purple);
+        font-weight: 600;
+      }
+      .panel-foot .confirm {
+        background: var(--purple);
+        color: var(--white);
+        font-size: 16px;
+      }
+      .panel-foot p {
+        margin-block: 3px;
+        text-align: center;
+      }
+
+      @media (max-width: 1150px) {
+        .middle,
+        .action-list {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .actions {
+          height: auto;
+          padding-block-end: 19px;
+        }
+        .stats {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .table-head {
+          grid-template-columns: 1fr 1fr;
+          height: auto;
+          padding-block: 16px;
+        }
+        .table-head h2 {
+          order: -2;
+        }
+        .filter {
+          order: -1;
+        }
+        .tabs {
+          grid-column: 1 / -1;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        table,
+        tbody,
+        tbody tr,
+        td {
+          display: block;
+        }
+        colgroup {
+          display: none;
+        }
+        thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        tbody {
+          display: grid;
+          gap: 12px;
+          padding-inline: 12px;
+        }
+        tbody tr {
+          padding: 8px 12px;
+          border: 1px solid var(--edge);
+          border-radius: 12px;
+        }
+        td,
+        td.actions-cell {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          height: auto;
+          min-height: 40px;
+          padding: 4px 0;
+          border: 0;
+        }
+        .mobile-label {
+          display: inline;
+          color: var(--muted);
+          font-size: 12px;
+          font-weight: 400;
+        }
+      }
+      @media (max-width: 700px) {
+        .utility,
+        .search,
+        .sidebar {
+          display: none;
+        }
+        .masthead {
+          height: 76px;
+          padding-inline: 16px;
+          gap: 12px;
+        }
+        .brand {
+          width: auto;
+          min-height: 44px;
+          font-size: 26px;
+        }
+        .tools {
+          width: auto;
+          gap: 8px;
+        }
+        .layout {
+          display: block;
+        }
+        main {
+          padding: 16px;
+        }
+        .page-head {
+          flex-direction: column;
+          gap: 8px;
+        }
+        .notice {
+          text-align: start;
+        }
+        .stat {
+          height: auto;
+          min-height: 156px;
+        }
+        .actions,
+        .chart,
+        .payment {
+          padding: 15px;
+        }
+        .actions .section-head {
+          flex-wrap: wrap;
+        }
+        .period,
+        .white-button,
+        .wide,
+        .filter,
+        .tabs button,
+        .per-page button,
+        .pager .step,
+        .pages button,
+        .row-actions button,
+        .chips button {
+          min-height: 44px;
+          min-width: 44px;
+        }
+        .x-axis span:nth-child(even) {
+          display: none;
+        }
+        .pagination {
+          justify-content: center;
+        }
+        .pager {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .pages {
+          order: -1;
+          flex-basis: 100%;
+          justify-content: center;
+          gap: 0;
+        }
+        .panel-head {
+          height: auto;
+          padding: 15px 15px 12px;
+        }
+        .close {
+          margin-inline-end: -2px;
+        }
+        .panel-body section {
+          margin-inline: 15px;
+          margin-block-end: 16px;
+        }
+        .panel-balance {
+          padding: 16px;
+        }
+        .panel-balance > svg {
+          width: 44px;
+          height: 44px;
+          margin-inline-end: 0;
+        }
+        .change {
+          height: 44px;
+        }
+        .chips {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .panel-foot {
+          padding: 15px 15px 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="page"></div>
+    <script>
+      "use strict";
+      const params = new URLSearchParams(location.search);
+      const english = params.get("lang") === "en";
+      const withdrawing = params.get("view") === "v019";
+      const t = (ar, en) => (english ? en : ar);
+      const title = t("المحفظة", "Wallet");
+      const panelTitle = t("سحب الرصيد", "Withdraw balance");
+      document.documentElement.lang = english ? "en" : "ar";
+      document.documentElement.dir = english ? "ltr" : "rtl";
+      document.title = withdrawing ? panelTitle : title;
+
+      const paths = {
+        down: "M6 9l6 6 6-6",
+        back: "M15 5l-7 7 7 7",
+        forward: "M9 5l7 7-7 7",
+        search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm5 12l4 4",
+        globe:
+          "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18",
+        user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20a7 7 0 0 1 14 0",
+        bell: "M6 17V11a6 6 0 0 1 12 0v6l2 1H4zm4 4h4",
+        cart: "M3 4h2l2 11h11l2-8H6M9 20h.1M17 20h.1",
+        wallet: "M4 7h16v12H4zM4 7l12-3v3M15 13h5",
+        download: "M12 4v11m-5-5l5 5 5-5M5 20h14",
+        clock: "M12 7a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm0 4v3l2 2M9 3h6",
+        money: "M4 8h16v11H4zM12 11a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M12 2v4",
+        rise: "M7 17L17 7M9 7h8v8",
+        corner: "M17 17L7 7m0 8V7h8",
+        file: "M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6",
+        settings:
+          "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8l2 2m0-12l-2 2M8 16l-2 2",
+        transfer: "M7 7h12l-4-4M17 17H5l4 4",
+        bank: "M3 9l9-5 9 5zM6 12v6m6-6v6m6-6v6M4 21h16",
+        info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 8v5m0-8h.1",
+        edit: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3",
+        sliders: "M5 4v16m7-16v16m7-16v16M3 9h4m3 6h4m3-7h4",
+        more: "M12 5h.1M12 12h.1M12 19h.1",
+        eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+        close: "M7 7l10 10M17 7L7 17",
+        box: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
+      };
+      const icon = (name, extra = "") =>
+        `<svg class="${extra}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${paths[name]}"/></svg>`;
+      const off = (content, attributes = "") =>
+        `<button type="button" disabled aria-describedby="unavailable" ${attributes}>${content}</button>`;
+      const riyal = t("ر.س", "SAR");
+      const exampleLabel = t(
+        "أمثلة: الأرصدة والمبالغ خيالية",
+        "Examples: balances and amounts are fictional",
+      );
+      const owner = t("ليان التجريبية", "Layan Sample");
+      const ltr = (value) => `<bdi dir="ltr">${value}</bdi>`;
+
+      const siteLinks = [
+        t("مول", "Mall"),
+        t("عضويتنا", "Membership"),
+        t("من نحن", "About us"),
+        t("اتصل بنا", "Contact us"),
+        t("اكواد خصم", "Discount codes"),
+      ];
+      const sections = [
+        ["box", t("الرئيسية", "Home")],
+        ["box", t("الطلبات", "Orders")],
+        ["box", t("المنتجات", "Products")],
+        ["user", t("الموردين", "Suppliers")],
+        ["money", t("الاستثمار", "Investment")],
+        ["bank", t("المصانع", "Factories")],
+        ["file", t("المنتجات الرقمية", "Digital products")],
+        ["sliders", t("الفئات والسمات", "Categories and attributes")],
+        ["user", t("العملاء", "Customers")],
+        ["wallet", title],
+        ["cart", t("شراء من متاجر اخرى", "Buy from other stores")],
+        ["settings", t("إعدادات المتجر", "Store settings")],
+      ];
+      const header = `
+        <header>
+          <div class="utility">
+            <ul>${siteLinks.map((label) => `<li>${off(label)}</li>`).join("")}</ul>
+            ${off(`${icon("globe")}<span>${t("EN", "AR")}</span>${icon("down")}`, `class="language" aria-label="${t("اللغة: EN", "Language: AR")}"`)}
+          </div>
+          <div class="masthead">
+            ${off(t("سوقك", "Souqak"), 'class="brand"')}
+            <div class="search">
+              ${off(`${t("جميع الفئات", "All categories")}${icon("down")}`, 'class="category"')}
+              ${icon("search")}
+              <input type="search" disabled aria-describedby="unavailable" aria-label="${t("البحث", "Search")}" placeholder="${t("ابحث عن منتج أو علامة تجارية هنا", "Search for a product or brand here")}" />
+            </div>
+            <div class="tools">
+              ${off(`<span class="avatar">${icon("user")}</span>`, `aria-label="${t("الحساب", "Account")}"`)}
+              ${off(`${icon("bell")}<span class="count">1</span>`, `aria-label="${t("الإشعارات: 1", "Notifications: 1")}"`)}
+              ${off(`${icon("cart")}<span class="count">2</span>`, `aria-label="${t("السلة: 2", "Cart: 2")}"`)}
+            </div>
+          </div>
+        </header>`;
+      const sidebar = `
+        <nav class="sidebar" aria-label="${t("لوحة التحكم", "Dashboard")}">
+          <h2>${t("لوحة التحكم", "Dashboard")}</h2>
+          <ul>${sections
+            .map(
+              ([name, label], index) =>
+                `<li>${off(
+                  `<span class="label">${label}</span>${index === 1 ? '<span class="badge-count">3</span>' : ""}${icon(name)}`,
+                  index === 9 ? 'aria-current="page"' : "",
+                )}</li>`,
+            )
+            .join("")}</ul>
+          ${off(`${icon("forward")}<span class="label">${t("تسجيل الخروج", "Sign out")}</span>`, 'class="logout"')}
+        </nav>`;
+
+      const period = off(
+        `${t("الكل", "All")}${icon("down")}`,
+        `class="period" aria-label="${t("الفترة: الكل", "Period: All")}"`,
+      );
+      const trend = (value, percent) =>
+        `<p class="trend small muted"><span class="percent">${icon("rise")}${percent}%</span><span>${ltr(`+ $${value}`)} ${t("اليوم", "today")}</span></p>`;
+      const figure = (value) =>
+        `<p class="figure"><bdi>${value}</bdi><small>${riyal}</small></p>`;
+      const stat = (tone, name, label, value, percent, total) => `
+        <article class="card stat">
+          <div class="stat-top">
+            <div><span class="circle ${tone}">${icon(name)}</span><h2 class="small muted">${label}</h2></div>
+            ${period}
+          </div>
+          <div class="stat-bottom">${figure(total)}${trend(value, percent)}</div>
+        </article>`;
+      const stats = `
+        <div class="stats">
+          ${stat("green", "money", t("إجمالي الأرباح", "Total earnings"), 210, 7, "86,410")}
+          ${stat("blue", "clock", t("قيد التحويل", "In transfer"), 320, 18, "7,320")}
+          <article class="card stat balance">
+            ${icon("wallet", "watermark")}
+            <div class="stat-top">
+              <div><span class="circle">${icon("wallet")}</span><h2 class="small soft">${t("رصيدك المتاح", "Your available balance")}</h2></div>
+              ${off(`${icon("download")}${panelTitle}`, 'class="white-button"')}
+            </div>
+            <div class="stat-bottom">
+              ${figure("21,640")}
+              <p class="small soft">${t("أخر تحديث: اليوم 11:45 ص", "Last updated: today 11:45 AM")}</p>
+            </div>
+          </article>
+        </div>`;
+
+      const action = (name, label, note) =>
+        off(
+          `<span class="action-icon">${icon(name)}</span><span><strong>${label}</strong><span class="small muted">${note}</span></span>${icon("corner", "corner")}`,
+        );
+      const quick = `
+        <section class="card actions" aria-labelledby="quick-title">
+          <div class="section-head">
+            <h2 id="quick-title">${t("اجراءات سريعة", "Quick actions")}</h2>
+            <p class="small muted">${t("غير متاحة في هذه المعاينة", "Unavailable in this preview")}</p>
+          </div>
+          <div class="action-list">
+            ${action("transfer", t("طلب سحب", "Request withdrawal"), t("حول أرباحك إلى حسابك", "Move earnings to your account"))}
+            ${action("settings", t("إعدادات الدفع", "Payment settings"), t("إدارة حساباتك البنكية", "Manage your bank accounts"))}
+            ${action("file", t("تحميل كشف حساب", "Download statement"), t("تقرير المعاملات والعمولات", "Transactions and commissions report"))}
+          </div>
+        </section>`;
+
+      const axis = ["1,600", "1,500", "1,400", "1,300", "1,200", "1,100"];
+      const line =
+        "M0 108 C35 100 45 80 65 80 S120 130 160 122 S230 45 280 60 S350 140 400 112 S470 30 520 48 S590 100 647 18";
+      const chart = `
+        <section class="card chart" aria-labelledby="chart-title">
+          <div class="section-head chart-head">
+            <h2 id="chart-title">${t("الأرباح خلال آخر 30 يوم", "Earnings over the last 30 days")}</h2>
+            <p class="compare small muted">${t("مقارنة بال 30 يوم السابقة", "Compared with the previous 30 days")}<span class="percent">${icon("rise")}9%</span></p>
+          </div>
+          <div class="plot" role="img" aria-label="${t("رسم بياني تجريبي للأرباح خلال 30 يوم، القيمة المحددة 1,385 دولار", "Sample chart of earnings over 30 days, highlighted value 1,385 dollars")}">
+            <div class="y-axis">${axis.map((value) => `<span>${value}</span>`).join("")}</div>
+            <div class="canvas">
+              <svg viewBox="0 0 647 197" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7444a4" stop-opacity="0.22"/><stop offset="1" stop-color="#7444a4" stop-opacity="0"/></linearGradient></defs>
+                <path stroke="#f1f3f7" d="M0 8H647M0 44H647M0 80H647M0 117H647M0 153H647M0 189H647"/>
+                <path stroke="none" fill="url(#area)" d="${line} V197 H0 Z"/>
+                <path stroke="#7444a4" d="${line}"/>
+              </svg>
+              <span class="point"></span>
+              <span class="tip">${ltr("$1,385")}</span>
+            </div>
+            <div class="x-axis">${Array.from({ length: 15 }, (_, index) => `<span>${(index + 1) * 2}</span>`).join("")}</div>
+          </div>
+        </section>`;
+
+      const payment = `
+        <section class="card payment" aria-labelledby="payment-title">
+          <h2 id="payment-title">${t("وسيلة الدفع", "Payout method")}</h2>
+          <div class="method">
+            <div class="account">
+              <span class="bank-icon">${icon("bank")}</span>
+              <div><p><strong>${owner}</strong></p><p class="muted">${ltr("•••• 0000")}</p></div>
+            </div>
+            <ul class="billing small">
+              <li>${icon("info")}<span>${t("يتم الفوترة في الخامس من كل شهر", "Billed on the fifth of every month")}</span></li>
+              <li>${icon("info")}<span>${t("الفوترة التالية في 05 يناير 2027", "Next billing on 05 January 2027")}</span></li>
+            </ul>
+          </div>
+          ${off(`${icon("edit")}${t("تغيير وسيلة الدفع", "Change payout method")}`, 'class="wide"')}
+        </section>`;
+
+      const statuses = {
+        rejected: t("مرفوض", "Rejected"),
+        transit: t("قيد التحويل", "In transfer"),
+        paid: t("تم الدفع", "Paid"),
+      };
+      const transfer = t("تحويل أرباح الطلبات", "Order earnings transfer");
+      const fee = t("رسوم خدمة المنصة", "Platform service fee");
+      const month = (ar, en, day, year = 2026) =>
+        t(`${day} ${ar} ${year}`, `${day} ${en} ${year}`);
+      const rows = [
+        [
+          transfer,
+          "310274",
+          "-145",
+          month("سبتمبر", "September", "06"),
+          "rejected",
+        ],
+        [
+          transfer,
+          "462815",
+          "265",
+          month("سبتمبر", "September", "14"),
+          "transit",
+        ],
+        [transfer, "538041", "415", month("أغسطس", "August", "22"), "paid"],
+        [fee, "671926", "85", month("أكتوبر", "October", "09"), "paid"],
+        [
+          transfer,
+          "804357",
+          "520",
+          month("سبتمبر", "September", "27"),
+          "transit",
+        ],
+      ];
+      const columns = [
+        t("العملية", "Transaction"),
+        t("رقم الطلب", "Order number"),
+        t("المبلغ", "Amount"),
+        t("تاريخ الطلب", "Request date"),
+        t("الحالة", "Status"),
+        t("الإجراءات", "Actions"),
+      ];
+      const tableRow = ([operation, order, amount, date, status]) => {
+        const cells = [
+          `<span class="muted">${operation}</span>`,
+          `<span class="order">${ltr(`#${order}`)}</span>`,
+          `<span class="amount ${amount.startsWith("-") ? "negative" : ""}">${ltr(amount)} ${riyal}</span>`,
+          `<span>${date}</span>`,
+          `<span class="status ${status}">${statuses[status]}</span>`,
+          `<span class="row-actions">${off(icon("eye"), `aria-label="${t("عرض الطلب", "View order")} ${order}"`)}${off(icon("more"), `aria-label="${t("خيارات الطلب", "Options for order")} ${order}"`)}</span>`,
+        ];
+        return `<tr role="row">${cells
+          .map(
+            (cell, index) =>
+              `<td role="cell" class="${index === 5 ? "actions-cell" : ""}"><span class="mobile-label" aria-hidden="true">${columns[index]}</span>${cell}</td>`,
+          )
+          .join("")}</tr>`;
+      };
+      const tabs = [
+        [t("الكل", "All"), 312],
+        [statuses.paid, 240],
+        [statuses.transit, 58],
+        [statuses.rejected, 14],
+      ];
+      const table = `
+        <section class="card transactions" aria-labelledby="table-title">
+          <div class="table-head">
+            <h2 id="table-title">${t("المعاملات", "Transactions")}</h2>
+            <div class="tabs" role="group" aria-label="${t("حالة المعاملة", "Transaction status")}">
+              ${tabs.map(([label, count], index) => off(`${label} <small>(${count})</small>`, `aria-pressed="${index === 0}"`)).join("")}
+            </div>
+            ${off(`${icon("sliders")}${t("تصفية", "Filter")}`, 'class="filter"')}
+          </div>
+          <table role="table" aria-labelledby="table-title">
+            <colgroup><col class="wide-col"/><col class="order-col"/><col class="wide-col"/><col class="wide-col"/><col class="wide-col"/><col class="action-col"/></colgroup>
+            <thead role="rowgroup"><tr role="row">${columns.map((column) => `<th role="columnheader" scope="col">${column}</th>`).join("")}</tr></thead>
+            <tbody role="rowgroup">${rows.map(tableRow).join("")}</tbody>
+          </table>
+          <div class="pagination">
+            <p>${t("عرض 1 إلى 10 من 40 نتيجة", "Showing 1 to 10 of 40 results")}</p>
+            <nav class="pager" aria-label="${t("صفحات المعاملات", "Transaction pages")}">
+              ${off(`${icon("forward", "flip")}${t("السابق", "Previous")}`, 'class="step"')}
+              <div class="pages">
+                ${off("1")}<span>....</span>${off("3")}${off("4", 'aria-current="page"')}${off("5")}<span>....</span>${off("140")}
+              </div>
+              ${off(`${t("التالي", "Next")}${icon("back", "flip")}`, 'class="step"')}
+            </nav>
+            <div class="per-page"><span>${t("عرض", "Show")}</span>${off(`10${icon("down")}`, `aria-label="${t("عدد النتائج: 10", "Results per page: 10")}"`)}</div>
+          </div>
+        </section>`;
+
+      document.querySelector("#page").innerHTML = `
+        ${header}
+        <div class="layout">
+          ${sidebar}
+          <main>
+            <div class="page-head">
+              <div>
+                <h1 tabindex="-1">${title}</h1>
+                <p class="muted">${t("إدارة رصيدك وأرباحك وعمليات السحب", "Manage your balance, earnings and withdrawals")}</p>
+              </div>
+              <div class="notice">
+                <span class="example">${exampleLabel}</span>
+                <p class="small muted" id="unavailable">${t("معاينة للتصميم فقط: الإجراءات والتنقل غير متاحة.", "Design preview only: actions and navigation are unavailable.")}</p>
+              </div>
+            </div>
+            ${stats}
+            ${quick}
+            <div class="middle">${chart}${payment}</div>
+            ${table}
+          </main>
+        </div>`;
+
+      function openPanel() {
+        const dialog = document.createElement("dialog");
+        dialog.setAttribute("aria-labelledby", "panel-title");
+        dialog.setAttribute("aria-describedby", "panel-note");
+        const unavailable = 'aria-describedby="panel-unavailable"';
+        const locked = (content, attributes = "") =>
+          `<button type="button" disabled ${unavailable} ${attributes}>${content}</button>`;
+        const sar = t("ريال", "SAR");
+        const money = (value) => `<dd>${ltr(value)} ${sar}</dd>`;
+        dialog.innerHTML = `
+          <header class="panel-head">
+            <div>
+              <div class="panel-title"><h2 id="panel-title">${panelTitle}</h2><span class="example" id="panel-note">${exampleLabel}</span></div>
+              <p class="small muted">${t("حول أرباحك إلى حسابك البنكي بأمان", "Move your earnings to your bank account securely")}</p>
+            </div>
+            <button type="button" class="close" autofocus aria-label="${t("إغلاق", "Close")}">${icon("close")}</button>
+          </header>
+          <div class="panel-body">
+            <section class="panel-balance">
+              <div><p class="small muted">${t("الرصيد المتاح للسحب", "Balance available to withdraw")}</p><strong><bdi>23,975.00</bdi> ${riyal}</strong></div>
+              ${icon("wallet")}
+            </section>
+            <section>
+              <h3>${t("الحساب البنكي", "Bank account")}</h3>
+              <div class="saved">
+                <span class="bank-icon">${icon("bank")}</span>
+                <div><strong>${owner}</strong><p class="muted">${ltr("•••• 0000")}</p></div>
+                ${locked(t("تغيير", "Change"), 'class="change"')}
+              </div>
+            </section>
+            <section>
+              <label class="amount-label" for="amount">${t("المبلغ", "Amount")}</label>
+              <div class="amount-field"><span>${riyal}</span><input id="amount" disabled ${unavailable} value="4,000" /></div>
+              <div class="chips" role="group" aria-label="${t("مبالغ مقترحة", "Suggested amounts")}">
+                ${["2,000", "4,000", "6,000", "7,000", "8,000"].map((value) => locked(value, `aria-pressed="${value === "4,000"}"`)).join("")}
+              </div>
+            </section>
+            <section class="summary">
+              <h3>${t("ملخص العملية (مثال)", "Summary (example)")}</h3>
+              <dl>
+                <div><dt>${t("المبلغ", "Amount")}</dt>${money("4,000.00")}</div>
+                <div><dt>${t("الرسوم (مثال)", "Fee (example)")}</dt>${money("16.00")}</div>
+                <div class="total"><dt>${t("يصل إليك (مثال)", "You would receive (example)")}</dt>${money("3,984.00")}</div>
+              </dl>
+            </section>
+            <section class="arrival small">${icon("info")}<p>${t("مثال: التحويل خلال 2 - 4 أيام عمل", "Example: transfer within 2 - 4 business days")}</p></section>
+            <div class="panel-foot">
+              <div>
+                ${locked(`${icon("download")}${t("تاكيد سحب الرصيد", "Confirm withdrawal")}`, 'class="confirm"')}
+                ${locked(t("إلغاء", "Cancel"))}
+              </div>
+              <p class="small muted" id="panel-unavailable">${t("غير متاح في هذه المعاينة. لا يتم تحويل أي مبلغ.", "Unavailable in this preview. No money is moved.")}</p>
+            </div>
+          </div>`;
+        document.body.append(dialog);
+
+        const close = dialog.querySelector(".close");
+        const body = dialog.querySelector(".panel-body");
+        // A scrolling panel must be reachable by keyboard; a fitting one must not add a stop.
+        const fit = () => {
+          if (body.scrollHeight > body.clientHeight) {
+            body.tabIndex = 0;
+            body.setAttribute("role", "region");
+            body.setAttribute("aria-labelledby", "panel-title");
+          } else {
+            body.removeAttribute("tabindex");
+            body.removeAttribute("role");
+            body.removeAttribute("aria-labelledby");
+          }
+        };
+        close.addEventListener("click", () => dialog.close());
+        dialog.addEventListener("keydown", (event) => {
+          if (event.key !== "Tab") return;
+          event.preventDefault();
+          const next =
+            document.activeElement === close && body.tabIndex === 0
+              ? body
+              : close;
+          next.focus();
+        });
+        dialog.addEventListener("close", () => {
+          removeEventListener("resize", fit);
+          dialog.remove();
+          document.title = title;
+          document.querySelector("h1").focus({ preventScroll: true });
+        });
+        addEventListener("resize", fit);
+        dialog.showModal();
+        fit();
+      }
+
+      if (withdrawing) openPanel();
+    </script>
+  </body>
+</html>
