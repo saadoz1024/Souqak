@@ -304,18 +304,13 @@ export async function readManufacturing<S extends Side>(side: S, actor: Member, 
     answer => answer.request as S extends "supplier" ? SupplierRequest : FactoryRequest);
 }
 
-/** What the person may see of the files at a request, the main picture first. The database asks again for each file, and
- * one that is gone by now is left out. Null when the person may not see the files. */
-export async function readRequestFiles(actor: Member, { picture, files }: Specification):
+/** Metadata for the files still paired to this factory's copy, the main picture first.
+ * Null when the request or its files are unavailable to this person. */
+export async function readRequestFiles(actor: Member, id: unknown):
   Promise<Pick<SavedFile, "id" | "name" | "bytes">[] | null> {
-  if (!files) return null;
-  const ids = picture ? [picture, ...files] : files;
-  const found = await Promise.all(ids.map(async id => {
-    const { rows } = await actor.query("SELECT souqak.open_file($1) #> '{file}' AS file", [id]);
-    return rows[0]!.file as SavedFile | null;
-  }));
-  // Only what the page shows, so that nothing else reaches the browser.
-  return found.flatMap(file => file ? [{ id: file.id, name: file.name, bytes: file.bytes }] : []);
+  if (!may(actor, "factory.request.read") || "errors" in check({ id }, { id: uuid }, ["id"])) return null;
+  const { rows } = await actor.query("SELECT manufacturing.read_offer_files($1,$2::uuid) AS files", [actor.merchantId, id]);
+  return rows[0]!.files as Pick<SavedFile, "id" | "name" | "bytes">[] | null;
 }
 
 /** `id` is null only to create a draft. input holds action, key, revision and the fields of the action.

@@ -388,7 +388,7 @@ test("manufacturing requests, quotes, production and receipt", async t => {
     const { rows } = await db.query(`SELECT p.proname AS name FROM pg_proc p
       WHERE p.pronamespace='manufacturing'::regnamespace AND has_function_privilege('app_login', p.oid, 'EXECUTE') ORDER BY 1`);
     assert.deepEqual(rows.map(row => row.name),
-      ["change_offer", "change_request", "list_offers", "list_requests", "read_offer", "read_request"]);
+      ["change_offer", "change_request", "list_offers", "list_requests", "read_offer", "read_offer_files", "read_request"]);
     assert.equal((await one("SELECT count(*)::integer AS n FROM pg_class WHERE relnamespace='manufacturing'::regnamespace AND relkind='r' AND NOT relrowsecurity")).n, 0);
   });
 
