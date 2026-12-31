@@ -352,7 +352,7 @@ export function Storefront({
       }}
     >
       <span role="status" aria-atomic="true">
-        {basket.undo &&
+        {basket.editPersisted &&
           (added && addedProduct ? (
             <span key={`${added.slug}:${added.total}`}>
               {t("أُضيف إلى السلة", "Added")} <bdi>{added.quantity.toLocaleString(lang)} ×</bdi>{" "}
