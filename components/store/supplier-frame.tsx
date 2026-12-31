@@ -30,8 +30,8 @@ const places: Place[] = [
 ];
 
 /** `store` keeps the menu in the same store, for a person with several. */
-export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = false, children }: {
-  lang: Locale; current: string; signedIn: boolean; store?: string; catalogHeader?: boolean; children: React.ReactNode;
+export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = false, ordersTotal, children }: {
+  lang: Locale; current: string; signedIn: boolean; store?: string; catalogHeader?: boolean; ordersTotal?: number; children: React.ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -43,6 +43,8 @@ export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = 
   const next = lang === "ar" ? "en" : "ar";
   const storeQuery = store ? "?store=" + store : "";
   const alertsInHeader = catalogHeader && signedIn && Boolean(store) && current !== "notifications";
+  const ordersFrame = catalogHeader && current === "orders";
+  const orderCount = ordersFrame ? ordersTotal?.toLocaleString("en-US") : undefined;
   const searchLabel = t("ابحث عن منتج أو علامة تجارية", "Search for a product or brand");
 
   useEffect(() => {
@@ -104,7 +106,7 @@ export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = 
           <div className={`main-bar ${shell.catalogBar}`}>
             {logo}
             <form action="/search" role="search" className={`search ${shell.search}`} aria-label={searchLabel}>
-              <div className={shell.category}>
+              <div className={ordersFrame ? `${shell.category} ${shell.ordersCategory}` : shell.category}>
                 <MarketplaceCategory lang={lang} categories={categories} value={category} onChange={setCategory} />
               </div>
               <div className="search-field">
@@ -139,20 +141,25 @@ export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = 
               {places.map(({ key, icon, ar, en, href }) => {
                 if (key === "notifications" && alertsInHeader) return null;
                 const now = key === current;
+                const count = key === "orders" ? orderCount : undefined;
                 const Icon = catalogHeader && key === "messages" ? MessageCircleMore : icon;
                 const inside = <>{typeof Icon === "string" ? <MenuIcon name={Icon} /> : <Icon size={20} strokeWidth={1.25} aria-hidden="true" />}<span>{t(ar, en)}</span></>;
                 const homeAccent = catalogHeader && current === "factories" && key === "home";
                 const linkClass = `${frame.place}${now ? " " + frame.now : homeAccent ? " " + shell.homeAccent : ""}`;
                 return (
                   <li key={key}>
-                    {href ? <a className={linkClass} href={href + storeQuery} aria-current={now ? "page" : undefined}>{inside}</a>
+                    {href ? <a className={linkClass} href={href + storeQuery} aria-current={now ? "page" : undefined}
+                      aria-describedby={count === undefined ? undefined : "supplier-orders-total"}>
+                      {inside}{count !== undefined && <bdi className={shell.ordersCount} aria-hidden="true">{count}</bdi>}
+                    </a>
                       : <span className={frame.place + " " + frame.later}>{inside}</span>}
+                    {count !== undefined && <span id="supplier-orders-total" hidden>{t("إجمالي الطلبات", "Total orders")}: {count}</span>}
                   </li>
                 );
               })}
             </ul>
             {signedIn && (
-              <div className={frame.end}>
+              <div className={ordersFrame ? `${frame.end} ${shell.ordersEnd}` : frame.end}>
                 <p role="alert">{failed && t("تعذّر تسجيل الخروج. حاول مرة أخرى.", "Logging out did not work. Try again.")}</p>
                 <button type="button" className={frame.leave} aria-disabled={busy || undefined} onClick={leave}>
                   <MenuIcon name="leave" width={1.3} /><span>{t("تسجيل الخروج", "Log out")}</span>
