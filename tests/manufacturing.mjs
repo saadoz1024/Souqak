@@ -833,11 +833,22 @@ test("manufacturing requests, quotes, production and receipt", async t => {
   await t.test("past the server check, the tables still refuse a wrong row, and nobody received a new permission", async () => {
     const before = await everything();
     const raw = (fn, target, action, revision, fields) => as(fn === "change_offer" ? "person-anna" : "person-buyer",
-      `SELECT manufacturing.${fn}($1,$2,$3,$4,$5,$6::jsonb)`,
+      `SELECT manufacturing.${fn}($1,$2,$3,$4,$5,$6::jsonb) AS result`,
       [fn === "change_offer" ? "fab-a" : "shop-s", randomUUID(), target, action, revision, JSON.stringify(fields)]);
-    for (const fields of [{ quantity: 0 }, { color: { ar: "x" } }, { color: { ar: "x", en: " " } }, { color: "navy" },
+    for (const [color, errors] of [
+      [{ ar: "x" }, { "color.en": "required" }],
+      [{ ar: "x", en: " " }, { "color.en": "required" }],
+      ["navy", { color: "invalid" }],
+    ]) {
+      const { rows } = await raw("change_request", null, "create", null, { color });
+      assert.deepEqual(rows, [{ result: { outcome: "invalid", errors } }]);
+      await assert.rejects(db.query("INSERT INTO manufacturing.requests (merchant_id, color) VALUES ($1,$2::jsonb)",
+        ["shop-s", JSON.stringify(color)]), { code: "23514", constraint: "requests_color_check" });
+    }
+    for (const fields of [{ quantity: 0 },
       { color: { ar: "x", en: "y", extra: "z" } }, { speed: "now" }, { factories: Array(11).fill("maker-a") }])
       await assert.rejects(raw("change_request", null, "create", null, fields), /check constraint/, JSON.stringify(fields));
+    assert.deepEqual(await everything(), before);
     const request = await sent({ factories: ["maker-a"] });
     const middle = await everything();
     for (const fields of [{ ...quote, totalMinor: 0 }, { ...quote, currency: "USD" }, { ...quote, quantity: -1 }])
