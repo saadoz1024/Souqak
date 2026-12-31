@@ -124,6 +124,27 @@ test("no session, cross-origin commands, wrong targets and caller grants fail cl
   );
 });
 
+test("the dashboard order count is independent of the comparison period and totals", async () => {
+  const cookie = await start();
+  const metrics = { action: "investor.metrics.read" };
+  for (const [period, orders] of [["7d", 3], ["all", 9]] as const) {
+    const reply = await command(req(cookie, { action: "investor.compare.read", period }));
+    assert.equal(reply.status, 200);
+    const comparison = await reply.json();
+    assert.equal(comparison.source, "synthetic-order-samples");
+    assert.equal(comparison.period, period);
+    assert.equal(comparison.items.find((item: { id: string }) => item.id === "store-paper")?.orderCount, orders);
+
+    const count = await command(req(cookie, metrics));
+    assert.equal(count.status, 200);
+    assert.deepEqual(await count.json(), { orderCount: 2 });
+  }
+
+  const denied = await command(req("", metrics));
+  assert.equal(denied.status, 403);
+  assert.deepEqual(await denied.json(), { error: "unavailable" });
+});
+
 test("publication rechecks the selected membership after reading the command body", async (t) => {
   const cookie = await start();
   const sessionId = cookie.slice(cookie.indexOf("=") + 1);
