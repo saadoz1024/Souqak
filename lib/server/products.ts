@@ -272,6 +272,28 @@ export async function readProduct(actor: Actor, id: unknown):
       ({ product, history, historyTotal }) as { product: Product | null; history: HistoryLine[]; historyTotal: number });
 }
 
+/** What the vendor's home may show of one product. The fields are chosen in db/migrations/2026-12-30-read-vendor-product.sql. */
+export type VendorProduct = Pick<Product, "id" | "number" | "status" | "nameAr" | "nameEn" | "descriptionAr" | "descriptionEn"
+  | "priceMinor" | "currency"> & {
+  /** Legacy category slug, present only when no taxonomy category is assigned. */
+  category: string | null;
+  /** Null without one, and for a product with options, whose combinations have their own. */
+  sku: string | null;
+  /** The store's own names for the category. Null without one, and while it is hidden. */
+  categoryNames: { ar: string; en: string } | null;
+};
+
+/** One product of a vendor's store, for the vendor's home, which needs the right to the orders too. A supplier's store is
+ * refused, unlike in readProduct(). `missing` is every product this store does not have, whatever the reason. */
+export async function readVendorProduct(actor: Actor, id: unknown): Promise<Result<VendorProduct>> {
+  const { accountId, merchantId, memberships } = actor;
+  if (!["vendor.catalog.read", "vendor.order.read"].every(right =>
+    permits({ userId: accountId, merchantId }, memberships, right, merchantId))) return refuse("denied");
+  // What is no ID is asked for too, as one that no product has: a right that is gone refuses it like any other.
+  return call(actor, "SELECT souqak.read_vendor_product($1) AS answer", [isId(id) ? id : null],
+    ({ product }) => product as VendorProduct);
+}
+
 /** Edit, publish, unpublish, archive or delete. While Souqak approves products first, publish makes
  * the product `waiting`, and so do new words for a published one. Unpublish takes it back. `revision` is the version the person was looking at.
  * Editing a published product also needs publish, which the database checks against the stored status. */

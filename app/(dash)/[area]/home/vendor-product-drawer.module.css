@@ -1,0 +1,150 @@
+/* What V054 has beside the shared drawer (components/store/supplier-drawer.module.css and vendor-order-drawer.module.css). */
+.panel { --detail-line: #e5e7ee; }
+dialog.panel { inline-size: 455px; border: 1px solid var(--detail-line); border-radius: 16px; }
+.panel::backdrop { background: rgb(42 43 55 / 24%); }
+
+.panel .body {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding-block: 26px 24px;
+}
+
+.productIdentity { display: grid; gap: 4px; min-inline-size: 0; }
+.identity { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
+.name { display: grid; justify-items: start; gap: 4px; min-inline-size: 0; }
+.name h3 { margin: 0; }
+.name > span[data-status] { padding: 1px 13px; border-color: transparent; font-size: 12px; }
+
+.identityActions { display: flex; gap: 4px; flex: none; }
+.panel :is(.edit, .remove) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+}
+.panel :is(.edit, .remove) { background: #f1f2f5; color: #555e6d; }
+.panel .foot button:disabled { cursor: default; opacity: 1; }
+.foot { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.gallery { display: grid; gap: 12px; margin-block-start: 4px; }
+.imageWell {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-block-size: 170px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--grey);
+  background: #f6f8fa;
+  text-align: center;
+}
+.thumbnails { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.thumbnails span { block-size: 80px; border-radius: 12px; background: #f6f8fa; }
+
+.section { display: grid; gap: 12px; min-inline-size: 0; }
+.panel .section > h3 { margin: 0; font-weight: 500; }
+.panel .body .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
+.panel .facts > div {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-block-size: 84px;
+  padding: 6px 14px;
+  border: 2px solid var(--detail-line);
+  border-radius: 12px;
+  background: #f6f8fa;
+}
+.panel .facts dd { color: #1f242e; }
+.panel .facts > :first-child dd { color: var(--purple); }
+
+.text { display: grid; grid-template-columns: fit-content(70%) minmax(0, 1fr); column-gap: 8px; }
+.text p { grid-column: 1 / -1; margin: 0; color: var(--grey); }
+.text::after {
+  grid-area: 2 / 2;
+  align-self: center;
+  border-block-end: 1px solid var(--detail-line);
+  content: "";
+}
+.text:not(:has(button))::after { grid-column: 1 / -1; }
+.text p[data-open="false"] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.text button {
+  grid-area: 2 / 1;
+  display: flex;
+  align-items: center;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--purple);
+  font: inherit;
+  cursor: pointer;
+}
+
+.statistics { padding-block-start: 6px; }
+.statisticsHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.panel .statisticsHead h3, .period, .metrics, .metrics dd { margin: 0; }
+.period {
+  padding: 8px 12px;
+  border: 1px solid var(--detail-line);
+  border-radius: 8px;
+  color: var(--grey);
+  font-size: 12px;
+}
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.panel .body .metrics { padding: 0; }
+.metrics > div {
+  min-block-size: 116px;
+  padding: 12px 8px;
+  border: 2px solid var(--detail-line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.metrics dt { display: grid; justify-items: start; gap: 6px; font-size: 12px; }
+.metrics svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 50%;
+  color: var(--purple);
+  background: #f5f1fa;
+}
+.metrics dd { padding-block-start: 4px; color: var(--grey); font-size: 12px; }
+
+@media (min-width: 641px) {
+  .panel .identityActions > span { min-inline-size: 32px; min-block-size: 32px; border-radius: 6px; }
+  .panel .foot { padding-block: 6px 26px; }
+}
+
+@media (max-width: 640px) {
+  dialog.panel { inline-size: 100%; border: 0; border-radius: 0; }
+  .panel .body { padding-block: 16px; }
+  .gallery { margin-block-start: 12px; }
+  .panel .foot { padding: 12px 16px; }
+  .text button[aria-expanded] { min-block-size: 46px; }
+}
+
+/* The eye of V056. */
+a.open {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid #e9ebf0;
+  border-radius: 10px;
+  color: #7444a4;
+}
+a.open:hover { background: rgb(116 68 164 / 5%); }
+@media (max-width: 1100px) {
+  a.open { block-size: 46px; }
+}

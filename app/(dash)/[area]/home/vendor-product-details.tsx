@@ -1,24 +1,103 @@
 import type { ReactNode } from "react";
-import styles from "../../../../components/dashboards/vendor-home.module.css";
+import { Coins, Eye, ImageOff, ShoppingBag, SquarePen, Trash2 } from "lucide-react";
 import type { Locale } from "../../../../lib/catalog";
+import { categories } from "../../../../lib/labels";
+import { readVendorProduct, type VendorProduct } from "../../../../lib/server/products";
+import { money } from "../../../../lib/supplier-format";
+import drawer from "../../../../components/store/supplier-drawer.module.css";
 import type { VendorPage } from "./vendor-page";
+import { VendorProductDrawer, VendorProductLink, VendorProductText } from "./vendor-product-drawer";
+import own from "./vendor-product-drawer.module.css";
+import { statuses } from "./vendor-products";
+import list from "./vendor-products.module.css";
 
-/** The way from a row of the list to the page of its product. Null until that page is built: the rows then have no
- * column for it. `nameId` is the element with the name of the product. */
-export const ProductLink: null | ((props: { lang: Locale; href: string; id: string; nameId: string }) => ReactNode) = null;
+/** The way from a row of the list to its product. `nameId` is the element with the name of the product. */
+export const ProductLink = VendorProductLink;
 
-/** What the address opens with "product" in it: `view` in the place of the list, or `drawer` over it. Every ID gets the same
- * answer until VEN-014 builds the page. `asked` is the raw value, `back` the list with its search, status, period, page and
- * chosen products. */
-export async function openProduct({ lang, back, page: { show } }: {
+/** What the address opens with "product" in it: a product over the list, or a page that takes the place of both.
+ * `asked` is the raw value, `back` the list with its search, status, period, page and chosen products. */
+export async function openProduct({ lang, asked, back, page }: {
   lang: Locale;
   asked: string | string[];
   back: string;
   page: Extract<VendorPage, { open: true }>;
 }): Promise<{ view: ReactNode } | { drawer: ReactNode }> {
+  const found = await readVendorProduct(page.member, asked);
+  if (!found.ok && found.code === "denied") return { view: page.denied() };
+  if (!found.ok && found.code !== "missing") return { view: page.failed() };
+  return { drawer: <VendorProductDetails lang={lang} product={found.ok ? found.value : null} back={back} /> };
+}
+
+/** V054, to read. Null: this store has no such product, and nothing says why. */
+export function VendorProductDetails({ lang, product, back }: { lang: Locale; product: VendorProduct | null; back: string }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  return { view: show(<div className={styles.empty}>
-    <p role="alert">{t("لم نجد هذا المنتج.", "We couldn’t find this product.")}</p>
-    <a className={styles.secondary} data-testid="back" href={back}>{t("العودة إلى المنتجات", "Back to products")}</a>
-  </div>) };
+  if (!product) return <VendorProductDrawer lang={lang} closeHref={back}>
+    <p role="status">{t("لم نعثر على هذا المنتج.", "We couldn’t find this product.")}</p>
+  </VendorProductDrawer>;
+  const category = (product.categoryNames ?? categories.find(({ slug }) => slug === product.category))?.[lang];
+  const edit = t("تعديل المنتج", "Edit product");
+  const remove = t("حذف المنتج", "Delete product");
+  const unavailable = t("غير متاح هنا", "Unavailable here");
+  const metrics = [
+    { label: t("الطلبات", "Orders"), Icon: ShoppingBag },
+    { label: t("المشاهدات", "Views"), Icon: Eye },
+    { label: t("إجمالي المبيعات", "Total sales"), Icon: Coins },
+  ];
+  const actions = <>
+    <button type="button" className={own.edit} disabled aria-describedby="product-action-note">
+      <SquarePen size={18} aria-hidden="true" />{edit}
+    </button>
+    <button type="button" className={own.remove} disabled aria-describedby="product-action-note">
+      <Trash2 size={18} aria-hidden="true" />{remove}
+    </button>
+  </>;
+  return <VendorProductDrawer lang={lang} closeHref={`${back}#product-${product.id}`} number={product.number} footer={actions}>
+    <div className={own.productIdentity}>
+      <div className={own.identity}>
+        <div className={own.name}>
+          <h3><bdi>{lang === "ar" ? product.nameAr : product.nameEn}</bdi></h3>
+          {product.sku && <p className={drawer.small}><bdi>SKU: {product.sku}</bdi></p>}
+          <span className={list.status} data-status={product.status}>{statuses[product.status][lang]}</span>
+        </div>
+        <div className={own.identityActions} aria-hidden="true" data-testid="product-action-icons">
+          <span className={own.remove}>
+            <Trash2 size={18} aria-hidden="true" />
+          </span>
+          <span className={own.edit}>
+            <SquarePen size={18} aria-hidden="true" />
+          </span>
+        </div>
+      </div>
+      <p className={drawer.small} id="product-action-note">{t("يمكن عرض التفاصيل فقط. التعديل والحذف غير متاحين هنا.",
+        "Editing and deleting are unavailable in this drawer.")}</p>
+      <div className={own.gallery}>
+        <p className={own.imageWell}><ImageOff size={22} aria-hidden="true" />{t("صور المنتج غير متاحة هنا.", "Product images are unavailable here.")}</p>
+        <div className={own.thumbnails} aria-hidden="true"><span /><span /><span /><span /></div>
+      </div>
+    </div>
+    <section className={own.section}>
+      <h3>{t("معلومات المنتج", "Product information")}</h3>
+      <dl className={`${drawer.facts} ${own.facts}`}>
+        <div><dt>{t("السعر", "Price")}</dt><dd><bdi>{money(product.priceMinor, lang)}</bdi></dd></div>
+        <div><dt>{t("المخزون", "Stock")}</dt><dd>{unavailable}</dd></div>
+        {category && <div className={drawer.wide}><dt>{t("الفئة", "Category")}</dt><dd><bdi>{category}</bdi></dd></div>}
+      </dl>
+    </section>
+    <section className={own.section}>
+      <h3>{t("الوصف", "Description")}</h3>
+      <VendorProductText lang={lang} text={lang === "ar" ? product.descriptionAr : product.descriptionEn} />
+    </section>
+    <section className={`${own.section} ${own.statistics}`} aria-labelledby="product-statistics-title">
+      <div className={own.statisticsHead}>
+        <h3 id="product-statistics-title">{t("إحصائيات المنتج", "Product statistics")}</h3>
+        <p className={own.period}>{t("الفترة غير متاحة", "Period unavailable")}</p>
+      </div>
+      <dl className={own.metrics}>
+        {metrics.map(({ label, Icon }) => <div key={label}>
+          <dt><Icon size={16} aria-hidden="true" />{label}</dt>
+          <dd>{unavailable}</dd>
+        </div>)}
+      </dl>
+    </section>
+  </VendorProductDrawer>;
 }

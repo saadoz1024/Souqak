@@ -48,7 +48,7 @@ export default async function check({ origin, as, addPerson }) {
   const browser = await chromium.launch({ channel: "chrome" });
   const shots = process.env.SOUQAK_SHOTS;
   if (shots) await mkdir(shots, { recursive: true });
-  const words = { alert: "لا يمكنك عرض هذه اللوحة.", entry: "إشعارات المتجر", missing: "هذا الإشعار غير متاح." };
+  const words = { alert: "لا يمكنك عرض هذه اللوحة.", entry: "الإشعارات", menu: "التنقل في لوحة التاجر", missing: "هذا الإشعار غير متاح." };
   const list = "/vendor/home?tab=notifications&store=test-one";
 
   async function visitor(person) {
@@ -59,7 +59,7 @@ export default async function check({ origin, as, addPerson }) {
     const problems = [];
     page.on("pageerror", error => problems.push(error.message));
     context.on("request", request => {
-      if (new URL(request.url()).pathname.startsWith("/api/notifications")) problems.push("Asked " + request.url());
+      if (/^\/api\/(?:notifications|vendor\/notices)/.test(new URL(request.url()).pathname)) problems.push("Asked " + request.url());
     });
     await page.goto(origin + "/vendor/home?tab=notifications");
     await expect(page).toHaveURL(url => url.pathname === "/sign-in");
@@ -90,16 +90,19 @@ export default async function check({ origin, as, addPerson }) {
     const filter = name => page.getByRole("navigation", { name: "تصفية الإشعارات" }).getByRole("link", { name, exact: true });
 
     await page.goto(origin + "/vendor/home");
-    await page.getByRole("link", { name: words.entry, exact: true }).click();
+    await page.getByRole("navigation", { name: words.menu }).getByRole("link", { name: words.entry, exact: true }).click();
     await expect(page).toHaveURL(origin + list);
     await expect(rows).toHaveCount(20);
     // The new sign-in, then the newest order.
     await expect(rows.nth(1)).toContainText("7101");
     await expect(unread).toHaveText("24");
     for (const foreign of ["8001", "9001"]) assert.equal((await page.content()).includes(foreign), false);
-    await expect(page.getByRole("link", { name: "الرسائل", exact: true })).toHaveAttribute("href", "/vendor/conversations?lang=ar");
+    const bell = page.locator("#vendor-frame-notifications");
+    await expect(bell).toHaveAttribute("aria-current", "page");
+    await expect(bell).toHaveAttribute("href", list);
+    await expect(page.locator("#vendor-frame-messages")).toHaveCount(0);
     await shot("list");
-    step("the dashboard link opens the person's own notices, newest first");
+    step("the link in the menu opens the person's own notices, newest first");
 
     await filter("مقروءة").click();
     await expect(rows).toHaveCount(1);
@@ -137,6 +140,38 @@ export default async function check({ origin, as, addPerson }) {
     await expect(page.locator("section").filter({ has: heading })).toContainText("7000");
     step("older notices page, and a direct link opens one that is not on the first page");
 
+    // The browser's Back, not the close link: it has to find the opened row by itself, on both pages of a filtered list.
+    // Rows in the middle, cut off rows and changed lists are in vendor-notice-back.mjs.
+    for (const [lang, older, pages] of [["ar", "الإشعارات الأقدم", "صفحات الإشعارات"], ["en", "Older notifications", "Notification pages"]]) {
+      await page.context().addCookies([{ url: origin, name: "souqak-lang", value: lang }]);
+      for (const [last, count] of [[false, 20], [true, 2]]) {
+        await page.goto(`${origin}${list}&status=unread&topic=orders`);
+        if (last) await page.getByRole("link", { name: older, exact: true }).press("Enter");
+        await expect(rows).toHaveCount(count);
+        const before = page.url(), row = rows.last().locator("a[id^=notice-]"), id = await row.getAttribute("id");
+        // What follows the last row: the first link to another page of the list.
+        const next = await page.getByRole("navigation", { name: pages, exact: true }).getByRole("link").first().getAttribute("href");
+        await row.focus();
+        const place = await page.evaluate(() => scrollY);
+        // The two rows of the older page can fit on one screen. There only the row, the focus and the address count.
+        if (!last) assert.ok(place > 0, "the row must be below the first screen, or this proves nothing");
+        await page.keyboard.press("Enter");
+        await expect(heading).toBeFocused();
+        await page.goBack();
+        await expect(page.locator("#" + id)).toBeFocused();
+        await expect(page.locator("#" + id)).toBeInViewport({ ratio: 1 });
+        assert.equal(page.url().split("#")[0], before.split("#")[0], "Back lost a filter or the page");
+        await expect(rows).toHaveCount(count);
+        const after = await page.evaluate(() => scrollY);
+        console.log(`   ${lang}, ${count} rows: scroll ${place} before, ${after} after Back`);
+        assert.ok(Math.abs(after - place) <= 1, `scroll ${place} before, ${after} after Back`);
+        await page.keyboard.press("Tab");
+        assert.equal(await page.evaluate(() => document.activeElement.getAttribute("href")), next, "the next Tab must go on from the row");
+      }
+    }
+    await page.context().addCookies([{ url: origin, name: "souqak-lang", value: "ar" }]);
+    step("Back from an opened notice returns to its row, with the filters, the page and the keyboard");
+
     for (const id of [ofColleague, ofOtherStore, randomUUID()]) {
       await page.goto(`${origin}${list}&notice=${id}`);
       await expect(heading).toHaveText(words.missing);
@@ -168,18 +203,16 @@ export default async function check({ origin, as, addPerson }) {
   }
 
   async function refuse({ page, problems, shot }, index) {
-    for (const path of ["/vendor/home?tab=notifications", list, list + "&status=unread"]) {
+    // The home itself is a stored page too, behind the same two rights. Its menu names the pages, also for who is refused.
+    for (const path of ["/vendor/home?tab=notifications", list, list + "&status=unread", "/vendor/home"]) {
       await page.goto(origin + path);
       await expect(page.getByRole("alert").filter({ hasText: words.alert })).toBeVisible();
       const html = await page.content();
-      for (const text of ["8001", "8003", "7100", "مخزون", "data-read", "unread-count"])
+      for (const text of ["8001", "8003", "7100", "مخزون منخفض", "data-read", "unread-count"])
         assert.equal(html.includes(text), false, `${path} shows ${text}`);
     }
     await shot("denied-" + index);
-    await page.goto(origin + "/vendor/home");
-    await expect(page.getByTestId("language").first()).toBeEnabled();
-    await expect(page.getByRole("link", { name: words.entry, exact: true })).toHaveCount(0);
     assert.deepEqual(problems, []);
-    step(`without ${["the order", "the product"][index]} list grant the whole page is refused and the dashboard has no link`);
+    step(`without ${["the order", "the product"][index]} list grant the whole page is refused, and so is the home`);
   }
 }
