@@ -44,11 +44,11 @@ async function fillStore(as, person, store) {
  * With `native`, the bin folder of a PostgreSQL 17, a temporary one takes the place of the embedded database, and the
  * app makes its own connections to it. That needs `origin` too.
  */
-export async function openTestPeople({ origin, native } = {}) {
+export async function openTestPeople({ origin, native, through } = {}) {
   if (native && !origin) throw Error("A native database needs an origin");
   if (origin && (process.env.SOUQAK_DATABASE_URL || globalThis.souqakDatabase))
     throw Error("Test people need a process without a database");
-  const { database, as, end } = native ? await onNative(native) : await onEmbedded();
+  const { database, as, end, migrate } = native ? await onNative(native) : await onEmbedded(through);
   try {
     let code;
     const auth = createStoredAuth(Date.now, (_to, _purpose, proof) => { code = proof; },
@@ -84,7 +84,7 @@ export async function openTestPeople({ origin, native } = {}) {
     }
     if (origin) process.env.SOUQAK_ORIGIN = origin;
     return {
-      people, database, as, addPerson,
+      people, database, as, addPerson, migrate,
       async close() {
         if (origin) {
           delete globalThis.souqakDatabase;
@@ -101,13 +101,14 @@ export async function openTestPeople({ origin, native } = {}) {
   }
 }
 
-async function onEmbedded() {
+async function onEmbedded(through) {
   const pglite = new PGlite();
   try {
     await prepare({ exec: sql => pglite.exec(sql), query: (sql, values) => pglite.query(sql, values) },
-      randomUUID(), randomUUID());
+      randomUUID(), randomUUID(), through);
     const { pool, as } = embeddedPool(pglite, "souqak_app");
-    return { database: createDatabase(pool), as, end: () => pglite.close() };
+    return { database: createDatabase(pool), as, end: () => pglite.close(),
+      migrate: sql => pglite.exec(`SET ROLE sq_owner; ${sql}\nRESET ROLE;`) };
   } catch (error) {
     await pglite.close();
     throw error;

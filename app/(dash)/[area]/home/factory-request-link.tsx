@@ -159,7 +159,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       // Nothing old can be on the page, and a reload would discard a quote draft. Retry on the page loads them.
       if (openedFiles === undefined) return "allowed";
       // A file that was removed must not stay on the page, and a new one belongs on it.
-      const files = await readRequestFiles(actor, offer.value.specification).catch(() => undefined);
+      const files = await readRequestFiles(actor, offer.value.id).catch(() => undefined);
       if (files === undefined) return "failed";
       return JSON.stringify(files) === openedFiles ? "allowed" : "ended";
     } catch {
@@ -227,7 +227,7 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   }
   const request = selected?.ok ? selected.value : null;
   /** Undefined when they could not be loaded. The rest of the request is still worth showing. */
-  const files = request && await readRequestFiles(member, request.specification).catch(() => undefined);
+  const files = request && await readRequestFiles(member, request.id).catch(() => undefined);
   const closed = request?.status === "closed" || request?.status === "rejected" || request?.status === "completed";
   const index = items.findIndex(item => item.id === request?.id);
   const status = filters.get("status");

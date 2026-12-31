@@ -17,10 +17,51 @@ for (const lang of ["ar", "en"] as const) {
     const main = await open(page, "home", lang);
     const kpis = main.locator('button[data-testid^="kpi-"]');
     await expect(kpis.first()).toBeVisible();
-    await expect(main.getByTestId("daily-chart")).toBeVisible();
-    await main.locator("details summary").first().press("Enter");
-    await expect(main.getByTestId("daily-values").locator("tbody tr").first()).toBeVisible();
+    const chart = main.getByTestId("daily-chart");
+    const notices = main.getByRole("region", { name: lang === "ar" ? "الإشعارات" : "Notifications", exact: true });
+    await expect(chart).toBeVisible();
+    await expect(notices.getByTestId(/^row-notice-/)).toHaveCount(4);
+    const fourthNotice = notices.getByTestId("row-notice-stamps");
+    await expect(fourthNotice.locator("time")).toHaveAttribute("datetime", "2026-11-25");
+    const chartBox = (await chart.boundingBox())!;
+    const noticesBox = (await notices.boundingBox())!;
+    if (page.viewportSize()!.width > 1120) {
+      expect(chartBox.y).toBe(noticesBox.y);
+      expect(chartBox.width).toBeGreaterThan(noticesBox.width);
+      if (lang === "ar") expect(chartBox.x + chartBox.width).toBeLessThan(noticesBox.x);
+      else expect(noticesBox.x + noticesBox.width).toBeLessThan(chartBox.x);
+    } else {
+      expect(noticesBox.y + noticesBox.height).toBeLessThan(chartBox.y);
+    }
+    await fourthNotice.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { level: 1 })).toHaveText(
+      lang === "ar" ? "متجر جديد في قائمة المتابعة" : "New store on the watchlist",
+    );
+    await page.keyboard.press("Escape");
+    await expect(fourthNotice).toBeFocused();
+    await chart.locator("summary").press("Enter");
+    const days = chart.getByTestId("daily-values").locator("tbody tr");
+    await expect(days).toHaveCount(30);
+    const dayPicker = chart.getByRole("slider");
+    await dayPicker.press("Home");
+    await expect(dayPicker).toHaveAttribute("aria-valuetext", (await days.first().getByRole("cell").allTextContents()).join(" · "));
+    await dayPicker.press("End");
+    await expect(dayPicker).toHaveAttribute("aria-valuetext", (await days.last().getByRole("cell").allTextContents()).join(" · "));
     await expect(page.locator('a[href="/investor"], a[href^="/investor?"]').first()).toBeVisible();
+    const stores = main.getByTestId("investor-overview-stores");
+    const store = stores.getByRole("row").filter({ has: page.getByTestId("row-store-paper") });
+    const title = lang === "ar" ? "متجر الورق الملوّن" : "Colour Paper Shop";
+    await expect(stores.getByRole("columnheader")).toHaveCount(4);
+    await expect(store.getByRole("rowheader")).toHaveText(title);
+    await expect(store.getByRole("cell").first()).toContainText(lang === "ar" ? "محفوظ" : "Saved");
+    await expect(store.locator("time")).toHaveAttribute("datetime", "2026-12-13");
+    const details = store.getByTestId("row-store-paper");
+    await details.press("Enter");
+    await expect(dialog.getByRole("heading", { level: 1 })).toHaveText(title);
+    await page.keyboard.press("Escape");
+    await expect(details).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(main.getByTestId("quick-stores")).toBeVisible();
     await expect(kpis).toHaveCount(4);
     await expect(main.getByTestId("kpi-stores-saved")).toBeVisible();

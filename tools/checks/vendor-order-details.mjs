@@ -75,6 +75,7 @@ export default async function check({ origin, as, addPerson, database }) {
   /** The list with exactly these choices, no order open, and the keyboard on the row that was opened. */
   async function listed(page, choices, row) {
     await page.waitForFunction(id => !document.querySelector("dialog") && document.activeElement?.id === id, "order-" + row);
+    assert.equal(await page.evaluate(() => history.state?.souqakPlace), undefined, "only a notice keeps its place");
     assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { tab: "orders", store: "shop-a", ...choices });
     await settle(page);
   }

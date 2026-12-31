@@ -269,7 +269,7 @@ export default async function check({ origin, as, addPerson }) {
     const total = panel.getByLabel(t("إجمالي العرض (ر.س)", "Total quote amount (SAR)"), { exact: true });
     const retry = files.getByRole("button", { name: t("إعادة المحاولة", "Retry"), exact: true });
     const says = files.getByRole("alert");
-    await as(null, "ALTER FUNCTION souqak.open_file(text) RENAME TO open_file_off");
+    await as(null, "ALTER FUNCTION manufacturing.read_offer_files(text,uuid) RENAME TO read_offer_files_off");
     try {
       await page.goto(`${origin}${home}&request=${full}`);
       await expect(says).toHaveText(t("تعذّر تحميل الملفات. أعد المحاولة لتحميلها.", "Couldn’t load the files. Retry to load them."));
@@ -291,7 +291,7 @@ export default async function check({ origin, as, addPerson }) {
       await expect(retry).toBeVisible();
       await expect(says).toBeVisible();
     } finally {
-      await as(null, "ALTER FUNCTION souqak.open_file_off(text) RENAME TO open_file");
+      await as(null, "ALTER FUNCTION manufacturing.read_offer_files_off(text,uuid) RENAME TO read_offer_files");
     }
     // They could be loaded again now, but a recheck by itself must not discard the draft.
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -350,6 +350,7 @@ export default async function check({ origin, as, addPerson }) {
       await expect(history).toBeVisible();
       await page.goBack();
       await expect(opened).toBeFocused();
+      assert.equal(await page.evaluate(() => history.state?.souqakPlace), undefined, "only a notice keeps its place");
       await expect(panel).toHaveCount(from ? 1 : 0);
     }
     // The title starts where the filters below it start.

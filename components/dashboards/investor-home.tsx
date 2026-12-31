@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import {
-  ArrowLeftRight, Bell, Check, ChevronLeft, ChevronRight,
+  ArrowLeftRight, ArrowUpRight, Bell, Check, ChevronLeft, ChevronRight,
   Bookmark, ClipboardCheck, Eye, Lightbulb, Search, Store,
 } from "lucide-react";
 import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contract";
@@ -35,9 +35,9 @@ function format(value: number, lang: Lang, unit: DemoKpi["unit"] = "count") {
   return number;
 }
 
-function dateLabel(iso: string, lang: Lang) {
+function dateLabel(iso: string, lang: Lang, short = false) {
   return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", {
-    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+    day: "numeric", month: "short", year: short ? undefined : "numeric", timeZone: "UTC",
   });
 }
 
@@ -60,17 +60,17 @@ function DailyChart({ points, lang }: { points: DemoPoint[]; lang: Lang }) {
   const y = (value: number) => 100 - value / ceiling * 100;
   const line = points.map((entry, index) => x(index) + "," + y(entry.value)).join(" ");
   const summary = dateLabel(point.date, lang) + " · " + format(point.value, lang);
+  const dates = [...new Set([0, Math.round(last / 2), last])];
 
   return (
     <section className={styles.panel} data-testid="daily-chart">
-      <div className={styles.between}>
+      <div className={styles.chartHeading}>
         <h2>{title}</h2>
+        <span className={styles.legend}>{ar ? "عدد المتاجر" : "Store count"}</span>
         <bdi className={styles.point}>{summary}</bdi>
       </div>
-      <p>{ar ? "كل يوم يعرض عدد المتاجر المسجّلة في قائمتك بذلك التاريخ." :
-        "Each point counts stores in your list dated that day."}</p>
       <div className={styles.figure} dir="ltr">
-        <div className={styles.axis}>
+        <div className={styles.axis} aria-hidden="true">
           <span>{format(ceiling, lang)}</span><span>{format(0, lang)}</span>
         </div>
         <div className={styles.plot}>
@@ -82,7 +82,8 @@ function DailyChart({ points, lang }: { points: DemoPoint[]; lang: Lang }) {
               </linearGradient>
             </defs>
             {[0, 25, 50, 75, 100].map(level => (
-              <line key={level} y1={level} y2={level} x2="100" stroke="var(--line)" vectorEffect="non-scaling-stroke" />
+              <line key={level} y1={level} y2={level} x2="100" stroke="var(--line)"
+                strokeDasharray={level === 100 ? undefined : "4 4"} vectorEffect="non-scaling-stroke" />
             ))}
             {last > 0 && <>
               <polygon points={"0,100 " + line + " 100,100"} fill={"url(#" + fill + ")"} />
@@ -94,15 +95,13 @@ function DailyChart({ points, lang }: { points: DemoPoint[]; lang: Lang }) {
           </svg>
           <span className={styles.dot} style={{ left: x(selected) + "%", top: y(point.value) + "%" }} />
         </div>
-      </div>
-      {last > 0 && <>
-        <input className={styles.scrub} type="range" dir="ltr" min={0} max={last} value={selected}
+        {last > 0 && <div className={styles.dates} aria-hidden="true">
+          {dates.map(index => <bdi key={index}>{dateLabel(points[index].date, lang, true)}</bdi>)}
+        </div>}
+        {last > 0 && <input className={styles.scrub} type="range" min={0} max={last} value={selected}
           aria-label={ar ? "اختر يومًا لعرض العدد" : "Choose a day to inspect its count"}
-          aria-valuetext={summary} onChange={event => setPosition(event.currentTarget.valueAsNumber)} />
-        <div className={styles.dates} dir="ltr">
-          <bdi>{dateLabel(points[0].date, lang)}</bdi><bdi>{dateLabel(points[last].date, lang)}</bdi>
-        </div>
-      </>}
+          aria-valuetext={summary} onChange={event => setPosition(event.currentTarget.valueAsNumber)} />}
+      </div>
       <details className={styles.values}>
         <summary>{ar ? "عرض الأعداد اليومية" : "View daily counts"}</summary>
         <div className={styles.scroll}>
@@ -120,11 +119,27 @@ function DailyChart({ points, lang }: { points: DemoPoint[]; lang: Lang }) {
 
 const icons = { stores: Store, opportunities: Lightbulb, notifications: Bell };
 
-function ItemRow({ item, lang, group, inspect }: {
-  item: DemoItem; lang: Lang; group: string; inspect: (button: HTMLButtonElement) => void;
+function ItemRow({ item, lang, group, inspect, noticePreview }: {
+  item: DemoItem; lang: Lang; group: string; inspect: (button: HTMLButtonElement) => void; noticePreview: boolean;
 }) {
   const Icon = icons[group as keyof typeof icons] ?? Store;
   const Arrow = lang === "ar" ? ChevronLeft : ChevronRight;
+  if (noticePreview) {
+    return (
+      <button type="button" data-testid={"row-" + item.id} className={styles.notice}
+        onClick={event => inspect(event.currentTarget)}>
+        <span className={styles.tile} data-unread={item.status === "unread" || undefined}>
+          <Icon aria-hidden="true" />
+          <span className={styles.noticeStatus}>{statusLabel(item.status, lang)}</span>
+        </span>
+        <span className={styles.name}>
+          <strong>{item.title[lang]}</strong>
+          <small className={styles.noticeDetail}>{item.detail[lang]}</small>
+        </span>
+        <time dateTime={item.date}>{dateLabel(item.date, lang, true)}</time>
+      </button>
+    );
+  }
   return (
     <button type="button" data-testid={"row-" + item.id} className={styles.row} onClick={event => inspect(event.currentTarget)}>
       <span className={styles.tile}><Icon aria-hidden="true" /></span>
@@ -176,6 +191,54 @@ function Details({ items, lang }: { items: DemoItem[]; lang: Lang }) {
   );
 }
 
+function StoreTable({ items, lang, inspect }: {
+  items: DemoItem[]; lang: Lang; inspect: (id: string, button: HTMLButtonElement) => void;
+}) {
+  const ar = lang === "ar";
+  const status = ar ? "الحالة" : "Status";
+  const date = ar ? "تاريخ السجل" : "Record date";
+
+  return (
+    <table className={styles.storeTable} role="table" data-testid="investor-overview-stores">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">{ar ? "المتجر" : "Store"}</th>
+          <th scope="col" role="columnheader">{status}</th>
+          <th scope="col" role="columnheader">{date}</th>
+          <th scope="col" role="columnheader">{ar ? "الإجراءات" : "Actions"}</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {items.map(item => (
+          <tr key={item.id} role="row">
+            <th scope="row" role="rowheader">
+              <span className={styles.storeName}>
+                <span className={styles.tile}><Store aria-hidden="true" /></span>
+                <bdi>{item.title[lang]}</bdi>
+              </span>
+            </th>
+            <td role="cell">
+              <small className={styles.cardLabel} aria-hidden="true">{status}</small>
+              <span className={styles.storeStatus}>{statusLabel(item.status, lang)}</span>
+            </td>
+            <td role="cell">
+              <small className={styles.cardLabel} aria-hidden="true">{date}</small>
+              <time dateTime={item.date}>{dateLabel(item.date, lang)}</time>
+            </td>
+            <td role="cell" className={styles.storeAction}>
+              <button type="button" data-testid={"row-" + item.id}
+                aria-label={(ar ? "عرض تفاصيل " : "View details for ") + item.title[lang]}
+                onClick={event => inspect(item.id, event.currentTarget)}>
+                <Eye size={18} aria-hidden="true" />
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function ItemList({ group, lang, status, onTab, featured = false }: {
   group: DemoTab; lang: Lang; status: string; onTab: PickTab; featured?: boolean;
 }) {
@@ -185,11 +248,16 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
   const [opened, setOpened] = useState<string[]>([]);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const stores = group.id === "stores" && !featured;
+  const portfolio = group.id === "stores" && featured;
+  const noticePreview = group.id === "notifications" && featured;
+  const title = portfolio
+    ? (ar ? "المتاجر في قائمتك الاستثمارية" : "Stores in your investment list")
+    : group.label[lang];
   const choices = Array.from(new Set(group.items.map(item => item.status)));
   const term = query.trim().toLowerCase();
   const matching = group.items.filter(item => (!status || status === "all" || item.status === status) &&
     [item.title.ar, item.title.en, item.detail.ar, item.detail.en].some(value => value.toLowerCase().includes(term)));
-  const list = featured ? matching.slice(0, 3) : matching;
+  const list = featured ? matching.slice(0, portfolio ? 7 : 4) : matching;
   const selection = list.filter(item => chosen.includes(item.id));
   const details = list.filter(item => opened.includes(item.id));
   const compare = ar ? "مقارنة تفاصيل المتاجر" : "Compare store details";
@@ -211,10 +279,10 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
   }
 
   return (
-    <section className={styles.panel} aria-label={group.label[lang]}>
+    <section className={portfolio ? `${styles.panel} ${styles.portfolio}` : styles.panel} aria-label={title}>
       {featured ? (
         <div className={styles.between}>
-          <h2>{group.label[lang]}</h2>
+          <h2>{title}</h2>
           <button type="button" className={styles.link} onClick={() => onTab(group.id)}
             aria-label={(ar ? "عرض الكل، " : "View all, ") + group.label[lang]}>
             {ar ? "عرض الكل" : "View all"}
@@ -269,12 +337,15 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
           ? (ar ? "لا توجد سجلات في هذه الفترة." : "No records in this period.")
           : (ar ? "لا توجد نتائج مطابقة. غيّر البحث أو الحالة." : "No matches. Change the search or status.")}
       </p>}
-      <ul className={styles.list}>
+      {portfolio && list.length > 0 && (
+        <StoreTable items={list} lang={lang} inspect={(id, button) => inspect([id], button)} />
+      )}
+      {!portfolio && <ul className={noticePreview ? styles.noticeList : styles.list}>
         {list.map(item => {
           const selected = chosen.includes(item.id);
           return (
             <li key={item.id}>
-              <ItemRow item={item} group={group.id} lang={lang}
+              <ItemRow item={item} group={group.id} lang={lang} noticePreview={noticePreview}
                 inspect={button => inspect([item.id], button)} />
               {stores && (
                 <button type="button" className={styles.choose} data-testid={"choose-" + item.id}
@@ -289,7 +360,7 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
             </li>
           );
         })}
-      </ul>
+      </ul>}
       {details.length > 0 && details.length === opened.length && (
         <Drawer lang={lang} title={details.length === 1 ? details[0].title[lang] : compare} onClose={close}>
           <Details items={details} lang={lang} />
@@ -305,10 +376,22 @@ function Overview({ data, lang, onTab }: DashboardHomeProps) {
   const notices = data.tabs.find(group => group.id === "notifications");
   const opportunities = data.tabs.find(group => group.id === "opportunities");
   const shortcuts = [
-    opportunities && { key: "opportunities", label: opportunities.label[lang], Icon: Lightbulb, tab: opportunities.id },
-    stores && { key: "stores", label: ar ? "المتاجر المحفوظة" : "Saved stores", Icon: Bookmark, tab: stores.id },
-    stores && { key: "compare", label: ar ? "مقارنة المتاجر" : "Compare stores", Icon: ArrowLeftRight, tab: "compare" },
-    notices && { key: "notifications", label: notices.label[lang], Icon: Bell, tab: notices.id },
+    opportunities && {
+      key: "opportunities", label: opportunities.label[lang], Icon: Lightbulb, tab: opportunities.id,
+      detail: ar ? "استعرض الفرص وراجع تفاصيلها" : "Browse and review opportunities",
+    },
+    stores && {
+      key: "stores", label: ar ? "المتاجر المحفوظة" : "Saved stores", Icon: Bookmark, tab: stores.id,
+      detail: ar ? "اعرض المتاجر التي حفظتها" : "See the stores you saved",
+    },
+    stores && {
+      key: "compare", label: ar ? "مقارنة المتاجر" : "Compare stores", Icon: ArrowLeftRight, tab: "compare",
+      detail: ar ? "قارن متجرين جنبًا إلى جنب" : "Compare two stores side by side",
+    },
+    notices && {
+      key: "notifications", label: notices.label[lang], Icon: Bell, tab: notices.id,
+      detail: ar ? "اطّلع على آخر التحديثات" : "See recent updates",
+    },
   ];
 
   return (
@@ -333,16 +416,18 @@ function Overview({ data, lang, onTab }: DashboardHomeProps) {
             <button key={entry.key} type="button" data-testid={"quick-" + entry.key}
               onClick={() => onTab(entry.tab, entry.key === "stores" ? "saved" : undefined)}>
               <span className={styles.tile}><entry.Icon aria-hidden="true" /></span>
-              <span>{entry.label}</span>
-              {ar ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+              <span className={styles.shortcutText}>
+                <strong>{entry.label}</strong><small>{entry.detail}</small>
+              </span>
+              <ArrowUpRight size={15} aria-hidden="true" />
             </button>
           ))}
         </div>
       </section>
       {stores && <ItemList group={stores} lang={lang} status="" onTab={onTab} featured />}
       <div className={styles.activity}>
-        <DailyChart points={data.series} lang={lang} />
         {notices && <ItemList group={notices} lang={lang} status="" onTab={onTab} featured />}
+        <DailyChart points={data.series} lang={lang} />
       </div>
     </>
   );
@@ -357,11 +442,11 @@ export default function InvestorHome(props: DashboardHomeProps) {
     group?.label[lang] ?? (ar ? "قسم غير متاح" : "Section unavailable");
 
   return (
-    <div className={styles.home} data-testid="investor-home">
-      <div className={styles.heading}>
+    <div className={styles.home} data-testid="investor-home" data-investor-overview={home || undefined}>
+      <header className={styles.heading}>
         <h1>{title}</h1>
         <p>{ar ? "بيانات توضيحية للقراءة فقط" : "Illustrative data · Read only"} · {dateLabel(data.asOf, lang)}</p>
-      </div>
+      </header>
       {home ? (
         <Overview key={data.period} {...props} />
       ) : group ? (

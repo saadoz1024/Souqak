@@ -21,6 +21,24 @@ type DiscountHistoryView = { top: number; focus?: string };
  * `failed`: the list showed its error since. Until Retry brings the list, the place waits. */
 type LinkView = { top: number; focus: string; search: string; failed?: boolean };
 const actions = ["pointerdown", "keydown", "wheel"];
+// Back can carry activation from the previous document. Listen before the
+// server-rendered list can receive input so we can distinguish a fresh action.
+const watchEarlyInput = `(() => {
+  const watcher = new AbortController();
+  let acted = false;
+  function record(event) {
+    if (!event.isTrusted || (event.type === "keydown" && (event.altKey || event.metaKey))) return;
+    acted = true;
+    watcher.abort();
+  }
+  for (const type of ${JSON.stringify(actions)})
+    document.addEventListener(type, record, { capture: true, passive: true, signal: watcher.signal });
+  window.takeCatalogEarlyInput = () => {
+    delete window.takeCatalogEarlyInput;
+    watcher.abort();
+    return acted;
+  };
+})();`;
 export const CatalogUpdate = createContext<Update | null>(null);
 /** Checks the open catalog again. Null outside the database mode. It is a new object after each check
  * that was asked for, so a read that waits for one starts again, also when the revision stayed the same. */
@@ -137,8 +155,11 @@ export function LocalCatalog({
     let currentAvailable = available;
     let pending: AbortController | undefined;
     // Back can wait for a document response long before pagehide fires.
-    const navigation = (window as Window & { navigation?: EventTarget })
-      .navigation;
+    const catalogWindow = window as Window & {
+      navigation?: EventTarget;
+      takeCatalogEarlyInput?: () => boolean;
+    };
+    const navigation = catalogWindow.navigation;
     let leaving = false;
     let asked = false;
     let failed = false;
@@ -285,9 +306,9 @@ export function LocalCatalog({
       discountHistoryView.current = saved;
       void validate();
     }
-    // This document is new. The shopper may have used it before this code ran. Not hasBeenActive:
-    // after Try again Chrome carries that over from the page before.
-    if (navigator.userActivation?.isActive) acted();
+    const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    const earlyInput = catalogWindow.takeCatalogEarlyInput?.();
+    if (earlyInput || (load?.type !== "back_forward" && navigator.userActivation?.isActive)) acted();
     else linkView.current = history.state?.linkView ?? null;
     // A tab may regain focus between server paint and hydration.
     if (canonicalSlug || new URLSearchParams(location.search).has("product")) void validate();
@@ -333,6 +354,9 @@ export function LocalCatalog({
   const page = !canonicalSlug && showsSearch(params) ? "wrap searchPage" : "wrap";
   return (
     <>
+      {!canonicalSlug && !params.has("product") && (
+        <script dangerouslySetInnerHTML={{ __html: watchEarlyInput }} />
+      )}
       {state === "checking" && (
         <p className={page} role="status">
           {ar ? "جارٍ تحميل المنتجات…" : "Loading products…"}
