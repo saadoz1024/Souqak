@@ -219,6 +219,19 @@ main {
 .dash-bar:has(+ .overview, + .dash-directory) > div {
   width: min(94%, 1560px);
 }
+@media (min-width: 981px) {
+  .dash-bar:has(+ .overview [data-investor-overview]) > div {
+    min-height: 100px;
+  }
+  .dash-bar:has(+ .overview [data-investor-overview]) .dash-brand img {
+    width: 155px;
+    height: 54px;
+  }
+  .dash-bar:has(+ .overview [data-investor-overview]) form {
+    flex: 1;
+    margin-inline-start: clamp(0px, 3vw, 48px);
+  }
+}
 main.overview {
   width: 100%;
   padding: 0;
