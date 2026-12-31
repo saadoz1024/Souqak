@@ -172,3 +172,86 @@ for (const lang of ["ar", "en"]) {
     },
   );
 }
+
+for (const lang of ["ar", "en"]) {
+  const ar = lang === "ar";
+  const invalidMinimums = [
+    {
+      kind: "with extra decimal places",
+      value: ar ? "٧٢٩٫٠٠١" : "729.001",
+      message: ar ? "بمنزلتين عشريتين كحد أقصى" : "at most two decimal places",
+      maxInvalid: "false",
+    },
+    {
+      kind: "above the maximum",
+      value: ar ? "٧٣٠" : "730",
+      message: ar ? "يجب ألا يتجاوز" : "must not exceed",
+      maxInvalid: "true",
+    },
+  ];
+
+  for (const invalid of invalidMinimums) {
+    test(`typed minimum ${invalid.kind} can be corrected after Apply (${lang})`, async ({
+      page,
+    }) => {
+      await page.goto("/?category=electronics&max=729&sort=price-asc");
+      if ((await page.locator("html").getAttribute("lang")) !== lang)
+        await page.getByTestId("language").click();
+      await openRange(page);
+
+      const min = page.locator("#price-min");
+      const max = page.locator("#price-max");
+      const alert = page.locator("#price-error");
+      const products = page.getByTestId("product-link");
+      const apply = page.locator("#filter-fields button.primary");
+      const initialUrl = page.url();
+      const priceUrl = (value: string) => {
+        const params = new URL(initialUrl).searchParams;
+        params.set("min", value);
+        params.sort();
+        return params.toString();
+      };
+      const hasPrices = (expected: string) => (url: URL) => {
+        const params = new URLSearchParams(url.search);
+        params.sort();
+        return url.pathname === "/" && params.toString() === expected;
+      };
+
+      await expect(products).toHaveCount(3);
+      await min.fill(invalid.value);
+      await expect(alert).toContainText(invalid.message);
+      await expect(page).toHaveURL(initialUrl);
+      await expect(products).toHaveCount(3);
+
+      await apply.press("Enter");
+      const rejectedQuery = priceUrl(invalid.value);
+      await expect(page).toHaveURL(hasPrices(rejectedQuery));
+      await expect(alert).toBeVisible();
+      await expect(alert).toHaveAttribute("role", "alert");
+      await expect(alert).toContainText(invalid.message);
+      await expect(min).toBeFocused();
+      await expect(min).toHaveValue(invalid.value);
+      await expect(min).toHaveAttribute("aria-invalid", "true");
+      await expect(min).toHaveAttribute("aria-describedby", "price-error");
+      await expect(max).toHaveValue("729");
+      await expect(max).toHaveAttribute("aria-invalid", invalid.maxInvalid);
+      await expect(products).toHaveCount(0);
+
+      const corrected = ar ? "٧٢٩" : "729";
+      await min.fill(corrected);
+      await expect(alert).toHaveCount(0);
+      for (const field of [min, max]) {
+        await expect(field).toHaveAttribute("aria-invalid", "false");
+        await expect(field).not.toHaveAttribute("aria-describedby", "price-error");
+      }
+      await expect(page).toHaveURL(hasPrices(rejectedQuery));
+      await expect(products).toHaveCount(0);
+
+      await apply.press("Enter");
+      await expect(page).toHaveURL(hasPrices(priceUrl(corrected)));
+      await expect(products).toHaveCount(1);
+      await expect(products).toHaveAttribute("href", /[?&]product=airpods(?:&|$)/);
+      await expect(alert).toHaveCount(0);
+    });
+  }
+}
