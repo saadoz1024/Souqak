@@ -6,6 +6,7 @@ import { SupplierChoice, SupplierFrame, SupplierNotice } from "../../../../compo
 import { SupplierOrders } from "../../../../components/store/supplier-orders";
 import type { Locale } from "../../../../lib/catalog";
 import { listSupplyOrders, readSellerOrder } from "../../../../lib/server/fulfilment";
+import { readOrderDocuments } from "../../../../lib/server/order-documents";
 import { readQuote } from "../../../../lib/server/quotes";
 import type { Member } from "../../../../lib/server/request";
 import { openSupplier } from "../../../../lib/server/supplier-page";
@@ -45,7 +46,7 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
     redirect("/sign-in?next=" + encodeURIComponent(here) + (ended ? "&ended=1" : ""));
   }
   if (door.kind === "open" && !asked) redirect(ordersAddress(door.business.id, address, { page: address.page }));
-  const frame = (content: React.ReactNode) => <SupplierFrame lang={lang} current="orders" signedIn={door.kind !== "closed" && door.kind !== "failed"} store={asked}>{content}</SupplierFrame>;
+  const frame = (content: React.ReactNode, ordersTotal?: number) => <SupplierFrame lang={lang} current="orders" signedIn={door.kind !== "closed" && door.kind !== "failed"} store={asked} catalogHeader={door.kind === "open"} ordersTotal={ordersTotal}>{content}</SupplierFrame>;
   if (door.kind === "choose") return frame(<SupplierChoice lang={lang} title={title} href="/supplier/orders" stores={door.stores} />);
   if (door.kind !== "open") return frame(<SupplierNotice lang={lang} kind={door.kind} title={title} />);
 
@@ -67,6 +68,9 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
   // The notes belong to the quote, which needs a right of its own. Without it the order is shown and the notes are not.
   const quote = order ? await readQuote(member, "supplier", order.quoteId) : null;
   const notes = quote?.ok ? (quote.value.quote as { request?: { notes?: string } | null } | null)?.request?.notes : null;
+  // Only for an order of this store that was found. The order stays open whatever the answer is.
+  const documents = order ? await readOrderDocuments(member, order.id) : "failed";
+  const ordersTotal = Object.values(all.value.counts).reduce((total, count) => total + count, 0);
   return frame(<SupplierOrders lang={lang} store={business.id} storeName={business.name} address={address}
-    list={found.value} figures={all.value.counts} order={order} notes={notes || null} />);
+    list={found.value} figures={all.value.counts} order={order} notes={notes || null} documents={documents} />, ordersTotal);
 }
