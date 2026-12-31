@@ -92,10 +92,11 @@ export default async function check({ origin, as, database, addPerson }) {
   const journey = (lang, width) => async () => {
     const seen = await open("alerts", lang, width), { page, drawer, go } = seen, side = lang === "ar" ? 0 : 1;
     watch(seen);
-    // From the orders through the menu.
+    // The Orders headline tools keep the selected store on the Alerts link.
     await go("/supplier/orders?store=sup-one");
-    if (width < 1100) await page.locator('button[aria-controls="side-menu"]').click();
-    await page.locator("#side-menu").getByRole("link", { name: ["التنبيهات", "Alerts"][side], exact: true }).click();
+    const alerts = page.locator("header").getByRole("link", { name: ["التنبيهات", "Alerts"][side], exact: true });
+    assert.equal(await alerts.getAttribute("href"), list);
+    await alerts.click();
     await page.waitForURL(origin + list);
     await seen.ready();
     await shows(page, [...recent, ...old].slice(0, 20), "everything, the newest first");
