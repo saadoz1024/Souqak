@@ -56,6 +56,41 @@ test("draft values narrow the chart immediately, including equal and zero bounds
   assert.equal(model("")!.selected.length, 6);
 });
 
+test("inactive and unpublished electronics cannot add matches to the price preview", () => {
+  const airpods = entries.find((entry) => entry.slug === "airpods")!;
+  const restricted = [
+    {
+      ...airpods,
+      slug: "inactive-price-match",
+      image: "/design/inactive-price-match.webp",
+      activeStore: false,
+    },
+    {
+      ...airpods,
+      slug: "draft-price-match",
+      image: "/design/draft-price-match.webp",
+      published: false,
+    },
+  ];
+  const equalBounds = new URLSearchParams("category=electronics&min=729&max=729");
+  const eligible = restricted.map((entry) => ({ ...entry, published: true, activeStore: true }));
+  assert.equal(queryCatalog(eligible, equalBounds).count, 2, "both fixtures can match when public");
+
+  const visible = queryCatalog([...entries, ...restricted], new URLSearchParams()).items;
+  const available = filterProducts(visible, electronics, "price").map((product) => product.priceHalalas);
+
+  for (const [draft, expected] of [
+    ["max=729", [9900, 14500, 72900]],
+    ["min=729&max=729", [72900]],
+  ] as const) {
+    const selected = prices.priceSelection(
+      available,
+      priceRange(new URLSearchParams(draft)),
+    )!.selected;
+    assert.deepEqual(selected.sort((a, b) => a - b), expected, draft);
+  }
+});
+
 test("the closest thumb takes taps and either side can reopen a collapsed range", () => {
   const s = prices.priceSelection(scope, {})!;
   for (const width of [160, 246, 346, 660]) {
@@ -69,6 +104,19 @@ test("the closest thumb takes taps and either side can reopen a collapsed range"
   assert.equal(prices.nearestBoundary(same, 72899), "min");
   assert.equal(prices.nearestBoundary(same, 72901), "max");
   assert.equal(prices.nearestBoundary(same, 72900, "max"), "max");
+});
+
+test("typed prices outside the catalog keep the exact bounds in the preview", () => {
+  for (const [bounds, expected] of [
+    ["max=98.99", { start: 9899, low: 9899, high: 9899, end: 389900 }],
+    ["min=3900.01", { start: 9900, low: 390001, high: 390001, end: 390001 }],
+  ] as const) {
+    const range = priceRange(new URLSearchParams(bounds));
+    assert.deepEqual(prices.priceSelection(scope, range), {
+      ...expected,
+      selected: [],
+    });
+  }
 });
 
 test("keyboard steps preserve halalas and never cross the other thumb", () => {

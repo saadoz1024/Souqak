@@ -24,8 +24,15 @@ for (const lang of ["ar", "en"]) {
     const initialProducts = await productLinks();
     const initialUrl = page.url();
 
-    await min.fill(ar ? "٧٢٩" : "729");
-    await max.fill(ar ? "٧٢٩" : "729");
+    const bound = ar ? "٧٢٩" : "729";
+    await max.fill(bound);
+    await expect(status).toHaveText(
+      ar ? /^المنتجات ضمن النطاق \(3\)\./ : /^3 products in this range\./,
+    );
+    await expect(page).toHaveURL(initialUrl);
+    expect(await productLinks()).toEqual(initialProducts);
+
+    await min.fill(bound);
     await expect(status).toContainText(ar ? "المنتجات ضمن النطاق (1)" : "1 product in this range");
     await expect(chart).toHaveAccessibleName(/729\.00/);
     await expect(chart).not.toHaveAccessibleName(/3,899\.00/);

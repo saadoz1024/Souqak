@@ -70,8 +70,11 @@ for (const lang of ["ar", "en"]) {
             Math.abs(thumb.y + thumb.height / 2 - line.y - line.height / 2),
           ).toBeLessThan(1);
         }
-        await max.fill(ar ? "٣٬٨٩٩٫٠٠" : "3,899.00");
-        await expect(slider.last()).toHaveValue("3899");
+        for (const amount of [ar ? "٣٬٨٩٩٫٠٠" : "3,899.00", "۳٬۸۹۹٫۰۰"]) {
+          await max.fill(amount);
+          await expect(max).toHaveValue(amount);
+          await expect(slider.last()).toHaveValue("3899");
+        }
         await slider.first().press("ArrowUp");
         await expect(min).toHaveValue("100.00");
         await slider.first().press("Shift+ArrowRight");
@@ -176,6 +179,12 @@ for (const lang of ["ar", "en"]) {
 for (const lang of ["ar", "en"]) {
   const ar = lang === "ar";
   const invalidMinimums = [
+    {
+      kind: "below zero",
+      value: ar ? "-١" : "-1",
+      message: ar ? "بمنزلتين عشريتين كحد أقصى" : "at most two decimal places",
+      maxInvalid: "false",
+    },
     {
       kind: "with extra decimal places",
       value: ar ? "٧٢٩٫٠٠١" : "729.001",
