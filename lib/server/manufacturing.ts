@@ -3,6 +3,7 @@
 // This file checks the permission and the input, and gives each wrong field its own code. The
 // functions in db/migrations/2026-12-24-20-manufacturing.sql check the permission again and decide
 // whether the step is possible now.
+import { lengthOf } from "../manufacturing-text.ts";
 import { permits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
 import type { SavedFile } from "./files.ts";
@@ -134,7 +135,7 @@ const text = (limit: number, lines = false): Check => (value, path, fail) => {
   if (typeof value !== "string") return fail(path, "invalid");
   const clean = value.replace(/\r\n?/g, "\n");
   if (/[\p{Cc}\p{Cs}\ufffd]/u.test(lines ? clean.replaceAll("\n", "") : clean)) return fail(path, "invalid");
-  return clean.length > limit ? fail(path, "too_long") : clean;
+  return lengthOf(clean) > limit ? fail(path, "too_long") : clean;
 };
 
 const whole = (least: number, most: number): Check => (value, path, fail) => {

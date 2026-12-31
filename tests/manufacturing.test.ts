@@ -40,6 +40,48 @@ async function errors(side: Side, target: string | null, input: object) {
 }
 const act = (action: string, fields: object = {}) => ({ action, key, revision: "1", ...fields });
 
+const needsAtLimit = {
+  productType: { ar: "ق".repeat(120), en: "B".repeat(120) },
+  requirements: `${"ق".repeat(999)}\n${"B".repeat(1000)}`,
+};
+
+test("a previously accepted factory plan reaches the same-key replay lookup", async () => {
+  const { value, calls } = actor({ outcome: "ok", request: { id } });
+  const legacy = { ...step, name: { ar: "\u200f", en: "\u200e" } };
+  assert.ok((await changeManufacturing("factory", value, id, act("plan", { quantity: 5, steps: [legacy] }))).ok);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.values[1], key);
+  assert.deepEqual(JSON.parse(calls[0]!.values[5] as string).steps, [legacy]);
+});
+
+for (const action of ["create", "edit"] as const) {
+  const target = action === "create" ? null : id;
+  const input = action === "create" ? { key } : act("edit");
+
+  test(`SUP-017 ${action} accepts exact limits after trimming and normalizing manufacturing needs`, async () => {
+    const { value, calls } = actor();
+    const result = await changeManufacturing("supplier", value, target, {
+      ...input,
+      productType: { ar: `\u00a0${needsAtLimit.productType.ar}\u2003`, en: `  ${needsAtLimit.productType.en}  ` },
+      requirements: `  ${needsAtLimit.requirements.replace("\n", "\r\n")}  `,
+      notes: "\u00a0\u2003",
+    });
+    assert.ok(result.ok);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(JSON.parse(calls[0]!.values[5] as string), needsAtLimit);
+  });
+
+  test(`SUP-017 ${action} rejects each over-limit or blank translation and over-limit requirements`, async () => {
+    const { ar, en } = needsAtLimit.productType;
+    assert.deepEqual(await errors("supplier", target, {
+      ...input, productType: { ar: `${ar}ق`, en: `${en}B` }, requirements: `${needsAtLimit.requirements}B`,
+    }), { "productType.ar": "too_long", "productType.en": "too_long", requirements: "too_long" });
+    assert.deepEqual(await errors("supplier", target, {
+      ...input, productType: { ar: "\u00a0", en: "\u2003" },
+    }), { "productType.ar": "required", "productType.en": "required" });
+  });
+}
+
 test("a draft may be incomplete, but each wrong field has its own answer", async () => {
   const { value, calls } = actor();
   await changeManufacturing("supplier", value, null, { key, notes: "  سطر\r\nثان  ", sku: "  ", color: null, quantity: 5 });

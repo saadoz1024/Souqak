@@ -235,5 +235,9 @@
   [
     "2026-12-31-stored-factory-attachment-references.sql",
     "83ff7a98ff334887c7b5cc1071a0cbf5c596b761ab603422973c90e1125069b2"
+  ],
+  [
+    "2026-12-31-supplier-manufacturing-draft-labels.sql",
+    "23a8812415113f3456cbbf11b73dde95f1e821ac0badedc07aa19ea349220242"
   ]
 ]

@@ -1,0 +1,207 @@
+/* The manufacturing draft shares the quote form's cards, fields and footer. */
+.draftTop { display: grid; gap: 20px; margin-block-end: 4px; }
+.draftTop h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.draftTop nav { display: flex; flex-wrap: wrap; align-items: center; justify-self: end; gap: 0 4px; font-size: 12px; line-height: 16px; }
+.draftTop nav a { color: var(--grey); text-decoration: underline; text-underline-offset: 2px; }
+.draftTop nav a:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; border-radius: 2px; }
+
+.unsent { display: flex; align-items: flex-start; gap: 10px; margin-block-end: 20px; padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+.unsent:not([data-saved]) { display: block; padding: 0; border: 0; color: var(--grey); background: transparent; }
+.unsent b { font-weight: 500; }
+.unsent svg { flex: none; }
+.unsent[data-saved="whole"] { border-color: #abefc6; color: #067647; background: #ecfdf3; }
+
+.progress {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0 0 20px;
+  padding: 35px 0 23px;
+  border: 1px solid var(--soft-line);
+  border-radius: 16px;
+  background: #fff;
+  list-style: none;
+}
+.progress li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 12px;
+  padding-inline: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.progress b {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border: 1px solid #e9ebf0;
+  border-radius: 50%;
+  color: var(--grey);
+  background: var(--soft-line);
+  font-size: 14px;
+  font-weight: 600;
+}
+.progress li + li::before {
+  position: absolute;
+  inset-block-start: 14.5px;
+  inset-inline: calc(-50% + 20px) calc(50% + 20px);
+  block-size: 3px;
+  border-radius: 3px;
+  background: #e9ebf0;
+  content: "";
+}
+.progress :is([data-state="past"], [aria-current="step"]) { color: var(--purple); font-weight: 500; }
+.progress :is([data-state="past"], [aria-current="step"])::before { background: var(--purple); }
+.progress [aria-current="step"] + li::before { background: linear-gradient(to right, var(--purple) 50%, #e9ebf0 50%); }
+.progress:dir(rtl) [aria-current="step"] + li::before { background: linear-gradient(to left, var(--purple) 50%, #e9ebf0 50%); }
+.progress [data-state="past"] b { border-color: var(--purple); color: #fff; background: var(--purple); }
+.progress [aria-current="step"] b { border: 2px solid var(--purple); color: var(--purple); background: #fff; outline: 2px solid var(--purple); }
+
+@media (forced-colors: active) {
+  .progress [aria-current="step"] b { outline-color: Highlight; }
+  .progress [data-state="past"] b { forced-color-adjust: none; border-color: Highlight; color: HighlightText; background: Highlight; }
+}
+
+@media (min-width: 1100px) {
+  .factory { grid-area: 1 / 2; }
+  .factory + div { grid-area: 1 / 1; }
+}
+.side { display: grid; gap: 4px; margin-block-start: 12px; overflow-wrap: anywhere; }
+.side small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.side li + li { margin-block-start: 8px; }
+.none { color: var(--grey); font-weight: 400; }
+.reviewStep > div { margin-block-end: 8px; }
+.reviewStep h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.reviewStep h2:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+section.reviewGroup { padding: 20px; border-color: #e9ebf0; }
+.reviewGroup + .reviewGroup { margin-block-start: 16px; }
+.reviewGroup h3 { margin-block-end: 8px; font-size: 16px; font-weight: 600; }
+div.reviewButtons { justify-content: space-between; }
+.review { margin: 0; }
+.review > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 16px; padding-block: 12px; border-block-end: 1px solid #f1f3f7; }
+.review > div:last-child { border-block-end: 0; }
+.review dt { color: var(--grey); }
+.review dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.review dd > span { display: block; }
+.drafts a { display: grid; grid-template-columns: minmax(0, 1fr) 160px 160px; align-items: center; gap: 4px 16px; min-block-size: 64px; padding: 10px 18px; border-block-end: 1px solid #f1f3f7; background: #fff; }
+.drafts li:first-child a { border-start-start-radius: 16px; border-start-end-radius: 16px; }
+.drafts li:last-child a { border-end-start-radius: 16px; border-end-end-radius: 16px; }
+.drafts a:hover b { color: var(--purple); text-decoration: underline; }
+.drafts a:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--purple); outline-offset: -2px; }
+.drafts a > span:first-child { display: grid; overflow-wrap: anywhere; }
+.drafts b { font-weight: 500; }
+.drafts small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin-block-start: 20px; }
+
+/* A link in the message below is pressed with a finger too. */
+@media (max-width: 1099px) { p.said a { display: inline-flex; align-items: center; min-block-size: 44px; } }
+@media (max-width: 640px) {
+  .draftTop { gap: 8px; }
+  .draftTop nav a { display: inline-flex; align-items: center; min-block-size: 44px; }
+  .progress { padding-block: 20px 16px; }
+  /* The buttons fill the line there, so the message begins where they begin. */
+  p.said { text-align: start; }
+  .drafts a { grid-template-columns: minmax(0, 1fr) auto; }
+  .drafts a > span:first-child { grid-column: 1 / -1; }
+  section.reviewGroup { padding: 14px; }
+  .review > div { grid-template-columns: minmax(0, 1fr); }
+}
+
+:is(.needsColumns, .reviewColumns), .needsCards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.needsCards[hidden] { display: none; }
+:is(.needsColumns, .reviewColumns) > .factory, :is(.needsColumns, .reviewColumns) > .factory + div { grid-area: auto; }
+div.needsHead { margin-block-end: 14px; }
+.needsHead p { margin-block-start: 2px; }
+div.needsGrid { padding: 0; border: 0; }
+div.needsGrid label { font-weight: 400; }
+.needsGrid :is(input, textarea):not([aria-invalid]) { background: #e7e9ee; }
+.needsGrid .needsPair { display: contents; }
+.needsGrid :is(.needsPair, .needsCode, .needsSize) > div { display: grid; align-content: start; gap: 6px; min-inline-size: 0; }
+.needsCode { align-self: end; }
+.needsImages { grid-column: 1 / -1; }
+.needsImages > b { font-weight: 500; line-height: 20px; }
+.needsImages > p { margin: 0; color: var(--grey); font-size: 12px; line-height: 18px; }
+.needsTiles { display: grid; grid-template-columns: repeat(4, minmax(0, 127px)); gap: 7px; max-inline-size: 529px; }
+.needsTiles > * { display: grid; place-content: center; justify-items: center; gap: 6px; min-block-size: 121px; border: 1px solid #e9ebf0; border-radius: 12px; color: #8d93a2; background: #fff; }
+.needsTiles > button { padding: 4px; border: 1px dashed #b9bdc9; color: var(--grey); background: #f9fafc; font-size: 12px; font-weight: 500; cursor: not-allowed; }
+.needsGrid .needsQuantity {
+  --unit-width: 52px;
+  inline-size: 100%;
+  padding-inline-start: 12px;
+  border: 1px solid #8d93a2;
+  border-radius: 12px;
+  background: #e7e9ee;
+}
+.needsQuantitySurface { position: absolute; inset: 0; cursor: text; }
+.needsGrid .needsQuantity input[inputmode] {
+  position: relative;
+  field-sizing: content;
+  inline-size: auto;
+  min-inline-size: 72px;
+  max-inline-size: 100%;
+  block-size: 46px;
+  padding-inline: 0 calc(var(--unit-width) + 8px);
+  border: 0;
+  background: transparent;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.needsGrid .needsQuantity:has(input[aria-invalid]) { border-color: #c93527; }
+.needsQuantity:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+.needsGrid .needsQuantity input:focus-visible { outline: none; }
+.needsQuantity > span {
+  position: relative;
+  inset-inline-end: auto;
+  inline-size: var(--unit-width);
+  margin-inline-start: calc(-1 * var(--unit-width) - 4px);
+  pointer-events: none;
+}
+.needsQuantity > :global(#draft-quantity-unit) { color: #525b6c; }
+@supports not (field-sizing: content) {
+  .needsGrid .needsQuantity input[inputmode] { inline-size: 144px; }
+}
+@media (min-width: 1100px) {
+  :is(.needsColumns, .reviewColumns), .needsCards { gap: 16px; }
+  :is(.needsColumns, .reviewColumns) > .factory { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding-block: 15px; }
+  :is(.needsColumns, .reviewColumns) > .factory > * { margin: 0; }
+  :is(.needsColumns, .reviewColumns) > .factory > p { margin-inline-start: auto; }
+  .needsCards > section { padding-block: 19px; }
+  div.needsGrid { row-gap: 16px; }
+  .needsGrid textarea { block-size: 50px; min-block-size: 50px; }
+}
+@media (min-width: 1280px) {
+  div.needsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .needsGrid .needsPair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  .needsImages { grid-column: auto; }
+  .needsCode {
+    justify-self: end;
+    inline-size: calc((100% - 12px) / 2);
+  }
+  .needsCards > section[aria-labelledby="step-specifications"] { padding-block: 11px; }
+  .needsCards > section[aria-labelledby="step-specifications"] .needsHead { margin-block-end: 6px; }
+  .needsCards > section[aria-labelledby="step-specifications"] .needsGrid { row-gap: 6px; }
+  .needsCards > section[aria-labelledby="step-specifications"] .needsGrid > div,
+  .needsCards > section[aria-labelledby="step-specifications"] .needsGrid :is(.needsPair, .needsSize) > div { row-gap: 4px; }
+  .needsCards > section[aria-labelledby="step-specifications"] .needsGrid textarea {
+    block-size: 60px;
+    min-block-size: 60px;
+    padding-block: 5px;
+  }
+
+  :global([data-draft]) > fieldset:has(> .needsColumns) + div > div:has(> a + button + button) { justify-content: flex-start; }
+  :global([data-draft]) > fieldset:has(> .needsColumns) + div > div > a + button + button { margin-inline-start: auto; }
+}
+@media (max-width: 640px) {
+  .needsTiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .needsTiles > * { min-block-size: 99px; }
+  .needsTiles > button { grid-column: 1 / -1; grid-auto-flow: column; min-block-size: 52px; }
+}

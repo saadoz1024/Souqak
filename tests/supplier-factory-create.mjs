@@ -48,6 +48,30 @@ test("a draft for a factory is created only with a confirmed right to the factor
   const withdraw = person => admin("DELETE FROM directory.entitlements WHERE user_id=$1", [person.accountId]);
   const giveBack = person => admin("INSERT INTO directory.entitlements VALUES ($1,$2,'supplier.factories.read')", [person.accountId, shop]);
 
+  await t.test("page access reports confirmed, denied and unavailable directory rights", async () => {
+    const door = await import("../app/api/supplier/manufacturing/[store]/access/route.ts");
+    const access = async (person, query = "?factory=sand-loom") => (await door.GET(new Request(`${origin}/x${query}`, {
+      headers: headers(person),
+    }), { params: Promise.resolve({ store: shop }) })).status;
+    assert.equal(await access(maker), 200);
+    assert.equal(await access(blind), 403);
+    await admin("ALTER FUNCTION directory.snapshot(text,text,text) RENAME TO snapshot_away");
+    try {
+      assert.equal(await access(maker), 503);
+      assert.equal(await access(maker, ""), 200);
+    } finally {
+      await admin("ALTER FUNCTION directory.snapshot_away(text,text,text) RENAME TO snapshot");
+    }
+    assert.equal(await access(maker), 200);
+    await withdraw(maker);
+    try {
+      assert.equal(await access(maker), 403);
+      await refused(() => post(maker, bound), 403, "denied");
+    } finally {
+      await giveBack(maker);
+    }
+  });
+
   await t.test("with the right: one draft, and the same click again is the same draft", async () => {
     const key = randomUUID(), before = await written();
     const first = await post(maker, { ...bound, key }), again = await post(maker, { ...bound, key });

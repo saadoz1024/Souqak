@@ -139,8 +139,55 @@
   gap: 8px;
 }
 
+.fullPage {
+  --soft: var(--surface);
+  --muted: var(--grey);
+  gap: 20px;
+}
+
+.fullPage .profileHeader h1 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.fullPage .back {
+  max-inline-size: 100%;
+  border-radius: 12px;
+}
+
+.fullPage .summary {
+  gap: 20px;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgb(12 10 32 / 8%);
+}
+
+.fullPage .profileCover {
+  border-radius: 12px;
+  color: var(--purple);
+}
+
+.fullPage .summaryBody {
+  gap: 10px;
+}
+
+.fullPage .productionNote {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.fullPage .productCover {
+  color: var(--muted);
+  background: var(--line);
+}
+
+.fullPage .products { gap: 14px; }
+.fullPage .products .card { border-radius: 16px; }
+.fullPage .products li > span { padding-block: 16px; }
+
 .catalog { min-inline-size: 0; }
-.catalog h3 { margin-block-end: 12px; font-size: 1.125rem; }
+.catalog :is(h2, h3) { margin-block-end: 12px; font-size: 1.125rem; }
 .catalog p { color: var(--muted); }
 .products li > span { padding: 12px 16px; font-weight: 600; }
 
@@ -154,6 +201,8 @@
   .directory, .summary { grid-template-columns: minmax(0, 1fr); }
   .summary { padding: 16px; }
   .profileCover { min-block-size: 120px; }
+  .fullPage .summary { gap: 16px; }
+  .fullPage .actions { align-items: stretch; }
 }
 
 @container (max-width: 310px) {
