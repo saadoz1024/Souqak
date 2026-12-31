@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>السلة</title>
+  <style>
+    :root {
+      --ink: #0c0a20;
+      --muted: #555463;
+      --line: #e0e2e8;
+      --surface: #f1f3f7;
+      --accent: #7444a4;
+      font: 16px/1.55 system-ui, sans-serif;
+      color: var(--ink);
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    body, h1, h2, p, dl, dd { margin: 0; }
+    h1, h2 { font-size: 1.25rem; }
+    button {
+      font: inherit;
+      font-weight: 650;
+      min-height: 48px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
+    button:disabled { color: var(--muted); opacity: 1; }
+    button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .toolbar, .items > header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      min-height: 72px;
+      padding: 12px clamp(16px, 3.35vw, 48px);
+      border-block-end: 1px solid var(--line);
+    }
+    .toolbar { min-height: 160px; color: var(--muted); }
+    #language { color: var(--accent); background: white; cursor: pointer; }
+    .basket { display: grid; grid-template-columns: 57fr 43fr; max-width: 1440px; margin-inline: auto; }
+    .items { min-width: 0; border-inline-end: 1px solid var(--line); }
+    .empty { display: grid; place-content: center; justify-items: center; gap: 24px; min-height: 670px; padding: 24px 16px; text-align: center; }
+    .illustration { display: grid; place-items: center; width: 180px; height: 180px; }
+    .box {
+      position: relative;
+      width: 94px;
+      height: 60px;
+      margin-block-start: 38px;
+      border: 3px solid var(--accent);
+      border-radius: 0 0 12px 12px;
+      background: linear-gradient(90deg, #eadcf9 50%, #f8e9ef 50%);
+      box-shadow: 0 24px 0 -18px #f1e8fa;
+    }
+    .box::before, .box::after {
+      content: "";
+      position: absolute;
+      top: -15px;
+      width: 46px;
+      height: 20px;
+      border: 3px solid var(--accent);
+      background: #f8e9ef;
+    }
+    .box::before { left: -4px; transform: skewX(-28deg); }
+    .box::after { right: -4px; transform: skewX(28deg); }
+    .empty p { color: var(--muted); margin-block-start: 6px; }
+    .explore { background: var(--surface); }
+    .summary { min-width: 0; padding: clamp(16px, 3.35vw, 48px); }
+    .summary-panel { background: var(--surface); border-radius: 16px; padding: 8px; }
+    .shipping, .gift { display: flex; align-items: center; gap: 12px; }
+    .shipping { padding: 12px; }
+    .mark { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 10px; background: var(--surface); }
+    .shipping .mark { background: white; }
+    .totals { background: white; border-radius: 12px; padding: clamp(14px, 2vw, 24px); }
+    dl { margin-block: 22px; }
+    dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 6px; }
+    dd { text-align: end; }
+    dt, .promo { color: var(--muted); }
+    .shipping-cost, .total { border-block-start: 1px solid var(--line); margin-block-start: 8px; padding-block-start: 12px; }
+    .total { font-size: 1.15rem; font-weight: 700; }
+    .checkout { width: 100%; border-color: #d8c9e8; background: #eee6f5; }
+    .promo { text-align: center; margin-block-start: 12px; font-size: .875rem; }
+    .gift { border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-block-start: 16px; }
+    .gift input { flex: none; width: 44px; height: 44px; margin: 0; margin-inline-start: auto; }
+    /* The Arabic layout keeps the basket column on the left, as in the approved design. */
+    @media (min-width: 761px) {
+      [dir="rtl"] .basket { grid-template-columns: 43fr 57fr; }
+      [dir="rtl"] .items { grid-area: 1 / 2; border-inline-end: 0; border-inline-start: 1px solid var(--line); }
+      [dir="rtl"] .summary { grid-area: 1 / 1; }
+    }
+    @media (max-width: 760px) {
+      .toolbar { min-height: 72px; }
+      .basket { grid-template-columns: minmax(0, 1fr); }
+      .items { border-inline-end: 0; }
+      .empty { min-height: 0; padding-block: 32px; }
+      .summary { border-block-start: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <p id="preview"></p>
+    <button type="button" id="language"></button>
+  </header>
+  <main class="basket" id="basket"></main>
+  <script>
+    const language = document.querySelector('#language');
+    const basket = document.querySelector('#basket');
+    let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ar';
+
+    function render() {
+      const local = (ar, en) => lang === 'ar' ? ar : en;
+      const unavailable = local('غير متاح', 'Unavailable');
+      const amount = '<dd aria-label="' + unavailable + '">—</dd>';
+      const navigationUnavailable = local('التنقل غير متاح في المعاينة.', 'Navigation is unavailable in this preview.');
+      const cartUnavailable = local('إجراءات السلة غير متاحة في المعاينة.', 'Cart actions are unavailable in this preview.');
+      const title = local('السلة', 'Basket');
+      document.documentElement.lang = lang;
+      document.documentElement.dir = local('rtl', 'ltr');
+      document.title = title;
+      document.querySelector('#preview').textContent = local('معاينة محلية', 'Local preview');
+      language.textContent = local('English', 'العربية');
+      language.lang = local('en', 'ar');
+      basket.innerHTML = `
+        <section class="items" aria-labelledby="basket-title">
+          <header><h1 id="basket-title">${title}</h1></header>
+          <div class="empty">
+            <div class="illustration" aria-hidden="true"><div class="box"></div></div>
+            <div>
+              <h2>${local('لا توجد منتجات بعد', 'No products yet')}</h2>
+              <p>${local('ستظهر المنتجات المضافة هنا', 'Products you add will appear here.')}</p>
+            </div>
+            <div>
+              <button class="explore" type="button" aria-describedby="navigation-unavailable" disabled>${local('استكشف المنتجات', 'Explore products')}</button>
+              <p id="navigation-unavailable">${navigationUnavailable}</p>
+            </div>
+          </div>
+        </section>
+        <section class="summary" aria-labelledby="summary-title">
+          <div class="summary-panel">
+            <div class="shipping">
+              <span class="mark" aria-hidden="true">⌖</span>
+              <div>
+                <button type="button" aria-describedby="cart-unavailable" disabled>${local('الشحن إلى', 'Ship to')}</button>
+                <p>${unavailable}</p>
+              </div>
+            </div>
+            <div class="totals">
+              <h2 id="summary-title">${local('ملخص الطلب', 'Order summary')}</h2>
+              <dl>
+                <div><dt>${local('المجموع الفرعي', 'Subtotal')}</dt>${amount}</div>
+                <div><dt>${local('التوفير', 'Savings')}</dt>${amount}</div>
+                <div class="shipping-cost"><dt>${local('الشحن', 'Shipping')}</dt>${amount}</div>
+                <div class="total"><dt>${local('الإجمالي المقدر', 'Estimated total')}</dt>${amount}</div>
+              </dl>
+              <button class="checkout" type="button" aria-describedby="cart-unavailable" disabled>${local('المتابعة إلى الدفع', 'Proceed to checkout')}</button>
+              <p id="cart-unavailable" class="promo">${cartUnavailable}</p>
+            </div>
+          </div>
+          <label class="gift">
+            <span class="mark" aria-hidden="true">◇</span>
+            <span>${local('اطلب كهدية', 'Order as a gift')}</span>
+            <input type="checkbox" aria-describedby="cart-unavailable" disabled>
+          </label>
+        </section>`;
+    }
+
+    language.addEventListener('click', () => {
+      lang = lang === 'ar' ? 'en' : 'ar';
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
