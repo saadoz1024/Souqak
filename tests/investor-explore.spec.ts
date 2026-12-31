@@ -28,22 +28,22 @@ test("comparison retains chosen IDs through a period change and clears invalid m
     selected.push(await option.innerText());
     await option.press("Enter");
   }
-  let corrupted = false;
+  let invalidPeriod = true;
   await page.route("**/api/dashboard", async route => {
-    if(route.request().postDataJSON().action !== "investor.compare.read") return route.continue();
+    const command = route.request().postDataJSON();
+    if (command.action !== "investor.compare.read") return route.continue();
+    const corrupt = invalidPeriod && command.period === "7d";
     const response = await route.fetch();
     const data = await response.json();
     data.items.reverse();
-    if (!corrupted) {
-      delete data.from;
-      corrupted = true;
-    }
+    if (corrupt) delete data.from;
     await route.fulfill({response,json:data});
   });
   await page.getByTestId("period-7d").click();
   const retry=root.getByRole("status").getByRole("button");
   await expect(retry).toBeVisible();
   await expect(root.getByRole("table")).toHaveCount(0);
+  invalidPeriod = false;
   await retry.press("Enter");
   await expect(root.locator("thead button")).toHaveText(selected);
   await page.getByTestId("period-90d").click();
