@@ -96,6 +96,23 @@ export default async function check({ origin, as, addPerson, people }) {
     else await expect(page.getByTestId("undated")).toHaveCount(0);
     if (!rows.length) await expect(page.getByText(words.empty, { exact: true })).toBeVisible();
   }
+  async function detailsLinks(page) {
+    const current = new URL(page.url());
+    const rows = await page.locator("[data-product]").evaluateAll(nodes => nodes.map(row => ({
+      product: row.dataset.product,
+      links: [...row.querySelectorAll("a")].map(link => link.href),
+    })));
+    for (const { product, links } of rows) {
+      assert.equal(links.length, 1, product);
+      const expected = new URL(current);
+      expected.hash = "";
+      expected.searchParams.set("product", product);
+      const actual = new URL(links[0]);
+      actual.searchParams.sort();
+      expected.searchParams.sort();
+      assert.equal(actual.href, expected.href, product);
+    }
+  }
   async function fits(page, label) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(wide, 0, label + " scrolls sideways");
@@ -202,7 +219,7 @@ export default async function check({ origin, as, addPerson, people }) {
     await at({ search: "PRODUCT 1" });
     await shows(page, { rows: [12, 10, 1], counts: { all: 3, published: 1, waiting: 1, draft: 1, archived: 1 } });
     await field.fill("منتج تجريبي ٣");
-    await page.getByRole("button", { name: words.submit, exact: true }).click();
+    await page.locator("main").getByRole("button", { name: words.submit, exact: true }).click();
     await shows(page, { rows: [3], counts: { all: 1, published: 1 } });
     await field.fill("<b>%_nothing</b>");
     await field.press("Enter");
@@ -225,11 +242,12 @@ export default async function check({ origin, as, addPerson, people }) {
     await shows(page, { rows: [12], counts: { all: 1, draft: 1 } });
     step("words that were typed but not sent stay when the window loses focus and comes back");
 
-    // The stored rows are no way to the sample product, and nothing on the page can change one. Each has the box that chooses it.
+    // Each stored row offers the selection checkbox and a read-only details link.
     await page.goto(origin + address());
     await shows(page, { rows: everything.slice(0, 10), total: 11, counts: all });
-    assert.equal(await page.locator("[data-product] :is(a, button, select, textarea, input:not([type=checkbox]))").count(), 0);
+    assert.equal(await page.locator("[data-product] :is(button, select, textarea, input:not([type=checkbox]))").count(), 0);
     assert.equal(await page.locator("[data-product] input[type=checkbox]").count(), 10);
+    await detailsLinks(page);
     assert.deepEqual(await page.locator("main a").evaluateAll(links => links.map(link => new URL(link.href).pathname).filter(path => path === "/vendor")), []);
     assert.deepEqual(await page.locator("main form").evaluateAll(forms => forms.map(form => form.method)), ["get"]);
     step("no stored row leads to the sample product or offers a change");
@@ -241,7 +259,7 @@ export default async function check({ origin, as, addPerson, people }) {
     const { context, page, problems } = await visitor("en", { width: 1366, height: 900 });
     await page.goto(origin + "/vendor/home?tab=notifications&store=" + store);
     await signIn(page, people.vendor);
-    await page.getByRole("navigation", { name: "Vendor dashboard navigation" }).getByRole("link", { name: "Products", exact: true }).click({ timeout: 30_000 });
+    await page.getByRole("navigation", { name: "Dashboard", exact: true }).getByRole("link", { name: "Products", exact: true }).click({ timeout: 30_000 });
     await expect(page).toHaveURL(origin + address());
     await expect(page.getByRole("heading", { level: 1, name: "Products" })).toBeVisible();
     await shows(page, { rows: everything.slice(0, 10), total: 11, counts: all });
@@ -329,6 +347,7 @@ export default async function check({ origin, as, addPerson, people }) {
     await field.press("Enter");
     await expect(page.locator("[data-product]")).toHaveCount(1);
     await chosen([id(12), id(10), id(9)], 3);
+    await detailsLinks(page);
     await page.getByRole("link", { name: words.clear }).click();
     await expect(page.locator("[data-product]")).toHaveCount(10);
     await chosen([id(12), id(10), id(9)]);
@@ -340,6 +359,7 @@ export default async function check({ origin, as, addPerson, people }) {
     await pageBox().check();
     const four = [id(12), id(10), id(9), id(1)];
     await chosen(four);
+    await detailsLinks(page);
     await page.getByRole("link", { name: words.previous, exact: true }).click();
     await expect(page.locator("[data-product]")).toHaveCount(10);
     await chosen(four);
@@ -590,12 +610,19 @@ export default async function check({ origin, as, addPerson, people }) {
     await page.goto(origin + address());
     await signIn(page, people.vendor);
     await expect(page.locator("[data-product]")).toHaveCount(10, { timeout: 30_000 });
-    const messages = page.getByRole("link", { name: "الرسائل", exact: true });
-    await expect(messages).toHaveAttribute("href", "/vendor/conversations?lang=ar");
+    const messages = page.locator("#vendor-frame-messages");
+    await expect(messages).toHaveCount(0);
     await as(null, "UPDATE souqak.memberships SET permissions=array_append(permissions,'business.message.read') WHERE user_id=$1 AND merchant_id=$2", [people.vendor.accountId, store]);
     await page.reload();
-    await expect(messages).toHaveAttribute("href", "/vendor/conversations?lang=ar&store=" + store, { timeout: 30_000 });
-    step("the Messages link names the store only for a person who may read its messages");
+    if (process.env.SOUQAK_MESSAGES === "1") {
+      await page.getByRole("button", { name: "قائمة المتجر" }).click();
+      await expect(messages).toBeVisible();
+      await expect(messages).toHaveAttribute("href", "/vendor/conversations?lang=ar&store=" + store, { timeout: 30_000 });
+      step("the enabled Messages link names the store only for a person who may read its messages");
+    } else {
+      await expect(messages).toHaveCount(0);
+      step("the Messages link stays unavailable while the service is disabled");
+    }
 
     await page.locator("#product-search").fill("not sent yet");
     await as(null, "UPDATE souqak.memberships SET permissions=array_remove(permissions,$2) WHERE user_id=$1", [people.vendor.accountId, rights[0]]);

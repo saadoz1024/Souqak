@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import FactoryQuoteDraft from "../../../../components/dashboards/factory-quote-draft";
 import styles from "../../../../components/dashboards/factory-home.module.css";
 import drawer from "./factory-request-drawer.module.css";
+import { keepReturning, returnPlace, scrollToPlace } from "./opening-place";
 
 type Access = "starting" | "ready" | "checking" | "failed" | "ended";
 
@@ -78,7 +79,9 @@ export function FactoryAccess({ lang, verifyAction, children, status = true }: {
       flushSync(() => setAccess("ended"));
     }
     function restored(event: PageTransitionEvent) {
-      if (event.persisted) location.reload();
+      if (!event.persisted) return;
+      keepReturning();
+      location.reload();
     }
     /** Back returns to the row that was opened, the same way as closing the request: by its address. */
     function opening(event: MouseEvent) {
@@ -113,13 +116,19 @@ export function FactoryAccess({ lang, verifyAction, children, status = true }: {
     if (access !== "ready") return;
     const kept = place.current;
     place.current = null;
+    // Only a list whose rows keep their place has one here. For every other page this is null.
+    const opened = kept || arrived.current ? null : returnPlace();
     const target = document.getElementById(kept ? kept.id : arrived.current ? "" : location.hash.slice(1));
     arrived.current = true;
     if (kept) {
       window.scrollTo({ top: kept.top, behavior: "instant" });
       document.getElementById(requestPanelId)?.scrollTo({ top: kept.panel, behavior: "instant" });
     }
-    if (target && document.activeElement === document.body) target.focus({ preventScroll: Boolean(kept) });
+    if (opened) scrollToPlace(opened, target);
+    const active = document.activeElement;
+    // A remounted dialog can focus its initial heading before this effect restores the user's place.
+    const initialFocus = kept && active?.matches("[data-recheck-initial-focus]") && active.closest("dialog[open]")?.contains(target);
+    if (target && (active === document.body || initialFocus)) target.focus({ preventScroll: Boolean(kept ?? opened) });
   }, [access]);
 
   return <AccessContext value={{ access, recheck, preparing }}>

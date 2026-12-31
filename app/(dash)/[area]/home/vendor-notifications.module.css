@@ -61,6 +61,16 @@
 
 .page .close { flex: none; justify-content: center; color: var(--ink); }
 
+@media (min-width: 1100px) {
+  .page:has(> .inboxCaption) { row-gap: 4px; }
+  .page:has(> .inboxCaption) > h1 { font-size: 1.125rem; font-weight: 600; line-height: 28px; }
+  .page > p.inboxCaption {
+    margin-block: 0 16px;
+    font-size: .8125rem;
+    line-height: 20px;
+  }
+}
+
 @media (max-width: 740px) {
   .page { padding: 14px 13px 32px; }
 }
