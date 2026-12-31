@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { execute } from "../lib/merchant.ts";
 import { publicCatalog } from "../lib/catalog.ts";
+import { demoData } from "../lib/demo-data.ts";
+import { readDemo } from "../lib/demo-policy.ts";
 import { handleCatalog } from "../lib/catalog-handler.ts";
 
 const session = { userId: "user-a", merchantId: "merchant-a" };
@@ -82,6 +84,25 @@ test("investor sees only an aggregate for the session merchant and cannot write"
     assert.equal(execute(data, session, command), null);
   }
   assert.deepEqual(data, before);
+});
+
+test("comparison access and another merchant's metrics grant cannot open the selected merchant's count", () => {
+  const data = fixtures(read);
+  const demo = [{ ...session, active: true, permissions: ["demo.investor.compare.read", "demo.investor.stores.list"] }];
+  const comparison = readDemo(session, demo, demoData, { action: "investor.compare.read" }, false);
+  assert.ok(comparison && "source" in comparison);
+  assert.equal(comparison.source, "synthetic-order-samples");
+
+  const scopedCount = { action: metrics };
+  assert.equal(execute(data, session, scopedCount), null);
+  assert.deepEqual(execute(data, other, scopedCount), { orderCount: 2 });
+
+  data.memberships[0].permissions.push(metrics);
+  data.orders.push(
+    { id: "cancelled-order", merchantId: session.merchantId, status: "cancelled" },
+    { id: "ready-order", merchantId: session.merchantId, status: "ready" },
+  );
+  assert.deepEqual(execute(data, session, scopedCount), { orderCount: 3 });
 });
 
 for (const [parent, file, id, fileId, status] of [
