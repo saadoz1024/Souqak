@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-NMS2krN/1lWNfdO5jFDc3RUlj34JcJ5X+C9lyTSp9G8='; script-src 'sha256-fMzz7CivgyqvEgUgnvJGHIY1076PIvkQS+AsOD3+hSQ='; base-uri 'none'; form-action 'none'"
+    />
+    <title>Factory Overview</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1f242e;
+        --muted: #555e70;
+        --line: #e1e5ec;
+        --ground: #f9fafc;
+        --paper: #fff;
+        --purple: #7444a4;
+        --blue: #0c4668;
+        font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+        color: var(--ink);
+        background: var(--ground);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      p,
+      dl,
+      dd,
+      ul {
+        margin: 0;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      h2 {
+        font-size: 18px;
+      }
+      small,
+      .muted {
+        color: var(--muted);
+      }
+      button {
+        font: inherit;
+        min-block-size: 44px;
+        min-inline-size: 44px;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--purple);
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 1;
+        color: var(--muted);
+      }
+      .top {
+        background: var(--paper);
+        border-block-end: 1px solid var(--line);
+      }
+      .utility,
+      .masthead {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px clamp(16px, 3vw, 40px);
+      }
+      .utility {
+        min-height: 56px;
+        border-block-end: 1px solid var(--line);
+      }
+      .masthead {
+        min-height: 103px;
+      }
+      .utility ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+      }
+      .brand {
+        font-size: 20px;
+        font-weight: 750;
+      }
+      .search,
+      .quiet {
+        padding: 10px 14px;
+        background: var(--ground);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .search {
+        flex: 0 1 55%;
+        text-align: start;
+      }
+      .quiet:not(:disabled) {
+        color: var(--purple);
+        background: var(--paper);
+        cursor: pointer;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+      }
+      .sidebar {
+        background: var(--paper);
+        padding: 36px 16px 24px;
+        border-inline-end: 1px solid var(--line);
+      }
+      .sidebar h2 {
+        padding-inline: 12px;
+        margin-block-end: 20px;
+      }
+      .sidebar button {
+        width: 100%;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        text-align: start;
+        padding: 10px 12px;
+      }
+      .sidebar li + li {
+        margin-block-start: 8px;
+      }
+      .sidebar [aria-current="page"] {
+        color: var(--paper);
+        background: var(--purple);
+      }
+      main {
+        min-width: 0;
+        padding: 24px clamp(16px, 2.8vw, 40px);
+      }
+      .intro {
+        margin-block-end: 20px;
+      }
+      .intro p {
+        margin-block-start: 4px;
+      }
+      .fixture-note {
+        font-size: 13px;
+      }
+      .content {
+        display: grid;
+        gap: 16px;
+      }
+      .metrics,
+      .actions,
+      .activity {
+        display: grid;
+        gap: 12px;
+      }
+      .metrics {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      .panel,
+      .metrics > div {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        min-width: 0;
+      }
+      .metrics > div {
+        padding: 12px;
+        min-height: 82px;
+      }
+      dt {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      dd {
+        font-size: 21px;
+        font-weight: 700;
+        margin-block-start: 4px;
+      }
+      .mark {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 48px;
+        height: 48px;
+        border-radius: 11px;
+        background: var(--purple);
+        color: var(--paper);
+        font-size: 22px;
+      }
+      .metrics .mark {
+        position: absolute;
+        inset-inline-start: 12px;
+        inset-block-start: 23px;
+        width: 32px;
+        height: 32px;
+        font-size: 16px;
+      }
+      .metrics > div {
+        position: relative;
+        padding-inline-start: 52px;
+      }
+      .quick {
+        padding: 24px;
+      }
+      .quick .muted {
+        margin-block: 4px 12px;
+        font-size: 13px;
+      }
+      .actions {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .actions button {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-height: 120px;
+        padding: 8px;
+        background: var(--ground);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        color: var(--ink);
+      }
+      .panel-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 16px;
+        min-height: 60px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: start;
+        font-size: 14px;
+      }
+      th,
+      td {
+        padding: 8px 12px;
+        text-align: start;
+        overflow-wrap: anywhere;
+      }
+      thead {
+        background: var(--blue);
+        color: var(--paper);
+      }
+      tbody tr {
+        border-block-end: 1px solid var(--line);
+      }
+      tbody tr:last-child {
+        border: 0;
+      }
+      tbody th {
+        font-weight: 650;
+      }
+      .status {
+        display: inline-block;
+        border-radius: 8px;
+        padding: 3px 8px;
+        background: #eee9f5;
+        color: #513074;
+      }
+      .mobile-rows,
+      .mobile-context {
+        display: none;
+      }
+      .activity {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .notice-list {
+        padding: 0 16px 16px;
+      }
+      .notice-list li {
+        padding: 12px;
+        margin-block-start: 8px;
+        background: var(--ground);
+        border-radius: 8px;
+      }
+      .notice-list strong {
+        display: block;
+      }
+      .revenue {
+        padding-block-end: 16px;
+      }
+      .revenue p {
+        padding-inline: 16px;
+        font-size: 13px;
+      }
+      .plot {
+        margin: 14px 16px 0;
+        min-height: 218px;
+        background: repeating-linear-gradient(
+          to bottom,
+          var(--line) 0 1px,
+          transparent 1px 20%
+        );
+        border-block-end: 1px solid var(--line);
+        position: relative;
+      }
+      .plot::before,
+      .plot::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+      }
+      .plot::before {
+        background: #eee6f5;
+        clip-path: polygon(
+          0 78%,
+          8% 69%,
+          16% 73%,
+          25% 47%,
+          34% 52%,
+          43% 34%,
+          52% 59%,
+          63% 58%,
+          73% 37%,
+          84% 51%,
+          94% 24%,
+          100% 31%,
+          100% 100%,
+          0 100%
+        );
+      }
+      .plot::after {
+        background: var(--purple);
+        clip-path: polygon(
+          0 78%,
+          8% 69%,
+          16% 73%,
+          25% 47%,
+          34% 52%,
+          43% 34%,
+          52% 59%,
+          63% 58%,
+          73% 37%,
+          84% 51%,
+          94% 24%,
+          100% 31%,
+          100% 32%,
+          94% 25%,
+          84% 52%,
+          73% 38%,
+          63% 59%,
+          52% 60%,
+          43% 35%,
+          34% 53%,
+          25% 48%,
+          16% 74%,
+          8% 70%,
+          0 79%
+        );
+      }
+      .plot-days {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 16px;
+        font-size: 13px;
+        direction: ltr;
+        color: var(--muted);
+      }
+      @media (max-width: 1100px) {
+        .layout {
+          grid-template-columns: 190px minmax(0, 1fr);
+        }
+        .metrics {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 800px) {
+        .layout {
+          display: block;
+        }
+        .sidebar,
+        .utility ul,
+        .search,
+        .desktop-rows {
+          display: none;
+        }
+        .mobile-context {
+          display: inline;
+        }
+        .masthead {
+          min-height: 60px;
+        }
+        .metrics,
+        .actions {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .quick {
+          padding: 14px;
+        }
+        .actions button {
+          min-height: 93px;
+        }
+        .activity {
+          grid-template-columns: 1fr;
+        }
+        .mobile-rows {
+          display: grid;
+          gap: 8px;
+          padding: 0 12px 12px;
+        }
+        .mobile-rows li {
+          padding: 12px;
+          background: var(--ground);
+          border-radius: 8px;
+        }
+        .mobile-rows dl {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px 12px;
+        }
+        .mobile-rows dd {
+          font-size: 14px;
+          overflow-wrap: anywhere;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="utility">
+        <ul id="utility-links" class="muted"></ul>
+        <span class="mobile-context muted" data-copy="dashboard"></span>
+        <button id="language" class="quiet" type="button"></button>
+      </div>
+      <div class="masthead">
+        <span class="brand"><bdi>Souqak</bdi></span>
+        <button
+          class="search"
+          data-copy="search"
+          type="button"
+          disabled
+          aria-describedby="fixture-note"
+        ></button>
+        <small data-copy="brandGap"></small>
+      </div>
+    </header>
+    <div class="layout">
+      <aside class="sidebar" aria-labelledby="dashboard-title">
+        <h2 id="dashboard-title" data-copy="dashboard"></h2>
+        <ul id="side-menu"></ul>
+      </aside>
+      <main>
+        <div class="intro">
+          <h1 data-copy="welcome"></h1>
+          <p class="muted" data-copy="intro"></p>
+          <p
+            class="muted fixture-note"
+            id="fixture-note"
+            data-copy="fixtureNote"
+          ></p>
+        </div>
+        <div class="content">
+          <dl class="metrics" id="metrics" data-label="summary"></dl>
+          <section class="panel quick" aria-labelledby="quick-title">
+            <h2 id="quick-title" data-copy="quick"></h2>
+            <p class="muted" id="action-note" data-copy="actionNote"></p>
+            <div class="actions" id="actions"></div>
+          </section>
+          <section class="panel" aria-labelledby="requests-title">
+            <header class="panel-heading">
+              <h2 id="requests-title" data-copy="requests"></h2>
+              <button
+                class="quiet"
+                type="button"
+                disabled
+                data-copy="all"
+                aria-describedby="fixture-note"
+              ></button>
+            </header>
+            <div id="request-rows"></div>
+          </section>
+          <section class="panel" aria-labelledby="products-title">
+            <header class="panel-heading">
+              <h2 id="products-title" data-copy="products"></h2>
+              <button
+                class="quiet"
+                type="button"
+                disabled
+                data-copy="all"
+                aria-describedby="fixture-note"
+              ></button>
+            </header>
+            <div id="product-rows"></div>
+          </section>
+          <div class="activity">
+            <section class="panel" aria-labelledby="notice-title">
+              <header class="panel-heading">
+                <h2 id="notice-title" data-copy="notices"></h2>
+                <button
+                  class="quiet"
+                  type="button"
+                  disabled
+                  data-copy="all"
+                  aria-describedby="fixture-note"
+                ></button>
+              </header>
+              <ul id="notices" class="notice-list"></ul>
+            </section>
+            <section class="panel revenue" aria-labelledby="revenue-title">
+              <header class="panel-heading">
+                <h2 id="revenue-title" data-copy="revenue"></h2>
+                <button
+                  class="quiet"
+                  type="button"
+                  disabled
+                  data-copy="month"
+                  aria-describedby="fixture-note"
+                ></button>
+              </header>
+              <p data-copy="chartNote"></p>
+              <div class="plot" aria-hidden="true"></div>
+              <div class="plot-days" aria-hidden="true">
+                <span>2</span><span>8</span><span>14</span><span>20</span
+                ><span>26</span><span>30</span>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script>
+      const copy = {
+        ar: {
+          title: "نظرة عامة على المصنع",
+          language: "English",
+          dashboard: "لوحة التحكم",
+          search: "ابحث عن منتج أو علامة تجارية",
+          brandGap: "الشعار الأصلي غير متاح",
+          welcome: "أهلاً، مصنع البرعم",
+          intro: "إليك نظرة عامة على عمليات مصنعك اليوم.",
+          fixtureNote:
+            "مقارنة محلية ببيانات خيالية. التنقل والإجراءات غير متاحة.",
+          summary: "ملخص المصنع",
+          quick: "إجراءات سريعة",
+          actionNote: "الأيقونات توضيحية. جميع الوجهات غير متاحة.",
+          requests: "طلبات جديدة",
+          products: "أكثر المنتجات طلباً",
+          notices: "الإشعارات",
+          revenue: "الإيرادات",
+          all: "عرض الكل",
+          month: "هذا الشهر",
+          chartNote: "منحنى توضيحي بلا قيم مالية فعلية.",
+          utility: ["مول", "العضوية", "من نحن", "اتصل بنا", "أكواد خصم"],
+          menu: [
+            "الرئيسية",
+            "طلبات التصنيع",
+            "المنتجات",
+            "عروض الأسعار",
+            "الرسائل",
+            "المحفظة",
+            "المصانع",
+            "استكشف المتاجر",
+            "العملاء",
+            "إعدادات المتجر",
+            "تسجيل الخروج",
+          ],
+          metrics: [
+            "إجمالي الطلبات",
+            "طلبات مكتملة",
+            "طلبات جديدة",
+            "طلبات قيد التصنيع",
+            "إجمالي الإيرادات",
+          ],
+          actions: ["طلب جديد", "طلبات التصنيع", "إنشاء عرض سعر", "التقارير"],
+          requestColumns: [
+            "رقم الطلب",
+            "التاجر",
+            "المواصفات",
+            "الكمية",
+            "الحالة",
+            "تاريخ الطلب",
+            "الإجراءات",
+          ],
+          productColumns: [
+            "المنتج",
+            "عدد الطلبات",
+            "القطع المطلوبة",
+            "الإيرادات",
+          ],
+          merchants: [
+            "ركن الورق",
+            "متجر السدر",
+            "بيت الخيط",
+            "مخزن الشروق",
+            "متجر الغيم",
+            "ورشة السنابل",
+            "بيت الألوان",
+          ],
+          productsList: [
+            "حقيبة قماش",
+            "علبة كرتون",
+            "مئزر قطني",
+            "حافظة ورقية",
+            "سترة خفيفة",
+            "صندوق هدايا",
+            "كيس قماشي",
+          ],
+          pending: "جديد",
+          details: "التفاصيل",
+          noticesList: [
+            ["طلب تصنيع جديد", "تنتظر حقائب القماش المراجعة."],
+            ["طلب قيد التصنيع", "بدأ تجهيز دفعة علب الكرتون."],
+            ["عرض سعر محدّث", "وصل عرض جديد لمآزر القطن."],
+            ["طلب مكتمل", "اكتمل تجهيز الحافظات الورقية."],
+          ],
+        },
+        en: {
+          title: "Factory Overview",
+          language: "العربية",
+          dashboard: "Dashboard",
+          search: "Search for a product or brand",
+          brandGap: "Original logo unavailable",
+          welcome: "Welcome, Sprout Factory",
+          intro: "Here’s an overview of your factory operations today.",
+          fixtureNote:
+            "Offline comparison with fictional data. Navigation and actions are unavailable.",
+          summary: "Factory summary",
+          quick: "Quick actions",
+          actionNote: "Sample icons. All destinations are unavailable.",
+          requests: "New requests",
+          products: "Most requested products",
+          notices: "Notifications",
+          revenue: "Revenue",
+          all: "View all",
+          month: "This month",
+          chartNote: "Illustrative trend with no actual financial values.",
+          utility: [
+            "Mall",
+            "Membership",
+            "About us",
+            "Contact us",
+            "Discount codes",
+          ],
+          menu: [
+            "Overview",
+            "Manufacturing Requests",
+            "Products",
+            "Quotes",
+            "Messages",
+            "Wallet",
+            "Factories",
+            "Explore stores",
+            "Customers",
+            "Store settings",
+            "Sign out",
+          ],
+          metrics: [
+            "Total requests",
+            "Completed requests",
+            "New requests",
+            "In production",
+            "Total revenue",
+          ],
+          actions: [
+            "New request",
+            "Manufacturing Requests",
+            "Create a quote",
+            "Reports",
+          ],
+          requestColumns: [
+            "Request",
+            "Merchant",
+            "Specifications",
+            "Quantity",
+            "Status",
+            "Request date",
+            "Actions",
+          ],
+          productColumns: ["Product", "Requests", "Units requested", "Revenue"],
+          merchants: [
+            "Paper Corner",
+            "Sidr Shop",
+            "Thread House",
+            "Sunrise Supply",
+            "Cloud Store",
+            "Wheat Workshop",
+            "Colour House",
+          ],
+          productsList: [
+            "Canvas tote",
+            "Cardboard box",
+            "Cotton apron",
+            "Paper sleeve",
+            "Light vest",
+            "Gift box",
+            "Cloth pouch",
+          ],
+          pending: "New",
+          details: "Details",
+          noticesList: [
+            [
+              "New manufacturing request",
+              "Canvas totes are waiting for review.",
+            ],
+            ["Request in production", "The cardboard box batch is underway."],
+            ["Quote updated", "A new quote arrived for cotton aprons."],
+            ["Request completed", "The paper sleeves are ready."],
+          ],
+        },
+      };
+
+      const get = (id) => document.getElementById(id);
+      const language = get("language");
+      const number = (value, lang) => new Intl.NumberFormat(lang).format(value);
+      let lang =
+        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar";
+
+      function element(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      function symbol(text) {
+        const node = element("span", text, "mark");
+        node.setAttribute("aria-hidden", "true");
+        return node;
+      }
+
+      function disabledButton(label, reason = "fixture-note") {
+        const button = element("button", label, "quiet");
+        button.type = "button";
+        button.disabled = true;
+        button.setAttribute("aria-describedby", reason);
+        return button;
+      }
+
+      function renderRows(id, columns, rows, headingId, details) {
+        const table = element("table", undefined, "desktop-rows");
+        table.setAttribute("aria-labelledby", headingId);
+        const header = table.createTHead().insertRow();
+        for (const label of columns) {
+          const cell = element("th", label);
+          cell.scope = "col";
+          header.append(cell);
+        }
+
+        const body = table.createTBody();
+        const cards = element("ul", undefined, "mobile-rows");
+        rows.forEach((values) => {
+          const row = body.insertRow();
+          const card = element("li");
+          const fields = element("dl");
+          values.forEach((value, index) => {
+            const cell = element(index === 0 ? "th" : "td");
+            if (index === 0) cell.scope = "row";
+            const show = () =>
+              value === null
+                ? disabledButton(details)
+                : element(
+                    "bdi",
+                    value,
+                    id === "request-rows" && index === 4 ? "status" : undefined,
+                  );
+            cell.append(show());
+            row.append(cell);
+
+            const field = element("div");
+            const description = element("dd");
+            description.append(show());
+            field.append(element("dt", columns[index]), description);
+            fields.append(field);
+          });
+          card.append(fields);
+          cards.append(card);
+        });
+        get(id).replaceChildren(table, cards);
+      }
+
+      function render() {
+        const labels = copy[lang];
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = labels.title;
+        document.querySelectorAll("[data-copy]").forEach((node) => {
+          node.textContent = labels[node.dataset.copy];
+        });
+        document.querySelectorAll("[data-label]").forEach((node) => {
+          node.setAttribute("aria-label", labels[node.dataset.label]);
+        });
+        language.textContent = labels.language;
+        language.lang = lang === "ar" ? "en" : "ar";
+
+        get("utility-links").replaceChildren(
+          ...labels.utility.map((label) => element("li", label)),
+        );
+        get("side-menu").replaceChildren(
+          ...labels.menu.map((label, index) => {
+            const item = element("li");
+            const button = disabledButton(label);
+            if (index === 0) button.setAttribute("aria-current", "page");
+            item.append(button);
+            return item;
+          }),
+        );
+        get("metrics").replaceChildren(
+          ...labels.metrics.map((label, index) => {
+            const card = element("div");
+            const term = element("dt", label);
+            const sampleValues = [42, 21, 7, 14];
+            term.prepend(symbol(["▤", "✓", "+", "◷", "◈"][index]));
+            card.append(
+              term,
+              element(
+                "dd",
+                index === 4 ? "—" : number(sampleValues[index], lang),
+              ),
+            );
+            return card;
+          }),
+        );
+        get("actions").replaceChildren(
+          ...labels.actions.map((label, index) => {
+            const button = disabledButton(undefined, "action-note");
+            button.append(
+              symbol(["+", "▤", "≡", "▥"][index]),
+              element("span", label),
+            );
+            if (index === 1) button.id = "manufacturing-requests";
+            return button;
+          }),
+        );
+
+        const requests = labels.merchants.map((merchant, index) => [
+          "EX-" + (101 + index),
+          merchant,
+          labels.productsList[index],
+          number(80 + 20 * index, lang),
+          labels.pending,
+          new Intl.DateTimeFormat(lang, {
+            dateStyle: "medium",
+            timeZone: "UTC",
+          }).format(Date.UTC(2026, 11, 20 - index)),
+          null,
+        ]);
+        renderRows(
+          "request-rows",
+          labels.requestColumns,
+          requests,
+          "requests-title",
+          labels.details,
+        );
+        const products = labels.productsList
+          .slice(0, 5)
+          .map((product, index) => [
+            product,
+            number(9 - index, lang),
+            number(480 - 60 * index, lang),
+            "—",
+          ]);
+        renderRows(
+          "product-rows",
+          labels.productColumns,
+          products,
+          "products-title",
+        );
+        get("notices").replaceChildren(
+          ...labels.noticesList.map(([title, summary]) => {
+            const item = element("li");
+            item.append(element("strong", title), element("small", summary));
+            return item;
+          }),
+        );
+      }
+
+      language.addEventListener("click", () => {
+        lang = lang === "ar" ? "en" : "ar";
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
