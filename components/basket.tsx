@@ -46,6 +46,7 @@ export function useBasket(products: Product[]) {
   const [error, setError] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [before, setBefore] = useState<{
+    persisted: boolean;
     device: Device;
     expected: string | null;
     origin: Element | null;
@@ -184,6 +185,7 @@ export function useBasket(products: Product[]) {
       setBefore(
         expected === undefined
           ? {
+              persisted: !failed,
               device: previous,
               expected: committed,
               origin,
@@ -273,6 +275,7 @@ export function useBasket(products: Product[]) {
     selectLines,
     error,
     loaded,
+    editPersisted: !stale && before?.persisted === true,
     added: stale ? undefined : before?.added,
     add,
     quantity,
