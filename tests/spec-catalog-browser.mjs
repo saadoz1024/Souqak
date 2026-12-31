@@ -9,6 +9,7 @@ import test from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { catalogBrowserCleanup } from "./fixtures/catalog-browser-cleanup.mjs";
 import { assertNoListener, cleanUp, endTree, within } from "./fixtures/cleanup.mjs";
+import { restricted } from "./fixtures/spec-catalog-products.mjs";
 
 test("the specification filter follows a catalog that changes under the open page", { timeout: 150000 }, async (t) => {
   let server, port, browserServer, browser;
@@ -104,6 +105,8 @@ test("the specification filter follows a catalog that changes under the open pag
   }
 
   const viewports = [["ar", 1366], ["en", 1366], ["ar", 390], ["en", 390]];
+  const inactive = restricted.find(({ slug }) => slug === "inactive-cup");
+  assert.ok(inactive);
   const captureDir = process.env.WEB_018_CAPTURE_DIR;
   async function positionProduct(product) {
     await product.evaluate((link) => {
@@ -140,6 +143,53 @@ test("the specification filter follows a catalog that changes under the open pag
         path: join(captureDir, `${variant}-${phase}-pagination.png`), fullPage: true, timeout: 10000,
       });
     };
+
+    await t.test(`WEB-033 ${variant} guest reset excludes a matching inactive-store listing`, async (journey) => {
+      await publish("a");
+      await failFacts(false);
+      const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 },
+        isMobile: width === 390, hasTouch: width === 390, reducedMotion: "reduce" });
+      journey.after(() => within("Closing the catalog context", () => context.close()));
+      await context.addCookies([{ name: "souqak-lang", value: lang, url: origin }]);
+      const page = await context.newPage();
+      const query = inactive.name[lang];
+      const sort = "price-asc";
+      const filtered = new URLSearchParams({ q: query, category: "home", min: "10", max: "20", sort });
+      const filteredUrl = origin + "/search?" + filtered;
+      const resetUrl = origin + "/search?" + new URLSearchParams({ q: query, sort });
+      await page.goto(filteredUrl);
+      await expect(page).toHaveURL(filteredUrl);
+      await expect(page.locator("html")).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+      const empty = page.getByTestId("empty");
+      const status = empty.getByTestId("result-status");
+      const reset = empty.getByTestId("reset");
+      const resetLabel = ar ? "إعادة ضبط الفلاتر" : "Reset filters";
+      await expect(status).toContainText(query);
+      await expect(status).toContainText("(0)");
+      await expect(reset).toHaveAccessibleName(resetLabel);
+
+      const [result] = await Promise.all([
+        page.waitForResponse((response) => {
+          const request = response.request();
+          return response.url() === resetUrl && request.isNavigationRequest() &&
+            request.resourceType() === "document" && response.frame() === page.mainFrame();
+        }),
+        reset.press("Enter"),
+      ]);
+      assert.equal(result.status(), 200);
+      await expect(page).toHaveURL(resetUrl);
+      await expect(page.getByTestId("search")).toHaveValue(query);
+      await expect(status).toBeVisible();
+      await expect(status).toContainText(query);
+      await expect(status).toContainText("(0)");
+      await expect(page.getByTestId("product-link")).toHaveCount(0);
+      await expect(reset).toHaveAccessibleName(ar ? "مسح البحث وعرض الكل" : "Clear search and show all");
+
+      await page.goBack();
+      await expect(page).toHaveURL(filteredUrl);
+      await expect(reset).toHaveAccessibleName(resetLabel);
+      await expect(reset).toBeFocused();
+    });
 
     await t.test(`WEB-018 ${variant} guest Back restores the sorted and filtered results`, async (journey) => {
       const { page, cards, done } = await open(journey, lang, width,
