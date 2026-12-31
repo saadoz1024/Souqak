@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Add a new product</title>
+    <link rel="stylesheet" href="shipping.css" />
+  </head>
+  <body>
+    <main class="basics screen" aria-labelledby="product-title">
+      <div class="basics-editor">
+        <header>
+          <p class="breadcrumb">Products / Add a new product</p>
+          <h1 id="product-title">Add a new product</h1>
+        </header>
+        <ol class="steps" role="list">
+          <li><span aria-hidden="true">1</span>Basic information</li>
+          <li><span aria-hidden="true">2</span>Images</li>
+          <li><span aria-hidden="true">3</span>Price and inventory</li>
+          <li aria-current="step">
+            <span aria-hidden="true">4</span>Shipping and publishing
+          </li>
+        </ol>
+        <section class="card form shipping" aria-labelledby="shipping-title">
+          <h2 id="shipping-title">Shipping information</h2>
+          <p class="subtitle">Shipping and delivery details for the product</p>
+          <p class="fixture-notice" id="fixture-notice">
+            Offline preview with fictional data. Saving, publishing and
+            navigation are unavailable.
+          </p>
+          <div class="fields">
+            <div class="shipping-dimensions">
+              <label>Length<input readonly="" value="24 cm" /> </label>
+              <label>Width<input readonly="" value="5 cm" /> </label>
+              <label>Height<input readonly="" value="3 cm" /> </label>
+            </div>
+            <div class="field-pair">
+              <label>Weight<input readonly="" value="0.25 kg" /> </label>
+              <label
+                >Shipping cost<input readonly="" value="15.00 SAR" />
+              </label>
+              <label
+                >Shipping method<input readonly="" value="Standard shipping" />
+              </label>
+              <label
+                >Estimated delivery<input
+                  readonly=""
+                  value="2–5 business days"
+                />
+              </label>
+            </div>
+          </div>
+          <p class="shipping-note subtitle">
+            The customer&#x27;s shipping charge depends on their location and
+            chosen shipping method.
+          </p>
+        </section>
+        <section
+          class="card form shipping-visibility"
+          aria-labelledby="shipping-visibility-title"
+        >
+          <h2 id="shipping-visibility-title">Product visibility</h2>
+          <div class="field-pair">
+            <label
+              ><input
+                type="radio"
+                disabled=""
+                name="visibility"
+                checked=""
+              />Draft</label
+            >
+            <label
+              ><input
+                type="radio"
+                disabled=""
+                name="visibility"
+              />Published</label
+            >
+          </div>
+        </section>
+        <footer>
+          <div class="actions">
+            <button
+              class="primary"
+              type="button"
+              disabled=""
+              aria-describedby="fixture-notice"
+            >
+              Publish product
+            </button>
+            <button
+              class="control"
+              type="button"
+              disabled=""
+              aria-describedby="fixture-notice"
+            >
+              Back
+            </button>
+            <button
+              class="control"
+              type="button"
+              disabled=""
+              aria-describedby="fixture-notice"
+            >
+              Save as draft
+            </button>
+          </div>
+        </footer>
+      </div>
+      <aside class="card product-preview" aria-labelledby="preview-title">
+        <h2 id="preview-title">Product preview</h2>
+        <div class="product-image" aria-hidden="true">◇</div>
+        <div class="product-details">
+          <p class="price">$849.99</p>
+          <h3>Leather strap watch</h3>
+          <p class="subtitle">
+            An example watch with a simple dial and a leather strap for everyday
+            wear.
+          </p>
+          <dl>
+            <div>
+              <dt>Category</dt>
+              <dd><bdi>Watches</bdi></dd>
+            </div>
+            <div>
+              <dt>Brand</dt>
+              <dd><bdi>Example Brand</bdi></dd>
+            </div>
+            <div>
+              <dt>SKU</dt>
+              <dd><bdi>DEMO-WATCH-001</bdi></dd>
+            </div>
+            <div>
+              <dt>Available quantity</dt>
+              <dd><bdi>25 units</bdi></dd>
+            </div>
+            <div>
+              <dt>Product weight</dt>
+              <dd><bdi>0.25 kg</bdi></dd>
+            </div>
+          </dl>
+          <button
+            class="primary"
+            type="button"
+            disabled=""
+            aria-describedby="fixture-notice"
+          >
+            Add to cart
+          </button>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>
