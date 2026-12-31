@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-258Ng+KpXyu5f3PXZLpnea3HtNIeCdID8mStA0tVFX4='; script-src 'sha256-eDNJq8JE+x4sKTBiOFbhlZ6ut7l7WQpx9XyYR5H3SIw='; base-uri 'none'; form-action 'none'"
+    />
+    <title>طريقة الدفع</title>
+    <style>
+      :root {
+        font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+        color: #1f242e;
+        --muted: #616878;
+        --line: #e0e4eb;
+        --surface: #f9fafc;
+        --accent: #7444a4;
+        --control: #f1f3f7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        min-block-size: 44px;
+        min-inline-size: 44px;
+        padding: 8px 12px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        color: inherit;
+        background: var(--control);
+      }
+      button:disabled {
+        background: var(--control);
+        color: #555c6d;
+        border: 1px dashed #7d8597;
+        cursor: not-allowed;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      header.preview,
+      main {
+        width: min(1344px, calc(100% - 64px));
+        margin-inline: auto;
+      }
+      header.preview {
+        padding-block: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-block-end: 1px solid var(--line);
+      }
+      header.preview p,
+      .breadcrumb {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      #language {
+        cursor: pointer;
+      }
+      main {
+        padding-block: 32px;
+      }
+      .breadcrumb {
+        margin-block-end: 18px;
+      }
+      .breadcrumb [aria-current] {
+        color: var(--accent);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        grid-template-areas: "profile panel";
+        gap: 24px;
+      }
+      aside {
+        grid-area: profile;
+        display: flex;
+        flex-direction: column;
+      }
+      aside h2 {
+        font-size: 24px;
+        margin-block-end: 8px;
+      }
+      aside ul {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 8px;
+        display: grid;
+        gap: 8px;
+      }
+      aside button {
+        width: 100%;
+        font-size: 14px;
+        text-align: start;
+        background: transparent;
+      }
+      aside button:disabled {
+        background: white;
+      }
+      aside button[aria-current] {
+        background: var(--control);
+        color: #1f242e;
+      }
+      aside > button {
+        margin-block-start: auto;
+      }
+      .panel {
+        grid-area: panel;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      .panel-heading {
+        background: var(--surface);
+        padding: 24px;
+        border-block-end: 1px solid var(--line);
+      }
+      h1 {
+        font-size: 20px;
+        margin-block-end: 6px;
+      }
+      .panel-heading p,
+      .wallet p,
+      .card-footer p {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .groups {
+        display: grid;
+        gap: 24px;
+        padding: 24px;
+      }
+      .groups h2 {
+        font-size: 18px;
+      }
+      .group-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 12px;
+        margin-block-end: 16px;
+      }
+      .reason {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      aside .reason {
+        margin-block-end: 12px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .card,
+      .wallet {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .card-backdrop {
+        padding: 12px;
+        background: var(--surface);
+      }
+      .card-face {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-block-size: 180px;
+        padding: 16px;
+        border-radius: 10px;
+        color: white;
+        background:
+          repeating-radial-gradient(
+            ellipse at 16% 140%,
+            transparent 0 11px,
+            #ffffff16 12px 13px,
+            transparent 14px 19px
+          ),
+          #0f0f0f;
+      }
+      .card-face.visa {
+        background-color: #1a144f;
+      }
+      .brand {
+        align-self: start;
+        font-weight: 700;
+      }
+      .card-face p {
+        margin-block-end: 6px;
+      }
+      .card-details {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .card-footer {
+        padding: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      .card-footer h3 + p {
+        font-size: 12px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .actions button {
+        font-size: 13px;
+      }
+      button.remove:disabled {
+        background: #fdf4f3;
+        color: #8b3932;
+      }
+      .add:disabled {
+        min-block-size: 170px;
+        border-radius: 12px;
+        background: var(--surface);
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+      }
+      .plus {
+        display: grid;
+        place-items: center;
+        inline-size: 48px;
+        block-size: 48px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: white;
+        font-size: 24px;
+      }
+      .wallet {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .wallet-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .wallet-mark {
+        display: grid;
+        place-items: center;
+        min-inline-size: 52px;
+        min-block-size: 52px;
+        padding: 4px;
+        border-radius: 10px;
+        background: var(--control);
+        font-size: 14px;
+      }
+      .badge {
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: var(--control);
+        font-size: 12px;
+      }
+      .wallet h3 {
+        margin-block-end: 4px;
+      }
+      .wallet .actions {
+        margin-block-start: auto;
+      }
+      .wallet .actions button {
+        flex: 1;
+      }
+      @media (max-width: 1100px) {
+        .layout {
+          grid-template-columns: 180px minmax(0, 1fr);
+        }
+        .tiles {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 700px) {
+        header.preview,
+        main {
+          width: calc(100% - 32px);
+        }
+        main {
+          padding-block: 20px;
+        }
+        .layout,
+        .tiles {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .layout {
+          grid-template-areas: "panel" "profile";
+        }
+        .panel-heading,
+        .groups {
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="preview">
+      <p data-en="Offline preview. All account and payment actions are unavailable.">
+        معاينة دون اتصال. إجراءات الحساب والدفع غير متاحة.
+      </p>
+      <button id="language" type="button" lang="en" dir="ltr">English</button>
+    </header>
+    <main>
+      <p class="breadcrumb">
+        <span data-en="Home">الرئيسية</span> <span aria-hidden="true">/</span>
+        <span aria-current="page" data-en="Payment methods">طريقة الدفع</span>
+      </p>
+      <div class="layout">
+        <section class="panel" aria-labelledby="title">
+          <div class="panel-heading">
+            <h1 id="title" data-en="Payment methods">طريقة الدفع</h1>
+            <p data-en="Manage your saved cards and linked accounts to make payments easier.">
+              إدارة بطاقاتك المحفوظة والحسابات المرتبطة لتسهيل عملية الدفع
+            </p>
+          </div>
+          <div class="groups">
+            <section aria-labelledby="cards">
+              <div class="group-heading">
+                <h2 id="cards" data-en="Your saved cards (2)">بطاقتك المحفوظة (2)</h2>
+                <p class="reason" id="cards-reason" data-en="Unavailable in this preview">
+                  غير متاح في هذه المعاينة
+                </p>
+              </div>
+              <div class="tiles">
+                <article class="card" aria-labelledby="card-one">
+                  <div class="card-backdrop">
+                    <div class="card-face">
+                      <bdi class="brand" lang="en">Mastercard</bdi>
+                      <div>
+                        <p data-en="Sample cardholder A">حامل البطاقة التجريبي أ</p>
+                        <div class="card-details">
+                          <bdi>•••• 0001</bdi
+                          ><span
+                            ><span data-en="Expiry date">تاريخ انتهاء</span>
+                            <bdi dir="ltr">MM/YY</bdi></span
+                          >
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="card-footer">
+                    <div>
+                      <h3 id="card-one" data-en="Credit card 1">بطاقة ائتمان 1</h3>
+                      <p data-en="Mastercard">ماستركارد</p>
+                    </div>
+                    <div class="actions">
+                      <button type="button" disabled aria-describedby="cards-reason" data-en="Edit">
+                        تعديل
+                      </button>
+                      <button
+                        type="button"
+                        disabled
+                        aria-describedby="cards-reason"
+                        class="remove"
+                        data-en="Remove"
+                      >
+                        إزالة
+                      </button>
+                    </div>
+                  </div>
+                </article>
+                <article class="card" aria-labelledby="card-two">
+                  <div class="card-backdrop">
+                    <div class="card-face visa">
+                      <bdi class="brand" lang="en">Visa</bdi>
+                      <div>
+                        <p data-en="Sample cardholder B">حامل البطاقة التجريبي ب</p>
+                        <div class="card-details">
+                          <bdi>•••• 0002</bdi
+                          ><span
+                            ><span data-en="Expiry date">تاريخ انتهاء</span>
+                            <bdi dir="ltr">MM/YY</bdi></span
+                          >
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="card-footer">
+                    <div>
+                      <h3 id="card-two" data-en="Credit card 2">بطاقة ائتمان 2</h3>
+                      <p data-en="Visa">فيزا</p>
+                    </div>
+                    <div class="actions">
+                      <button type="button" disabled aria-describedby="cards-reason" data-en="Edit">
+                        تعديل
+                      </button>
+                      <button
+                        type="button"
+                        disabled
+                        aria-describedby="cards-reason"
+                        class="remove"
+                        data-en="Remove"
+                      >
+                        إزالة
+                      </button>
+                    </div>
+                  </div>
+                </article>
+                <button class="add" type="button" disabled aria-describedby="cards-reason">
+                  <span class="plus" aria-hidden="true">+</span
+                  ><span data-en="Add a new card">إضافة بطاقة جديدة</span>
+                </button>
+              </div>
+            </section>
+            <section aria-labelledby="wallets">
+              <div class="group-heading">
+                <h2 id="wallets" data-en="Other payment options">خيارات دفع أخرى</h2>
+                <p class="reason" id="wallets-reason" data-en="Unavailable in this preview">
+                  غير متاح في هذه المعاينة
+                </p>
+              </div>
+              <div class="tiles">
+                <article class="wallet" aria-labelledby="paypal">
+                  <div class="wallet-heading">
+                    <bdi class="wallet-mark" lang="en" aria-hidden="true">PayPal</bdi
+                    ><span class="badge" data-en="Digital wallet">محفظة إلكترونية</span>
+                  </div>
+                  <div>
+                    <h3 id="paypal" data-en="PayPal">باي بال</h3>
+                    <p data-en="Sample linked account">حساب تجريبي مرتبط</p>
+                  </div>
+                  <div class="actions">
+                    <button
+                      type="button"
+                      disabled
+                      aria-describedby="wallets-reason"
+                      data-en="Manage"
+                    >
+                      إدارة
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      aria-describedby="wallets-reason"
+                      class="remove"
+                      data-en="Disconnect"
+                    >
+                      فصل الاتصال
+                    </button>
+                  </div>
+                </article>
+                <article class="wallet" aria-labelledby="applepay">
+                  <div class="wallet-heading">
+                    <bdi class="wallet-mark" lang="en" aria-hidden="true">Apple Pay</bdi
+                    ><span class="badge" data-en="Digital wallet">محفظة إلكترونية</span>
+                  </div>
+                  <div>
+                    <h3 id="applepay" data-en="Apple Pay">أبل باي</h3>
+                    <p data-en="Sample linked iPhone">آيفون تجريبي مرتبط</p>
+                  </div>
+                  <div class="actions">
+                    <button
+                      type="button"
+                      disabled
+                      aria-describedby="wallets-reason"
+                      data-en="Manage"
+                    >
+                      إدارة
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      aria-describedby="wallets-reason"
+                      class="remove"
+                      data-en="Disconnect"
+                    >
+                      فصل الاتصال
+                    </button>
+                  </div>
+                </article>
+                <article class="wallet" aria-labelledby="googlepay">
+                  <div class="wallet-heading">
+                    <bdi class="wallet-mark" lang="en" aria-hidden="true">Google Pay</bdi
+                    ><span class="badge" data-en="Digital wallet">محفظة إلكترونية</span>
+                  </div>
+                  <div>
+                    <h3 id="googlepay" data-en="Google Pay">جوجل باي</h3>
+                    <p data-en="Link your Google Pay account">ربط حساب جوجل باي الخاص بك</p>
+                  </div>
+                  <div class="actions">
+                    <button
+                      type="button"
+                      disabled
+                      aria-describedby="wallets-reason"
+                      data-en="Connect"
+                    >
+                      اتصال
+                    </button>
+                  </div>
+                </article>
+              </div>
+            </section>
+          </div>
+        </section>
+        <aside aria-labelledby="profile">
+          <h2 id="profile" data-en="Profile">الملف الشخصي</h2>
+          <p class="reason" id="profile-reason" data-en="Unavailable in this preview">
+            غير متاح في هذه المعاينة
+          </p>
+          <ul>
+            <li>
+              <button type="button" disabled aria-describedby="profile-reason" data-en="My account">
+                حسابي
+              </button>
+            </li>
+            <li>
+              <button type="button" disabled aria-describedby="profile-reason" data-en="My orders">
+                طلباتي
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                disabled
+                aria-describedby="profile-reason"
+                aria-current="page"
+                data-en="Payment methods"
+              >
+                طريقة الدفع
+              </button>
+            </li>
+            <li>
+              <button type="button" disabled aria-describedby="profile-reason" data-en="My address">
+                عنواني
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                disabled
+                aria-describedby="profile-reason"
+                data-en="Help and support"
+              >
+                المساعدة والدعم
+              </button>
+            </li>
+          </ul>
+          <button type="button" disabled aria-describedby="profile-reason" data-en="Sign out">
+            تسجيل الخروج
+          </button>
+        </aside>
+      </div>
+    </main>
+    <script>
+      const localeButton = document.querySelector("#language");
+      const localized = [...document.querySelectorAll("[data-en]")].map((element) => ({
+        element,
+        ar: element.textContent,
+        en: element.dataset.en,
+      }));
+
+      function setLanguage(language) {
+        const english = language === "en";
+        document.documentElement.lang = language;
+        document.documentElement.dir = english ? "ltr" : "rtl";
+        for (const label of localized) label.element.textContent = label[language];
+        document.title = document.querySelector("h1").textContent;
+        localeButton.lang = english ? "ar" : "en";
+        localeButton.dir = english ? "rtl" : "ltr";
+        localeButton.textContent = english ? "العربية" : "English";
+      }
+
+      setLanguage(new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar");
+      localeButton.addEventListener("click", () => {
+        setLanguage(document.documentElement.lang === "ar" ? "en" : "ar");
+      });
+    </script>
+  </body>
+</html>
