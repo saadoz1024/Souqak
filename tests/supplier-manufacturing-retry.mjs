@@ -2,6 +2,7 @@
 // Run with: node --test tests/supplier-manufacturing-retry.mjs
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { askAccess, behind, checkDraft, draftInput, formOf, saveDraft, unsettled } from "../lib/supplier-manufacturing-draft.ts";
 import { addManufacturing, factoryWork, noWork, otherShop, rights, shop } from "./fixtures/manufacturing-stores.mjs";
@@ -11,7 +12,10 @@ const origin = "http://127.0.0.1:3000", base = { host: "127.0.0.1:3000", origin 
 const day = { today: "2026-12-29", savedWish: null };
 
 test("saving through the routes", async t => {
-  const { as, addPerson, close, database } = await openTestPeople({ origin });
+  const migrations = new URL("../db/migrations/", import.meta.url);
+  const labelMigration = "2026-12-31-supplier-manufacturing-draft-labels.sql";
+  const earlier = (await readdir(migrations)).filter(file => file.endsWith(".sql") && file < labelMigration).sort().at(-1);
+  const { as, addPerson, close, database, migrate } = await openTestPeople({ origin, through: earlier });
   t.after(close);
   const admin = (sql, values) => as(null, sql, values), { join } = await addManufacturing(admin);
   const signIn = (await import("../app/api/account/sign-in/route.ts")).POST;
@@ -24,6 +28,16 @@ test("saving through the routes", async t => {
   };
   const [maker, colleague] = [await enter("maker"), await enter("colleague")];
   await join(maker.accountId); await join(colleague.accountId);
+  const category = { ar: "\u200f", en: "\u200e" }, productType = { ar: "هودي", en: "\u200e" };
+  const legacyKey = randomUUID();
+  const writeDraftDirectly = async (key, input) => (await database.query(
+    { personId: maker.accountId, businessId: shop },
+    "SELECT manufacturing.change_request($1,$2,NULL,'create',NULL,$3) AS answer",
+    [shop, key, JSON.stringify(input)])).rows[0].answer;
+  const stored = { factories: [], category, productType, quantity: 5 };
+  // An older app committed this draft before the database checked label visibility.
+  assert.equal((await writeDraftDirectly(legacyKey, stored)).outcome, "ok");
+  await migrate(await readFile(new URL(labelMigration, migrations), "utf8"));
   /** The network between the page and the routes, for the person whose cookie the browser has. */
   const network = cookie => async (address, init = {}) => {
     const { pathname } = new URL(address, origin), [store, last] = pathname.split("/").slice(4);
@@ -81,20 +95,17 @@ test("saving through the routes", async t => {
   });
 
   await t.test("legacy bilingual labels survive a create replay and a quantity edit replay", async () => {
-    const category = { ar: "\u200f", en: "\u200e" }, productType = { ar: "هودي", en: "\u200e" };
     const at = page(), before = await drafts();
     const input = { ...draftInput(at.form, null), category, productType, quantity: 5 };
     const key = randomUUID();
+    assert.deepEqual(await writeDraftDirectly(key, stored), { outcome: "invalid", errors: {
+      "category.ar": "required", "category.en": "required", "productType.en": "required",
+    } });
     at.open = { id: null, key, input };
     assert.equal(await at.press(send), "invalid");
     assert.equal(await drafts(), before);
 
-    // Recreate the lost reply from an older app, which sent these labels without visibility findings.
-    const { rows: [{ answer }] } = await database.query({ personId: maker.accountId, businessId: shop },
-      "SELECT manufacturing.change_request($1,$2,NULL,'create',NULL,$3) AS answer",
-      [shop, key, JSON.stringify({ factories: input.factories, category, productType, quantity: input.quantity })]);
-    assert.equal(answer.outcome, "ok");
-    at.open = { id: null, key, input };
+    at.open = { id: null, key: legacyKey, input };
     assert.equal(await at.press(lost), "unconfirmed");
     assert.equal(await at.press(send), "saved");
     assert.deepEqual([at.form.category, at.form.productType], [category, productType]);
@@ -105,7 +116,7 @@ test("saving through the routes", async t => {
     assert.equal(await at.press(lost), "unconfirmed");
     assert.equal(await at.press(send), "saved");
     assert.deepEqual([at.saved.id, Number(at.saved.revision), at.saved.specification.quantity, await drafts()],
-      [id, Number(revision) + 1, 6, before + 1]);
+      [id, Number(revision) + 1, 6, before]);
     assert.deepEqual([at.saved.specification.category, at.saved.specification.productType], [category, productType]);
     assert.deepEqual(checkDraft({ ...at.form, productType: { ...productType, ar: "قميص" } }, day, at.saved),
       { "productType.en": "required" });

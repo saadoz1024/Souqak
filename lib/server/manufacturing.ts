@@ -3,7 +3,7 @@
 // This file checks the permission and the input, and gives each wrong field its own code. The
 // functions in db/migrations/2026-12-24-20-manufacturing.sql check the permission again and decide
 // whether the step is possible now.
-import { lengthOf, readable } from "../manufacturing-text.ts";
+import { lengthOf } from "../manufacturing-text.ts";
 import { permits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
 import type { SavedFile } from "./files.ts";
@@ -183,7 +183,6 @@ const file = matching(/^f-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
 const label = record({ ar: text(120), en: text(120) }, ["ar", "en"]);
 const units = whole(1, 10_000_000);
 const notes = text(2000, true);
-const draftLabels = ["category", "productType", "color", "print", "fabric"] as const;
 
 /** A draft may be incomplete. The database says what is missing when it is sent. */
 const draft: Fields = {
@@ -342,17 +341,6 @@ export async function changeManufacturing(side: Side, actor: Member, id: unknown
   const { key, revision = null, ...fields } = checked.fields;
 
   const errors: Errors = {};
-  if (side === "supplier" && (action === "create" || action === "edit")) {
-    const unreadable: Record<string, string[]> = {};
-    for (const field of draftLabels) {
-      const pair = fields[field] as Label | undefined;
-      if (!pair) continue;
-      const missing = (["ar", "en"] as const).filter(language => !readable(pair[language]));
-      if (missing.length) unreadable[field] = missing;
-    }
-    // Only the write transaction can distinguish a new label from an unchanged older one or a replay.
-    if (Object.keys(unreadable).length) fields.unreadableLabels = unreadable;
-  }
   if (action === "plan") {
     const wanted = fields.steps as { startsOn: string; endsOn: string }[];
     if (!wanted.length) errors.steps = "required";
