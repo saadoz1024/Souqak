@@ -34,7 +34,13 @@ for (const lang of ["ar", "en"] as const) {
     }));
     const [metric, first, second] = columnBoxes;
     expect(ar ? metric.x > first.x && first.x > second.x : metric.x < first.x && first.x < second.x).toBe(true);
-    expect(Math.abs(metric.width - second.width)).toBeLessThan(2);
+    expect(Math.abs(first.width - second.width)).toBeLessThan(2);
+    if (watchlist) {
+      const metricShare = page.viewportSize()!.width <= 600 ? 0.32 : 0.25;
+      expect(metric.width / (metric.width + first.width + second.width)).toBeCloseTo(metricShare, 2);
+    } else {
+      expect(Math.abs(metric.width - second.width)).toBeLessThan(2);
+    }
     const unavailableDemo = ar ? "غير متاح في العرض التجريبي" : "Unavailable in this demo";
     const report = page.getByRole("button", { name: ar ? "تصدير التقرير" : "Export report" });
     await expect(report).toBeDisabled();
@@ -43,7 +49,9 @@ for (const lang of ["ar", "en"] as const) {
     const chart = page.getByRole("slider", { name: ar ? "اختر تاريخًا في الرسم البياني" : "Choose a date on the chart" });
     if (watchlist) {
       await expect(chart).toHaveCount(0);
-      await expect(table).not.toHaveAttribute("aria-describedby");
+      await expect(table).toHaveAccessibleDescription(ar
+        ? /– .*اليوم النشط هو يوم سُجّل فيه طلب واحد على الأقل\.$/
+        : /– .*An active day has at least one order\.$/);
       await expect(table.getByRole("row", { name: new RegExp(labels[1]) }).getByRole("cell"))
         .toHaveText(ar ? ["٥", "٣"] : ["5", "3"]);
       await table.screenshot({ path: info.outputPath("projected-table.png") });

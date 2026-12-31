@@ -12,6 +12,25 @@
   font-family: "Inter Variable", Arial, sans-serif;
 }
 
+.skipLink:not(:focus) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.skipLink:focus {
+  display: flex;
+  align-items: center;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  margin: 8px;
+  padding-inline: 12px;
+  background: white;
+}
+
 .header {
   border-block-end: 1px solid var(--demo-border);
 }
@@ -87,7 +106,22 @@
 
 .shell[dir="ltr"] .main { padding-inline: 24px 40px; }
 .main[data-view="chat"] { background: #f9fafc; }
+.comparisonLayout .main { background: #f6f7f9; }
+.comparisonLayout .rail a[aria-current="page"] {
+  background: #f6f3f9;
+  border-radius: 12px;
+  font-weight: 600;
+}
 .rail .preview { margin: 16px 12px 0; color: var(--demo-muted); font-size: 13px; font-weight: 400; }
+
+@media (min-width: 961px) {
+  .comparisonLayout { grid-template-columns: 270px minmax(0, 1fr); padding-inline-start: 0; }
+  .comparisonLayout .rail { padding: 40px 24px 24px; padding-inline-start: 40px; }
+  .comparisonLayout .rail > p:first-child { margin: 0 0 24px; font-size: 20px; font-weight: 600; }
+  .comparisonLayout .rail nav { gap: 8px; }
+  .comparisonLayout .rail :is(a, .inert) { min-height: 48px; gap: 8px; font-size: 14px; }
+  .comparisonLayout .signOut { order: 1; margin-block-start: 16px; border-block-start: 1px solid var(--demo-border); border-radius: 0; }
+}
 
 @media (max-width: 960px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding-inline-start: 0; }

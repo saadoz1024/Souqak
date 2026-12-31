@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { CalendarDays, ChevronLeft, Download, Plus, SquarePlus } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { Choice } from "../choice";
 import type { DemoPeriod } from "../../lib/demo-contract";
 import type { ComparedStore, StoreComparison } from "../../lib/demo-discovery-contract";
@@ -14,6 +15,10 @@ type Props = {
   lang: Lang;
   hrefFor: (view: "portfolio" | "directory" | "comparison" | "analytics" | "chat") => string;
   watchlist?: { data: StoreComparison; setPeriod: (period: DemoPeriod) => void };
+};
+type ComparisonSelection = {
+  ids: [string, string];
+  setIds: (ids: [string, string]) => void;
 };
 
 const stores = [
@@ -118,11 +123,29 @@ function chartPoints(orders: readonly Order[], days: number): ChartPoint[] {
   });
 }
 
-function UnavailableAction({ label, reason }: { label: string; reason: string }) {
+function UnavailableAction({ label, reason, icon }: { label: string; reason: string; icon?: ReactNode }) {
   const reasonId = useId();
   return <div className={styles.unavailable}>
-    <button type="button" disabled aria-describedby={reasonId}>{label}</button>
+    <button type="button" disabled aria-describedby={reasonId}>{icon}{label}</button>
     <small id={reasonId}>{reason}</small>
+  </div>;
+}
+
+function ChartPeriod({ lang, period, setPeriod, id, calendar }: {
+  lang: Lang;
+  period: DemoPeriod;
+  setPeriod: (period: DemoPeriod) => void;
+  id?: string;
+  calendar?: boolean;
+}) {
+  return <div className={`${styles.period}${calendar ? ` ${styles.calendarPeriod}` : ""}`}>
+    {calendar && <CalendarDays size={16} aria-hidden="true" />}
+    <Choice id={id} aria-label={lang === "ar" ? "الفترة" : "Period"} value={period} onChange={event => {
+      const value = event.currentTarget.value;
+      if (value === "7d" || value === "30d" || value === "90d" || value === "all") setPeriod(value);
+    }}>
+      {Object.entries(periods).map(([value, option]) => <option value={value} key={value}>{option[lang]}</option>)}
+    </Choice>
   </div>;
 }
 
@@ -149,17 +172,10 @@ function OrderChart({ lang, series, period, setPeriod }: {
   return <section className={styles.panel} aria-labelledby={headingId}>
     <div className={styles.between}>
       <h2 id={headingId}>{lang === "ar" ? "إجمالي قيمة الطلبات بمرور الوقت" : "Order value over time"}</h2>
-      <div className={styles.period}>
-        <Choice aria-label={lang === "ar" ? "الفترة" : "Period"} value={period} onChange={event => {
-          const value = event.currentTarget.value;
-          if (value === "7d" || value === "30d" || value === "90d" || value === "all") {
-            setFocusedIndex(undefined);
-            setPeriod(value);
-          }
-        }}>
-          {Object.entries(periods).map(([value, option]) => <option value={value} key={value}>{option[lang]}</option>)}
-        </Choice>
-      </div>
+      <ChartPeriod lang={lang} period={period} setPeriod={value => {
+        setFocusedIndex(undefined);
+        setPeriod(value);
+      }} />
     </div>
     {point ? <>
     <ul className={styles.legend}>
@@ -210,15 +226,83 @@ function OrderChart({ lang, series, period, setPeriod }: {
   </section>;
 }
 
-export function InvestorDemoComparison({ lang, watchlist }: Props) {
+function StoreMark({ name, index }: { name: string; index: number }) {
+  const initials = name.match(/[\p{L}\p{N}]+/gu)?.slice(0, 2)
+    .map(word => Array.from(word)[0]).join("").toLocaleUpperCase();
+  return <bdi className={`${styles.storeMark} ${styles.identity}`} data-slot={index}
+    data-initials={initials || "•"} aria-hidden="true" />;
+}
+
+function ComparisonOrderChart({ lang, period, stores, setPeriod, periodControlId }: {
+  lang: Lang;
+  period: DemoPeriod;
+  stores: ComparedStore[];
+  setPeriod: (period: DemoPeriod) => void;
+  periodControlId?: string;
+}) {
+  const headingId = useId();
+  const ar = lang === "ar";
+  const values = stores.map(store => store.available ? store.totalHalalas : null);
+  const hasValues = values.some(value => value !== null);
+  const ceiling = Math.max(200, Math.ceil(Math.max(0, ...values.map(value => value ?? 0)) / 200) * 200);
+
+  return <section className={`${styles.panel} ${styles.aggregatePanel}`} aria-labelledby={headingId}>
+    <div className={styles.aggregateHeader}>
+      <h2 id={headingId}>{ar ? "إجمالي قيمة الطلبات حسب المتجر" : "Total order value by store"}</h2>
+      <ChartPeriod lang={lang} period={period} setPeriod={setPeriod} id={periodControlId} calendar />
+      {hasValues && <ul className={styles.chartStores} role="list">
+        {stores.map((store, index) => {
+          const value = values[index];
+          return <li key={store.id} className={styles.chartStore} data-slot={index}>
+            <span className={styles.legendKey} aria-hidden="true" />
+            <span><bdi>{store.name[lang]}</bdi><strong><bdi>{
+              value === null ? (ar ? "غير متاح" : "Unavailable") : money(value, lang)
+            }</bdi></strong></span>
+          </li>;
+        })}
+      </ul>}
+    </div>
+    {hasValues ? <div className={styles.aggregateChart} aria-hidden="true">
+      <div className={styles.chartGrid}>
+        {[ceiling, ceiling / 2, 0].map(tick => <bdi key={tick}>{money(tick, lang)}</bdi>)}
+      </div>
+      <div className={styles.chartColumns}>
+        {stores.map((store, index) => {
+          const value = values[index];
+          return <div key={store.id} data-slot={index}>
+            {value !== null && <span className={styles.bar} data-zero={value === 0 ? "" : undefined}
+              style={{ blockSize: `${value / ceiling * 100}%` }} />}
+          </div>;
+        })}
+      </div>
+    </div> : <p className={styles.emptyChart}>{ar
+      ? "لا تتوفر بيانات كاملة لرسم إجمالي قيمة الطلبات خلال هذه الفترة."
+      : "There are no complete order value totals to plot for this period."}</p>}
+  </section>;
+}
+
+function selectedStores(items: ComparedStore[], [firstId, secondId]: ComparisonSelection["ids"]) {
+  const retainedSecond = items.find(store => store.id === secondId);
+  const first = items.find(store => store.id === firstId) ?? items.find(store => store !== retainedSecond);
+  const second = retainedSecond ?? items.find(store => store !== first);
+  return [first, second].filter(store => store !== undefined);
+}
+
+export function InvestorDemoComparison({ lang, watchlist, selection, periodControlId }: Props & {
+  selection?: ComparisonSelection;
+  periodControlId?: string;
+}) {
   const [demoPeriod, setDemoPeriod] = useState<DemoPeriod>("30d");
   const period = watchlist?.data.period ?? demoPeriod;
   const setPeriod = watchlist?.setPeriod ?? setDemoPeriod;
   const tableId = useId();
   const coverageId = useId();
+  const coverageHeadingId = useId();
+  const pickerId = useId();
   const days = periods[period].days;
   const orderSets = [irisOrders, dewOrders].map(orders => orders.filter(order => order.daysAgo < days));
-  const visibleStores = watchlist?.data.items.slice(0, 2);
+  const eligibleStores = watchlist?.data.items;
+  const visibleStores = eligibleStores && selectedStores(eligibleStores, selection?.ids ?? ["", ""]);
   const rows = visibleStores ? visibleStores.map(store => ({
     id: store.id, name: store.name, category: undefined,
   })) : stores.map(store => ({ ...store, id: store.name.en }));
@@ -226,33 +310,86 @@ export function InvestorDemoComparison({ lang, watchlist }: Props) {
     : orderSets.map(orders => totals(orders, lang));
   const ar = lang === "ar";
   const explainCoverage = visibleStores?.some(store => !store.available || store.orderCount === 0);
+  const addStore = ar ? "إضافة متجر" : "Add store";
+  const addStoreReason = ar ? "يمكن مقارنة متجرين كحد أقصى في العرض التجريبي" : "The demo supports up to two stores";
+  const coverageLabel = (available: boolean) => available ? (ar ? "الفترة مغطاة" : "Period covered")
+    : (ar ? "تغطية غير مكتملة" : "Incomplete coverage");
 
-  return <div className={`${comparison.comparison} ${styles.screen}`} dir={ar ? "rtl" : "ltr"} lang={lang}>
-    <header className={styles.between}>
-      <div><h1>{ar ? "مقارنة المتاجر" : "Compare stores"}</h1><p>{sampleNotice[lang]}</p></div>
+  return <div className={`${comparison.comparison} ${styles.screen}${watchlist ? ` ${styles.scoped}` : ""}`}
+    data-scoped-comparison={watchlist ? "" : undefined} dir={ar ? "rtl" : "ltr"} lang={lang}>
+    <header className={`${styles.between} ${styles.comparisonHeading}`}>
+      <div>
+        <h1>{ar ? "مقارنة المتاجر" : "Compare stores"}</h1>
+          {watchlist && <p>{ar ? "قارن أداء متاجر متعددة لاتخاذ قرارات استثمارية أفضل."
+            : "Compare store performance to make better investment decisions."}</p>}
+        <p>{sampleNotice[lang]}</p>
+      </div>
       <div className={styles.actions}>
-        <UnavailableAction label={ar ? "إضافة متجر" : "Add store"}
-          reason={ar ? "المقارنة التجريبية تشمل متجرين فقط" : "The demo compares two stores"} />
-        <UnavailableAction label={ar ? "تصدير التقرير" : "Export report"} reason={unavailable[lang]} />
+        {!watchlist && <UnavailableAction label={addStore}
+          reason={ar ? "المقارنة التجريبية تشمل متجرين فقط" : "The demo compares two stores"} />}
+        <UnavailableAction label={ar ? "تصدير التقرير" : "Export report"} reason={unavailable[lang]}
+          icon={watchlist && <Download size={16} aria-hidden="true" />} />
+        {watchlist && <div className={styles.headingAdd}>
+          <UnavailableAction label={addStore} reason={visibleStores?.length === 2 ? addStoreReason : unavailable[lang]}
+            icon={<SquarePlus size={18} aria-hidden="true" />} />
+        </div>}
       </div>
     </header>
     <div className={styles.storeCards}>
-      {rows.map(store => <article className={styles.panel} key={store.id}>
-        <h2>{store.name[lang]}</h2>{store.category && <p>{store.category[lang]}</p>}
+      {rows.map((store, index) => <article className={styles.panel} key={selection ? index : store.id}>
+        {selection && eligibleStores && visibleStores?.length === 2 ? <>
+          <label id={pickerId + "-label-" + index} htmlFor={pickerId + index}>
+            <StoreMark name={store.name[lang]} index={index} />
+            {index === 0 ? (ar ? "المتجر الأول" : "First store") : (ar ? "المتجر الثاني" : "Second store")}
+          </label>
+          <Choice id={pickerId + index} aria-labelledby={pickerId + "-label-" + index}
+            className={styles.storeChoice} preferBelowOnPhone value={store.id} onChange={event => {
+            const id = event.currentTarget.value;
+            const other = visibleStores[1 - index].id;
+            if (id !== other && eligibleStores.some(candidate => candidate.id === id)) {
+              selection.setIds(index === 0 ? [id, other] : [other, id]);
+            }
+          }}>
+            {eligibleStores.map(candidate => <option key={candidate.id} value={candidate.id}
+              disabled={candidate.id === visibleStores[1 - index].id}>{candidate.name[lang]}</option>)}
+          </Choice>
+        </> : <>
+          {watchlist && <StoreMark name={store.name[lang]} index={index} />}
+          <h2>{store.name[lang]}</h2>{store.category && <p>{store.category[lang]}</p>}
+        </>}
+        {visibleStores && <p className={styles.storeCoverage}>
+          {coverageLabel(visibleStores[index].available)}
+        </p>}
       </article>)}
+      {visibleStores?.length === 2 && <button className={styles.addStore} type="button" disabled
+        aria-label={addStore} aria-describedby={pickerId + "-limit"}>
+        <span className={styles.storeMark}><Plus size={22} aria-hidden="true" /></span>
+        <strong>{addStore}</strong><small id={pickerId + "-limit"}>{addStoreReason}</small>
+      </button>}
     </div>
-    <section className={styles.panel} aria-labelledby={tableId}>
+    <section className={`${styles.panel} ${styles.metricPanel}`} aria-labelledby={tableId}>
       <div className={styles.between}>
-        <h2 id={tableId}>{ar ? "مقارنة" : "Comparison"}</h2>
-        <UnavailableAction label={showAll[lang]} reason={unavailable[lang]} />
+        <div>
+          <h2 id={tableId}>{ar ? "مقارنة" : "Comparison"}</h2>
+          {watchlist && <p className={styles.caption} id={tableId + "-window"}>
+            <ReportingWindow data={watchlist.data} lang={lang} />
+          </p>}
+        </div>
+        <UnavailableAction label={showAll[lang]} reason={unavailable[lang]}
+          icon={watchlist && <ChevronLeft size={14} className={styles.showAllArrow} aria-hidden="true" />} />
       </div>
-      <p className={styles.caption}>{watchlist ? <ReportingWindow data={watchlist.data} lang={lang} />
-        : <><bdi>{date(days - 1, lang)}</bdi> – <bdi>{date(0, lang)}</bdi></>}</p>
+      {!watchlist && <p className={styles.caption}><bdi>{date(days - 1, lang)}</bdi> – <bdi>{date(0, lang)}</bdi></p>}
       {rows.length === 0 ? <p role="status">{ar ? "لا توجد متاجر للمقارنة." : "No stores to compare."}</p>
         : <table className={`${comparison.table} ${styles.comparisonTable}`} aria-labelledby={tableId}
-          aria-describedby={explainCoverage ? coverageId : undefined}>
+          aria-describedby={watchlist ? [tableId + "-window", tableId + "-active", explainCoverage && coverageId]
+            .filter(Boolean).join(" ") : undefined}>
         <thead><tr><th scope="col">{ar ? "المؤشر" : "Metric"}</th>
-          {rows.map(store => <th scope="col" key={store.id}>{store.name[lang]}</th>)}
+          {rows.map((store, index) => <th scope="col" key={store.id}>
+            <span className={styles.storeColumn}>
+              {watchlist && <StoreMark name={store.name[lang]} index={index} />}
+              <bdi>{store.name[lang]}</bdi>
+            </span>
+          </th>)}
         </tr></thead>
         <tbody>{[2, 0, 1, 3].map(index => <tr key={metricLabels[index].en}>
           <th scope="row">{metricLabels[index][lang]}</th>
@@ -265,12 +402,25 @@ export function InvestorDemoComparison({ lang, watchlist }: Props) {
       {explainCoverage && <p className={styles.caption} id={coverageId}>{ar
         ? "صفر طلبات يعني أن البيانات تغطي الفترة ولم يُسجّل أي طلب. «غير متاح» يعني أن بيانات الفترة غير مكتملة."
         : "Zero orders means the data covers the period and records no orders. “Unavailable” means the data for the period is incomplete."}</p>}
-      <p className={comparison.note}>{ar ? "اليوم النشط هو يوم سُجّل فيه طلب واحد على الأقل." :
+      <p className={comparison.note} id={watchlist ? tableId + "-active" : undefined}>
+        {ar ? "اليوم النشط هو يوم سُجّل فيه طلب واحد على الأقل." :
         "An active day has at least one order."}</p>
     </section>
-    <OrderChart lang={lang} period={period} setPeriod={setPeriod} series={watchlist ? [] : stores.map((store, index) => ({
+    {visibleStores ? <div className={styles.analyticsGrid}>
+      <ComparisonOrderChart lang={lang} period={period} stores={visibleStores}
+        setPeriod={setPeriod} periodControlId={periodControlId} />
+      {visibleStores.length > 0 && <section className={styles.panel} aria-labelledby={coverageHeadingId}>
+        <h2 id={coverageHeadingId}>{ar ? "تغطية البيانات" : "Data coverage"}</h2>
+        <dl className={styles.coverage}>
+          {visibleStores.map(store => <div key={store.id}>
+            <dt>{store.name[lang]}</dt>
+            <dd>{coverageLabel(store.available)}</dd>
+          </div>)}
+        </dl>
+      </section>}
+    </div> : <OrderChart lang={lang} period={period} setPeriod={setPeriod} series={stores.map((store, index) => ({
       label: store.name[lang], points: chartPoints(orderSets[index], days),
-    }))} />
+    }))} />}
   </div>;
 }
 

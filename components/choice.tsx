@@ -13,6 +13,7 @@ import { Check, ChevronDown } from "lucide-react";
 import styles from "./choice.module.css";
 
 type Item = { label: string; value: string; disabled: boolean };
+const preferredMenuHeight = 264;
 
 function move(items: Item[], from: number, step: number) {
   for (let i = from + step; i >= 0 && i < items.length; i += step)
@@ -39,6 +40,7 @@ function position(
   w: number,
   h: number,
   minWidth: number,
+  preferBelow: boolean,
 ) {
   const width = Math.min(w - 16, Math.max(minWidth, rect.width));
   const left = Math.max(
@@ -47,7 +49,7 @@ function position(
   );
   const above = rect.top - 14,
     below = h - rect.bottom - 14;
-  const flip = below < 264 && above > below;
+  const flip = !preferBelow && below < preferredMenuHeight && above > below;
   return {
     left,
     width,
@@ -63,10 +65,12 @@ export function Choice({
   categoryInfo,
   swatches,
   filter,
+  preferBelowOnPhone = false,
   ...props
 }: ComponentPropsWithoutRef<"select"> & {
   categoryInfo?: ReadonlyMap<string, { image: string; count: number }>;
   swatches?: ReadonlyMap<string, string>;
+  preferBelowOnPhone?: boolean;
   filter?: {
     label: string;
     empty: string;
@@ -146,6 +150,14 @@ export function Choice({
     }
     const button = trigger.current!,
       menu = list.current!;
+    const preferBelow = () =>
+      preferBelowOnPhone && window.matchMedia("(max-width: 600px)").matches;
+    if (
+      preferBelow() &&
+      window.innerHeight - button.getBoundingClientRect().bottom < preferredMenuHeight
+    ) {
+      button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    }
     const place = () => {
       const rect = button.getBoundingClientRect();
       if (
@@ -167,6 +179,7 @@ export function Choice({
         document.documentElement.clientWidth,
         window.innerHeight,
         menuWidth,
+        preferBelow(),
       );
       Object.assign(menu.style, {
         left: left + "px",
@@ -193,7 +206,7 @@ export function Choice({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, menuWidth, onCollapse]);
+  }, [open, menuWidth, onCollapse, preferBelowOnPhone]);
 
   useLayoutEffect(() => {
     if (open && active >= 0)

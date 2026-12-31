@@ -66,6 +66,8 @@
 
 .storeCards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .storeCards article { min-block-size: 110px; }
+.storeCards label { display: block; margin-block-end: 8px; font-weight: 600; }
+.storeChoice { inline-size: 100%; }
 .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
 .metrics dd { margin: 4px 0 0; font-weight: 600; }
 .analyticsGrid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
@@ -141,12 +143,224 @@
   font-size: .875rem;
 }
 
+.scoped {
+  --compare-canvas: #f6f7f9;
+  --compare-border: #e9ebf0;
+}
+
+.scoped h1 { font-size: 1.125rem; }
+.scoped h2 { font-size: 1.125rem; }
+.scoped header p { margin-block-start: 4px; font-size: .875rem; }
+.scoped header p:last-child { font-size: .75rem; }
+.scoped .panel { border-color: var(--compare-border); border-radius: 16px; }
+.scoped .storeCards:empty { display: none; }
+.scoped .storeCards:has(.addStore) { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 210px); }
+.scoped .storeCards > .panel { min-block-size: 156px; background: transparent; }
+.scoped .storeCards label { display: flex; align-items: center; gap: 8px; font-size: .875rem; }
+.scoped .storeCards label .storeMark { margin: 0; }
+.scoped .storeChoice { background: white; }
+.scoped .storeCoverage { margin-block-start: 8px; font-size: .75rem; }
+
+.storeMark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 36px;
+  block-size: 36px;
+  margin-block-end: 8px;
+  border-radius: 50%;
+  background: #eeeaf8;
+  color: var(--purple);
+}
+
+.identity {
+  background: #e9e2f7;
+  color: #553378;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.identity[data-slot="1"] { background: #e0e9f5; color: #315b82; }
+.identity::before { content: attr(data-initials); }
+
+.scoped .storeCards > .addStore:disabled {
+  flex-direction: column;
+  gap: 4px;
+  min-block-size: 156px;
+  border-color: var(--compare-border);
+  border-radius: 16px;
+  background: transparent;
+  cursor: default;
+}
+.addStore .storeMark { margin: 0 0 4px; }
+.addStore small { color: var(--muted); font-size: .75rem; font-weight: 400; }
+.scoped .comparisonHeading { gap: 12px 16px; }
+.scoped .comparisonHeading .unavailable button:disabled {
+  min-block-size: 48px;
+  padding-inline: 20px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: #eef0f4;
+  color: var(--purple);
+}
+.scoped .comparisonHeading .headingAdd button:disabled {
+  border-color: #ded3eb;
+  background: #eeeaf8;
+  color: #553378;
+}
+.scoped .comparisonHeading .actions { gap: 12px; }
+.scoped .comparisonHeading .unavailable small { max-inline-size: 178px; }
+
+.scoped .metricPanel { padding: 0; }
+.scoped .metricPanel > :not(table) { margin-inline: 16px; }
+.scoped .metricPanel > .between {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  align-items: start;
+  margin-block-start: 12px;
+}
+.scoped .metricPanel > .between .caption { margin-block: 2px 0; font-size: .875rem; }
+.scoped .metricPanel > p:last-child { margin-block-end: 16px; }
+.scoped .metricPanel .unavailable { justify-items: end; max-inline-size: 11rem; text-align: end; }
+.scoped .metricPanel .unavailable small { font-size: .75rem; }
+.scoped .metricPanel button:disabled { padding-inline: 8px; border-color: transparent; background: transparent; font-size: .8125rem; }
+.scoped .showAllArrow { order: 1; }
+.scoped[dir="ltr"] .showAllArrow { transform: rotate(180deg); }
+.scoped .comparisonTable { margin-block: 8px 0; }
+.scoped .comparisonTable :is(thead th, td) { background: var(--compare-canvas); }
+.scoped .comparisonTable :is(th, td) { border-color: var(--compare-border); font-size: .875rem; }
+.scoped .comparisonTable thead th { block-size: 60px; border-radius: 0; font-weight: 600; }
+.scoped .comparisonTable th:first-child { width: 25%; }
+.scoped .comparisonTable :is(th, td) { overflow-wrap: anywhere; }
+.scoped .comparisonTable thead th:first-child { color: var(--muted); font-size: .75rem; font-weight: 400; }
+.scoped .comparisonTable tbody td { font-variant-numeric: tabular-nums; font-weight: 500; }
+.scoped .comparisonTable tbody th { background: white; color: var(--ink); font-weight: 500; }
+.scoped .comparisonTable tbody tr:last-child > * { border-block-end: 0; }
+
+.scoped .storeColumn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.storeColumn .storeMark { inline-size: 28px; block-size: 28px; margin: 0; font-size: .75rem; }
+.scoped .analyticsGrid { grid-template-columns: minmax(0, 1fr) minmax(0, min(33%, 361px)); }
+.scoped .analyticsGrid > :only-child { grid-column: 1 / -1; }
+.calendarPeriod { position: relative; color: var(--muted); }
+.calendarPeriod > svg { position: absolute; inset-inline-start: 12px; inset-block-start: 50%; transform: translateY(-50%); pointer-events: none; }
+.scoped .calendarPeriod :is(button, select) { padding-inline-start: 36px; }
+
+.aggregatePanel { min-block-size: 372px; padding: 20px; }
+.aggregateHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.chartStores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chartStore, .chartColumns > div { --bar-color: #694399; }
+.chartStore[data-slot="1"], .chartColumns > div[data-slot="1"] { --bar-color: #315b82; }
+.chartStore {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-inline-size: 0;
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+.chartStore strong { display: block; font-weight: 600; }
+
+.legendKey {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--bar-color);
+}
+
+.aggregateChart {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px;
+  block-size: 220px;
+  margin-block: 28px 12px;
+}
+
+.chartGrid {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 0;
+}
+
+.chartColumns {
+  display: flex;
+  box-shadow: inset 0 1px var(--compare-border), inset 0 -1px var(--compare-border);
+  background: linear-gradient(var(--compare-border), var(--compare-border)) center / 100% 1px no-repeat;
+}
+
+.chartColumns > div {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+.bar {
+  inline-size: min(50%, 100px);
+  border-start-start-radius: 6px;
+  border-start-end-radius: 6px;
+  background: var(--bar-color);
+}
+.bar[data-zero] { min-block-size: 2px; }
+
+.emptyChart {
+  margin-block-start: 16px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--compare-border);
+  color: var(--muted);
+}
+
+.coverage { margin-block: 12px 0; }
+.coverage > div { padding-block: 12px; border-block-start: 1px solid var(--compare-border); }
+.coverage dt { font-weight: 600; }
+.coverage dd { margin: 2px 0 0; color: var(--muted); font-size: .875rem; }
+
+@media (min-width: 1180px) {
+  .chartStores { order: -1; }
+  .aggregateHeader > h2 { order: -2; }
+}
+
 @media (max-width: 840px) {
-  .analyticsGrid { grid-template-columns: minmax(0, 1fr); }
+  .analyticsGrid, .scoped .analyticsGrid { grid-template-columns: minmax(0, 1fr); }
+  .scoped .storeCards:has(.addStore) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scoped .storeCards > .addStore:disabled { grid-column: 1 / -1; min-block-size: 96px; }
 }
 
 @media (max-width: 600px) {
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel { padding: 12px; }
   .storeCards article { min-block-size: auto; }
+  .scoped .storeCards, .scoped .storeCards:has(.addStore) { grid-template-columns: minmax(0, 1fr); }
+  .scoped .storeCards > .panel { min-block-size: auto; }
+  .scoped .comparisonTable :is(th, td) { padding-inline: 5px; }
+  .scoped .comparisonTable th:first-child { width: 32%; }
+  .scoped .metricPanel .unavailable { max-inline-size: 8rem; }
+  .scoped .comparisonHeading .unavailable button:disabled { inline-size: 100%; padding-inline: 10px; }
+  .scoped .comparisonHeading .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: 100%; }
+  .aggregatePanel { min-block-size: auto; padding: 12px; }
+  .aggregateChart { block-size: 144px; }
+}
+
+@media (forced-colors: active) {
+  .identity { border: 1px solid CanvasText; }
+  .bar, .legendKey { background: CanvasText; forced-color-adjust: none; }
 }
