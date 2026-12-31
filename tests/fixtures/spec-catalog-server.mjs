@@ -3,17 +3,13 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { queryCatalog } from "../../lib/public-catalog.ts";
+import { entries, restricted, serveSpecCatalogImage } from "./spec-catalog-products.mjs";
 
 // The test has ended or was stopped from outside.
 process.on("disconnect", () => process.exit(1));
 
 for (const name of Object.keys(process.env)) if (/^(SOUQAK_|RENDER|VERCEL)/.test(name)) delete process.env[name];
 
-const entries = ["cup-one", "cup-two", "cup-three", "cup-four", "cup-five", "cup-red"].map((slug) => ({
-  slug, brand: "Sample", store: "shop", category: "home", name: { ar: "كوب", en: "Cup" },
-  description: { ar: "وصف", en: "Text" }, priceHalalas: 4500, originalHalalas: 5500,
-  image: `/design/${slug}.webp`, rating: 4.5, published: true, activeStore: true,
-}));
 let state = { revision: "a", withdrawn: [], factsFail: false };
 const visible = () => entries.filter(({ slug }) => !state.withdrawn.includes(slug));
 const value = (valueSlug, position) => ({ slug: "color", valueSlug, position, nameAr: "اللون", nameEn: "Color",
@@ -35,7 +31,7 @@ Object.assign(process.env, { NEXT_TELEMETRY_DISABLED: "1", SOUQAK_DASHBOARD_ORIG
   SOUQAK_DATABASE_URL: "postgres://synthetic.invalid/none" }); // Never opened: souqakDatabase answers instead.
 globalThis.souqakCatalogRead = async () => {
   const items = visible();
-  return { revision: state.revision, query: (params) => queryCatalog(items, params) };
+  return { revision: state.revision, query: (params) => queryCatalog([...items, ...restricted], params) };
 };
 globalThis.souqakDatabase = Promise.resolve({ transaction: unused, forAccount: () => unused, close: async () => {},
   async query(_person, sql) {
@@ -60,5 +56,7 @@ process.on("message", async ({ id, change, close }) => {
 });
 await app.prepare();
 const handle = app.getRequestHandler();
-server.on("request", (request, response) => void handle(request, response));
+server.on("request", (request, response) => {
+  if (!serveSpecCatalogImage(request, response)) void handle(request, response);
+});
 process.send({ port });
