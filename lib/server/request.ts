@@ -52,6 +52,8 @@ export type App = Readonly<{ who: Who; guest: Query; origin: string }>;
 
 /** What the account routes need besides. */
 export type Accounts = App & Readonly<{
+  /** Whether this loopback fixture has a synthetic verification inbox. */
+  testVerification: boolean;
   cookie: Cookie;
   /** Whether this browser has signed in to the account before. */
   device: Cookie;
@@ -68,6 +70,8 @@ export type Accounts = App & Readonly<{
 export type Settings = Readonly<{ origin: string | undefined; addressHeader?: string | undefined }>;
 type Parts = Readonly<{
   security: AccountSecurity;
+  /** Set only by the harness that supplies the in-process inbox to security. */
+  testVerification?: true;
   /** The profile's own function. It accepts an address only when its hash belongs to the person. */
   rememberEmail?: (person: Person, email: string) => Promise<unknown>;
 }>;
@@ -151,6 +155,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
 
   return {
     origin,
+    testVerification: parts.testVerification === true && origin.startsWith("http:"),
     guest: (sql, values) => database.query(null, sql, values),
     cookie,
     device: deviceCookie(origin),
