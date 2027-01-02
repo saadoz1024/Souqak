@@ -1,11 +1,13 @@
 "use client";
 
 import { Check, Minus } from "lucide-react";
-import { createContext, useContext, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from "react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { countProducts } from "../../../../lib/count";
-import { choiceLimit, choiceName, choiceValue, chosenNumbers, readInPart, withChoice } from "./vendor-product-choice-address";
+import { choiceLimit, choiceName, choiceValue, withChoice } from "./vendor-product-choice-address";
+import { currentChoiceGeneration } from "./vendor-business-choice";
+import { pickAddressedProducts } from "./vendor-business-choice-state";
 import own from "./vendor-products.module.css";
 import { OpeningLink } from "./vendor-supplier-choice";
 
@@ -24,29 +26,27 @@ const Choice = createContext<{
   choose: (numbers: number[]) => void;
 }>({ numbers: [], hidden: 0, rows: [], value: "", inPart: false, choose: () => {} });
 
-function addressed(holder: string) {
-  const all = new URLSearchParams(location.search).getAll(choiceName);
-  const value = all.length === 1 ? all[0] : "";
-  return { numbers: chosenNumbers(value, holder), inPart: readInPart(value, holder) };
-}
-
 /** The products chosen in the list. Their place is the address, so that they come back with it: after another window, for
  * which FactoryProtected takes all of this away, after a reload and sign-in. Choosing changes no product.
  * `holder` and `chosen` are from readProductChoice(). A number that is neither in `chosen` nor in `rows` is no product of
  * this store and does not count. */
-export function ProductChoices({ holder, chosen, rows, children }: {
-  holder: string; chosen: { number: number; shown: boolean }[]; rows: number[]; children: ReactNode;
+export function ProductChoices({ holder, session, store, chosen, rows, children }: {
+  holder: string; session: string; store: string; chosen: { number: number; shown: boolean }[]; rows: number[]; children: ReactNode;
 }) {
   const shown = new Map([...chosen.map(item => [item.number, item.shown] as const), ...rows.map(number => [number, true] as const)]);
   // Never drawn on the server: FactoryProtected shows nothing before the session is checked in the browser.
-  const [picked, setPicked] = useState(() => typeof location === "undefined" ? { numbers: [], inPart: false } : addressed(holder));
+  const [picked, setPicked] = useState({ holder, numbers: [] as number[], inPart: false });
+  useLayoutEffect(() => {
+    const values = new URLSearchParams(location.search).getAll(choiceName);
+    setPicked(pickAddressedProducts(values, holder, currentChoiceGeneration(session, store)));
+  }, [holder, session, store]);
   const numbers = picked.numbers.filter(number => shown.has(number));
   function choose(next: number[]) {
     // With null, Next.js takes the new address over. With its own state it would write the old one back later.
-    history.replaceState(null, "", withChoice(location.pathname + location.search, choiceValue(holder, next)));
-    setPicked({ numbers: next, inPart: false });
+    history.replaceState(null, "", withChoice(location.pathname + location.search, choiceValue(picked.holder, next)));
+    setPicked({ holder: picked.holder, numbers: next, inPart: false });
   }
-  return <Choice value={{ numbers, hidden: numbers.filter(number => !shown.get(number)).length, rows, value: choiceValue(holder, numbers),
+  return <Choice value={{ numbers, hidden: numbers.filter(number => !shown.get(number)).length, rows, value: choiceValue(picked.holder, numbers),
     inPart: picked.inPart, choose }}>
     {children}
   </Choice>;
