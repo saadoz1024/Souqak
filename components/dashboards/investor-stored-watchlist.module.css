@@ -1,0 +1,124 @@
+.watchlist {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.heading, .watchlist nav {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.heading {
+  margin-block-end: 16px;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.heading form {
+  align-items: end;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  inline-size: min(14rem, 100%);
+}
+
+.watchlist select, .watchlist button {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  border-radius: 8px;
+}
+
+.watchlist :is(td, nav, [role="alert"]) > button {
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+.watchlist .chooser.chooser {
+  border: 1px solid var(--line);
+}
+
+.watchlist table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.watchlist th, .watchlist td {
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.watchlist :is(thead th:last-child, td) {
+  inline-size: 7rem;
+  white-space: nowrap;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-block-start: 16px;
+}
+
+.links a {
+  color: var(--purple);
+  text-decoration: underline;
+}
+
+.watchlist :focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.watchlist nav, .watchlist table + p {
+  margin-block-start: 12px;
+}
+
+@media (max-width: 600px) {
+  .heading, .heading form {
+    display: grid;
+    inline-size: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field {
+    inline-size: 100%;
+  }
+
+  .watchlist table {
+    border-collapse: separate;
+    border-spacing: 0 6px;
+  }
+
+  .watchlist tbody :is(th, td) {
+    border-block: 1px solid var(--line);
+  }
+
+  .watchlist tbody th {
+    border-inline-start: 1px solid var(--line);
+    border-start-start-radius: 8px;
+    border-end-start-radius: 8px;
+  }
+
+  .watchlist tbody td {
+    border-inline-end: 1px solid var(--line);
+    border-start-end-radius: 8px;
+    border-end-end-radius: 8px;
+  }
+}
