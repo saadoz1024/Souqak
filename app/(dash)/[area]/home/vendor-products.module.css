@@ -78,6 +78,9 @@
 .clear { margin-inline-start: auto; }
 
 .tableCard .bar { margin-block-start: 0; padding: 5px 14px; }
+.exportActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 14px; }
+.exportActions > button { min-block-size: 44px; }
+.exportActions > button:is(:disabled, [aria-disabled="true"]) { cursor: default; opacity: .65; }
 .products { margin-block: 0; }
 .tableCard .products th {
   block-size: 48px;

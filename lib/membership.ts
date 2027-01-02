@@ -8,6 +8,7 @@ export type Membership = Session & {
 // Granted to a member of a store. The table souqak.permissions lists the same names, kind 'business'.
 export const privateActions: ReadonlySet<string> = new Set([
   "vendor.catalog.read",
+  "vendor.catalog.export",
   "vendor.catalog.write",
   "vendor.catalog.publish",
   "vendor.catalog.archive",
