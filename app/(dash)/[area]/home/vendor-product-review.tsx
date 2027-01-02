@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Eye } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, ImageOff, Info, Layers, Ruler, Shapes, Tag, Weight } from "lucide-react";
 import type { Locale } from "../../../../lib/catalog";
 import { productReviewStep, productReviewSteps, validReviewPrice, validReviewStock, type ProductReviewStep } from "../../../../lib/product-review";
 import shared from "../../../../components/dashboards/vendor-home.module.css";
@@ -13,30 +13,42 @@ const copy = {
   en: {
     basics: "Basic information", images: "Images", pricing: "Price and stock", shipping: "Shipping information",
     priceGroup: "Price", stockGroup: "Stock", dimensions: "Dimensions",
+    basicsHint: "Add the details that identify your product.", shippingHint: "Enter the packed product’s dimensions and weight.",
+    priceHint: "Set the selling price.", stockHint: "Enter the quantity available for sale.",
     intro: "This is a preview. Your entries disappear when you exit.",
     name: "Product name", description: "Description", category: "Category", brand: "Brand",
     categoryEmpty: "Choose a category", home: "Home", office: "Office",
     nameError: "Enter a product name.", categoryError: "Choose a category.",
-    price: "Selling price (SAR)", stock: "Available quantity", weight: "Weight (kg)", width: "Width (cm)",
+    price: "Selling price", stock: "Available quantity", weight: "Weight", width: "Width",
+    units: { price: "SAR", weight: "kg", width: "cm" },
+    examples: { name: "e.g. Desk organizer", description: "Describe the product and its main features.", brand: "Enter a brand (optional)", width: "e.g. 12", weight: "e.g. 0.25" },
+    descriptionTip: "Describe what the product does and what’s included.",
     priceError: "Enter a price above zero with up to two decimal places.",
     stockError: "Enter zero or a positive whole number.",
     samples: "Choose from two sample images.", select: "Select image", promote: "Make main image",
     main: "Main image", preview: "Product preview", noImage: "No images selected.",
+    noPrice: "Price not entered", noName: "Product name not entered", noDescription: "No description yet.", noValue: "Not entered",
     a: "Sample image A", b: "Sample image B", next: "Next", back: "Back", exit: "Exit review",
     ended: "Your access to this review ended.", return: "Return to Products",
   },
   ar: {
     basics: "المعلومات الأساسية", images: "الصور", pricing: "السعر والمخزون", shipping: "معلومات الشحن",
     priceGroup: "السعر", stockGroup: "المخزون", dimensions: "الأبعاد",
+    basicsHint: "أضف المعلومات الأساسية لمنتجك.", shippingHint: "أضف أبعاد المنتج ووزنه بعد التغليف.",
+    priceHint: "حدد سعر البيع.", stockHint: "أدخل الكمية المتاحة للبيع.",
     intro: "هذه معاينة. ستختفي المدخلات عند الخروج.",
     name: "اسم المنتج", description: "الوصف", category: "الفئة", brand: "العلامة التجارية",
     categoryEmpty: "اختر فئة", home: "المنزل", office: "المكتب",
     nameError: "أدخل اسم المنتج.", categoryError: "اختر فئة.",
-    price: "سعر البيع (ر.س.)", stock: "الكمية المتاحة", weight: "الوزن (كجم)", width: "العرض (سم)",
+    price: "سعر البيع", stock: "الكمية المتاحة", weight: "الوزن", width: "العرض",
+    units: { price: "ر.س.", weight: "كجم", width: "سم" },
+    examples: { name: "مثال: منظم مكتب", description: "اكتب وصفًا للمنتج وأبرز مميزاته.", brand: "أدخل العلامة التجارية (اختياري)", width: "مثال: ١٢", weight: "مثال: ٠٫٢٥" },
+    descriptionTip: "وضّح استخدام المنتج وما تتضمنه العبوة.",
     priceError: "أدخل سعرًا أكبر من صفر بمنزلتين عشريتين على الأكثر.",
     stockError: "أدخل صفرًا أو عددًا صحيحًا موجبًا.",
     samples: "اختر من صورتين تجريبيتين.", select: "اختيار الصورة", promote: "تعيين كصورة رئيسية",
     main: "الصورة الرئيسية", preview: "معاينة المنتج", noImage: "لم يتم اختيار صور.",
+    noPrice: "لم يُدخل السعر", noName: "لم يُدخل اسم المنتج", noDescription: "لا يوجد وصف بعد.", noValue: "غير مدخل",
     a: "الصورة التجريبية أ", b: "الصورة التجريبية ب", next: "التالي", back: "رجوع", exit: "الخروج من المعاينة",
     ended: "انتهت صلاحية وصولك إلى هذه المعاينة.", return: "العودة إلى المنتجات",
   },
@@ -53,6 +65,9 @@ type FieldName = keyof typeof blank;
 const fieldId = (field: FieldName) => `product-review-${field}`;
 const headingId = "product-review-step";
 const nextId = "product-review-next";
+const summaries = [
+  ["category", Shapes], ["brand", Tag], ["stock", Layers], ["weight", Weight], ["width", Ruler],
+] as const;
 
 type ReviewProps = { lang: Locale; title: string; exitHref: string };
 
@@ -161,18 +176,26 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   function field(name: FieldName, inputMode?: "decimal" | "numeric") {
     const id = fieldId(name);
     const error = checked && name in errors ? errors[name as keyof typeof errors] : "";
+    const unit = name === "price" || name === "weight" || name === "width" ? t.units[name] : undefined;
+    const placeholder = name in t.examples ? t.examples[name as keyof typeof t.examples] : undefined;
     const props = { id, value: values[name], "aria-invalid": error ? true : undefined,
-      "aria-describedby": error ? id + "-error" : undefined,
+      "aria-describedby": error ? id + "-error" : name === "description" ? id + "-tip" : undefined,
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         setValues({ ...values, [name]: event.currentTarget.value });
       } };
+    const input = <input {...props} placeholder={placeholder} inputMode={inputMode} maxLength={inputMode ? 32 : 120}
+      dir={inputMode ? "ltr" : "auto"} data-number={!!inputMode || undefined} autoComplete="off" />;
     return <div className={styles.field}>
-      <label htmlFor={id}>{t[name]}</label>
+      <label htmlFor={id}>{t[name]}{unit && <span className={styles.visuallyHidden}> ({unit})</span>}</label>
       {name === "category" ? <select {...props}><option value="">{t.categoryEmpty}</option>
         <option value="home">{t.home}</option><option value="office">{t.office}</option></select>
-        : name === "description" ? <textarea {...props} rows={3} maxLength={500} dir="auto" />
-        : <input {...props} inputMode={inputMode} maxLength={inputMode ? 32 : 120} dir={inputMode ? "ltr" : "auto"}
-          autoComplete="off" />}
+        : name === "description" ? <div className={styles.description}>
+          <textarea {...props} placeholder={placeholder} rows={3} maxLength={500} dir="auto" />
+          <p id={id + "-tip"} className={styles.tip}><Info size={16} aria-hidden="true" />{t.descriptionTip}</p>
+        </div>
+        : unit ? <div className={styles.unitField} data-unit-position={name === "price" ? "start" : "end"}>
+          <span aria-hidden="true">{unit}</span>{input}
+        </div> : input}
       {error && <p id={id + "-error"} role="alert">{error}</p>}
     </div>;
   }
@@ -188,14 +211,21 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     return <img src={sampleImages[sample]} alt={alt} width={240} height={144} />;
   }
 
-  function summary(label: string, value: ReactNode) {
-    return value && <div><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>;
-  }
+  const price = validReviewPrice(values.price) ? values.price.trim() : "";
+  const summaryValues: Record<(typeof summaries)[number][0], ReactNode> = {
+    category: values.category === "home" ? t.home : values.category === "office" ? t.office : "",
+    brand: values.brand.trim() && <bdi>{values.brand.trim()}</bdi>,
+    stock: validReviewStock(values.stock) ? <bdi>{values.stock.trim()}</bdi> : "",
+    weight: values.weight.trim() && <><bdi>{values.weight.trim()}</bdi> {t.units.weight}</>,
+    width: values.width.trim() && <><bdi>{values.width.trim()}</bdi> {t.units.width}</>,
+  };
+  const heading = step === "pricing" ? t.priceGroup : t[step];
+  const stepHint = { basics: t.basicsHint, images: t.samples, pricing: t.priceHint, shipping: t.shippingHint }[step];
 
   const ready = access === "ready" && !moving && !historyTarget;
   const Previous = lang === "ar" ? ArrowRight : ArrowLeft;
   const Next = lang === "ar" ? ArrowLeft : ArrowRight;
-  const exit = <a id="product-review-exit" className={ready && step === "shipping" ? shared.primary : shared.secondary}
+  const exit = <a id="product-review-exit" className={ready && step === "shipping" ? shared.primary : `${shared.secondary} ${styles.exit}`}
     href={exitHref}>{t.exit}</a>;
 
   return <div className={styles.review}>
@@ -218,14 +248,16 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
           </li>)}
         </ol>
         <form className={styles.flow} onSubmit={next} noValidate autoComplete="off" aria-labelledby={headingId}>
-          <section className={`${shared.panel} ${styles.card}`}>
-            <h2 id={headingId} tabIndex={-1}>{t[step]}</h2>
+          <section className={`${shared.panel} ${styles.card}`} data-step={step}>
+            <div className={styles.cardHeading}>
+              <h2 id={headingId} tabIndex={-1}>{heading}</h2>
+              <p className={styles.hint}>{stepHint}</p>
+            </div>
             {step === "basics" && <div className={styles.basics}>
               {field("name")}{field("description")}
               <div className={styles.fields}>{field("brand")}{field("category")}</div>
             </div>}
             {step === "images" && <>
-              <p className={styles.hint}>{t.samples}</p>
               <ul className={styles.samples} role="list">
                 {[...images, ...samples.filter(sample => !images.includes(sample))].map(sample =>
                   <li key={sample} id={`product-review-image-${sample}`} tabIndex={-1}>
@@ -244,21 +276,23 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
                   </li>)}
               </ul>
             </>}
-            {step === "pricing" && <div className={styles.group}>
-              <h3>{t.priceGroup}</h3>
+            {step === "pricing" && <div className={styles.narrowField}>
               {field("price", "decimal")}
             </div>}
             {step === "shipping" && <>
               <div className={`${styles.group} ${styles.dimensions}`}>
                 <h3>{t.dimensions}</h3>
-                {field("width", "decimal")}
+                <div className={styles.widthField}>{field("width", "decimal")}</div>
               </div>
               {field("weight", "decimal")}
             </>}
           </section>
           {step === "pricing" && <section className={`${shared.panel} ${styles.card} ${styles.group}`}>
-            <h3>{t.stockGroup}</h3>
-            {field("stock", "numeric")}
+            <div className={styles.cardHeading}>
+              <h3>{t.stockGroup}</h3>
+              <p className={styles.hint}>{t.stockHint}</p>
+            </div>
+            <div className={styles.narrowField}>{field("stock", "numeric")}</div>
           </section>}
           <div className={`${shared.panel} ${styles.actions}`}>
             {step !== "shipping" && exit}
@@ -278,16 +312,21 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       <h2 id="product-review-preview"><Eye size={18} aria-hidden="true" />{t.preview}</h2>
       {images.length ? <ol className={styles.previewImages} aria-label={t.images}>
         {images.map(sample => <li key={sample}>{sampleImage(sample)}</li>)}
-      </ol> : <p className={styles.empty}>{t.noImage}</p>}
-      {validReviewPrice(values.price) && <p className={styles.previewPrice}>{t.price} <bdi>{values.price}</bdi></p>}
-      {values.name && <h3><bdi>{values.name}</bdi></h3>}
-      {values.description && <p dir="auto">{values.description}</p>}
+      </ol> : <p className={styles.emptyImage}><ImageOff size={24} aria-hidden="true" />{t.noImage}</p>}
+      <p className={price ? styles.previewPrice : styles.placeholder}>
+        {price ? <><bdi>{price}</bdi> {t.units.price}</> : t.noPrice}
+      </p>
+      <h3 className={values.name.trim() ? undefined : styles.placeholder}><bdi>{values.name.trim() || t.noName}</bdi></h3>
+      <p dir={values.description.trim() ? "auto" : undefined} className={values.description.trim() ? undefined : styles.placeholder}>
+        {values.description.trim() || t.noDescription}
+      </p>
       <dl>
-        {summary(t.category, values.category === "home" ? t.home : values.category === "office" ? t.office : "")}
-        {summary(t.brand, values.brand)}
-        {summary(t.stock, validReviewStock(values.stock) && values.stock)}
-        {summary(t.weight, values.weight)}
-        {summary(t.width, values.width)}
+        {summaries.map(([name, Icon]) => <div key={name}>
+          <dt><Icon size={15} aria-hidden="true" />{t[name]}</dt>
+          <dd className={summaryValues[name] ? undefined : styles.placeholder}>
+            {summaryValues[name] || t.noValue}
+          </dd>
+        </div>)}
       </dl>
     </aside>}
   </div>;

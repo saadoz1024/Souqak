@@ -9,12 +9,14 @@ const entryName = { ar: "معاينة منتج جديد", en: "Review a new prod
 const field = name => `#product-review-${name}`;
 const copy = {
   en: { next: "Next", back: "Back", exit: "Exit review", basics: "Basic information", images: "Images",
-    pricing: "Price and stock", shipping: "Shipping information", preview: "Product preview",
+    pricing: "Price", shipping: "Shipping information", preview: "Product preview",
+    product: "Sample desk organizer", description: "A desktop tray for pens and small supplies.", brand: "Sample brand",
     empty: "No images selected.", select: "Select image", promote: "Make main image",
     a: "Sample image A", b: "Sample image B", main: "Main image", ended: "Your access to this review ended.",
     checking: "Checking session…", failed: "Couldn’t verify the session.", retry: "Retry" },
   ar: { next: "التالي", back: "رجوع", exit: "الخروج من المعاينة", basics: "المعلومات الأساسية", images: "الصور",
-    pricing: "السعر والمخزون", shipping: "معلومات الشحن", preview: "معاينة المنتج",
+    pricing: "السعر", shipping: "معلومات الشحن", preview: "معاينة المنتج",
+    product: "منظم مكتب تجريبي", description: "صينية مكتبية للأقلام والأدوات الصغيرة.", brand: "علامة تجريبية",
     empty: "لم يتم اختيار صور.", select: "اختيار الصورة", promote: "تعيين كصورة رئيسية",
     a: "الصورة التجريبية أ", b: "الصورة التجريبية ب", main: "الصورة الرئيسية", ended: "انتهت صلاحية وصولك إلى هذه المعاينة.",
     checking: "جارٍ التحقق من الجلسة…", failed: "تعذّر التحقّق من الجلسة.", retry: "إعادة المحاولة" },
@@ -126,6 +128,10 @@ export default async function check({ origin, people, as, addPerson }) {
           const progress = page.locator("ol:has(li[aria-current=step])");
           await expect(head).toHaveText(t.basics);
           await expect(preview).toContainText(t.empty);
+          await expect(preview.getByRole("img")).toHaveCount(0);
+          await expect(preview.locator("dl > div")).toHaveCount(5);
+          const emptySlot = await preview.getByText(t.empty).boundingBox();
+          assert.ok(emptySlot && Math.abs(emptySlot.width / emptySlot.height - 5 / 3) < 0.02, "empty image slot keeps the product image ratio");
           await expect(progress.locator(":scope > li")).toHaveCount(4);
           await expect(progress.locator("a, button")).toHaveCount(0);
           await expect(progress.locator("li[aria-current=step]")).toContainText(t.basics);
@@ -139,8 +145,9 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(page.locator(field("name"))).toBeFocused();
           await expect(page.locator(field("name"))).toHaveAttribute("aria-invalid", "true");
           await capture(page, name, "basics-error");
-          await page.locator(field("name")).fill("Synthetic review product");
-          await page.locator(field("description")).fill("Retained synthetic description");
+          await page.locator(field("name")).fill(t.product);
+          await page.locator(field("description")).fill(t.description);
+          await page.locator(field("brand")).fill(t.brand);
           await next.press("Enter");
           await expect(page.locator(field("category"))).toBeFocused();
           await page.locator(field("category")).selectOption("home");
@@ -168,8 +175,9 @@ export default async function check({ origin, people, as, addPerson }) {
               await capture(page, name, "access-retry-pending");
               await route.continue();
             });
-            await expect(page.locator(field("name"))).toHaveValue("Synthetic review product");
-            await expect(page.locator(field("description"))).toHaveValue("Retained synthetic description");
+            await expect(page.locator(field("name"))).toHaveValue(t.product);
+            await expect(page.locator(field("description"))).toHaveValue(t.description);
+            await expect(page.locator(field("brand"))).toHaveValue(t.brand);
             await expect(page.locator(field("category"))).toHaveValue("home");
             await expect(page).toHaveURL(target);
             await capture(page, name, "access-recovered");
@@ -179,30 +187,50 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(head).toHaveText(t.images);
           await expect(head).toBeFocused();
           await back.press("Enter");
-          await expect(page.locator(field("name"))).toHaveValue("Synthetic review product");
+          await expect(page.locator(field("name"))).toHaveValue(t.product);
           await expect(page.locator(field("category"))).toHaveValue("home");
-          await expect(page.locator(field("description"))).toHaveValue("Retained synthetic description");
+          await expect(page.locator(field("description"))).toHaveValue(t.description);
+          await expect(page.locator(field("brand"))).toHaveValue(t.brand);
           await next.press("Enter");
           await expect(head).toHaveText(t.images);
           await page.getByRole("button", { name: `${t.select} · ${t.a}` }).press("Enter");
           await page.getByRole("button", { name: `${t.select} · ${t.b}` }).press("Enter");
-          await page.getByRole("button", { name: `${t.promote} · ${t.b}` }).press("Enter");
-          await expect(page.locator("#product-review-image-b")).toContainText(t.main);
+          for (const [sample, key] of [["b", "Enter"], ["a", "Space"], ["b", "Enter"]]) {
+            await page.getByRole("button", { name: `${t.promote} · ${t[sample]}` }).press(key);
+            const tile = page.locator(`#product-review-image-${sample}`);
+            await expect(tile).toBeFocused();
+            await expect(tile.getByText(t.main, { exact: true })).toBeVisible();
+            await expect.poll(() => tile.evaluate(node => getComputedStyle(node).outlineStyle)).toBe("solid");
+            await expect(preview.getByRole("img").first()).toHaveAttribute("alt", t[sample]);
+          }
           await expect(page.getByRole("button", { name: t.main, exact: true })).toHaveCount(0);
           await expect(preview.getByRole("img")).toHaveCount(2);
           await expect(preview.getByRole("img").first()).toHaveAttribute("alt", t.b);
           await expect(preview.getByRole("img").last()).toHaveAttribute("alt", t.a);
+          await expect(preview.getByRole("heading", { name: t.product })).toBeVisible();
+          await expect(preview.getByText(t.brand, { exact: true })).toBeVisible();
+          const populatedSlot = await preview.getByRole("img").first().boundingBox();
+          assert.ok(populatedSlot && Math.abs(populatedSlot.height - emptySlot.height) <= 1, "selection keeps the image slot height");
+          assert.ok(await page.locator("form").getByRole("button", { name: `${t.promote} · ${t.a}` })
+            .evaluate(control => control.offsetHeight >= 44 && control.offsetWidth >= 44), "sample promotion remains a 44 CSS pixel target");
           await expect.poll(() => preview.getByRole("img").evaluateAll(images => images.every(image =>
             image.complete && image.naturalWidth > 0))).toBe(true);
           await capture(page, name, "images-main");
+          if (name === "ar-390") {
+            await page.setViewportSize({ width: 360, height: 844 });
+            await expect(page.locator("#product-review-image-b")).toBeInViewport();
+            await expect(page.locator("#product-review-image-a")).toBeInViewport();
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no image-strip overflow at 360 px RTL");
+            await page.setViewportSize(viewport);
+          }
           if (name === "ar-1366") await captureSourceFrame(page, "v058", 1106);
           await next.press("Enter");
           await expect(head).toHaveText(t.pricing);
           const price = page.locator(field("price"));
           const stock = page.locator(field("stock"));
           if (name === "ar-1366") {
-            await price.fill("120.00");
-            await stock.fill("25");
+            await price.fill("١٢٠٫٠٠");
+            await stock.fill("٢٥");
             await captureSourceFrame(page, "v061", 1495);
           }
           await stock.fill("-2");
@@ -408,15 +436,38 @@ export default async function check({ origin, people, as, addPerson }) {
   async function captureSourceFrame(page, frame, height) {
     if (!shots) return;
     const original = page.viewportSize();
+    const focused = await page.evaluateHandle(() => document.activeElement);
     try {
       await page.setViewportSize({ width: 1440, height });
-      await page.evaluate(async () => {
+      await page.evaluate(async active => {
         await document.fonts.ready;
+        if (active instanceof HTMLElement) active.blur();
         window.scrollTo(0, 0);
-      });
+      }, focused);
       await page.screenshot({ path: `${shots}/ar-1440-${frame}.png` });
+      if (frame === "v057" || frame === "v058") {
+        const geometry = await page.evaluate(() => {
+          const title = document.getElementById("product-review-preview");
+          const media = title.nextElementSibling.querySelector("img") ?? title.nextElementSibling;
+          const exit = document.getElementById("product-review-exit");
+          const footer = exit.parentElement;
+          const bounds = element => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
+          };
+          const { fontSize, lineHeight } = getComputedStyle(title);
+          return { card: bounds(title.parentElement), media: bounds(media), fontSize, lineHeight,
+            footer: bounds(footer), inset: getComputedStyle(footer).paddingInlineStart,
+            actions: [...footer.querySelectorAll("a, button")].map(bounds) };
+        });
+        console.log(`Arabic 1440 ${frame} geometry (x, y, width, height): ${JSON.stringify(geometry)}`);
+      }
     } finally {
       await page.setViewportSize(original);
+      await focused.evaluate(active => {
+        if (active instanceof HTMLElement) active.focus({ preventScroll: true });
+      });
+      await focused.dispose();
     }
   }
 }

@@ -130,7 +130,7 @@ span.row { color: #596273; }
   }
   .search input[name="q"] { padding-inline-start: 0; }
   .reviewSearch { padding-inline-start: 0; }
-  .reviewSearch .searchCategory { align-items: center; justify-content: space-between; padding-inline: 16px; }
+  .reviewSearch .searchCategory { flex-basis: auto; align-items: center; gap: 10px; padding-inline: 16px; }
   .search button[type="submit"] { color: #161524; }
   .action, .cart { border-width: 2px; }
   .rows > li > .row { inline-size: 100%; }
