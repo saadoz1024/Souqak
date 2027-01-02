@@ -3,7 +3,7 @@
 export const choiceName = "choose";
 /** Keeps the address short enough for every browser and proxy, sign-in included. */
 export const choiceLimit = 100;
-const form = /^[0-9a-f]{16}(?:\.[1-9][0-9]{0,14})+$/;
+const form = /^[0-9a-f]{16}(?:-[0-9a-f]{32})?(?:\.[1-9][0-9]{0,14})+$/;
 
 /** The choice as the address has it, or nothing when it is not one. Only for handing it on, such as through sign-in. */
 export const writtenChoice = (value: unknown) => typeof value === "string" && form.test(value) ? value : "";
