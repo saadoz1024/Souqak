@@ -169,7 +169,10 @@ export default async function check({ origin, people, as, addPerson, uploads }) 
       assert.equal(liveCover.status(), 200);
       assert.deepEqual(await liveCover.body(), publishedCover);
       assert.deepEqual(await json(request, filePath(dune, branding.draft.logoFileId), 404), { error: "missing" });
-      assert.deepEqual(await json(request, filePath(dune, branding.live.coverFileId), 404), { error: "missing" });
+      assert.deepEqual(await json(request, filePath(dune, branding.draft.coverFileId), 404), { error: "missing" });
+      const publicCover = await fetch(`${origin}/api/files/${branding.live.coverFileId}`);
+      assert.equal(publicCover.status, 200);
+      assert.deepEqual(Buffer.from(await publicCover.arrayBuffer()), publishedCover);
       return member;
     },
     "mounted protected store reads": async () => {
