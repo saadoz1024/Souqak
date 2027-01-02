@@ -99,6 +99,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const [step, setStep] = useState<ProductReviewStep>("basics");
   const [values, setValues] = useState(blank);
   const [images, setImages] = useState<Sample[]>([]);
+  const imageFocus = useRef<{ sample: Sample; origin: Element | null } | null>(null);
   const [checked, setChecked] = useState(false);
   const [moving, setMoving] = useState(false);
   const [historyTarget, setHistoryTarget] = useState<ProductReviewStep | null>(null);
@@ -283,11 +284,21 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     </div>;
   }
 
+  useLayoutEffect(() => {
+    const requested = imageFocus.current;
+    imageFocus.current = null;
+    if (!requested) return;
+    const active = document.activeElement;
+    // The main tile replaces the action that activated it. Keep any newer focus.
+    if (active === requested.origin || (active === document.body && !requested.origin?.isConnected))
+      document.getElementById(`product-review-image-${requested.sample}`)?.focus();
+  }, [images]);
+
   function choose(sample: Sample) {
     const selected = images.includes(sample);
-    setImages(selected ? [sample, ...images.filter(image => image !== sample)] : [...images, sample]);
     if (selected || images.length === 0)
-      requestAnimationFrame(() => document.getElementById(`product-review-image-${sample}`)?.focus());
+      imageFocus.current = { sample, origin: document.activeElement };
+    setImages(selected ? [sample, ...images.filter(image => image !== sample)] : [...images, sample]);
   }
 
   function sampleImage(sample: Sample, alt: string = t[sample]) {
