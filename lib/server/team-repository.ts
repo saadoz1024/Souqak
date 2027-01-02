@@ -112,6 +112,18 @@ export function createTeamRepository(pool: Pool, auth: SessionResolver, merchant
 
   return {
     initialize, read,
+    readOwnerReview: (session: string) => transaction(async client => {
+      const { revision, stored } = await load(client, false);
+      const { team } = teamEngine(auth, merchantId, [], clock, () => false, stored);
+      const review = team.ownerReview(session);
+      return review && { revision, ...review };
+    }),
+    changeForOwnerReview: (revision: string, session: string, target: string, permissions: string[]) =>
+      write(team => team.ownerReview(session)?.people.some(person => person.id === target && person.editable) === true
+        && team.change(session, target, { permissions, owner: false, manage: false }), { revision }),
+    removeForOwnerReview: (revision: string, session: string, target: string) =>
+      write(team => team.ownerReview(session)?.people.some(person => person.id === target && person.editable) === true
+        && team.remove(session, target), { revision }),
     invite: (revision: string, ...args: Parameters<Engine["team"]["invite"]>) =>
       write(team => team.invite(...args), { revision }),
     async issueInvitation(...args: Parameters<Engine["team"]["issueInvitation"]>) {

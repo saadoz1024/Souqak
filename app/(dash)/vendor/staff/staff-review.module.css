@@ -1,0 +1,49 @@
+.page {
+  --staff-accent: #663691;
+  --staff-ink: #222032;
+  --staff-muted: #5f6273;
+  --staff-line: #dedde7;
+  --staff-danger: #a22620;
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  padding: clamp(12px, 4vw, 36px);
+  font-family: "Readex Pro Variable", system-ui, sans-serif;
+  line-height: 1.55;
+  color: var(--staff-ink);
+  background: #f6f8fa;
+}
+.page h1, .page h2, .page p, .page ul { margin: 0; }
+.page h1 { font-size: 1.25rem; }
+.page h2 { font-size: 1rem; }
+.page p { color: var(--staff-muted); overflow-wrap: anywhere; }
+.page ul { padding: 0; list-style: none; }
+.header, .row, .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.header { margin-block-end: 16px; }
+.icon { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 12px; background: #eee6f7; color: var(--staff-accent); }
+.row { justify-content: space-between; }
+li.row { padding-block: 12px; }
+li.row + li.row { border-block-start: 1px solid var(--staff-line); }
+.panel, .dialog { padding: 16px; border: 1px solid var(--staff-line); border-radius: 16px; background: white; color: var(--staff-ink); }
+.dialog { inline-size: min(30rem, calc(100% - 24px)); margin: auto; }
+.dialog::backdrop { background: rgb(34 32 50 / 45%); }
+.dialog .actions { margin-block-start: 16px; }
+.button, .primary, .destructive {
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--staff-accent);
+  border-radius: 8px;
+  color: var(--staff-accent);
+  background: white;
+  font: inherit;
+}
+.primary, .destructive { color: white; background: var(--staff-accent); }
+.destructive { background: var(--staff-danger); border-color: var(--staff-danger); }
+.page button:disabled { opacity: .55; }
+.page :focus-visible { outline: 2px solid var(--staff-accent); outline-offset: 3px; }
+.option { display: flex; align-items: center; gap: 8px; min-block-size: 44px; }
+.option input { accent-color: var(--staff-accent); }
+.page .error { color: var(--staff-danger); }
+@media (max-width: 560px) {
+  .row .actions { inline-size: 100%; }
+  .row .actions button { flex: 1; }
+}
