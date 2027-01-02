@@ -2,6 +2,7 @@
 .title:focus { outline: 0; }
 .pageHead .title { font-size: 18px; }
 .pageHead .title + p { font-size: 14px; line-height: 20px; }
+.exportAction .exportButton { min-block-size: 44px; padding-inline: 16px; border-color: var(--purple); border-radius: 8px; color: var(--purple); background: white; font-size: 14px; }
 .figures li { border-color: var(--soft-line); }
 .figures li > span:last-child { gap: 2px; overflow-wrap: anywhere; }
 .figures li > span > span { line-height: 16px; }

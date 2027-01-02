@@ -245,6 +245,10 @@
     "fe46765474d658e5f13765e65b83aa9d095c8396bdca877a1610ae885efad22c"
   ],
   [
+    "2027-01-02-supplier-order-export.sql",
+    "e6d0f57c1ccffafcebad384348293e6de9143c6649d7eb66f3417bab3ad62960"
+  ],
+  [
     "2027-01-02-vendor-catalog-export.sql",
     "996bbf6fb122397f790c2ba86fa49da6ebb791ac001ad49f365386f33b6cfb6b"
   ]

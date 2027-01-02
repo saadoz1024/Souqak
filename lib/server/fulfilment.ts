@@ -134,21 +134,12 @@ export async function changeSellerOrder(member: Member, side: Side, id: unknown,
     [side, id, step, revision, key, JSON.stringify(given)], answer => sellerView(answer.order as Shared, company));
 }
 
-/** The supplier's wholesale orders: search, filter by stage, pages and a count for each stage. */
-export async function listSupplyOrders(member: Member, input: Row): Promise<Answer<unknown>> {
-  if (!may(member, "supplier.order.read")) return refuse("denied");
-  const errors: [string, FieldError][] = unexpected(input, ["stage", "search", "from", "to", "product", "page", "size"]);
-  const number = (name: string, preset: number, most: number) => {
-    const value = input[name] ?? String(preset);
-    if (typeof value === "string" && /^[1-9][0-9]{0,5}$/.test(value) && Number(value) <= most) return Number(value);
-    errors.push([name, "invalid"]);
-    return preset;
-  };
-  const page = number("page", 1, 100_000);
-  const size = number("size", 10, 50);
+function supplyOrderFilters(input: Row, extra: readonly string[]) {
+  const errors: [string, FieldError][] = unexpected(input, ["stage", "search", "from", "to", "product", ...extra]);
   const stage = input.stage ?? null;
   if (stage !== null && !(stages as readonly unknown[]).includes(stage)) errors.push(["stage", "invalid"]);
   const search = typeof input.search === "string" ? input.search.trim() || null : null;
+  if (input.search !== undefined && typeof input.search !== "string") errors.push(["search", "invalid"]);
   if (search && search.length > 100) errors.push(["search", "too_long"]);
   const day = (name: "from" | "to") => {
     const value = input[name];
@@ -166,10 +157,50 @@ export async function listSupplyOrders(member: Member, input: Row): Promise<Answ
   const product = typeof input.product === "string" ? input.product.trim() || null : null;
   if (input.product !== undefined && typeof input.product !== "string") errors.push(["product", "invalid"]);
   if (product && product.length > 100) errors.push(["product", "too_long"]);
+  return { errors, values: [stage, search, from, to, product] };
+}
+
+/** The supplier's wholesale orders: search, filter by stage, pages and a count for each stage. */
+export async function listSupplyOrders(member: Member, input: Row): Promise<Answer<unknown>> {
+  if (!may(member, "supplier.order.read")) return refuse("denied");
+  const { errors, values } = supplyOrderFilters(input, ["page", "size"]);
+  const number = (name: string, preset: number, most: number) => {
+    const value = input[name] ?? String(preset);
+    if (typeof value === "string" && /^[1-9][0-9]{0,5}$/.test(value) && Number(value) <= most) return Number(value);
+    errors.push([name, "invalid"]);
+    return preset;
+  };
+  const page = number("page", 1, 100_000);
+  const size = number("size", 10, 50);
   if (errors.length) return invalid(Object.fromEntries(errors));
   return ask(member.query, "SELECT souqak.find_wholesale($1,$2,$3::date,$4::date,$5,$6,$7) AS answer",
-    [stage, search, from, to, product, page, size],
+    [...values, page, size],
     answer => answer.page);
+}
+
+export const supplyOrderExportPermission = "supplier.order.export";
+export const supplyOrderExportFields = ["number", "trader-name", "total", "stage", "products", "quantity", "placed-at"] as const;
+type ExportColumn = "order_number" | "trader_name" | "total_sar" | "status" | "products" | "quantity" | "placed_at";
+type SupplyExport = { columns: ExportColumn[]; rows: Partial<Record<ExportColumn, string | number>>[]; tooMany?: true };
+
+export async function exportSupplyOrders(member: Member, input: Row): Promise<Answer<SupplyExport>> {
+  if (!may(member, supplyOrderExportPermission)) return refuse("denied");
+  const { errors, values } = supplyOrderFilters(input, ["lang"]);
+  const lang = input.lang ?? "en";
+  if (lang !== "ar" && lang !== "en") errors.push(["lang", "invalid"]);
+  if (errors.length) return invalid(Object.fromEntries(errors));
+  return ask(member.query, "SELECT souqak.export_wholesale($1,$2,$3::date,$4::date,$5,$6) AS answer",
+    [...values, lang], answer => answer as SupplyExport);
+}
+
+export function supplyOrdersCsv({ columns, rows }: SupplyExport): string {
+  const cell = (value: string | number | undefined) => {
+    if (typeof value === "number") return String(value);
+    const text = (value ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ");
+    const safe = /^\s*[=+@\-＝＋＠－]/u.test(text) ? "'" + text : text;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  };
+  return "\uFEFF" + [columns.join(","), ...rows.map(row => columns.map(column => cell(row[column])).join(","))].join("\r\n") + "\r\n";
 }
 
 /** The vendor's side of a wholesale order. */
