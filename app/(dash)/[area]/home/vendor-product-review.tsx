@@ -103,6 +103,9 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const [moving, setMoving] = useState(false);
   const [historyTarget, setHistoryTarget] = useState<ProductReviewStep | null>(null);
   const focus = useRef("");
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const retryFocused = useRef(false);
+  const goingBack = useRef(false);
   const operation = useRef(0);
   const reviewAddress = useRef("");
   const t = copy[lang];
@@ -153,7 +156,11 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     const restored = () => {
       // A fragment belongs to the current step, even while the visible step is waiting for access.
       const address = location.pathname + location.search;
-      if (address === reviewAddress.current) return;
+      if (address === reviewAddress.current) {
+        if (goingBack.current) history.back();
+        return;
+      }
+      goingBack.current = false;
       reviewAddress.current = address;
       const target = productReviewStep(new URLSearchParams(location.search).get("review"));
       if (target) void move(target, true);
@@ -163,13 +170,25 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   }, [move]);
   useEffect(() => () => { operation.current++; }, []);
   useEffect(() => {
+    function trackFocus(event: FocusEvent) {
+      retryFocused.current = event.target === retryButton.current;
+    }
+    document.addEventListener("focusin", trackFocus);
+    return () => document.removeEventListener("focusin", trackFocus);
+  }, []);
+  useEffect(() => {
     // A successful background access check can also recover a failed history move.
     if (access === "ready" && !moving && historyTarget) showStep(historyTarget, true);
   }, [access, moving, historyTarget, showStep]);
   useLayoutEffect(() => {
-    if (access !== "ready" || moving || historyTarget || !focus.current) return;
-    document.getElementById(focus.current)?.focus();
+    if (access === "failed" && retryFocused.current && document.activeElement === document.body) {
+      retryButton.current?.focus();
+    }
+    if (access !== "ready" || moving || historyTarget) return;
+    const target = focus.current || (retryFocused.current && document.activeElement === document.body ? headingId : "");
     focus.current = "";
+    retryFocused.current = false;
+    if (target) document.getElementById(target)?.focus();
   }, [access, moving, historyTarget, step]);
 
   function next(event: FormEvent<HTMLFormElement>) {
@@ -202,7 +221,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
         {t[name]}{unit && <span className={styles.visuallyHidden}> ({unit})</span>}
         {required && <span aria-hidden="true" className={styles.required}> {t.required}</span>}
       </label>
-      {name === "category" ? <select {...props}><option value="">{t.categoryEmpty}</option>
+      {name === "category" ? <select {...props} aria-required={required}><option value="">{t.categoryEmpty}</option>
         <option value="home">{t.home}</option><option value="office">{t.office}</option></select>
         : name === "description" ? <div className={styles.description}>
           <textarea {...props} placeholder={placeholder} rows={3} maxLength={500} dir="auto" />
@@ -251,7 +270,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       </header>
       {access === "failed" ? <div className={`${shared.panel} ${styles.ended}`}>
         <p role="alert">{lang === "ar" ? "تعذّر التحقّق من الجلسة." : "Couldn’t verify the session."}</p>
-        <button type="button" className={shared.secondary} onClick={retry}>
+        <button ref={retryButton} type="button" className={shared.secondary} onClick={retry}>
           {lang === "ar" ? "إعادة المحاولة" : "Retry"}
         </button>
       </div> : <FactoryAccessStatus lang={lang} />}
@@ -273,6 +292,9 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
               <div className={styles.fields}>{field("brand")}{field("category")}</div>
             </div>}
             {step === "images" && <>
+              <p role="status" className={styles.visuallyHidden}>
+                {images[0] ? `${t.main}: ${t[images[0]]}` : ""}
+              </p>
               <ul className={styles.samples} role="list">
                 {[...images, ...samples.filter(sample => !images.includes(sample))].map(sample =>
                   <li key={sample} id={`product-review-image-${sample}`} tabIndex={-1}>
@@ -312,7 +334,11 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
           <div className={`${shared.panel} ${styles.actions}`}>
             {step !== "shipping" && exit}
             <div className={styles.stepButtons}>
-              {index > 0 && <button type="button" className={shared.secondary} onClick={() => history.back()}>
+              {index > 0 && <button type="button" className={shared.secondary} onClick={() => {
+                if (goingBack.current) return;
+                goingBack.current = true;
+                history.back();
+              }}>
                 <Previous size={16} aria-hidden="true" />{t.back}
               </button>}
               {step === "shipping" ? exit : <button id={nextId} type="submit" className={shared.primary}>

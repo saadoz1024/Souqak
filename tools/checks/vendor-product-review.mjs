@@ -212,12 +212,15 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(page.locator(field("description"))).toHaveValue(t.description);
             await expect(page.locator(field("brand"))).toHaveValue(t.brand);
             await expect(page.locator(field("category"))).toHaveValue("home");
+            await expect(head).toBeFocused();
             await expect(page).toHaveURL(target);
             await capture(page, name, "access-recovered");
             console.log(`ok - ${name}: temporary action failure masked inputs and retry revalidated before restoring entries`);
           }
           await next.press("Enter");
           await expect(head).toHaveText(t.images);
+          const mainImageStatus = page.locator("main").getByRole("status");
+          await expect(mainImageStatus).toBeEmpty();
           await expect(head).toBeFocused();
           await back.press("Enter");
           await expect(page.locator(field("name"))).toHaveValue(t.product);
@@ -233,6 +236,7 @@ export default async function check({ origin, people, as, addPerson }) {
             const tile = page.locator(`#product-review-image-${sample}`);
             await expect(tile).toBeFocused();
             await expect(tile.getByText(t.main, { exact: true })).toBeVisible();
+            await expect(mainImageStatus).toHaveText(`${t.main}: ${t[sample]}`);
             await expect.poll(() => tile.evaluate(node => getComputedStyle(node).outlineStyle)).toBe("solid");
             await expect(preview.getByRole("img").first()).toHaveAttribute("alt", t[sample]);
             const captionA = await page.locator("#product-review-image-a").getByText(t.captions.a, { exact: true }).boundingBox();
@@ -425,6 +429,14 @@ export default async function check({ origin, people, as, addPerson }) {
               await expect(width).toBeFocused();
             }
             console.log("ok - fragment changes and same-step Back/Forward retained content and focus with no access action");
+            await page.evaluate(() => { location.hash = "second-review-history-check"; });
+            await expect(page).toHaveURL(shippingAddress + "#second-review-history-check");
+            await back.press("Enter");
+            await expect(page).toHaveURL(target.replace("basics", "pricing"));
+            await expect(next).toBeFocused();
+            assert.equal(accessRequests, requestsBeforeFragment + 1, "wizard Back rechecks only the previous step");
+            await page.goForward();
+            await expect(width).toHaveValue("12");
           }
           assert.deepEqual(await browserStorage(page), storage, "review leaves existing browser storage unchanged");
           await page.getByRole("link", { name: t.exit, exact: true }).press("Enter");
@@ -610,6 +622,7 @@ async function checkRequired(page, fields, cue) {
   await expect(form.locator(":required")).toHaveCount(fields.length);
   for (const name of fields) {
     await expect(form.locator(field(name))).toHaveJSProperty("required", true);
+    if (name === "category") await expect(form.locator(field(name))).toHaveAttribute("aria-required", "true");
     await expect(form.locator(`label[for="${field(name).slice(1)}"]`).getByText(cue, { exact: true })).toBeVisible();
   }
 }
