@@ -469,4 +469,31 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.equal(final.revision, "7");
   assert.deepEqual(final.memberships.find(member => member.userId === candidate.userId).permissions, grant.permissions);
   assert.equal(final.audit.filter(event => event.action === "invite").length, 3);
+
+  const issuedForCancellation = await request({ ...issue, session: owner.bearer,
+    issue: { accountId: recipient.userId, grant } });
+  assert.equal(issuedForCancellation.status, 201);
+  const { proof: cancelledProof } = issuedForCancellation.json();
+  const beforeCancellation = await restartedTeam.read();
+  assert.ok(await restartedTeam.cancel(beforeCancellation.revision, owner.bearer, recipient.userId));
+  const cancelled = await restartedTeam.read();
+  assert.equal(cancelled.revision, String(BigInt(beforeCancellation.revision) + 1n));
+  assert.deepEqual(cancelled.memberships, beforeCancellation.memberships);
+  const [{ at: cancelledAt, ...cancellationEvent }, ...extraEvents] =
+    cancelled.audit.slice(beforeCancellation.audit.length);
+  assert.ok(Number.isSafeInteger(cancelledAt) && cancelledAt > 0);
+  assert.deepEqual(extraEvents, []);
+  assert.deepEqual(cancellationEvent, {
+    action: "cancel", merchantId, actor: owner.userId, target: recipient.userId,
+  });
+
+  await preview.stop();
+  const poolAfterCancellation = await restart();
+  const teamAfterCancellation = createTeamRepository(poolAfterCancellation, auth, merchantId, Date.now, () => false);
+  preview = await openPreview(issuanceEnv);
+  port = preview.port;
+  assert.deepEqual(await teamAfterCancellation.read(), cancelled);
+  assert.equal((await request({ session: recipient.bearer, proof: cancelledProof })).status, 403);
+  assert.equal((await request({ session: recipient.bearer })).status, 403);
+  assert.deepEqual(await teamAfterCancellation.read(), cancelled);
 });
