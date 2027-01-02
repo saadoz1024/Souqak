@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bootstrap, exportLocalInvestorComparison, readLocalInvestorDemoWatchlist } from "../lib/dashboard-server.ts";
+import { POST as exportLocalInvestorComparison } from "../app/api/local-investor/comparison-report/route.ts";
+import { bootstrap, readLocalInvestorDemoWatchlist } from "../lib/dashboard-server.ts";
 import { demoMemberships } from "../lib/demo-data.ts";
 import { comparisonReportFilename, comparisonReportRevisionHeader } from "../lib/demo-discovery-contract.ts";
 import type { StoreComparison } from "../lib/demo-discovery-contract.ts";

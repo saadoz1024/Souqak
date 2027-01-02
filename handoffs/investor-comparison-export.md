@@ -1,8 +1,8 @@
 # INV-022 Investor comparison report
 
-- Status: browser journey checked locally, pending PR checks and independent review
+- Status: comparison export merged in PR #257. Follow-up fixes discovery in the database checks. Independent review at the original Arabic screen size remains open.
 - Owner: assigned INV-022 implementation session
-- Branch: `feature/jan02-inv-022`
+- Follow-up branch: `feature/jan02-inv-022-route-fix`
 - Updated: 2027-01-02
 
 ## Scope
@@ -23,4 +23,6 @@ The 2 January loopback check passed in Arabic and English at 1366 × 900 and 390
 
 ## Next step
 
-Obtain independent review and required PR checks, then verify the integrated journey before accepting INV-022.
+The follow-up makes the route importable by Node's database test runner. `node --test tests/wrong-account.mjs tests/investor-comparison-report.test.ts` exercises the actual route with a synthetic investor session and with stored-account cookies. The wrong-account check requires all three stored-account requests to return 404 and leave the database unchanged.
+
+Obtain independent review and required PR checks, then verify the integrated journey before accepting INV-022. Review the Arabic 1440 × 1352 capture against Figma I002, node `1:92038`.
