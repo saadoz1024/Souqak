@@ -72,6 +72,9 @@ export type Offer = {
   finishedAt: string | null;
   /** Agreed units that are neither accepted nor in a batch under way. */
   unplanned: number | null;
+  /** Supplier view of a chosen agreement. Other viewers do not receive the receipt policy. */
+  remainingUnits?: number;
+  shortUnitsStayOwed?: boolean;
   /** The day the open batches will be ready, beside the agreed `quote.readyOn`. */
   plannedOn: string | null;
   batches: Batch[];
