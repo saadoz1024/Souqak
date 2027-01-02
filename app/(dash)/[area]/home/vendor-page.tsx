@@ -6,6 +6,7 @@ import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { permits, shopperPermits } from "../../../../lib/membership";
 import { localAgreementReview } from "../../../../lib/server/local-agreement-review";
+import { localTaxonomyPreview } from "../../../../lib/server/local-taxonomy-preview";
 import { messagesOpen } from "../../../../lib/server/messages";
 import { countNotices } from "../../../../lib/server/notifications";
 import { findStoreOrders } from "../../../../lib/server/orders";
@@ -89,8 +90,9 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
-  const layoutB = tab === "products" || tab === "notifications" || tab === "wallet";
-  const rights = tab === "wallet" ? [walletReadRight] : required;
+  const layoutB = tab === "products" || tab === "notifications" || tab === "wallet" || tab === "categories";
+  const rights = tab === "wallet" ? [walletReadRight]
+    : tab === "categories" ? ["vendor.taxonomy.read"] : required;
   // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
   let writes = false;
   let walletVisible = false;
@@ -190,7 +192,9 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
     if (!layoutB) return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{confirm}{content}</FactoryAccess>);
     return <FactoryAccess lang={lang} verifyAction={verifyAccess} status={false}>
       <VendorPageFrameB lang={lang} title={title} current={tab} member={member}
-        chooseStore={choices.length > 1 ? `/vendor/home?tab=${tab}&from=${store}` : undefined}>
+        chooseStore={choices.length > 1
+          ? tab === "categories" ? here("") + "&from=" + store : `/vendor/home?tab=${tab}&from=${store}`
+          : undefined}>
         {body(<><FactoryAccessStatus lang={lang} />{confirm}{content}</>)}
       </VendorPageFrameB>
     </FactoryAccess>;
@@ -229,7 +233,7 @@ function links(store: string, walletVisible: boolean) {
 async function VendorPageFrameB({ lang, title, current, member, chooseStore, children }: {
   lang: Locale;
   title: string;
-  current: "products" | "notifications" | "wallet";
+  current: "products" | "notifications" | "wallet" | "categories";
   member: Member;
   chooseStore?: string;
   children: ReactNode;
@@ -243,6 +247,9 @@ async function VendorPageFrameB({ lang, title, current, member, chooseStore, chi
     if (key === "preferences") continue;
     // The notification bell and Wallet have their own visibility checks.
     if (key === "notifications" || key === "wallet" || mayOpenStoredPages) linksForStore[key] = href;
+  }
+  if (localTaxonomyPreview(await headers()) && may("vendor.taxonomy.read")) {
+    linksForStore.categories = `/vendor/home?${new URLSearchParams({ tab: "categories", store, lang })}`;
   }
   const mayMessage = messagesOpen(process.env) && may("business.message.read");
   if (mayMessage) linksForStore.messages = `/vendor/conversations?${new URLSearchParams({ lang, store })}`;
