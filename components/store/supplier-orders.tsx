@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, CircleCheck, Eye, Package, PackageCheck, Search, Store, Timer, Truck, X } from "lucide-react";
+import { CalendarDays, CircleCheck, Download, Eye, Package, PackageCheck, Search, Store, Timer, Truck, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
@@ -22,7 +22,7 @@ const typed = ["search", "product", "from", "to"] as const;
 const traderInitials = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : undefined;
 
 /** The supplier's orders, S010, and the details of one of them beside the list, S011. Nothing here changes an order. */
-export function SupplierOrders({ lang, store, storeName, address, list, figures, order, notes, documents }: {
+export function SupplierOrders({ lang, store, storeName, address, list, figures, order, notes, documents, accountId, canExport }: {
   lang: Locale;
   store: string;
   storeName: { ar: string; en: string };
@@ -35,8 +35,12 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
   /** What the trader wrote when asking for the quote. */
   notes: string | null;
   documents: OrderDocuments;
+  accountId: string;
+  canExport: boolean;
 }) {
   const [message, setMessage] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
+  const exportRequest = useRef<AbortController | null>(null);
   // Closed at once, before the address follows.
   const [shut, setShut] = useState("");
   const pushed = useRef(false), opener = useRef("");
@@ -49,6 +53,14 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
   const { router, waiting, chosen, words, clear, panel, go, type } = useList({ lang, address, list, page, rows: orders.map(({ id }) => id).join(), href, read: readOrders, say: setMessage, typed });
   const wanted = address.order === shut ? "" : address.order, shown = order?.id === wanted ? order : null;
   const lost = !!wanted && !shown;
+
+  useEffect(() => {
+    setExporting(false);
+    return () => {
+      exportRequest.current?.abort();
+      exportRequest.current = null;
+    };
+  }, [store, accountId, canExport]);
 
   // Forward right after closing: the address had no time to change here, so the mark would keep the order hidden.
   useEffect(() => {
@@ -113,6 +125,59 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
   const filtered = !!(address.search || address.product || address.stage || address.from || address.to);
   // Half a typed year is no day yet, and is not judged.
   const reversed = words.from > "2" && words.to > "2" && words.to < words.from;
+  const enteredFilters = readOrders(new URLSearchParams(words));
+  const filtersPending = waiting || reversed || typed.some(name => enteredFilters[name] !== address[name]);
+
+  async function downloadOrders() {
+    if (exportRequest.current) {
+      exportRequest.current.abort();
+      exportRequest.current = null;
+      setExporting(false);
+      setMessage([t("أُلغي تصدير الطلبات.", "Order export cancelled.")]);
+      return;
+    }
+    if (filtersPending) return;
+    const controller = new AbortController();
+    exportRequest.current = controller;
+    setExporting(true);
+    setMessage([]);
+    const { search, product, stage, from, to } = address;
+    const filters = Object.fromEntries(Object.entries({ search, product, stage, from, to }).filter(([, value]) => value));
+    const failure = t("تعذّر تصدير الطلبات. حاول مرة أخرى.", "We could not export orders. Try again.");
+    try {
+      const response = await fetch(`/api/supplier/orders/${encodeURIComponent(store)}/export`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-souqak-account": accountId },
+        body: JSON.stringify({ ...filters, lang }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]),
+      });
+      if (controller.signal.aborted) return;
+      if (response.status === 401 || response.status === 403) {
+        setMessage([t("لم يعد تصدير الطلبات متاحًا لحسابك.", "Order export is no longer available for your account.")]);
+        return;
+      }
+      if (response.status === 422) {
+        setMessage([t("هناك طلبات كثيرة للتصدير. ضيّق نطاق التصفية وحاول مرة أخرى.", "Too many orders to export. Narrow your filters and try again.")]);
+        return;
+      }
+      if (!response.ok || !response.headers.get("content-type")?.startsWith("text/csv")) throw Error("export");
+      const file = await response.blob();
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "supplier-orders.csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch {
+      if (!controller.signal.aborted) setMessage([failure]);
+    } finally {
+      if (exportRequest.current === controller) {
+        exportRequest.current = null;
+        setExporting(false);
+      }
+    }
+  }
   const date = (name: "from" | "to", label: string) => (
     <label className={shared.pick + " " + css.choice + " " + css.date}><span>{label}</span>
       <input type="date" value={words[name]} min="2000-01-01" max="2999-12-31" aria-invalid={name === "to" && reversed || undefined} aria-describedby={name === "to" && reversed ? "period-error" : undefined}
@@ -129,6 +194,12 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
           <h1 ref={top} className={css.title} tabIndex={-1}>{t("الطلبات", "Orders")}</h1>
           <p><bdi className={shared.storeName}>{storeName[lang]}</bdi> · {t("الطلبات القادمة من التجار وحالة كل منها", "The orders from traders and how each one stands")}</p>
         </div>
+        {canExport && <div className={shared.add + " " + css.exportAction}>
+          <button type="button" className={css.exportButton} disabled={!exporting && filtersPending} onClick={() => void downloadOrders()}>
+            {exporting ? <X size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
+            {exporting ? t("إلغاء التصدير", "Cancel export") : t("تصدير الطلبات", "Export orders")}
+          </button>
+        </div>}
       </div>
 
       <ul className={drawer.figures + " " + css.figures}>

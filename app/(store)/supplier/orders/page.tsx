@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { SupplierChoice, SupplierFrame, SupplierNotice } from "../../../../components/store/supplier-frame";
 import { SupplierOrders } from "../../../../components/store/supplier-orders";
 import type { Locale } from "../../../../lib/catalog";
-import { listSupplyOrders, readSellerOrder } from "../../../../lib/server/fulfilment";
+import { listSupplyOrders, readSellerOrder, supplyOrderExportFields, supplyOrderExportPermission } from "../../../../lib/server/fulfilment";
 import { readOrderDocuments } from "../../../../lib/server/order-documents";
 import { readQuote } from "../../../../lib/server/quotes";
 import type { Member } from "../../../../lib/server/request";
@@ -71,6 +71,9 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
   // Only for an order of this store that was found. The order stays open whatever the answer is.
   const documents = order ? await readOrderDocuments(member, order.id) : "failed";
   const ordersTotal = Object.values(all.value.counts).reduce((total, count) => total + count, 0);
+  const canExport = business.active && business.permissions.includes(supplyOrderExportPermission)
+    && supplyOrderExportFields.some(field => business.permissions.includes(`${supplyOrderExportPermission}.${field}`));
   return frame(<SupplierOrders lang={lang} store={business.id} storeName={business.name} address={address}
-    list={found.value} figures={all.value.counts} order={order} notes={notes || null} documents={documents} />, ordersTotal);
+    list={found.value} figures={all.value.counts} order={order} notes={notes || null} documents={documents}
+    accountId={member.accountId} canExport={canExport} />, ordersTotal);
 }

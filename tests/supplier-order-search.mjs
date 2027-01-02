@@ -1,7 +1,7 @@
 // Run with: node --test tests/supplier-order-search.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listSupplyOrders } from "../lib/server/fulfilment.ts";
+import { exportSupplyOrders, listSupplyOrders, supplyOrdersCsv } from "../lib/server/fulfilment.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 import { addSupplierOrders, good } from "./fixtures/supplier-orders.mjs";
 
@@ -78,6 +78,55 @@ test("supplier wholesale order search", async t => {
       const result = await listSupplyOrders(supplier, input);
       assert.deepEqual([result.ok, result.code, result.errors?.[field]], [false, "invalid", error]);
     }
+  });
+
+  await t.test("SUP-030: export checks live permission, supplier scope, filters and field grants", async () => {
+    const action = "supplier.order.export";
+    const filters = { ...period, product: "oak", stage: "new" };
+    const exportOrder = (who, input = filters) => exportSupplyOrders(who, input);
+    const grant = async (who, ...fields) => {
+      const permissions = [action, ...fields.map(field => action + "." + field)];
+      await app.admin(`UPDATE souqak.memberships SET permissions = $3
+        WHERE user_id = $1 AND merchant_id = $2`, [who.accountId, who.merchantId, permissions]);
+      return { ...who, memberships: [{ ...who.memberships[0], permissions }] };
+    };
+    assert.equal((await exportOrder(supplier)).code, "denied");
+    const noFields = await grant(withoutRead);
+    assert.equal((await exportOrder(noFields)).code, "denied");
+    const exporter = await grant(withoutRead, "number", "quantity");
+    assert.equal((await listSupplyOrders(exporter, filters)).code, "denied");
+    const result = await good(exportOrder(exporter));
+    const numbers = [otherTrader, pair, midnight].map(id => "#" + id.toUpperCase());
+    assert.deepEqual(result.columns, ["order_number", "quantity"]);
+    assert.deepEqual(result.rows, numbers.map((order_number, n) => ({ order_number, quantity: [1, 2, 1][n] })));
+    assert.equal(supplyOrdersCsv(result), "\uFEFForder_number,quantity\r\n" +
+      numbers.map((number, n) => `"${number}",${[1, 2, 1][n]}\r\n`).join(""));
+    assert.deepEqual((await good(exportOrder(exporter, { ...filters, search: "Najd" }))).rows, []);
+    assert.deepEqual((await good(exportOrder(exporter, { ...filters, search: "#" + pair }))).rows, [result.rows[1]]);
+    assert.equal((await exportOrder(exporter, { ...filters, columns: "trader_name" })).code, "invalid");
+    assert.equal((await exportOrder(exporter, { ...filters, from: "2026-03-03" })).code, "invalid");
+
+    const withTrader = await grant(withoutRead, "number", "trader-name");
+    const named = await good(exportOrder(withTrader, { ...filters, search: "Najd" }));
+    assert.deepEqual(named.columns, ["order_number", "trader_name"]);
+    assert.deepEqual(named.rows, [{ order_number: numbers[0], trader_name: "Najd Home" }]);
+    const allFields = await grant(withoutRead, "number", "trader-name", "total", "stage", "products", "quantity", "placed-at");
+    const full = await good(exportOrder(allFields, { ...filters, search: "#" + pair }));
+    assert.deepEqual(full.columns, ["order_number", "trader_name", "total_sar", "status", "products", "quantity", "placed_at"]);
+    assert.deepEqual(Object.keys(full.rows[0]).sort(), [...full.columns].sort());
+    assert.deepEqual([full.rows[0].total_sar, full.rows[0].status, full.rows[0].products, full.rows[0].quantity], [450, "new", 2, 2]);
+    const otherExporter = await grant(otherSupplier, "number");
+    assert.deepEqual((await good(exportOrder(otherExporter))).rows, []);
+    await app.admin("UPDATE souqak.stores SET active = false WHERE id = 'sup-empty'");
+    assert.equal((await exportOrder(otherExporter)).code, "denied");
+    await app.admin("UPDATE souqak.stores SET active = true WHERE id = 'sup-empty'");
+    await app.admin("UPDATE souqak.memberships SET permissions = '{}' WHERE user_id = $1 AND merchant_id = $2",
+      [withTrader.accountId, withTrader.merchantId]);
+    assert.equal((await exportOrder(withTrader)).code, "denied");
+    await app.admin("UPDATE souqak.memberships SET permissions = $3 WHERE user_id = $1 AND merchant_id = $2",
+      [otherSupplier.accountId, otherSupplier.merchantId, otherSupplier.memberships[0].permissions]);
+    assert.equal(supplyOrdersCsv({ columns: ["trader_name"], rows: [{ trader_name: ' \t=1,"Demo"' }] }),
+      '\uFEFFtrader_name\r\n"\'  =1,""Demo"""\r\n');
   });
 
   await t.test("store scope, live read permission and unchanged order state", async () => {
