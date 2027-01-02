@@ -1,0 +1,20 @@
+.page { display: grid; width: min(100%, 860px); margin-inline: auto; gap: 16px; padding: 16px; color: #202132; }
+.card, .dialog { min-width: 0; border: 1px solid var(--soft-line, #e5e5ee); border-radius: 12px; background: #fff; padding: 18px; }
+.card h1, .card h2 { margin-block: 10px; overflow-wrap: anywhere; }
+.card a { color: var(--purple, #633d99); text-decoration: underline; }
+.card :is(p, details, form) { margin-block: 12px; }
+.card p:empty { display: none; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 12px; }
+.facts > div, .card details { border-radius: 8px; background: #f6f3fa; padding: 10px; }
+.facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.lines { margin: 0; padding-inline-start: 0; list-style: none; }
+.lines li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-block-end: 1px solid #e5e5ee; overflow-wrap: anywhere; }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.card :is(button, input), .dialog button { min-height: 44px; font: inherit; color: inherit; padding: 6px 12px; border: 1px solid #d5cfdf; border-radius: 8px; background: #fff; }
+.card input { display: block; inline-size: 100%; margin-block-start: 4px; }
+.card button.primary, .dialog button.primary { color: #fff; border-color: transparent; background: var(--purple, #633d99); }
+.card button:disabled { opacity: .6; }
+.card :focus-visible { outline: 2px solid var(--purple, #633d99); outline-offset: 3px; }
+.dialog { inline-size: min(420px, calc(100% - 32px)); color: inherit; direction: inherit; }
+.dialog::backdrop { background: rgb(0 0 0 / .4); }

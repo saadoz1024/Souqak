@@ -6,6 +6,7 @@ import { SupplierChoice, SupplierFrame, SupplierNotice } from "../../../../compo
 import { DraftNotice, SupplierDraft } from "../../../../components/store/supplier-manufacturing";
 import { SupplierManufacturingDrafts, type DraftList } from "../../../../components/store/supplier-manufacturing-drafts";
 import type { Locale } from "../../../../lib/catalog";
+import { localAgreementReview } from "../../../../lib/server/local-agreement-review";
 import { listManufacturing, readManufacturing, type SupplierRequest } from "../../../../lib/server/manufacturing";
 import { draftRights, factoryForDraft, mayDraft } from "../../../../lib/server/manufacturing-draft-page";
 import { openSupplier } from "../../../../lib/server/supplier-page";
@@ -39,7 +40,13 @@ export default async function ManufacturingPage({ searchParams }: { searchParams
 }
 
 async function Content({ lang, asked }: { lang: Locale; asked: Asked | null }) {
-  const door = asked ? await openSupplier(await headers(), asked.store, ...draftRights) : { kind: "denied" } as const;
+  const sent = await headers();
+  const door = asked ? await openSupplier(sent, asked.store, ...draftRights) : { kind: "denied" } as const;
+  if (asked && !asked.draft && !asked.factory && door.kind === "denied" && localAgreementReview(sent)) {
+    const receipts = await openSupplier(sent, asked.store, "supplier.manufacturing.read");
+    if (receipts.kind === "open") redirect(path + "/receipts?" + new URLSearchParams({ store: receipts.business.id }));
+    if (receipts.kind === "choose") redirect(path + "/receipts");
+  }
   const heading = asked?.draft || asked?.factory ? title : listTitle;
   if (door.kind === "signed_out") {
     const { store, draft, factory, page } = asked!, here = store ? draftAddress(store, { draft, factory, page: Number(page) }) : path;
@@ -78,5 +85,10 @@ async function Content({ lang, asked }: { lang: Locale; asked: Asked | null }) {
   }
   const list = await listManufacturing("supplier", member, new URLSearchParams({ status: "draft", page }));
   if (!list.ok) return notice(list.code === "denied" ? "denied" : "failed");
-  return frame(<SupplierManufacturingDrafts lang={lang} store={store} storeName={business.name} list={list.value as DraftList} />, store);
+  return frame(<>
+    {localAgreementReview(sent) && <a href={path + "/receipts?" + new URLSearchParams({ store })}>
+      {lang === "ar" ? "اتفاقيات التصنيع" : "Manufacturing agreements"}
+    </a>}
+    <SupplierManufacturingDrafts lang={lang} store={store} storeName={business.name} list={list.value as DraftList} />
+  </>, store);
 }
