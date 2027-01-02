@@ -74,7 +74,7 @@ export async function canOpenVendorPages() {
 }
 
 /** Asks who is here and for which store, before anything of the store is read. */
-export async function openVendorPage({ query, lang, tab, title, failure, here, stock = false, sameRights = false, extraRights = [] }: {
+export async function openVendorPage({ query, lang, tab, title, failure, here, stock = false, sameRights = false, extraRights = [], contentClassName }: {
   query: VendorQuery;
   lang: Locale;
   tab: VendorTab | "preferences";
@@ -88,6 +88,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   /** The page holds something that ends with any change of the person's rights in the store. It is then loaded again. */
   sameRights?: boolean;
   extraRights?: readonly string[];
+  contentClassName?: string;
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
@@ -115,8 +116,8 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
         <a href={`/vendor/conversations?lang=${lang}${writes ? "&store=" + store : ""}`}>{t("الرسائل", "Messages")}</a>
         {quotesVisible && <a href={"/vendor/quotes?" + new URLSearchParams({ store })}>{t("عروض الأسعار", "Quotes")}</a>}
       </nav>
-      <h1>{title}</h1>
-      {content}
+      {contentClassName ? <div className={contentClassName}><h1>{title}</h1>{content}</div>
+        : <><h1>{title}</h1>{content}</>}
     </div>
   </main>;
   const problem = (message: string, retry = false) => frame(<div className={styles.empty}>

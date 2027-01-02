@@ -1,10 +1,16 @@
+.content {
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+}
+
 .heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0 16px;
-  margin-block-end: 12px;
+  margin-block-end: 8px;
 }
 
 .heading a {
@@ -35,6 +41,25 @@
 .fields dt { font-size: .875rem; }
 .fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .description { grid-column: 1 / -1; }
+
+.theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  inline-size: 14px;
+  block-size: 14px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+.swatch[data-theme="default"] { --swatch: var(--purple); }
+.swatch[data-theme="blue"] { --swatch: #3468b0; }
+.swatch[data-theme="green"] { --swatch: #377a58; }
+.swatch[data-theme="yellow"] { --swatch: #85511c; }
 
 .picture {
   display: block;

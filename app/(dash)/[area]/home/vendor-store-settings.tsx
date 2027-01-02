@@ -6,6 +6,8 @@ import { VendorOtherSettings } from "./vendor-other-settings";
 import { VendorStoreDetails } from "./vendor-store-details";
 import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
 import { noStockRight } from "./vendor-stock";
+import connected from "./factory-connected.module.css";
+import css from "./vendor-store-details.module.css";
 
 /** The settings of one store: from how many pieces down a product is low, and the way to the other settings. */
 export async function VendorStoreSettings({ query }: { query: VendorQuery }) {
@@ -16,6 +18,7 @@ export async function VendorStoreSettings({ query }: { query: VendorQuery }) {
     query, lang, tab: "settings", stock: true,
     title: details ? t("بيانات المتجر", "Store details") : t("إعدادات المتجر", "Store settings"),
     extraRights: details ? ["vendor.store.read"] : [],
+    contentClassName: details ? `${connected.connected} ${css.content}` : undefined,
     here: store => `/vendor/home?tab=settings${store && "&store=" + store}${details ? "&view=details" : ""}`,
     failure: details ? t("تعذّر تحميل بيانات المتجر.", "Couldn’t load store details.") : t("تعذّر تحميل الإعدادات.", "Couldn’t load the settings."),
   });

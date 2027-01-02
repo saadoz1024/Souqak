@@ -19,7 +19,7 @@ export default async function check({ origin, people, as, addPerson, uploads }) 
   const [cedar, dune, closed] = stores;
   const branding = {
     draft: { logoFileId: `f-${randomUUID()}`, coverFileId: `f-${randomUUID()}` },
-    live: { logoFileId: `f-${randomUUID()}` },
+    live: { logoFileId: `f-${randomUUID()}`, coverFileId: `f-${randomUUID()}` },
   };
   const version = (store, phase) => ({
     theme: store[phase],
@@ -46,8 +46,9 @@ export default async function check({ origin, people, as, addPerson, uploads }) 
   const draftLogo = png(120, 120);
   const publishedLogo = png(160, 120);
   const brokenCover = draftLogo.subarray(0, 16);
+  const publishedCover = png(240, 120);
   for (const [id, bytes, width] of [[branding.draft.logoFileId, draftLogo, 120], [branding.live.logoFileId, publishedLogo, 160],
-    [branding.draft.coverFileId, brokenCover, 120]]) {
+    [branding.draft.coverFileId, brokenCover, 120], [branding.live.coverFileId, publishedCover, 240]]) {
     const key = randomUUID();
     await uploads.seedContent(key, bytes);
     await owner(`INSERT INTO souqak.files
@@ -115,21 +116,30 @@ export default async function check({ origin, people, as, addPerson, uploads }) 
           const card = page.getByRole("region", { name, exact: true });
           await card.getByText(version(store, stage).profile.name[lang], { exact: true }).waitFor();
           assert.equal(await card.getByText(t(...themeNames[store[stage]]), { exact: true }).count(), 1);
+          const swatch = card.locator(`[aria-hidden="true"][data-theme="${store[stage]}"]`);
+          assert.ok(await swatch.isVisible());
+          assert.notEqual(await swatch.evaluate(node => getComputedStyle(node).backgroundColor), "rgba(0, 0, 0, 0)");
           const unavailable = card.getByText(t("غير متاح", "Unavailable"), { exact: true });
           if (store === cedar) {
             const logo = card.getByRole("img", { name: t("شعار المتجر", "Store logo"), exact: true });
             await logo.waitFor();
             assert.equal(await logo.evaluate(image => image.src), origin + filePath(cedar, branding[stage].logoFileId));
             await logo.evaluate(image => image.decode());
-            await unavailable.nth(1).waitFor();
-            assert.equal(await card.getByRole("img", { name: t("صورة غلاف المتجر", "Store cover image"), exact: true }).count(), 0);
+            const cover = card.getByRole("img", { name: t("صورة غلاف المتجر", "Store cover image"), exact: true });
+            if (stage === "draft") {
+              await unavailable.nth(1).waitFor();
+              assert.equal(await cover.count(), 0);
+            } else {
+              assert.equal(await cover.evaluate(image => image.src), origin + filePath(cedar, branding.live.coverFileId));
+              await cover.evaluate(image => image.decode());
+            }
           } else {
             assert.equal(await card.locator("img[src*='/api/files/']").count(), 0);
             for (const name of [version(cedar, "draft").profile.name[lang], version(cedar, "live").profile.name[lang]]) {
               assert.equal(await card.getByText(name, { exact: true }).count(), 0);
             }
           }
-          assert.equal(await unavailable.count(), store === cedar ? 2 : 3);
+          assert.equal(await unavailable.count(), store === cedar ? stage === "draft" ? 2 : 1 : 3);
         }
         assert.equal(await page.locator("main :is(form,input,select,textarea,[contenteditable])").count(), 0);
         await sound(page, width, "main");
@@ -155,7 +165,11 @@ export default async function check({ origin, people, as, addPerson, uploads }) 
       const cover = await request.get(origin + filePath(cedar, branding.draft.coverFileId));
       assert.equal(cover.status(), 200);
       assert.deepEqual(await cover.body(), brokenCover);
+      const liveCover = await request.get(origin + filePath(cedar, branding.live.coverFileId));
+      assert.equal(liveCover.status(), 200);
+      assert.deepEqual(await liveCover.body(), publishedCover);
       assert.deepEqual(await json(request, filePath(dune, branding.draft.logoFileId), 404), { error: "missing" });
+      assert.deepEqual(await json(request, filePath(dune, branding.live.coverFileId), 404), { error: "missing" });
       return member;
     },
     "mounted protected store reads": async () => {

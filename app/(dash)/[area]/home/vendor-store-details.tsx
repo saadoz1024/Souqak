@@ -32,7 +32,7 @@ function Version({ lang, store, title, page: storedPage, empty }: {
   const page = record(storedPage);
   const profile = record(page?.profile);
   const theme = typeof page?.theme === "string" && Object.hasOwn(themes, page.theme)
-    ? themes[page.theme as keyof typeof themes][lang]
+    ? page.theme as keyof typeof themes
     : null;
   const unavailable = t("غير متاح", "Unavailable");
   const value = (input: string | null) => input ? <bdi>{input}</bdi> : <span className={css.muted}>{unavailable}</span>;
@@ -47,7 +47,11 @@ function Version({ lang, store, title, page: storedPage, empty }: {
       </dl>
       <h3>{t("هوية المتجر", "Store branding")}</h3>
       <dl className={css.fields}>
-        <div className={css.description}><dt>{t("المظهر", "Theme")}</dt><dd>{value(theme)}</dd></div>
+        <div className={css.description}><dt>{t("المظهر", "Theme")}</dt><dd>
+          {theme ? <span className={css.theme}><span aria-hidden="true" className={css.swatch} data-theme={theme} />
+            <bdi>{themes[theme][lang]}</bdi>
+          </span> : value(null)}
+        </dd></div>
         <div><dt>{t("الشعار", "Logo")}</dt><dd>
           <VendorStorePicture src={picture(profile?.logoFileId, store)} label={t("شعار المتجر", "Store logo")} unavailable={unavailable} />
         </dd></div>
