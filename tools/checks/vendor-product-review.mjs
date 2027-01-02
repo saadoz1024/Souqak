@@ -375,6 +375,23 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(head).toHaveText(t.shipping);
             console.log("ok - history Retry restored Pricing without moving focus from the skip link");
 
+            await holdAccessRequest(page, () => page.evaluate(() => history.back()), async route => {
+              await checkPending();
+              await route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" });
+            });
+            await expect(main.getByRole("alert")).toHaveText(t.failed);
+            await holdAccessRequest(page, () => page.clock.fastForward(60_000), async route => {
+              await expect(head).toHaveCount(0);
+              await skip.focus();
+              await route.continue();
+            });
+            await expect(page).toHaveURL(pricing);
+            await expect(price).toHaveValue(rawPrice);
+            await expect(skip).toBeFocused();
+            await page.evaluate(() => history.forward());
+            await expect(head).toHaveText(t.shipping);
+            console.log("ok - history poll restored Pricing without moving focus from the skip link");
+
             const shippingAddress = target.replace("basics", "shipping");
             const requestsBeforeBack = accessRequests;
             await holdAccessRequest(page, () => page.evaluate(() => history.back()), async route => {
@@ -639,8 +656,12 @@ async function checkRequired(page, fields, cue) {
   const form = page.locator("main form");
   await expect(form.locator(":required")).toHaveCount(fields.length);
   for (const name of fields) {
-    await expect(form.locator(field(name))).toHaveJSProperty("required", true);
-    if (name === "category") await expect(form.locator(field(name))).toHaveAttribute("aria-required", "true");
+    const control = form.locator(field(name));
+    await expect(control).toHaveJSProperty("required", true);
+    if (name === "category") {
+      await expect(control).toHaveAttribute("aria-required", "true");
+      await expect(control).toHaveAccessibleDescription(cue);
+    }
     await expect(form.locator(`label[for="${field(name).slice(1)}"]`).getByText(cue, { exact: true })).toBeVisible();
   }
 }

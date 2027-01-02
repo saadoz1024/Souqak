@@ -181,7 +181,8 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   }, []);
   useEffect(() => {
     // A successful background access check can also recover a failed history move.
-    if (access === "ready" && !moving && historyTarget) showStep(historyTarget, true);
+    if (access === "ready" && !moving && historyTarget)
+      showStep(historyTarget, true, document.activeElement === document.body);
   }, [access, moving, historyTarget, showStep]);
   useLayoutEffect(() => {
     if (access === "failed" && retryFocused.current && document.activeElement === document.body) {
@@ -212,8 +213,11 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     const error = checked && required ? errors[name as keyof typeof errors] : "";
     const unit = name === "price" || name === "weight" || name === "width" ? t.units[name] : undefined;
     const placeholder = name in t.examples ? t.examples[name as keyof typeof t.examples] : undefined;
+    const requiredCue = name === "category" ? id + "-required" : undefined;
+    const description = [requiredCue, error ? id + "-error" : name === "description" ? id + "-tip" : undefined]
+      .filter(Boolean).join(" ");
     const props = { id, required, value: values[name], "aria-invalid": error ? true : undefined,
-      "aria-describedby": error ? id + "-error" : name === "description" ? id + "-tip" : undefined,
+      "aria-describedby": description || undefined,
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         setValues({ ...values, [name]: event.currentTarget.value });
       } };
@@ -222,7 +226,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     return <div className={styles.field}>
       <label htmlFor={id}>
         {t[name]}{unit && <span className={styles.visuallyHidden}> ({unit})</span>}
-        {required && <span aria-hidden="true" className={styles.required}> {t.required}</span>}
+        {required && <span id={requiredCue} aria-hidden="true" className={styles.required}> {t.required}</span>}
       </label>
       {name === "category" ? <select {...props} aria-required={required}><option value="">{t.categoryEmpty}</option>
         <option value="home">{t.home}</option><option value="office">{t.office}</option></select>
