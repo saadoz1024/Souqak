@@ -219,9 +219,10 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     return () => document.removeEventListener("focusin", trackFocus);
   }, []);
   useEffect(() => {
-    // A successful background access check can also recover a failed history move.
-    if (access === "ready" && !moving && historyTarget && !historyCorrection.current)
-      showStep(historyTarget, true, document.activeElement === document.body, true);
+    if (access !== "ready" || moving || !historyTarget || historyCorrection.current) return;
+    // A corrective popstate can reach the earlier entry before its state update commits.
+    if (new URLSearchParams(location.search).get("review") !== historyTarget) return;
+    showStep(historyTarget, true, document.activeElement === document.body, true);
   }, [access, moving, historyTarget, showStep]);
   useLayoutEffect(() => {
     if (access === "failed" && retryFocused.current && document.activeElement === document.body) {

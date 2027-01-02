@@ -531,6 +531,7 @@ export default async function check({ origin, people, as, addPerson }) {
           for (const [input, rejected, original] of [[price, "0", rawPrice], [stock, "-2", rawStock]]) {
             await back.press("Enter");
             await expect(head).toHaveText(t.pricing);
+            const pricingEntry = await page.evaluate(() => navigation.currentEntry.key);
             await input.fill(rejected);
             await page.goForward();
             await expect(page).toHaveURL(pricingAddress);
@@ -538,6 +539,8 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(input).toBeFocused();
             await expect(input).toHaveAttribute("aria-invalid", "true");
             await expect(input).toHaveValue(rejected);
+            assert.equal(await page.evaluate(() => navigation.currentEntry.key), pricingEntry,
+              "invalid Forward returns to the original Pricing entry");
             await input.fill(original);
             await next.press("Enter");
             await expect(head).toHaveText(t.shipping);
