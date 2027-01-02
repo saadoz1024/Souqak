@@ -39,6 +39,12 @@ const invitationCancellation = "vendor/handover/[store]/invitations/cancel";
 const staffReview = "vendor/staff";
 const storedWatchlistRoute = "local-investor/stored-watchlist/[business]";
 const storedWatchlistSwitch = "SOUQAK_LOCAL_STORED_INVESTOR_WATCHLIST";
+const closedVerification = {
+  "POST account/register": "registration_closed",
+  "POST account/register/confirm": "registration_closed",
+  "POST account/profile/email": "unavailable",
+  "POST account/profile/email/confirm": "unavailable",
+};
 const right = {
   "files/[id]": { id: "f-" + uuid },
   "files/mine/[purpose]/[[...record]]": { purpose: "return-picture", record: [uuid] },
@@ -49,6 +55,10 @@ const right = {
 const bodies = {
   [staffReview]: { action: "remove", target: uuid, revision: "0" },
   [storedWatchlistRoute]: { store: "test-two", watched: true },
+  "account/register": { email: "new-account@example.invalid", password: uuid },
+  "account/register/confirm": { code: "0".repeat(64), password: uuid },
+  "account/profile/email": { email: "new-contact@example.invalid", password: uuid },
+  "account/profile/email/confirm": { code: "0".repeat(64) },
   "local-investor/comparison-report": {
     period: "7d", storeIds: ["store-paper", "store-travel"], revision: "0".repeat(64),
   },
@@ -146,6 +156,9 @@ test("a page opened for one account never writes for another", async t => {
   assert.ok(found["POST local-investor/comparison-report"], "comparison report must be exercised");
   const cancel = `POST ${invitationCancellation}`;
   assert.ok(found[cancel], "invitation cancellation must be exercised");
+  for (const name of Object.keys(closedVerification)) {
+    assert.ok(found[name], `${name} must be exercised`);
+  }
   for (const method of ["GET", "POST"])
     assert.ok(found[`${method} ${staffReview}`], "Staff route must be exercised when the preview is closed");
   assert.ok(found["POST " + storedWatchlistRoute], "stored watchlist must be exercised");
@@ -155,6 +168,10 @@ test("a page opened for one account never writes for another", async t => {
     const [other, unnamed, own] = found[name];
     if (name === cancel || name === `GET ${staffReview}` || name === `POST ${staffReview}`) {
       const refusal = { status: 404, body: "", changed: false };
+      return !isDeepStrictEqual([other, unnamed, own], [refusal, refusal, refusal]);
+    }
+    if (Object.hasOwn(closedVerification, name)) {
+      const refusal = { status: 503, body: { error: closedVerification[name] }, changed: false };
       return !isDeepStrictEqual([other, unnamed, own], [refusal, refusal, refusal]);
     }
     if (name === "POST local-investor/comparison-report") {
