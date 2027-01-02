@@ -9,12 +9,15 @@
 // can be sent. Without it uploads are closed, as in the real app.
 // SOUQAK_TEST_PG_BIN=<PostgreSQL 17 bin folder> uses a temporary native PostgreSQL in the place of the embedded one.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { sessionCookie } from "../lib/server/session-cookie.ts";
+import { vendorReviewMembership } from "../lib/server/vendor-review.ts";
 import { drawPictures } from "../tests/fixtures/product-pictures.mjs";
 import { addShopProducts } from "../tests/fixtures/shop-products.mjs";
 import { openTestPeople } from "../tests/fixtures/test-people.mjs";
@@ -56,6 +59,47 @@ if (admitFactoryRejection) globalThis.souqakFactoryRejectionFixture = {
   origin, database: globalThis.souqakDatabase,
   admits: (account, store) => rejectionFixtures.get(account)?.has(store) === true,
 };
+// Only a check running in this process can supply synthetic rights or a session selection.
+let vendorReviewControls;
+if (check && process.env.SOUQAK_DATABASE_URL === "embedded") {
+  const selections = new Map();
+  const registrations = new Map();
+  const registrationKey = (accountId, merchantId, action, parentId) => JSON.stringify([
+    accountId, merchantId, action, parentId,
+  ]);
+  function checkFixture(person, merchantId) {
+    if (!Object.values(people).includes(person) || !["test-one", "test-two", "test-three", "test-closed"].includes(merchantId))
+      throw Error("Vendor review requires a person and store from the local fixture");
+  }
+  globalThis.souqakVendorReview = Object.freeze({
+    database: globalThis.souqakDatabase,
+    selected(session) {
+      const selection = selections.get(session);
+      return selection?.version ? selection : undefined;
+    },
+    registration: (accountId, merchantId, action, parentId) =>
+      registrations.get(registrationKey(accountId, merchantId, action, parentId)),
+  });
+  vendorReviewControls = {
+    async selectVendorReview({ person, cookie, merchantId }) {
+      checkFixture(person, merchantId);
+      const session = sessionCookie(origin).read(new Headers({ cookie }));
+      if (!session) throw Error("Vendor review requires a fixture session cookie");
+      const accountId = person.accountId;
+      const pending = { accountId, merchantId, generation: randomUUID() };
+      selections.set(session, pending);
+      const version = await vendorReviewMembership(database, accountId, merchantId);
+      if (selections.get(session) === pending) selections.set(session, Object.freeze({ ...pending, version }));
+      return version !== null;
+    },
+    registerVendorReview({ person, merchantId, action, parent, source }) {
+      checkFixture(person, merchantId);
+      const { kind, id } = parent;
+      registrations.set(registrationKey(person.accountId, merchantId, action, id),
+        Object.freeze({ parent: Object.freeze({ kind, id }), source }));
+    },
+  };
+}
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
 const uploads = process.env.SOUQAK_TEST_UPLOADS === "1" ? await openTestUploads({ as }) : null;
@@ -90,6 +134,7 @@ console.log("Ready: " + origin);
 
 async function stop() {
   if (admitFactoryRejection) delete globalThis.souqakFactoryRejectionFixture;
+  if (vendorReviewControls) delete globalThis.souqakVendorReview;
   server.closeAllConnections();
   await new Promise(done => server.close(done));
   await app.close();
@@ -98,7 +143,9 @@ async function stop() {
 }
 if (check) {
   try {
-    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as, addPerson, database, uploads, admitFactoryRejection });
+    await (await import(pathToFileURL(resolve(check)).href)).default({
+      origin, people, as, addPerson, database, uploads, admitFactoryRejection, ...vendorReviewControls,
+    });
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
