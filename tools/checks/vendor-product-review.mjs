@@ -629,7 +629,10 @@ export default async function check({ origin, people, as, addPerson }) {
             const responses = [];
             const recordResponse = response => {
               const request = response.request();
-              if (request.url() === shippingUrl && request.method() === "POST" &&
+              const url = new URL(request.url());
+              if (url.origin === origin && url.pathname === "/vendor/home" &&
+                  url.searchParams.get("tab") === "products" && url.searchParams.get("store") === "test-one" &&
+                  request.method() === "POST" &&
                   request.headers()["next-action"] === accessAction) responses.push(response);
             };
             page.on("response", recordResponse);
@@ -642,7 +645,8 @@ export default async function check({ origin, people, as, addPerson }) {
               await expect.poll(() => responses.length, { message: "one genuine Shipping access recheck" }).toBe(1);
               assert.equal(responses[0].status(), 200, "Shipping access recheck succeeded");
               assert.match(await responses[0].text(), /"allowed"/);
-              console.log("ok - " + name + ": native Shipping Forward survived a committed change during popstate");
+              const actionStep = new URL(responses[0].url()).searchParams.get("review") ?? "Products";
+              console.log(`ok - ${name}: native Shipping Forward survived a committed change during popstate (access action posted from ${actionStep})`);
             } finally {
               page.off("response", recordResponse);
             }
