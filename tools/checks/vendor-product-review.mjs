@@ -1,0 +1,297 @@
+// Run through tools/app-local.mjs with SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW=1.
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { chromium, expect } from "@playwright/test";
+
+const path = "/vendor/home?tab=products&store=test-one";
+const entry = "#vendor-product-review-entry";
+const field = name => `#product-review-${name}`;
+const copy = {
+  en: { next: "Next", back: "Back", exit: "Exit review", basics: "Basic information", images: "Images",
+    pricing: "Price and stock", shipping: "Shipping information", preview: "Product preview",
+    empty: "No images selected.", select: "Select image", promote: "Make main image",
+    a: "Sample image A", b: "Sample image B", main: "Main image", ended: "Your access to this review ended.",
+    checking: "Checking session…", failed: "Couldn’t verify the session.", retry: "Retry" },
+  ar: { next: "التالي", back: "رجوع", exit: "الخروج من المعاينة", basics: "المعلومات الأساسية", images: "الصور",
+    pricing: "السعر والمخزون", shipping: "معلومات الشحن", preview: "معاينة المنتج",
+    empty: "لم يتم اختيار صور.", select: "اختيار الصورة", promote: "تعيين كصورة رئيسية",
+    a: "الصورة التجريبية أ", b: "الصورة التجريبية ب", main: "الصورة الرئيسية", ended: "انتهت صلاحية وصولك إلى هذه المعاينة.",
+    checking: "جارٍ التحقق من الجلسة…", failed: "تعذّر التحقّق من الجلسة.", retry: "إعادة المحاولة" },
+};
+
+export default async function check({ origin, people, as, addPerson }) {
+  const catalogOnly = await addPerson("productReviewCatalogOnly");
+  const ordersOnly = await addPerson("productReviewOrdersOnly");
+  for (const [person, right] of [[catalogOnly, "vendor.catalog.read"], [ordersOnly, "vendor.order.read"]])
+    await as(null, "INSERT INTO souqak.memberships VALUES ($1,'test-one',true,$2)", [person.accountId, [right]]);
+
+  const vendor = people.vendor;
+  const target = origin + path + "&review=basics";
+  const shots = process.env.SOUQAK_SHOTS;
+  if (shots) await mkdir(shots, { recursive: true });
+  const snapshots = async () => [
+    await as(null, "SELECT * FROM souqak.products ORDER BY id"),
+    await as(null, "SELECT * FROM inventory.stock ORDER BY product_id"),
+    await as(null, "SELECT * FROM souqak.files ORDER BY id"),
+  ];
+  const baseline = await snapshots();
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const guest = await browser.newContext();
+    try {
+      const response = await guest.request.get(target, { maxRedirects: 0 });
+      assert.match(response.headers().location ?? "", /^\/sign-in\?/);
+    } finally {
+      await guest.close();
+    }
+    for (const person of [catalogOnly, ordersOnly, people.shopper, people.closedStore])
+      await visit(person, "en", { width: 1366, height: 900 }, async page => {
+        await page.goto(person === people.closedStore ? target.replace("test-one", "test-closed") : target);
+        await expect(page.locator("main").getByRole("alert")).toContainText("You can’t view this dashboard.");
+        await expect(page.locator(field("name"))).toHaveCount(0);
+      });
+
+    for (const lang of ["en", "ar"]) {
+      for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) {
+        const t = copy[lang];
+        const name = `${lang}-${viewport.width}`;
+        await visit(vendor, lang, viewport, async page => {
+          if (name === "en-390") {
+            await expectRefused(page, target, { Forwarded: "for=127.0.0.1" });
+            await expectRefused(page, target, { "X-Forwarded-For": "127.0.0.1" });
+            await page.goto(target.replace("test-one", "test-two"));
+            await expect(page.locator("main").getByRole("alert")).toContainText("You can’t view this dashboard.");
+            await page.goto(target.replace("basics", "images"));
+            await expect(page).toHaveURL(target);
+            await expect(page.locator(field("name"))).toHaveValue("");
+            const flag = process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW;
+            try {
+              delete process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW;
+              await expectRefused(page, target);
+            } finally {
+              process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW = flag;
+            }
+          }
+          const initialAccess = page.waitForRequest(request =>
+            request.url() === origin + path && request.method() === "POST" && !!request.headers()["next-action"]);
+          await page.goto(origin + path);
+          await expect(page.locator(entry)).toBeVisible();
+          const accessAction = (await initialAccess).headers()["next-action"];
+          const storage = await browserStorage(page);
+          const unexpected = [];
+          const reviewRequest = request => {
+            const url = new URL(request.url());
+            const allowed = request.method() === "POST" && url.pathname === "/vendor/home" &&
+              url.searchParams.get("tab") === "products" && url.searchParams.get("store") === "test-one" &&
+              request.headers()["next-action"] === accessAction;
+            if (!allowed && !["http:", "data:"].includes(url.protocol)) unexpected.push("protocol");
+            if (url.protocol === "http:" && url.origin !== origin) unexpected.push("origin");
+            if (!allowed && !["GET", "HEAD"].includes(request.method())) unexpected.push(`${request.method()} ${url.pathname}`);
+            if (/^\/api\/(vendor\/(inventory|products|product-options)|files)\b/.test(url.pathname)) unexpected.push(url.pathname);
+            if (url.pathname === "/api/catalog" && new URL(page.url()).searchParams.has("review")) unexpected.push(url.pathname);
+          };
+          page.on("request", reviewRequest);
+          await page.locator(entry).click();
+          const head = page.locator("#product-review-step");
+          const next = page.getByRole("button", { name: t.next, exact: true });
+          const back = page.getByRole("button", { name: t.back, exact: true });
+          const preview = page.getByRole("complementary", { name: t.preview });
+          await expect(head).toHaveText(t.basics);
+          await expect(preview).toContainText(t.empty);
+          await next.press("Enter");
+          await expect(page.locator(field("name"))).toBeFocused();
+          await expect(page.locator(field("name"))).toHaveAttribute("aria-invalid", "true");
+          await capture(page, name, "basics-error");
+          await page.locator(field("name")).fill("Synthetic review product");
+          await page.locator(field("description")).fill("Retained synthetic description");
+          await next.press("Enter");
+          await expect(page.locator(field("category"))).toBeFocused();
+          await page.locator(field("category")).selectOption("home");
+          if (viewport.width === 390) {
+            const main = page.locator("main");
+            const checkMasked = async () => {
+              await expect(main.getByRole("status").filter({ hasText: t.checking })).toBeVisible();
+              await expect(page.locator(field("name"))).toHaveCount(0);
+              await expect(next).toHaveCount(0);
+              await expect(page).toHaveURL(target);
+            };
+            await holdAccessRequest(page, () => next.press("Enter"), async route => {
+              await checkMasked();
+              await capture(page, name, "access-pending");
+              await route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" });
+            });
+            await expect(main.getByRole("alert")).toHaveText(t.failed);
+            await expect(page.locator(field("name"))).toHaveCount(0);
+            await expect(next).toHaveCount(0);
+            await expect(page).toHaveURL(target);
+            await capture(page, name, "access-failed");
+            const retry = main.getByRole("button", { name: t.retry, exact: true });
+            await holdAccessRequest(page, () => retry.press("Enter"), async route => {
+              await checkMasked();
+              await capture(page, name, "access-retry-pending");
+              await route.continue();
+            });
+            await expect(page.locator(field("name"))).toHaveValue("Synthetic review product");
+            await expect(page.locator(field("description"))).toHaveValue("Retained synthetic description");
+            await expect(page.locator(field("category"))).toHaveValue("home");
+            await expect(page).toHaveURL(target);
+            await capture(page, name, "access-recovered");
+            console.log(`ok - ${name}: temporary action failure masked inputs and retry revalidated before restoring entries`);
+          }
+          await next.press("Enter");
+          await expect(head).toHaveText(t.images);
+          await expect(head).toBeFocused();
+          await back.press("Enter");
+          await expect(page.locator(field("name"))).toHaveValue("Synthetic review product");
+          await expect(page.locator(field("category"))).toHaveValue("home");
+          await expect(page.locator(field("description"))).toHaveValue("Retained synthetic description");
+          await next.press("Enter");
+          await expect(head).toHaveText(t.images);
+          await page.getByRole("button", { name: `${t.select} · ${t.a}` }).press("Enter");
+          await page.getByRole("button", { name: `${t.select} · ${t.b}` }).press("Enter");
+          await page.getByRole("button", { name: `${t.promote} · ${t.b}` }).press("Enter");
+          await expect(page.locator("#product-review-image-b")).toContainText(t.main);
+          await expect(page.getByRole("button", { name: t.main, exact: true })).toHaveCount(0);
+          await expect(preview.getByRole("img")).toHaveCount(2);
+          await expect(preview.getByRole("img").first()).toHaveAttribute("alt", t.b);
+          await expect(preview.getByRole("img").last()).toHaveAttribute("alt", t.a);
+          await expect.poll(() => preview.getByRole("img").evaluateAll(images => images.every(image =>
+            image.complete && image.naturalWidth > 0))).toBe(true);
+          await capture(page, name, "images-main");
+          await next.press("Enter");
+          await expect(head).toHaveText(t.pricing);
+          const price = page.locator(field("price"));
+          const stock = page.locator(field("stock"));
+          await stock.fill("-2");
+          for (const rejected of ["0", "45.555"]) {
+            await price.fill(rejected);
+            await next.press("Enter");
+            await expect(price).toBeFocused();
+            await expect(price).toHaveValue(rejected);
+            await expect(stock).toHaveValue("-2");
+          }
+          const rawPrice = lang === "ar" ? "٠٠٤٥٫٥٠" : "0045.50";
+          const rawStock = lang === "ar" ? "٠٠" : "00";
+          await price.fill(rawPrice);
+          await next.press("Enter");
+          await expect(stock).toBeFocused();
+          await expect(stock).toHaveAttribute("aria-invalid", "true");
+          await capture(page, name, "stock-error");
+          await stock.fill("1.5");
+          await next.press("Enter");
+          await expect(stock).toBeFocused();
+          await stock.fill(rawStock);
+          await next.press("Enter");
+          await expect(head).toHaveText(t.shipping);
+          await expect(head).toBeFocused();
+          await page.locator(field("weight")).fill("2.5");
+          await page.locator(field("width")).fill("12");
+          await back.press("Enter");
+          await expect(next).toBeFocused();
+          await expect(price).toHaveValue(rawPrice);
+          await expect(stock).toHaveValue(rawStock);
+          await expect(preview.getByRole("img").first()).toHaveAttribute("alt", t.b);
+          await page.goForward();
+          await expect(head).toHaveText(t.shipping);
+          await expect(page.locator(field("weight"))).toHaveValue("2.5");
+          await expect(page.locator(field("width"))).toHaveValue("12");
+          await expect(page.locator("main input[type=file]")).toHaveCount(0);
+          await expect(page.locator("main").getByRole("button", { name: /upload|save|publish|رفع|حفظ|نشر/i })).toHaveCount(0);
+          await expect(page.getByRole("link", { name: t.exit, exact: true })).toHaveCount(1);
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no horizontal overflow");
+          await capture(page, name, "shipping");
+          assert.deepEqual(await browserStorage(page), storage, "review leaves existing browser storage unchanged");
+          await page.getByRole("link", { name: t.exit, exact: true }).press("Enter");
+          await expect(page.locator(entry)).toBeFocused();
+          await page.locator(entry).click();
+          await expect(page.locator(field("name"))).toHaveValue("");
+          await expect(preview).toContainText(t.empty);
+          page.off("request", reviewRequest);
+          assert.deepEqual(unexpected, []);
+          console.log(`ok - ${name}: Basics, image promotion and ordering, pricing and stock recovery, Shipping history, exit and zero writes`);
+        });
+      }
+    }
+
+    const expiryVendor = people.twoStores;
+    const expiryTarget = target.replace("test-one", "test-two");
+    await visit(expiryVendor, "en", { width: 390, height: 844 }, async page => {
+      await page.goto(expiryTarget);
+      await page.locator(field("name")).fill("Will not follow to another store");
+      await page.goto(expiryTarget.replace("test-two", "test-three"));
+      await expect(page.locator("main").getByRole("alert")).toContainText("You can’t view this dashboard.");
+      await expect(page.locator(field("name"))).toHaveCount(0);
+      await page.goto(expiryTarget);
+      await expect(page.locator(field("name"))).toHaveValue("");
+      await page.locator(field("name")).fill("Will be discarded");
+      await as(null, "UPDATE auth_private.sessions SET expires_at=$1 WHERE account_id=$2", [Date.now() - 1, expiryVendor.accountId]);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      const notice = page.locator("main").getByRole("alert");
+      await expect(notice).toHaveText(copy.en.ended);
+      await expect(notice).toBeFocused();
+      const messageBox = await notice.boundingBox();
+      const returnBox = await page.getByRole("link", { name: "Return to Products", exact: true }).boundingBox();
+      assert.ok(messageBox && returnBox && returnBox.y - messageBox.y - messageBox.height >= 8,
+        "focus outline clears Return to Products");
+      await expect(page.locator(field("name"))).toHaveCount(0);
+      await capture(page, "en-390", "expired");
+      await page.goto(expiryTarget.replace("basics", "shipping"));
+      await expect(page).toHaveURL(/\/sign-in\?/);
+      await expect(page.locator(field("name"))).toHaveCount(0);
+    });
+    assert.deepEqual(await snapshots(), baseline, "catalog, stock and files unchanged");
+    console.log("ok - default off, missing and wrong scope, inbound forwarding denial, server expiry and discard");
+  } finally {
+    await browser.close();
+  }
+
+  async function visit(person, lang, viewport, run) {
+    const context = await browser.newContext({ viewport });
+    try {
+      await context.addCookies([{ url: origin, name: "souqak-lang", value: lang }]);
+      const response = await context.request.post(origin + "/api/account/sign-in", {
+        headers: { Origin: origin }, data: { email: person.email, password: person.password }, maxRedirects: 0,
+      });
+      assert.equal(response.status(), 200, "synthetic sign-in");
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await run(page);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+
+  async function capture(page, name, stage) {
+    if (shots) await page.screenshot({ path: `${shots}/${name}-${stage}.png`, fullPage: true });
+  }
+}
+
+async function expectRefused(page, url, headers) {
+  const response = await page.request.get(url, { headers, maxRedirects: 0 });
+  assert.equal(response.status(), 404, "unavailable preview");
+}
+
+function browserStorage(page) {
+  return page.evaluate(() => [Object.entries(localStorage), Object.entries(sessionStorage)]);
+}
+
+async function holdAccessRequest(page, trigger, check) {
+  const match = "**/vendor/home?**";
+  const pending = Promise.withResolvers();
+  const matches = request => request.method() === "POST" && !!request.headers()["next-action"];
+  const intercept = async route => {
+    if (matches(route.request())) pending.resolve(route);
+    else await route.continue();
+  };
+  await page.route(match, intercept);
+  try {
+    const dispatched = page.waitForRequest(matches);
+    await trigger();
+    await dispatched;
+    await check(await pending.promise);
+  } finally {
+    await page.unroute(match, intercept);
+  }
+}

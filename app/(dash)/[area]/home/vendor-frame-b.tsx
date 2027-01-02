@@ -27,13 +27,14 @@ const rows = [
 type Destination = (typeof rows)[number][0] | "notifications";
 export type VendorFrameLinks = Partial<Record<Destination, string>>;
 
-export function VendorFrameB({ lang, title, current, links, counts, chooseStore, children }: {
+export function VendorFrameB({ lang, title, current, links, counts, chooseStore, children, productReview = false }: {
   lang: Locale;
   title: string;
   current?: Destination;
   links?: VendorFrameLinks;
   counts?: { orders?: number; notices?: number };
   chooseStore?: string;
+  productReview?: boolean;
   children: ReactNode;
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -56,11 +57,11 @@ export function VendorFrameB({ lang, title, current, links, counts, chooseStore,
         <a id="vendor-frame-marketplace-home" className={styles.logo} href="/" aria-label={t("سوقك، الصفحة الرئيسية", "Souqak, home page")}>
           <img src="/design/logo.svg" alt="" />
         </a>
-        <form className={styles.search} action="/search" role="search" aria-label={t("بحث السوق", "Marketplace search")}>
+        {!productReview && <form className={styles.search} action="/search" role="search" aria-label={t("بحث السوق", "Marketplace search")}>
           <VendorSearchCategory lang={lang} />
           <button type="submit" aria-label={t("بحث", "Search")}><Search size={20} aria-hidden="true" /></button>
           <input name="q" type="search" dir="auto" aria-label={search} placeholder={search} />
-        </form>
+        </form>}
         {links && <FactoryProtected><div className={styles.actions}>
           <span className={styles.cart} aria-label={t("السلة غير متاحة هنا", "Cart unavailable here")} role="img">
             <ShoppingCart size={20} aria-hidden="true" />

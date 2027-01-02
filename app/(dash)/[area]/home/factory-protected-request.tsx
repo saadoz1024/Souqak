@@ -176,6 +176,8 @@ export function FactoryAccessStatus({ lang }: { lang: "ar" | "en" }) {
   </>;
 }
 
+export const useFactoryAccess = () => useContext(AccessContext);
+
 /** For a page whose first load failed: loads the same address again. */
 export function FactoryLoadRetry({ lang }: { lang: "ar" | "en" }) {
   return <button type="button" className={`${styles.protected} ${styles.retry}`} onClick={() => location.reload()}>

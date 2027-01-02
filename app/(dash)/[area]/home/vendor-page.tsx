@@ -6,6 +6,7 @@ import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { permits, shopperPermits } from "../../../../lib/membership";
 import { localAgreementReview } from "../../../../lib/server/local-agreement-review";
+import { localProductReview } from "../../../../lib/server/local-product-review";
 import { localTaxonomyPreview } from "../../../../lib/server/local-taxonomy-preview";
 import { messagesOpen } from "../../../../lib/server/messages";
 import { countNotices } from "../../../../lib/server/notifications";
@@ -17,6 +18,7 @@ import { FactoryAccess, FactoryAccessStatus, FactoryLoadRetry, FactoryProtected 
 import { ConfirmVendorBusinessChoice, VendorBusinessChoiceLink } from "./vendor-business-choice";
 import { VendorFrameB, type VendorFrameLinks } from "./vendor-frame-b";
 import { KeepTyped } from "./vendor-keep-typed";
+import { VendorProductReviewAccess } from "./vendor-product-review-access";
 import page from "./vendor-notifications.module.css";
 import products from "./vendor-products.module.css";
 import { vendorPages } from "./vendor-pages";
@@ -74,7 +76,9 @@ export async function canOpenVendorPages() {
 }
 
 /** Asks who is here and for which store, before anything of the store is read. */
-export async function openVendorPage({ query, lang, tab, title, failure, here, stock = false, sameRights = false, extraRights = [], contentClassName }: {
+export async function openVendorPage({
+  query, lang, tab, title, failure, here, stock = false, sameRights = false, extraRights = [], contentClassName, productReview = false,
+}: {
   query: VendorQuery;
   lang: Locale;
   tab: VendorTab | "preferences";
@@ -89,6 +93,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   sameRights?: boolean;
   extraRights?: readonly string[];
   contentClassName?: string;
+  productReview?: boolean;
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
@@ -106,7 +111,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
     {content}
   </div>;
   const frame = (content: ReactNode) => layoutB
-    ? <VendorFrameB lang={lang} title={title}>{body(content)}</VendorFrameB>
+    ? <VendorFrameB lang={lang} title={title} productReview={productReview}>{body(content)}</VendorFrameB>
     : <main className="overview">
     <title>{`${title} | ${t("سوقك", "Souqak")}`}</title>
     <div className={`${styles.home} ${page.page}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
@@ -167,12 +172,17 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   }
   const openedFor = member.accountId, maySave = maySaveVendorThreshold(member);
   const binding = sessionBinding(signed), openedWith = rightsIn(business);
+  const principal = productReview ? await running.authFor(sent).resolve(signed).catch(() => undefined) : undefined;
+  if (productReview && principal === undefined) return closed(failed());
+  if (productReview && principal?.accountId !== openedFor) return signIn();
+  const reviewExpiresAt = principal?.expiresAt;
   async function verifyAccess(): Promise<Access> {
     "use server";
     try {
       const now = await accounts();
       if (!now) return "failed";
       const incoming = new Headers(await headers());
+      if (productReview && !localProductReview(incoming)) return "ended";
       const presented = now.cookie.read(incoming);
       if (!presented || sessionBinding(presented) !== binding) return "ended";
       incoming.set(accountHeader, openedFor);
@@ -191,16 +201,19 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   }
 
   const showForm = (content: ReactNode) => {
-    const confirm = <FactoryProtected><ConfirmVendorBusinessChoice session={choiceSessionId} store={store} /></FactoryProtected>;
+    const confirm = productReview ? null
+      : <FactoryProtected><ConfirmVendorBusinessChoice session={choiceSessionId} store={store} /></FactoryProtected>;
     if (!layoutB) return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{confirm}{content}</FactoryAccess>);
-    return <FactoryAccess lang={lang} verifyAction={verifyAccess} status={false}>
-      <VendorPageFrameB lang={lang} title={title} current={tab} member={member}
+    const dashboard = <VendorPageFrameB lang={lang} title={title} current={tab} member={member} productReview={productReview}
         chooseStore={choices.length > 1
           ? tab === "categories" ? here("") + "&from=" + store : `/vendor/home?tab=${tab}&from=${store}`
           : undefined}>
-        {body(<><FactoryAccessStatus lang={lang} />{confirm}{content}</>)}
-      </VendorPageFrameB>
-    </FactoryAccess>;
+        {body(<>{!productReview && <FactoryAccessStatus lang={lang} />}{confirm}{content}</>)}
+      </VendorPageFrameB>;
+    return reviewExpiresAt !== undefined
+      ? <VendorProductReviewAccess key={choiceSessionId + ":" + store} lang={lang}
+          verifyAction={verifyAccess} expiresAt={reviewExpiresAt}>{dashboard}</VendorProductReviewAccess>
+      : <FactoryAccess lang={lang} verifyAction={verifyAccess} status={false}>{dashboard}</FactoryAccess>;
   };
   return {
     open: true, store, business, member, choiceSession: choiceSessionId, failed, denied, showForm,
@@ -233,12 +246,13 @@ function links(store: string, walletVisible: boolean) {
     && (key === "home" || key === "preferences" || pages[key]));
 }
 
-async function VendorPageFrameB({ lang, title, current, member, chooseStore, children }: {
+async function VendorPageFrameB({ lang, title, current, member, chooseStore, children, productReview }: {
   lang: Locale;
   title: string;
   current: "products" | "notifications" | "wallet" | "categories";
   member: Member;
   chooseStore?: string;
+  productReview: boolean;
   children: ReactNode;
 }) {
   const store = member.merchantId;
@@ -261,11 +275,11 @@ async function VendorPageFrameB({ lang, title, current, member, chooseStore, chi
   if (!mayReadNotices) delete linksForStore.notifications;
 
   const [orders, notices] = await Promise.all([
-    linksForStore.orders ? findStoreOrders(member, { status: "new", size: "1" }).catch(() => undefined) : undefined,
-    mayReadNotices ? countNotices(member).catch(() => undefined) : undefined,
+    !productReview && linksForStore.orders ? findStoreOrders(member, { status: "new", size: "1" }).catch(() => undefined) : undefined,
+    !productReview && mayReadNotices ? countNotices(member).catch(() => undefined) : undefined,
   ]);
   const checked = (value: number | undefined) => value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
-  return <VendorFrameB lang={lang} title={title} current={current} links={linksForStore} chooseStore={chooseStore}
+  return <VendorFrameB lang={lang} title={title} current={current} links={linksForStore} chooseStore={chooseStore} productReview={productReview}
     counts={{ orders: checked(orders?.ok ? orders.value.counts.new : undefined),
       notices: checked(notices?.ok ? notices.value.unread : undefined) }}>{children}</VendorFrameB>;
 }

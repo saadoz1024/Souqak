@@ -1,4 +1,6 @@
 .list { display: grid; gap: 12px; min-inline-size: 0; }
+.reviewEntry { display: flex; justify-content: flex-start; }
+.reviewEntry > a { display: inline-flex; align-items: center; min-block-size: 44px; }
 .list .filterCard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
 .find { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-inline-size: 0; }
 .find label { font-size: .875rem; font-weight: 500; }
