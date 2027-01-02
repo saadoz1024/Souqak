@@ -56,11 +56,14 @@
   let lang = landed.lang;
   const t = (ar, en) => (lang === "en" ? en : ar);
 
+  const productReviewSteps = new Set(["V057", "V058", "V061", "V059"]);
   const address = (frame, language = lang) => {
     const item = frames[frame];
     if (!item) throw Error(`Unknown frame ${frame}`);
     const url = new URL(item[language], location.origin);
     url.searchParams.set("demo", frame);
+    if (productReviewSteps.has(frame) && (current === "V056" || productReviewSteps.has(current)) &&
+        new URLSearchParams(location.search).get("review") === "product") url.searchParams.set("review", "product");
     return url.pathname + url.search;
   };
   let leaving = false;

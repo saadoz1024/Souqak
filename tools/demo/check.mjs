@@ -475,7 +475,12 @@ for (const [frame, row, bin] of [["V058", "li:has(button.pi-remove)", "button.pi
 const VIEWS = [["ar", 1440], ["en", 1440], ["ar", 390], ["en", 390]];
 checks["product basics displays and clears inline required field errors (V057)"] = async () => {
   for (const [lang, width] of VIEWS) {
-    const { page, context, errors } = await open("V057", lang, { width });
+    const { page, context, errors } = await open("V057", lang, {
+      width,
+      setup: () => document.addEventListener("DOMContentLoaded", () => {
+        document.querySelector("main input[data-placeholder=example]")?.setAttribute("aria-describedby", "description-tip");
+      }),
+    });
     try {
       const next = page.getByRole("button", { name: lang === "ar" ? "التالي" : "Next", exact: true });
       const name = page.locator("main input[data-placeholder=example]");
@@ -483,15 +488,17 @@ checks["product basics displays and clears inline required field errors (V057)"]
       const entered = lang === "ar" ? "مصباح أزرق" : "Blue lamp";
       const checkError = async (field, message) => {
         const result = await field.evaluate(input => {
-          const error = document.getElementById(input.getAttribute("aria-describedby"));
+          const descriptions = (input.getAttribute("aria-describedby") ?? "").split(/\s+/);
+          const error = input.closest("label").nextElementSibling;
           return input.getAttribute("aria-invalid") === "true" && document.activeElement === input &&
-            error === input.closest("label").nextElementSibling && error?.textContent;
+            descriptions.includes(error?.id) && error.textContent;
         });
         expect(result === message, `${lang} ${width}: missing associated, focused error: ${message}`);
         await at(page, "V057", lang);
       };
       await next.press("Enter");
       await checkError(name, lang === "ar" ? "اكتب اسم المنتج أولًا." : "Enter the product name first.");
+      expect((await name.getAttribute("aria-describedby")).split(/\s+/).includes("description-tip"), `${lang} ${width}: the original field description was removed`);
       await name.fill(entered);
       expect(await name.getAttribute("aria-invalid") === null, `${lang} ${width}: name remains invalid`);
       await next.press("Enter");
@@ -503,6 +510,53 @@ checks["product basics displays and clears inline required field errors (V057)"]
       await page.getByRole("button", { name: lang === "ar" ? "العودة" : "Back", exact: true }).press("Enter");
       await at(page, "V057", lang);
       expect(await name.inputValue() === entered && await category.inputValue() === "c3", `${lang} ${width}: basics did not survive Back`);
+      expect(!errors.length, errors[0]);
+    } finally {
+      await context.close();
+    }
+  }
+};
+checks["product shipping review retains width and restores pricing focus (V059)"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context, errors } = await open("V056", lang, { width });
+    const action = name => page.locator("main").getByRole("button", { name, exact: true });
+    const next = () => action(lang === "ar" ? "التالي" : "Next");
+    const back = () => action(lang === "ar" ? "العودة" : "Back");
+    try {
+      const entry = new URL(page.url());
+      entry.searchParams.set("review", "product");
+      await page.goto(entry.href);
+      await at(page, "V056", lang);
+      await page.locator("main a.btn.main").press("Enter");
+      await at(page, "V057", lang);
+      await page.locator("main input[data-placeholder=example]").fill("Review item");
+      await page.locator("main select:has(option[value=watches])").selectOption("c3");
+      await next().press("Enter");
+      await at(page, "V058", lang);
+      await next().press("Enter");
+      await at(page, "V061", lang);
+      await page.locator("#money-0").fill("41.25");
+      await page.locator("#qty").fill("17");
+      await next().press("Enter");
+      await at(page, "V059", lang);
+      const shippingWidth = page.locator("#side-1");
+      await shippingWidth.fill("12.5");
+      await back().press("Enter");
+      await at(page, "V061", lang);
+      await page.waitForFunction(() => document.activeElement === document.querySelector("main .pp-primary"));
+      expect(await page.locator("#money-0").inputValue() === "41.25" && await page.locator("#qty").inputValue() === "17", `${lang} ${width}: pricing did not survive Back`);
+      await next().press("Enter");
+      await at(page, "V059", lang);
+      expect(await shippingWidth.inputValue() === "12.5", `${lang} ${width}: shipping width did not survive Back`);
+      expect(!await page.locator("main .pp-save, main .pp-primary").count(), `${lang} ${width}: a catalog action was exposed in review mode`);
+      entry.searchParams.delete("review");
+      await page.goto(entry.href);
+      await at(page, "V056", lang);
+      await page.evaluate(() => window.SouqakDemo.go("V059"));
+      await at(page, "V059", lang);
+      const publish = action(lang === "ar" ? "نشر المنتج" : "Publish product");
+      expect(await publish.isVisible() && await publish.isEnabled(), `${lang} ${width}: the regular demo lost Publish`);
+      expect(await page.evaluate(() => !window.SouqakDemo.read().products && !window.SouqakDemo.read().published), `${lang} ${width}: the catalog changed`);
       expect(!errors.length, errors[0]);
     } finally {
       await context.close();
