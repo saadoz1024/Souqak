@@ -22,6 +22,7 @@ export async function openTestUploads({ as }) {
   const folder = await mkdtemp(join(tmpdir(), "souqak-uploads-"));
   const services = { store: createSimulatedFileStore(folder), scanner: createSimulatedVirusScanner() };
   return {
+    seedContent: (key, content) => services.store.put(key, content),
     /** The answer to a request, or null when it is not about files. */
     async answer(request) {
       const open = await app(), running = { ...open, who: ownErrors(open.who) }, path = new URL(request.url).pathname.split("/").slice(1).map(decodeURIComponent);
