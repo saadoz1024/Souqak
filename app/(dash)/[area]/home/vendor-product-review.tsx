@@ -102,7 +102,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const [checked, setChecked] = useState(false);
   const [moving, setMoving] = useState(false);
   const [historyTarget, setHistoryTarget] = useState<ProductReviewStep | null>(null);
-  const focus = useRef("");
+  const focus = useRef<{ target: string; origin?: Element | null } | null>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   const retryFocused = useRef(false);
   const goingBack = useRef(false);
@@ -112,7 +112,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     destination: ProductReviewStep;
     field: FieldName;
     restoreFocus: boolean;
-    recovering: boolean;
+    focusOrigin?: Element | null;
   } | null>(null);
   const t = copy[lang];
   const index = productReviewSteps.indexOf(step);
@@ -131,7 +131,9 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     const destination = invalid === "name" || invalid === "category" ? "basics" : invalid ? "pricing" : target;
     if (fromHistory && invalid) {
       // Return to the existing valid step without turning the rejected entry into a duplicate.
-      historyCorrection.current = { destination, field: invalid, restoreFocus, recovering };
+      historyCorrection.current = {
+        destination, field: invalid, restoreFocus, focusOrigin: recovering ? document.activeElement : undefined,
+      };
       history.back();
       return;
     }
@@ -141,9 +143,11 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       history.pushState(null, "", address);
       reviewAddress.current = address.pathname + address.search;
     }
-    focus.current = "";
-    if (restoreFocus)
-      focus.current = invalid ? fieldId(invalid) : step === "shipping" && destination === "pricing" ? nextId : headingId;
+    focus.current = null;
+    if (restoreFocus) {
+      const target = invalid ? fieldId(invalid) : step === "shipping" && destination === "pricing" ? nextId : headingId;
+      focus.current = { target };
+    }
     setChecked(!!invalid);
     setStep(destination);
     setHistoryTarget(null);
@@ -181,12 +185,9 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
         }
         historyCorrection.current = null;
         const returnedToField = target === correction.destination;
-        const active = document.activeElement;
-        // During recovery, a user can move focus after verification and before history settles.
-        const canRestoreFocus = !correction.recovering || active === document.body || active === retryButton.current;
-        focus.current = "";
-        if (correction.restoreFocus && canRestoreFocus)
-          focus.current = returnedToField ? fieldId(correction.field) : headingId;
+        focus.current = correction.restoreFocus
+          ? { target: returnedToField ? fieldId(correction.field) : headingId, origin: correction.focusOrigin }
+          : null;
         setChecked(returnedToField);
         setStep(target);
         setHistoryTarget(null);
@@ -221,10 +222,14 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       retryButton.current?.focus();
     }
     if (access !== "ready" || moving || historyTarget) return;
-    const target = focus.current || (retryFocused.current && document.activeElement === document.body ? headingId : "");
-    focus.current = "";
+    const requested = focus.current;
+    const active = document.activeElement;
+    const target = requested?.target ?? (retryFocused.current && active === document.body ? headingId : "");
+    focus.current = null;
     retryFocused.current = false;
-    if (target) document.getElementById(target)?.focus();
+    // A correction can yield to the user both during traversal and before this commit.
+    if (target && (requested?.origin === undefined || requested.origin === active || active === document.body))
+      document.getElementById(target)?.focus();
   }, [access, moving, historyTarget, step]);
 
   function next(event: FormEvent<HTMLFormElement>) {
