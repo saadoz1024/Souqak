@@ -36,6 +36,7 @@ const uuid = "00000000-0000-4000-8000-000000000001";
 // Some routes check the address or the body before they ask who is there. These pass that check.
 const store = "test-one";
 const invitationCancellation = "vendor/handover/[store]/invitations/cancel";
+const staffReview = "vendor/staff";
 const storedWatchlistRoute = "local-investor/stored-watchlist/[business]";
 const storedWatchlistSwitch = "SOUQAK_LOCAL_STORED_INVESTOR_WATCHLIST";
 const right = {
@@ -46,6 +47,7 @@ const right = {
   "vendor/store/[store]/[[...path]]": { path: [] },
 };
 const bodies = {
+  [staffReview]: { action: "remove", target: uuid, revision: "0" },
   [storedWatchlistRoute]: { store: "test-two", watched: true },
   "local-investor/comparison-report": {
     period: "7d", storeIds: ["store-paper", "store-travel"], revision: "0".repeat(64),
@@ -104,16 +106,18 @@ test("a page opened for one account never writes for another", async t => {
     }
     if (!mayWrite) continue;
     const module = await import(file);
-    const methods = writes.filter(method => module[method]);
+    const methods = (route === staffReview ? ["GET", ...writes] : writes).filter(method => module[method]);
     for (const method of methods) {
       const params = paramsOf(route);
-      const address = route.replace(/\[+(?:\.\.\.)?([a-z]+)\]+/g, (_, name) => [params[name]].flat().join("/"));
+      const address = route.replace(/\[+(?:\.\.\.)?([a-z]+)\]+/g, (_, name) => [params[name]].flat().join("/"))
+        + (route === staffReview ? `?store=${store}` : "");
       const send = async account => {
         const before = await changes();
-        const response = await module[method](new Request(`${origin}/api/${address}`, { method, body: JSON.stringify(bodies[route] ?? {}),
+        const response = await module[method](new Request(`${origin}/api/${address}`, { method,
+          ...(method !== "GET" && { body: JSON.stringify(bodies[route] ?? {}) }),
           headers: { ...headers, cookie, ...(account && { "x-souqak-account": account }) } }),
           { params: Promise.resolve(params) });
-        const body = route === invitationCancellation
+        const body = route === invitationCancellation || route === staffReview
           ? await response.text()
           : await response.json().catch(() => null);
         return { status: response.status, body, changed: await changes() !== before };
@@ -142,12 +146,14 @@ test("a page opened for one account never writes for another", async t => {
   assert.ok(found["POST local-investor/comparison-report"], "comparison report must be exercised");
   const cancel = `POST ${invitationCancellation}`;
   assert.ok(found[cancel], "invitation cancellation must be exercised");
+  for (const method of ["GET", "POST"])
+    assert.ok(found[`${method} ${staffReview}`], "Staff route must be exercised when the preview is closed");
   assert.ok(found["POST " + storedWatchlistRoute], "stored watchlist must be exercised");
   const watchlistClosed = { status: 404, body: { error: "missing" }, changed: false };
   assert.deepEqual(storedWatchlistOff, [watchlistClosed, watchlistClosed, watchlistClosed]);
   const unsafe = Object.keys(found).filter(name => {
     const [other, unnamed, own] = found[name];
-    if (name === cancel) {
+    if (name === cancel || name === `GET ${staffReview}` || name === `POST ${staffReview}`) {
       const refusal = { status: 404, body: "", changed: false };
       return !isDeepStrictEqual([other, unnamed, own], [refusal, refusal, refusal]);
     }
@@ -160,7 +166,7 @@ test("a page opened for one account never writes for another", async t => {
       own.body?.error === "other_account" || own.body?.fields?.account !== undefined;
   });
   assert.deepEqual(unsafe.map(name => [name, ...found[name].map(one => JSON.stringify(one))]), []);
-  console.log(`${Object.keys(found).length} writing methods asked, ${Object.keys(others).length} routes left out with a reason`);
+  console.log(`${Object.keys(found).length} route methods asked, ${Object.keys(others).length} routes left out with a reason`);
 });
 
 test("guests, signing in and out, and a page that was open before the release", async t => {
