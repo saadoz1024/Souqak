@@ -11,7 +11,8 @@ import { findStoreOrders } from "../../../../lib/server/orders";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { maySaveVendorThreshold, readVendorThreshold } from "../../../../lib/server/vendor-stock";
 import { walletReadRight } from "../../../../lib/server/vendor-wallet";
-import { FactoryAccess, FactoryAccessStatus, FactoryLoadRetry } from "./factory-protected-request";
+import { FactoryAccess, FactoryAccessStatus, FactoryLoadRetry, FactoryProtected } from "./factory-protected-request";
+import { ConfirmVendorBusinessChoice, VendorBusinessChoiceLink } from "./vendor-business-choice";
 import { VendorFrameB, type VendorFrameLinks } from "./vendor-frame-b";
 import { KeepTyped } from "./vendor-keep-typed";
 import page from "./vendor-notifications.module.css";
@@ -31,6 +32,7 @@ export type VendorPage =
     /** Its name in both languages, and what the person may do there. */
     business: Business;
     member: Member;
+    choiceSession: string;
     /** The page in its frame, under the name of the store. It is hidden while the session is checked again, which
      * keeps what was typed, and gone when the session or a right has ended. */
     show: (content: ReactNode) => ReactNode;
@@ -91,6 +93,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
   let writes = false;
   let walletVisible = false;
+  let choiceSession: string | undefined;
   const body = (content: ReactNode) => <div className={`${styles.home} ${page.page}${tab === "products" ? " " + products.productsPage : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
     <h1>{title}</h1>
     {content}
@@ -110,6 +113,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
     </div>
   </main>;
   const problem = (message: string, retry = false) => frame(<div className={styles.empty}>
+    {choiceSession && <ConfirmVendorBusinessChoice session={choiceSession} store={null} />}
     <p role="alert">{message}</p>
     {retry && <FactoryLoadRetry lang={lang} />}
   </div>);
@@ -126,12 +130,18 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   if (query.store !== undefined && !store) return closed(denied());
   const businesses = await running.who.businesses(sent).catch(() => undefined);
   if (businesses === undefined) return closed(failed());
-  if (businesses === null) return signIn();
+  const signed = running.cookie.read(sent);
+  if (businesses === null || !signed) return signIn();
+  const choiceSessionId = createHash("sha256").update("vendor-product-choice\0").update(signed).digest("hex");
+  choiceSession = choiceSessionId;
   const choices = businesses.filter(business => hasRights(business, rights));
+  const from = choices.find(({ id }) => id === query.from)?.id;
   if (!store && choices.length > 1) return closed(frame(<section className={styles.panel}>
     <h2>{t("اختر المتجر", "Choose a store")}</h2>
     <ul className={page.list}>{choices.map(({ id, name }) => <li key={id}>
-      <a className={page.open} href={here(id)}><bdi>{name[lang]}</bdi></a>
+      <VendorBusinessChoiceLink className={page.open} href={here(id)} session={choiceSessionId} from={from} store={id}>
+        <bdi>{name[lang]}</bdi>
+      </VendorBusinessChoiceLink>
     </li>)}</ul>
   </section>));
   const business = store ? choices.find(({ id }) => id === store) : choices[0];
@@ -142,8 +152,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
 
   const member = await running.who.member(sent, business.id).catch(() => undefined);
   if (member === undefined) return closed(failed());
-  const signed = running.cookie.read(sent);
-  if (member === null || !signed) return signIn();
+  if (member === null) return signIn();
   if (!rights.every(name => permits({ userId: member.accountId, merchantId: store }, member.memberships, name, store))) {
     return closed(denied());
   }
@@ -173,16 +182,17 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   }
 
   const showForm = (content: ReactNode) => {
-    if (!layoutB) return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{content}</FactoryAccess>);
+    const confirm = <FactoryProtected><ConfirmVendorBusinessChoice session={choiceSessionId} store={store} /></FactoryProtected>;
+    if (!layoutB) return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{confirm}{content}</FactoryAccess>);
     return <FactoryAccess lang={lang} verifyAction={verifyAccess} status={false}>
       <VendorPageFrameB lang={lang} title={title} current={tab} member={member}
-        chooseStore={choices.length > 1 ? `/vendor/home?tab=${tab}` : undefined}>
-        {body(<><FactoryAccessStatus lang={lang} />{content}</>)}
+        chooseStore={choices.length > 1 ? `/vendor/home?tab=${tab}&from=${store}` : undefined}>
+        {body(<><FactoryAccessStatus lang={lang} />{confirm}{content}</>)}
       </VendorPageFrameB>
     </FactoryAccess>;
   };
   return {
-    open: true, store, business, member, failed, denied, showForm,
+    open: true, store, business, member, choiceSession: choiceSessionId, failed, denied, showForm,
     show: content => showForm(<KeepTyped>
       <p className={tab === "products" ? `${styles.caption} ${products.storeCaption}` : styles.caption}>
         {tab === "products" && <span className={products.storePrefix}>{t("منتجات متجر", "Products for")}{" "}</span>}
