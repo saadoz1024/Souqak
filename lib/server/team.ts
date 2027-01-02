@@ -170,10 +170,26 @@ export function teamEngine(auth: SessionResolver, merchantId: string, seeds: rea
     });
   }
 
+  function ownerReview(session: string) {
+    const userId = auth.resolve(session)?.accountId;
+    const actor = userId && state.members.get(userId);
+    if (!actor || !actor.owner || !actor.manage) return null;
+    return {
+      permissions: [...actor.permissions],
+      people: Array.from(state.members, ([id, member]) => ({
+        id,
+        permissions: [...member.permissions],
+        owner: member.owner,
+        editable: !member.owner && !member.manage && covers(actor, member),
+      })),
+    };
+  }
+
   const team = {
     invite: (session: string, target: string, input: unknown) => invite(session, target, input, false),
     issueInvitation: (session: string, target: string, input: unknown) => invite(session, target, input, true),
     accept, cancel,
+    ownerReview,
     change: (session: string, target: string, input: unknown) => edit(session, target, "change", input),
     remove: (session: string, target: string) => edit(session, target, "remove"),
     memberships: (): Membership[] => Array.from(state.members, ([id, member]) => ({
