@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Eye, ImageOff, Info, Layers, Ruler, Shapes, Tag, Weight } from "lucide-react";
 import type { Locale } from "../../../../lib/catalog";
 import { productReviewStep, productReviewSteps, validReviewPrice, validReviewStock, type ProductReviewStep } from "../../../../lib/product-review";
@@ -107,6 +107,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const retryButton = useRef<HTMLButtonElement>(null);
   const retryFocused = useRef(false);
   const goingBack = useRef(false);
+  const leaving = useRef(false);
   const operation = useRef(0);
   const reviewAddress = useRef("");
   const historyCorrection = useRef<{
@@ -159,6 +160,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     if (fromHistory) setHistoryTarget(target);
     setMoving(true);
     const allowed = await recheck(true, true);
+    if (leaving.current) return;
     if (issued !== operation.current) return;
     if (allowed) showStep(target, fromHistory,
       !retrying || document.activeElement === document.body || document.activeElement === retryButton.current,
@@ -167,6 +169,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   }, [recheck, showStep]);
 
   function retry() {
+    if (leaving.current) return;
     if (historyTarget) void move(historyTarget, true, true);
     else void recheck(true);
   }
@@ -179,6 +182,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   useEffect(() => {
     reviewAddress.current ||= location.pathname + location.search;
     const restored = () => {
+      if (leaving.current) return;
       // A fragment belongs to the current step, even while the visible step is waiting for access.
       const address = location.pathname + location.search;
       const target = productReviewStep(new URLSearchParams(location.search).get("review"));
@@ -219,12 +223,13 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     return () => document.removeEventListener("focusin", trackFocus);
   }, []);
   useEffect(() => {
-    if (access !== "ready" || moving || !historyTarget || historyCorrection.current) return;
+    if (leaving.current || access !== "ready" || moving || !historyTarget || historyCorrection.current) return;
     // A corrective popstate can reach the earlier entry before its state update commits.
     if (new URLSearchParams(location.search).get("review") !== historyTarget) return;
     showStep(historyTarget, true, document.activeElement === document.body, true);
   }, [access, moving, historyTarget, showStep]);
   useLayoutEffect(() => {
+    if (leaving.current) return;
     if (access === "failed" && retryFocused.current && document.activeElement === document.body) {
       retryButton.current?.focus();
     }
@@ -241,7 +246,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
 
   function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (moving || step === "shipping") return;
+    if (leaving.current || moving || step === "shipping") return;
     const invalid = step === "basics" ? invalidBasics : step === "pricing" ? invalidPricing : "";
     if (invalid) {
       setChecked(true);
@@ -249,6 +254,12 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       return;
     }
     void move(productReviewSteps[index + 1], false);
+  }
+
+  function leaveReview(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // The pending access check can finish before the new document triggers pagehide.
+    leaving.current = true;
   }
 
   function field(name: FieldName, inputMode?: "decimal" | "numeric") {
@@ -288,7 +299,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   useLayoutEffect(() => {
     const requested = imageFocus.current;
     imageFocus.current = null;
-    if (!requested) return;
+    if (leaving.current || !requested) return;
     const active = document.activeElement;
     // The main tile replaces the action that activated it. Keep any newer focus.
     if (active === requested.origin || (active === document.body && !requested.origin?.isConnected))
@@ -321,7 +332,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const Previous = lang === "ar" ? ArrowRight : ArrowLeft;
   const Next = lang === "ar" ? ArrowLeft : ArrowRight;
   const exit = <a id="product-review-exit" className={ready && step === "shipping" ? shared.primary : `${shared.secondary} ${styles.exit}`}
-    href={exitHref}>{t.exit}</a>;
+    href={exitHref} onClick={leaveReview}>{t.exit}</a>;
 
   return <div className={styles.review}>
     <div className={styles.flow}>
@@ -396,7 +407,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
             {step !== "shipping" && exit}
             <div className={styles.stepButtons}>
               {index > 0 && <button type="button" className={shared.secondary} onClick={() => {
-                if (goingBack.current) return;
+                if (leaving.current || goingBack.current) return;
                 goingBack.current = true;
                 history.back();
               }}>
