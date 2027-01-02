@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { MessageCircleText, X } from "lucide-react";
@@ -9,60 +9,46 @@ import styles from "../../../../components/dashboards/factory-home.module.css";
 import drawer from "./factory-request-drawer.module.css";
 import { keepReturning, returnPlace, scrollToPlace } from "./opening-place";
 import { FactoryRequestRejection, type LocalRejection } from "./factory-request-rejection";
+import { createFactoryAccessChecks } from "./factory-access-checks";
 
 type Access = "starting" | "ready" | "checking" | "failed" | "ended";
 
 /** `preparing` is true while a quote draft is open. */
-const AccessContext = createContext<{ access: Access; recheck: (hide?: boolean) => Promise<boolean>; preparing: RefObject<boolean>; confirming: RefObject<boolean> }>({
+const AccessContext = createContext<{ access: Access; recheck: (hide?: boolean, fresh?: boolean) => Promise<boolean>; preparing: RefObject<boolean>; confirming: RefObject<boolean> }>({
   access: "starting", recheck: async () => false, preparing: { current: false }, confirming: { current: false },
 });
 const requestPanelId = "factory-request-panel";
 
 /** Rechecks the session and the store for everything protected on the page, with one request for all of it. */
-export function FactoryAccess({ lang, verifyAction, children, status = true }: {
+export function FactoryAccess({ lang, verifyAction, children, status = true, isClosed }: {
   lang: "ar" | "en";
   /** False when the open request on the page says it. */
   status?: boolean;
   verifyAction: (duringConfirmation: boolean) => Promise<"allowed" | "ended" | "failed">;
+  isClosed?: () => boolean;
   children: ReactNode;
 }) {
   const [access, setAccess] = useState<Access>("starting");
-  const generation = useRef(0);
-  const pending = useRef<Promise<boolean> | null>(null);
   const shown = useRef(false);
   const arrived = useRef(false);
   const preparing = useRef(false);
   const confirming = useRef(false);
   const place = useRef<{ id: string; top: number; panel: number } | null>(null);
 
-  const recheck = useCallback((hide = false) => {
-    if (hide) setAccess("checking");
-    if (pending.current) return pending.current;
-    const issued = generation.current;
-    const current = verifyAction(confirming.current).then(result => {
-      if (issued !== generation.current) return false;
-      if (result === "ended") {
-        // Remove the old content before reloading under the current authority.
-        flushSync(() => setAccess("ended"));
-        location.reload();
-        return false;
-      }
-      setAccess(result === "allowed" ? "ready" : "failed");
-      return result === "allowed";
-    }).catch(() => {
-      if (issued === generation.current) setAccess("failed");
-      return false;
-    }).finally(() => {
-      if (pending.current === current) pending.current = null;
-    });
-    pending.current = current;
-    return current;
-  }, [verifyAction]);
+  const { recheck, invalidate } = useMemo(() => createFactoryAccessChecks({
+    verify: () => verifyAction(confirming.current),
+    update: setAccess,
+    ended: () => {
+      // Remove the old content before reloading under the current authority.
+      flushSync(() => setAccess("ended"));
+      location.reload();
+    },
+    isClosed,
+  }), [verifyAction, isClosed]);
 
   useEffect(() => {
     function conceal() {
-      generation.current++;
-      pending.current = null;
+      invalidate();
       confirming.current = false;
       if (shown.current) place.current = {
         id: document.activeElement?.id ?? "", top: window.scrollY, panel: document.getElementById(requestPanelId)?.scrollTop ?? 0,
@@ -79,8 +65,7 @@ export function FactoryAccess({ lang, verifyAction, children, status = true }: {
       else returned();
     }
     function leaving() {
-      generation.current++;
-      pending.current = null;
+      invalidate();
       flushSync(() => setAccess("ended"));
     }
     function restored(event: PageTransitionEvent) {
@@ -104,8 +89,7 @@ export function FactoryAccess({ lang, verifyAction, children, status = true }: {
     window.addEventListener("pageshow", restored);
     void recheck();
     return () => {
-      generation.current++;
-      pending.current = null;
+      invalidate();
       window.clearInterval(poll);
       document.removeEventListener("click", opening);
       document.removeEventListener("visibilitychange", visibility);
@@ -113,7 +97,7 @@ export function FactoryAccess({ lang, verifyAction, children, status = true }: {
       window.removeEventListener("pagehide", leaving);
       window.removeEventListener("pageshow", restored);
     };
-  }, [recheck]);
+  }, [invalidate, recheck]);
 
   // Protected content is new in the page each time it is shown, so the browser cannot keep the place by itself.
   useLayoutEffect(() => {
@@ -175,6 +159,8 @@ export function FactoryAccessStatus({ lang }: { lang: "ar" | "en" }) {
     </div>}
   </>;
 }
+
+export const useFactoryAccess = () => useContext(AccessContext);
 
 /** For a page whose first load failed: loads the same address again. */
 export function FactoryLoadRetry({ lang }: { lang: "ar" | "en" }) {

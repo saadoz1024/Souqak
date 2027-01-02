@@ -8,6 +8,7 @@
 // SOUQAK_TEST_UPLOADS=1 puts the simulated storage and virus scanner in front of the app, so that documents
 // can be sent. Without it uploads are closed, as in the real app.
 // SOUQAK_TEST_PG_BIN=<PostgreSQL 17 bin folder> uses a temporary native PostgreSQL in the place of the embedded one.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
@@ -68,8 +69,15 @@ const app = next({ dev, hostname, port, webpack: true });
 // The open port would keep this running after a failed start, such as one without a build.
 await app.prepare().catch(error => { console.error(error); process.exit(1); });
 const handle = app.getRequestHandler();
+const directRequests = new AsyncLocalStorage();
+globalThis.souqakDirectProductReview = () => directRequests.getStore() === true;
 async function answer(request, response) {
-  if (!uploads || !/^\/api\/(files|applications)\//.test(request.url)) return handle(request, response);
+  if (!uploads || !/^\/api\/(files|applications)\//.test(request.url)) {
+    // Next adds its own forwarding headers. Only the original request can establish a direct connection.
+    const direct = request.socket.remoteAddress === hostname && !Object.keys(request.headers)
+      .some(name => name === "forwarded" || name.startsWith("x-forwarded-"));
+    return directRequests.run(direct, () => handle(request, response));
+  }
   const headers = new Headers(Object.entries(request.headers).filter(([, value]) => typeof value === "string"));
   const hasBody = !["GET", "HEAD"].includes(request.method);
   const found = await uploads.answer(new Request(origin + request.url, { method: request.method, headers, ...(hasBody && { body: Readable.toWeb(request), duplex: "half" }) }));

@@ -33,6 +33,7 @@ export default async function DashboardHome({
   }
   if (area === "investor" && process.env.SOUQAK_DATABASE_URL) return <InvestorClosed query={query} />;
   const StoredPage = area === "vendor" ? storedVendorPage(other.tab) : null;
+  if (area === "vendor" && other.tab === "products" && other.review !== undefined && !StoredPage) notFound();
   if (StoredPage) return <StoredPage query={query} />;
   if (
     period !== undefined &&

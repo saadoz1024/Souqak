@@ -1,17 +1,21 @@
-import { redirect } from "next/navigation";
-import { ChevronLeft, ChevronRight, ImageOff, Search } from "lucide-react";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { ChevronLeft, ChevronRight, Eye, ImageOff, Search } from "lucide-react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import { countProducts } from "../../../../lib/count";
+import { productReviewStep } from "../../../../lib/product-review";
+import { localProductReview } from "../../../../lib/server/local-product-review";
 import { findProducts, type FoundProducts } from "../../../../lib/server/products";
 import { readProductChoice } from "../../../../lib/server/vendor-product-choice";
 import { mayExportProducts } from "../../../../lib/server/vendor-product-export";
 import { money } from "../../../../lib/supplier-format";
 import page from "./vendor-notifications.module.css";
-import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
+import { openVendorPage, storeOf, vendorLang, type VendorQuery } from "./vendor-page";
 import { ProductChoiceBar, ProductChoiceField, ProductChoiceLink, ProductChoices, ProductExportActions, ProductTick } from "./vendor-product-choice";
 import { numbersIn, withChoice, writtenChoice } from "./vendor-product-choice-address";
 import { openProduct, ProductLink } from "./vendor-product-details";
 import { VendorProductSummary } from "./vendor-product-summary";
+import { VendorProductReview } from "./vendor-product-review";
 import own from "./vendor-products.module.css";
 
 export const statuses = {
@@ -36,6 +40,10 @@ const periodNames = Object.keys(periods) as Period[];
 export async function VendorProducts({ query }: { query: VendorQuery }) {
   const lang = await vendorLang();
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const reviewEnabled = localProductReview(await headers());
+  const review = productReviewStep(query.review);
+  if (query.review !== undefined && (!reviewEnabled || !review || !storeOf(query))) notFound();
+  const reviewTitle = t("معاينة منتج جديد", "Review a new product");
   const searchLabel = t("ابحث باسم المنتج", "Search by product name");
   const categoryLabel = t("الفئة", "Category");
   const unavailable = t("غير متاح هنا", "Unavailable here");
@@ -60,11 +68,18 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
   const keepChoice = (path: string) => withChoice(path, writtenChoice(query.choose));
   const title = t("المنتجات", "Products");
   const asked = query.product;
-  const opened = await openVendorPage({ query, lang, tab: "products", title, sameRights: true,
-    here: store => keepChoice(address(store, { number: at, product: asked })),
+  const reviewAddress = (store: string) => address(store, { number: at }) + "&review=basics";
+  const opened = await openVendorPage({ query, lang, tab: "products", title: review ? reviewTitle : title,
+    sameRights: true, productReview: !!review,
+    here: store => review ? reviewAddress(store) : keepChoice(address(store, { number: at, product: asked })),
     failure: t("تعذّر تحميل المنتجات.", "Couldn’t load products.") });
   if (!opened.open) return opened.view;
   const { store, member, choiceSession, show, failed, denied } = opened;
+  if (review) {
+    if (review !== "basics") redirect(reviewAddress(store));
+    return opened.showForm(<VendorProductReview key={choiceSession + ":" + store}
+      lang={lang} title={reviewTitle} exitHref={address(store, { number: at }) + "#vendor-product-review-entry"} />, <></>);
+  }
   const product = asked === undefined ? null : await openProduct({ lang, asked, back: keepChoice(address(store, { number: at })), page: opened });
   if (product && "view" in product) return product.view;
 
@@ -121,7 +136,8 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
     {list ? results(list) : <ProductChoiceBar lang={lang} />}
     {(search || status || period !== "all") && <p><ProductChoiceLink href={address(store, { words: "", state: "", time: "all" })}>
       {t("مسح البحث والفلاتر", "Clear search and filters")}</ProductChoiceLink></p>}
-  </section>{product?.drawer}</ProductChoices>);
+  </section>{product?.drawer}</ProductChoices>, reviewEnabled && <a id="vendor-product-review-entry"
+    className={styles.primary} href={reviewAddress(store)}><Eye size={18} aria-hidden="true" />{reviewTitle}</a>);
 
   function results({ items, total, size, counts, undated }: FoundProducts) {
     const last = Math.max(1, Math.ceil(total / size));
