@@ -29,7 +29,7 @@ export async function VendorTaxonomy({ query }: { query: VendorQuery }) {
     here: store => address(store, kind, store === query.store ? Object.fromEntries(
       Object.entries(query).flatMap(([key, value]) => typeof value === "string" && ["term", "parent", "page"].includes(key)
         ? [[key, value]] : []),
-    )) : {}),
+    ) : {}),
   });
   if (!access.open) return access.view;
   const { store, member } = access;
