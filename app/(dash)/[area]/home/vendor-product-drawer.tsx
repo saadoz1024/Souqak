@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Eye, X } from "lucide-react";
+import { Eye, ImageOff, X } from "lucide-react";
 import type { Locale } from "../../../../lib/catalog";
 import drawer from "../../../../components/store/supplier-drawer.module.css";
 import connected from "./factory-connected.module.css";
@@ -53,6 +53,32 @@ export function VendorProductDrawer({ lang, number, closeHref, children, footer 
       {footer && <footer className={`${drawer.foot} ${own.foot}`}>{footer}</footer>}
     </div>
   </dialog>;
+}
+
+export function VendorProductGallery({ ids, lang, name, store }: { ids: string[]; lang: Locale; name: string; store: string }) {
+  const [selected, select] = useState<string>();
+  const [failed, setFailed] = useState<string[]>([]);
+  const available = ids.filter(id => !failed.includes(id));
+  const shown = selected && available.includes(selected) ? selected : available[0];
+  const source = (id: string) => `/api/files/${encodeURIComponent(id)}?as=${encodeURIComponent(store)}`;
+  const skip = (id: string) => setFailed(previous => previous.includes(id) ? previous : [...previous, id]);
+
+  const nothingLoaded = (image: HTMLImageElement | null, id: string) => {
+    if (image?.complete && !image.naturalWidth) skip(id);
+  };
+
+  return <div className={own.gallery}>
+    {shown ? <img key={shown} className={own.picture} alt={name} src={source(shown)} ref={image => nothingLoaded(image, shown)} onError={() => skip(shown)} />
+      : <p className={own.imageWell} role="status"><ImageOff size={22} aria-hidden="true" />
+        {lang === "ar" ? "صور المنتج غير متاحة هنا." : "Product images are unavailable here."}
+      </p>}
+    {available.length > 1 && <div className={own.thumbnails}>
+      {available.map(id => <button key={id} type="button" aria-pressed={id === shown} onClick={() => select(id)}
+        aria-label={lang === "ar" ? `عرض الصورة ${ids.indexOf(id) + 1}` : `Show image ${ids.indexOf(id) + 1}`}>
+        <img alt="" src={source(id)} ref={image => nothingLoaded(image, id)} onError={() => skip(id)} />
+      </button>)}
+    </div>}
+  </div>;
 }
 
 /** Two lines, as drawn. The button is there only when there is more. */
