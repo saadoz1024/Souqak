@@ -473,6 +473,42 @@ for (const [frame, row, bin] of [["V058", "li:has(button.pi-remove)", "button.pi
 }
 /* Head's five points of 23 December: empty boxes, the preview of a new product, quick presses, the basket after Back, the photo. */
 const VIEWS = [["ar", 1440], ["en", 1440], ["ar", 390], ["en", 390]];
+checks["product basics displays and clears inline required field errors (V057)"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context, errors } = await open("V057", lang, { width });
+    try {
+      const next = page.getByRole("button", { name: lang === "ar" ? "التالي" : "Next", exact: true });
+      const name = page.locator("main input[data-placeholder=example]");
+      const category = page.locator("main select:has(option[value=watches])");
+      const entered = lang === "ar" ? "مصباح أزرق" : "Blue lamp";
+      const checkError = async (field, message) => {
+        const result = await field.evaluate(input => {
+          const error = document.getElementById(input.getAttribute("aria-describedby"));
+          return input.getAttribute("aria-invalid") === "true" && document.activeElement === input &&
+            error === input.closest("label").nextElementSibling && error?.textContent;
+        });
+        expect(result === message, `${lang} ${width}: missing associated, focused error: ${message}`);
+        await at(page, "V057", lang);
+      };
+      await next.press("Enter");
+      await checkError(name, lang === "ar" ? "اكتب اسم المنتج أولًا." : "Enter the product name first.");
+      await name.fill(entered);
+      expect(await name.getAttribute("aria-invalid") === null, `${lang} ${width}: name remains invalid`);
+      await next.press("Enter");
+      await checkError(category, lang === "ar" ? "اختر التصنيف أولًا." : "Choose a category first.");
+      await category.selectOption("c3");
+      expect(await category.getAttribute("aria-invalid") === null, `${lang} ${width}: category remains invalid`);
+      await next.press("Enter");
+      await at(page, "V058", lang);
+      await page.getByRole("button", { name: lang === "ar" ? "العودة" : "Back", exact: true }).press("Enter");
+      await at(page, "V057", lang);
+      expect(await name.inputValue() === entered && await category.inputValue() === "c3", `${lang} ${width}: basics did not survive Back`);
+      expect(!errors.length, errors[0]);
+    } finally {
+      await context.close();
+    }
+  }
+};
 checks["an empty product box has the sign, and clothes of another colour are empty (F002)"] = async () => {
   for (const [lang, width] of VIEWS) {
     const { page, context } = await open("F002", lang, { width });

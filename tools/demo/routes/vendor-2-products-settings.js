@@ -1787,17 +1787,29 @@
 
   /* The form's own choice is "watches"; the list's categories are added as c1, c2 and so on. */
   const chosenCategory = () => (valueOf(categoryField) === "watches" ? WATCHES : Number(valueOf(categoryField).slice(1)) || undefined);
+  const basicName = { selector: nameField, error: "souqak-d-name-error", message: both("اكتب اسم المنتج أولًا.", "Enter the product name first.") };
+  const basicCategory = { selector: categoryField, error: "souqak-d-category-error", message: both("اختر التصنيف أولًا.", "Choose a category first.") };
+  const requireBasic = ({ selector, error, message }) => {
+    if (valueOf(selector)) return true;
+    const field = $(selector);
+    $(`#${error}`).textContent = pick(message);
+    field.setAttribute("aria-invalid", "true");
+    field.focus();
+    return false;
+  };
   const basics = () => {
-    if (!need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.")) return false;
     setDraft({ name: valueOf(nameField).slice(0, 60), title: valueOf("main textarea").slice(0, 200), brand: valueOf(brandField), cat: chosenCategory() });
-    return true;
   };
   rule("V057", "main button", { text: both("التالي", "Next"), to: "V058",
     setup: [fill(nameField, "Sample watch"), fill(categoryField, "watches")],
-    run: () => (need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.") && need(categoryField, "اختر التصنيف أولًا.", "Choose a category first.")) && basics(),
+    run: () => {
+      if (!requireBasic(basicName) || !requireBasic(basicCategory)) return false;
+      basics();
+    },
   });
   rule("V057", "main button", { text: saveDraft, to: "V056", setup: [fill(nameField, "Sample watch")], run: () => {
-    if (!basics()) return false;
+    if (!requireBasic(basicName)) return false;
+    basics();
     keep("off");
   } });
   rule("V057", "main button", { text: both("إضافة مواصفة", "Add specification"), see: ".souqak-d-spec",
@@ -1817,6 +1829,27 @@
   onEnter("V057", () => {
     const category = $(categoryField);
     if (category) CATS.forEach((cat, i) => { if (i + 1 !== WATCHES) category.add(new Option(pick(cat), `c${i + 1}`)); });
+    style(`.souqak-d-basics-error { margin: 0; color: #b42318; font-size: 13px; }
+      .souqak-d-basics-error:not(:empty) { margin-block-start: 4px; }`);
+    for (const { selector, error } of [basicName, basicCategory]) {
+      const field = $(selector);
+      const label = field.closest("label");
+      const group = make("div");
+      label.before(group);
+      group.append(label);
+      const notice = make("p", "", group);
+      notice.id = error;
+      notice.className = "souqak-d-basics-error";
+      notice.setAttribute("role", "alert");
+      field.setAttribute("aria-describedby", error);
+      const clear = () => {
+        if (!valueOf(selector)) return;
+        notice.textContent = "";
+        field.removeAttribute("aria-invalid");
+      };
+      field.addEventListener("input", clear);
+      field.addEventListener("change", clear);
+    }
     note("#specs-reason", "عرض تجريبي: يمكن إضافة اللون فقط.", "Demo: only the color can be added.");
     draftSteps("V057");
     const d = draft();
