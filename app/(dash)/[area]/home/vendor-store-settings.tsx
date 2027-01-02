@@ -1,3 +1,4 @@
+import { record } from "../../../../lib/server/own-records";
 import { readPage } from "../../../../lib/server/store-settings";
 import { maySaveVendorThreshold, readVendorThreshold } from "../../../../lib/server/vendor-stock";
 import { VendorLowStock } from "./vendor-low-stock";
@@ -26,7 +27,7 @@ export async function VendorStoreSettings({ query }: { query: VendorQuery }) {
     const profile = await readPage(member);
     if (!profile.ok) return profile.code === "denied" ? denied() : failed();
     return showForm(<VendorStoreDetails lang={lang} store={store} name={business.name[lang]}
-      draft={profile.value.page} published={profile.value.live?.page} />);
+      draft={profile.value.page} published={record(profile.value.live)?.page} />);
   }
   // The key: another person or store never gets what was typed for this one.
   return showForm(<>

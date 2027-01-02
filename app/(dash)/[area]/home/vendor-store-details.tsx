@@ -1,4 +1,5 @@
 import type { Locale } from "../../../../lib/catalog";
+import { record } from "../../../../lib/server/own-records";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import { FactoryProtected } from "./factory-protected-request";
 import { VendorStorePicture } from "./vendor-store-picture";
@@ -7,21 +8,9 @@ import css from "./vendor-store-details.module.css";
 const text = (value: unknown) => typeof value === "string" && value.trim() ? value : null;
 
 function languageText(value: unknown, lang: Locale) {
-  if (!value || typeof value !== "object") return null;
-  const pair = value as { ar?: unknown; en?: unknown };
-  return text(pair[lang]) ?? text(pair[lang === "ar" ? "en" : "ar"]);
+  const pair = record(value);
+  return text(pair?.[lang]) ?? text(pair?.[lang === "ar" ? "en" : "ar"]);
 }
-
-type Page = {
-  theme?: unknown;
-  profile?: {
-    name?: unknown;
-    handle?: unknown;
-    description?: unknown;
-    logoFileId?: unknown;
-    coverFileId?: unknown;
-  } | null;
-} | null | undefined;
 
 const themes = {
   default: { ar: "افتراضي", en: "Default" },
@@ -36,11 +25,12 @@ function picture(value: unknown, store: string) {
     : null;
 }
 
-function Version({ lang, store, title, page, empty }: {
-  lang: Locale; store: string; title: string; page: Page; empty: string;
+function Version({ lang, store, title, page: storedPage, empty }: {
+  lang: Locale; store: string; title: string; page: unknown; empty: string;
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  const profile = page?.profile;
+  const page = record(storedPage);
+  const profile = record(page?.profile);
   const theme = typeof page?.theme === "string" && Object.hasOwn(themes, page.theme)
     ? themes[page.theme as keyof typeof themes][lang]
     : null;
@@ -70,7 +60,7 @@ function Version({ lang, store, title, page, empty }: {
 }
 
 export function VendorStoreDetails({ lang, store, name, draft, published }: {
-  lang: Locale; store: string; name: string; draft: Page; published: Page;
+  lang: Locale; store: string; name: string; draft: unknown; published: unknown;
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   return <FactoryProtected>
