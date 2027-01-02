@@ -68,7 +68,7 @@ export function ProductTick({ number, nameId }: { number: number; nameId: string
 }
 
 /** Over the list: all of this page, how many are chosen, and the end of the choice. Without a list only while something is chosen. */
-export function ProductChoiceBar({ lang }: { lang: Locale }) {
+export function ProductChoiceBar({ lang, children }: { lang: Locale; children?: ReactNode }) {
   const { numbers, hidden, rows, inPart, choose } = useContext(Choice);
   // What the box of the page could not take. The next change of the choice ends the message.
   const [refused, setRefused] = useState<{ after: number[]; left: number; room: number } | null>(null);
@@ -78,7 +78,7 @@ export function ProductChoiceBar({ lang }: { lang: Locale }) {
   const room = choiceLimit - numbers.length;
   const all = left.length === 0;
   const mixed = !all && left.length < rows.length;
-  if (!rows.length && !numbers.length && !inPart && !cleared) return null;
+  if (!rows.length && !numbers.length && !inPart && !cleared && !children) return null;
 
   function choosePage() {
     if (all) choose(numbers.filter(number => !rows.includes(number)));
@@ -118,6 +118,7 @@ export function ProductChoiceBar({ lang }: { lang: Locale }) {
     </p>
     {numbers.length > 0 && <button id="choose-clear" type="button" className={`${styles.textButton} ${own.clear}`} data-testid="choice-clear" onClick={clear}>
       {t("إلغاء الاختيار", "Clear selection")}</button>}
+    {children}
   </div>;
 }
 
@@ -130,4 +131,60 @@ export function ProductChoiceLink({ href, ...props }: ComponentPropsWithoutRef<"
 export function ProductChoiceField() {
   const { value } = useContext(Choice);
   return value && <input type="hidden" name={choiceName} value={value} />;
+}
+
+export function ProductExportActions({ lang, store, accountId, filters, hasMatches }: {
+  lang: Locale; store: string; accountId: string;
+  filters: { search: string; status: string; period: string }; hasMatches: boolean;
+}) {
+  const { numbers } = useContext(Choice);
+  const [state, setState] = useState<"idle" | "busy" | "started" | "denied" | "missing" | "failed">("idle");
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const messages = {
+    idle: "",
+    busy: t("جارٍ تجهيز ملف المنتجات…", "Preparing the product file…"),
+    started: t("بدأ تنزيل ملف المنتجات.", "Product download started."),
+    denied: t("لم يعد تصدير المنتجات متاحًا لهذا الحساب.", "Product export is no longer available to this account."),
+    missing: t("بعض المنتجات المحددة لم تعد متاحة. حدّث القائمة وحاول مرة أخرى.", "Some selected products are unavailable. Refresh the list and try again."),
+    failed: t("تعذّر تصدير المنتجات. حاول مرة أخرى.", "Couldn’t export products. Try again."),
+  };
+
+  async function download(mode: "filtered" | "selected") {
+    if (state === "busy") return;
+    setState("busy");
+    try {
+      const response = await fetch(`/api/vendor/catalog-export/${encodeURIComponent(store)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-souqak-account": accountId },
+        body: JSON.stringify(mode === "filtered" ? { mode, filters } : { mode, numbers }),
+      });
+      if (!response.ok) {
+        if ([401, 403, 409].includes(response.status)) setState("denied");
+        else if (response.status === 404 && mode === "selected") setState("missing");
+        else setState("failed");
+        return;
+      }
+      if (!response.headers.get("Content-Type")?.startsWith("text/csv")) {
+        setState("failed");
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "products.csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setState("started");
+    } catch {
+      setState("failed");
+    }
+  }
+
+  return <div className={own.exportActions}>
+    <button type="button" className={styles.secondary} disabled={!hasMatches} aria-disabled={state === "busy" || undefined}
+      onClick={() => void download("filtered")}>{t("تصدير نتائج التصفية", "Export filtered products")}</button>
+    <button type="button" className={styles.secondary} disabled={!numbers.length} aria-disabled={state === "busy" || undefined}
+      onClick={() => void download("selected")}>{t("تصدير المنتجات المحددة", "Export selected products")}</button>
+    <span role="status">{messages[state]}</span>
+  </div>;
 }
