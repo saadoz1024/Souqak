@@ -241,6 +241,9 @@ test("manufacturing requests, quotes, production and receipt", async t => {
 
     await step(anna, copy["maker-a"], "plan", { quantity: 500, steps });
     const { id: batch } = await lastBatch(copy["maker-a"]);
+    const [arranged] = (await requestOf(id)).offers;
+    assert.deepEqual([arranged.unplanned, arranged.remainingUnits, arranged.shortUnitsStayOwed], [0, 500, true]);
+    assert.equal(Object.hasOwn(await copyOf(anna, copy["maker-a"]), "remainingUnits"), false);
     for (const number of [1, 2]) for (const action of ["start", "finish"])
       await step(anna, copy["maker-a"], action, { batch, step: number });
     assert.equal((await lastBatch(copy["maker-a"])).status, "ready");
@@ -249,6 +252,7 @@ test("manufacturing requests, quotes, production and receipt", async t => {
     const [offer] = short.offers;
     assert.deepEqual([short.status, offer.status, offer.unplanned], ["accepted", "production", 20], "a short delivery stays open");
     assert.deepEqual([offer.batches[0].accepted, offer.batches[0].damaged, offer.batches[0].missing], [480, 15, 5]);
+    assert.deepEqual([offer.remainingUnits, offer.shortUnitsStayOwed], [20, true]);
 
     const second = await made(copy["maker-a"], 20);
     const done = await step(buyer, id, "receive", { batch: second, accepted: 20, damaged: 0 });
@@ -827,6 +831,7 @@ test("manufacturing requests, quotes, production and receipt", async t => {
     const batch = await made(whole, 500, 450);
     const done = await click(buyer, settled, "receive", { batch, accepted: 400, damaged: 50 });
     assert.deepEqual([done.status, done.offers[0].batches[0].missing], ["completed", 0], "one receipt settles the batch");
+    assert.deepEqual([done.offers[0].remainingUnits, done.offers[0].shortUnitsStayOwed], [0, false]);
     await set("short_units_stay_owed=true");
   });
 

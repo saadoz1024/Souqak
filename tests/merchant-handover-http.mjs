@@ -383,7 +383,9 @@ test("issues, accepts and cancels protected merchant invitations across restart"
   assert.deepEqual((await request({ session: recipient.bearer })).json(), { merchantId });
   assert.equal((await request({ ...submit, store: secondStore })).status, 403);
   assert.equal((await request(submit)).status, 403);
-  assert.equal((await second.read()).revision, "0");
+  const secondBefore = await second.read();
+  assert.equal(secondBefore.revision, "0");
+  assert.deepEqual(secondBefore.audit, []);
   const accepted = await team.read();
   assert.equal(accepted.revision, "2");
   assert.equal(accepted.memberships.filter(member => member.userId === recipient.userId).length, 1);
@@ -477,6 +479,15 @@ test("issues, accepts and cancels protected merchant invitations across restart"
   const { proof: cancelledProof } = issuedForCancellation.json();
   assert.match(cancelledProof, /^[a-f0-9]{64}$/);
   const beforeCancellation = await restartedTeam.read();
+  assert.deepEqual(beforeCancellation.audit.slice(0, consumed.audit.length), consumed.audit);
+  assert.deepEqual(beforeCancellation.audit.slice(consumed.audit.length).map(({ at, ...event }) => {
+    assert.ok(Number.isSafeInteger(at) && at > 0);
+    return event;
+  }), [
+    { action: "invite", merchantId, actor: manager.userId, target: recipient.userId },
+    { action: "change", merchantId, actor: owner.userId, target: manager.userId },
+    { action: "invite", merchantId, actor: owner.userId, target: recipient.userId },
+  ]);
   const cancel = { accountId: recipient.userId, revision: beforeCancellation.revision };
   const cancelRequest = { session: manager.bearer, cancel };
   const disabledCancellation = await request(cancelRequest);
@@ -511,6 +522,7 @@ test("issues, accepts and cancels protected merchant invitations across restart"
   const cancelled = await restartedTeam.read();
   assert.equal(cancelled.revision, String(BigInt(beforeCancellation.revision) + 1n));
   assert.deepEqual(cancelled.memberships, beforeCancellation.memberships);
+  assert.deepEqual(cancelled.audit.slice(0, beforeCancellation.audit.length), beforeCancellation.audit);
   const [{ at: cancelledAt, ...cancellationEvent }, ...extraEvents] =
     cancelled.audit.slice(beforeCancellation.audit.length);
   assert.ok(Number.isSafeInteger(cancelledAt) && cancelledAt > 0);
@@ -522,12 +534,24 @@ test("issues, accepts and cancels protected merchant invitations across restart"
   await preview.stop();
   const poolAfterCancellation = await restart();
   const teamAfterCancellation = createTeamRepository(poolAfterCancellation, auth, merchantId, Date.now, () => false);
+  const secondAfterCancellation = createTeamRepository(poolAfterCancellation, auth, secondStore, Date.now, () => false);
   preview = await openPreview(cancellationEnv);
   port = preview.port;
   assert.deepEqual(await teamAfterCancellation.read(), cancelled);
+  assert.deepEqual(await secondAfterCancellation.read(), secondBefore);
   assert.equal(await cancelStatus({ cancel: { ...cancel, revision: cancelled.revision } }), 403);
   assert.equal((await request({ session: recipient.bearer, proof: cancelledProof })).status, 403);
   assert.equal((await request({ session: recipient.bearer })).status, 403);
-  assert.deepEqual((await request({ session: candidate.bearer })).json(), { merchantId });
+  assert.equal((await request(accept)).status, 403);
+  assert.equal((await request({ session: other.bearer })).status, 403);
+  assert.equal((await request({ store: secondStore, session: candidate.bearer })).status, 403);
+  assert.equal((await request()).status, 401);
+  for (const [store, session] of [[merchantId, manager.bearer], [merchantId, candidate.bearer], [secondStore, other.bearer]]) {
+    const response = await request({ store, session });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(response.json(), { merchantId: store });
+  }
   assert.deepEqual(await teamAfterCancellation.read(), cancelled);
+  assert.deepEqual(await secondAfterCancellation.read(), secondBefore);
 });

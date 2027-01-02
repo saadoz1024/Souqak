@@ -75,5 +75,7 @@ async function Content({ lang, asked, address, here }: { lang: Locale; asked: st
     && supplyOrderExportFields.some(field => business.permissions.includes(`${supplyOrderExportPermission}.${field}`));
   return frame(<SupplierOrders lang={lang} store={business.id} storeName={business.name} address={address}
     list={found.value} figures={all.value.counts} order={order} notes={notes || null} documents={documents}
-    accountId={member.accountId} canExport={canExport} />, ordersTotal);
+    accountId={member.accountId} canExport={canExport}
+    canAccept={business.active && business.permissions.includes("supplier.order.accept")}
+    canShip={business.active && business.permissions.includes("supplier.order.ship")} />, ordersTotal);
 }
