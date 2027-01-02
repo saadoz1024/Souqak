@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Eye, ImageOff, Info, Layers, Ruler, Shapes, Tag, Weight } from "lucide-react";
 import type { Locale } from "../../../../lib/catalog";
 import { productReviewStep, productReviewSteps, validReviewPrice, validReviewStock, type ProductReviewStep } from "../../../../lib/product-review";
@@ -79,12 +79,13 @@ export function VendorProductReview({ lang, title, exitHref }: ReviewProps) {
   const { access } = useFactoryAccess();
   const reviewEnded = useVendorReviewEnded() || access === "ended";
   const ended = useRef<HTMLParagraphElement>(null);
+  const leaving = useRef(false);
   const t = copy[lang];
   useEffect(() => {
-    if (reviewEnded) ended.current?.focus();
+    if (reviewEnded && !leaving.current) ended.current?.focus();
   }, [reviewEnded]);
 
-  if (!reviewEnded) return <ReviewSteps lang={lang} title={title} exitHref={exitHref} />;
+  if (!reviewEnded) return <ReviewSteps lang={lang} title={title} exitHref={exitHref} leaving={leaving} />;
   return <>
     <h1>{title}</h1>
     <section className={`${shared.panel} ${styles.ended}`}>
@@ -94,7 +95,7 @@ export function VendorProductReview({ lang, title, exitHref }: ReviewProps) {
   </>;
 }
 
-function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
+function ReviewSteps({ lang, title, exitHref, leaving }: ReviewProps & { leaving: RefObject<boolean> }) {
   const { access, recheck } = useFactoryAccess();
   const [step, setStep] = useState<ProductReviewStep>("basics");
   const [values, setValues] = useState(blank);
@@ -107,7 +108,6 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const retryButton = useRef<HTMLButtonElement>(null);
   const retryFocused = useRef(false);
   const goingBack = useRef(false);
-  const leaving = useRef(false);
   const operation = useRef(0);
   const reviewAddress = useRef("");
   const historyCorrection = useRef<{
@@ -166,7 +166,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       !retrying || document.activeElement === document.body || document.activeElement === retryButton.current,
       retrying);
     setMoving(false);
-  }, [recheck, showStep]);
+  }, [leaving, recheck, showStep]);
 
   function retry() {
     if (leaving.current) return;
@@ -213,7 +213,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     };
     window.addEventListener("popstate", restored);
     return () => window.removeEventListener("popstate", restored);
-  }, []);
+  }, [leaving]);
   useEffect(() => () => { operation.current++; }, []);
   useEffect(() => {
     function trackFocus(event: FocusEvent) {
@@ -227,7 +227,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     // A corrective popstate can reach the earlier entry before its state update commits.
     if (new URLSearchParams(location.search).get("review") !== historyTarget) return;
     showStep(historyTarget, true, document.activeElement === document.body, true);
-  }, [access, moving, historyTarget, showStep]);
+  }, [access, leaving, moving, historyTarget, showStep]);
   useLayoutEffect(() => {
     if (leaving.current) return;
     if (access === "failed" && retryFocused.current && document.activeElement === document.body) {
@@ -242,7 +242,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     // A correction can yield to the user both during traversal and before this commit.
     if (target && (requested?.origin === undefined || requested.origin === active || active === document.body))
       document.getElementById(target)?.focus();
-  }, [access, moving, historyTarget, step]);
+  }, [access, leaving, moving, historyTarget, step]);
 
   function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -304,7 +304,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     // The main tile replaces the action that activated it. Keep any newer focus.
     if (active === requested.origin || (active === document.body && !requested.origin?.isConnected))
       document.getElementById(`product-review-image-${requested.sample}`)?.focus();
-  }, [images]);
+  }, [images, leaving]);
 
   function choose(sample: Sample) {
     const selected = images.includes(sample);
