@@ -1,25 +1,31 @@
 import type { DemoItem, DemoTab } from "./demo-contract.ts";
+import { comparisonMetrics } from "./demo-discovery-contract.ts";
 
 type InvestorTab = Omit<DemoTab, "items"> & { items: (DemoItem & { listingId?: string })[] };
 
 export type InvestorWatchlist = {
   userId: string;
   merchantId: string;
-  listings: readonly { id: string; visible: boolean; consented: boolean }[];
+  listings: readonly {
+    id: string;
+    visible: boolean;
+    consented: boolean;
+    reportMetrics?: readonly typeof comparisonMetrics[number][];
+  }[];
 };
 
 export const investorWatchlist: InvestorWatchlist = {
   userId: "demo-user",
   merchantId: "merchant-a",
   listings: [
-    { id: "store-paper", visible: true, consented: true },
-    { id: "store-planters", visible: true, consented: true },
-    { id: "store-linen", visible: true, consented: true },
-    { id: "store-lamps", visible: true, consented: true },
+    { id: "store-paper", visible: true, consented: true, reportMetrics: comparisonMetrics },
+    { id: "store-planters", visible: true, consented: true, reportMetrics: comparisonMetrics },
+    { id: "store-linen", visible: true, consented: true, reportMetrics: comparisonMetrics },
+    { id: "store-lamps", visible: true, consented: true, reportMetrics: comparisonMetrics },
     { id: "store-baskets", visible: false, consented: true },
-    { id: "store-stamps", visible: true, consented: true },
+    { id: "store-stamps", visible: true, consented: true, reportMetrics: comparisonMetrics },
     { id: "store-shelving", visible: true, consented: false },
-    { id: "store-travel", visible: true, consented: true },
+    { id: "store-travel", visible: true, consented: true, reportMetrics: comparisonMetrics },
   ],
 };
 
