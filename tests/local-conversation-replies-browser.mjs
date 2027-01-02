@@ -34,12 +34,14 @@ try {
     en: {
       write: "Write a draft", text: "Draft text", review: "Review draft", back: "Back to conversations",
       simulate: "Simulate reply", saved: "Reply simulated. No message was sent.",
+      cancel: "Cancel draft", canceled: "Draft canceled.",
       failed: "The reply simulation failed. Your draft is still here. Try again.",
       empty: "There are no conversations.",
     },
     ar: {
       write: "كتابة مسودة", text: "نص المسودة", review: "مراجعة المسودة", back: "العودة إلى المحادثات",
       simulate: "محاكاة الرد", saved: "تمت محاكاة الرد. لم تُرسل أي رسالة.",
+      cancel: "إلغاء المسودة", canceled: "أُلغيت المسودة.",
       failed: "تعذّرت محاكاة الرد. مسودتك محفوظة هنا ويمكنك إعادة المحاولة.",
       empty: "لا توجد محادثات.",
     },
@@ -90,8 +92,12 @@ try {
           const row = page.getByRole("button", { name: new RegExp(title[lang]) });
           await row.click();
           await expect(page.getByRole("heading", { name: title[lang] })).toBeFocused();
+          if (layout !== "phone") await expect(row).toBeVisible();
+          if (layout === "phone") await expect(row).toBeHidden();
           const draft = "  Synthetic reply\nالرد التجريبي  ";
-          await page.getByRole("button", { name: copy.write }).click();
+          const write = page.getByRole("button", { name: copy.write });
+          await write.focus();
+          await write.press("Enter");
           const field = page.getByRole("textbox", { name: copy.text });
           await expect(field).toBeFocused();
           if (layout === "comparison") {
@@ -104,6 +110,12 @@ try {
             console.log(`${new Date().toISOString()} ${requirement} Arabic open composer captured at ${viewport.width}×${viewport.height}`);
             continue;
           }
+          await field.fill("Canceled synthetic draft");
+          await page.getByRole("button", { name: copy.cancel }).press("Enter");
+          await expect(page.getByText(copy.canceled, { exact: true })).toBeVisible();
+          await expect(write).toBeFocused();
+          await write.press("Enter");
+          await expect(field).toHaveValue("");
           await field.fill(draft);
           await page.getByRole("button", { name: copy.review }).click();
           await page.getByRole("button", { name: copy.simulate }).click();
