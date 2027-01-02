@@ -112,7 +112,11 @@ export default async function check({ origin, as, database }) {
       assert.ok(text.includes(part), "the detail shows " + part);
     // The trader's notes belong to the quote, which needs a right of its own.
     assert.equal(text.includes("يرجى التغليف بعناية"), person === "supplier");
-    assert.deepEqual([await drawer.locator("a").count(), await drawer.locator("button").count()], [0, 1], "nothing but closing");
+    const controls = [lang === "ar" ? "إغلاق" : "Close"];
+    if (person === "supplier") controls.push(...(lang === "ar" ? ["تغيير الحالة", "رفض الطلب"] : ["Change status", "Reject order"]));
+    await expect(drawer.getByRole("button")).toHaveCount(controls.length);
+    for (const name of controls) await expect(drawer.getByRole("button", { name, exact: true })).toBeVisible();
+    assert.equal(await drawer.locator("a").count(), 0, "the drawer has no unrelated links");
     await rest(page);
     await sound(page, width, "dialog[open]");
     await shot(page, `detail-${lang}-${width}`);
