@@ -10,6 +10,7 @@ import { countNotices } from "../../../../lib/server/notifications";
 import { findStoreOrders } from "../../../../lib/server/orders";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { maySaveVendorThreshold, readVendorThreshold } from "../../../../lib/server/vendor-stock";
+import { walletReadRight } from "../../../../lib/server/vendor-wallet";
 import { FactoryAccess, FactoryAccessStatus, FactoryLoadRetry } from "./factory-protected-request";
 import { VendorFrameB, type VendorFrameLinks } from "./vendor-frame-b";
 import { KeepTyped } from "./vendor-keep-typed";
@@ -44,9 +45,8 @@ export type VendorPage =
 /** The rights behind the order and product lists of the vendor home. As in lib/demo-policy.ts, one that is missing
  * refuses the whole home. The right behind the third list, the notices, belongs to every account (lib/membership.ts). */
 const required = ["vendor.order.read", "vendor.catalog.read"];
-const mayOpen = ({ active, permissions }: Business) => active && required.every(name => permissions.includes(name));
-const mayRead = (member: Member) => required.every(name =>
-  permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, name, member.merchantId));
+const hasRights = ({ active, permissions }: Business, rights: readonly string[]) =>
+  active && rights.every(name => permissions.includes(name));
 const rightsIn = ({ permissions }: Business) => [...permissions].sort().join();
 const storeId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const sessionBinding = (cookie: string) => createHash("sha256").update("vendor-home\0").update(cookie).digest("hex");
@@ -62,7 +62,7 @@ export async function canOpenVendorPages() {
   try {
     const running = await accounts();
     const businesses = await running?.who.businesses(await headers());
-    return businesses?.some(mayOpen) ?? false;
+    return businesses?.some(business => hasRights(business, required)) ?? false;
   } catch {
     console.error("The vendor home could not check the links to its stored pages.");
     return false;
@@ -86,9 +86,11 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
-  const layoutB = tab === "products" || tab === "notifications";
+  const layoutB = tab === "products" || tab === "notifications" || tab === "wallet";
+  const rights = tab === "wallet" ? [walletReadRight] : required;
   // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
   let writes = false;
+  let walletVisible = false;
   const body = (content: ReactNode) => <div className={`${styles.home} ${page.page}${tab === "products" ? " " + products.productsPage : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
     <h1>{title}</h1>
     {content}
@@ -99,7 +101,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
     <title>{`${title} | ${t("سوقك", "Souqak")}`}</title>
     <div className={`${styles.home} ${page.page}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
       <nav className={page.links} aria-label={t("التنقل في لوحة التاجر", "Vendor dashboard navigation")}>
-        {links(store).map(({ key, href, ar, en }) =>
+        {links(store, walletVisible).map(({ key, href, ar, en }) =>
           <a key={key} href={href} aria-current={key === tab ? "page" : undefined}>{t(ar, en)}</a>)}
         <a href={`/vendor/conversations?lang=${lang}${writes ? "&store=" + store : ""}`}>{t("الرسائل", "Messages")}</a>
       </nav>
@@ -125,7 +127,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   const businesses = await running.who.businesses(sent).catch(() => undefined);
   if (businesses === undefined) return closed(failed());
   if (businesses === null) return signIn();
-  const choices = businesses.filter(mayOpen);
+  const choices = businesses.filter(business => hasRights(business, rights));
   if (!store && choices.length > 1) return closed(frame(<section className={styles.panel}>
     <h2>{t("اختر المتجر", "Choose a store")}</h2>
     <ul className={page.list}>{choices.map(({ id, name }) => <li key={id}>
@@ -136,12 +138,15 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   if (!business) return closed(denied());
   if (!store) redirect(here(business.id));
   writes = business.permissions.includes("business.message.read");
+  walletVisible = business.permissions.includes(walletReadRight);
 
   const member = await running.who.member(sent, business.id).catch(() => undefined);
   if (member === undefined) return closed(failed());
   const signed = running.cookie.read(sent);
   if (member === null || !signed) return signIn();
-  if (!mayRead(member)) return closed(denied());
+  if (!rights.every(name => permits({ userId: member.accountId, merchantId: store }, member.memberships, name, store))) {
+    return closed(denied());
+  }
   const openedFor = member.accountId, maySave = maySaveVendorThreshold(member);
   const binding = sessionBinding(signed), openedWith = rightsIn(business);
   async function verifyAccess(): Promise<Access> {
@@ -154,7 +159,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
       if (!presented || sessionBinding(presented) !== binding) return "ended";
       incoming.set(accountHeader, openedFor);
       const held = await now.who.businesses(incoming);
-      const current = held?.find(item => item.id === store && mayOpen(item));
+      const current = held?.find(item => item.id === store && hasRights(item, rights));
       if (!current || ((sameRights || layoutB) && rightsIn(current) !== openedWith)) return "ended";
       if (!stock) return "allowed";
       const reader = await now.who.member(incoming, store);
@@ -189,7 +194,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
 }
 
 /** A page that is not built yet has no link. */
-function links(store: string) {
+function links(store: string, walletVisible: boolean) {
   const pages = vendorPages();
   const at = (tab: string, more = "") => `/vendor/home?tab=${tab}${store && "&store=" + store}${more}`;
   const places: { key: VendorTab | "preferences"; href: string; ar: string; en: string }[] = [
@@ -198,24 +203,27 @@ function links(store: string) {
     { key: "products", href: at("products"), ar: "المنتجات", en: "Products" },
     { key: "stock", href: at("stock"), ar: "المخزون", en: "Stock" },
     { key: "suppliers", href: at("suppliers"), ar: "المورّدون", en: "Suppliers" },
+    { key: "wallet", href: at("wallet"), ar: "المحفظة", en: "Wallet" },
     { key: "notifications", href: at("notifications"), ar: "الإشعارات", en: "Notifications" },
     { key: "preferences", href: at("notifications", "&view=settings"), ar: "تفضيلات الإشعارات", en: "Notification preferences" },
     { key: "settings", href: at("settings"), ar: "إعدادات المتجر", en: "Store settings" },
   ];
-  return places.filter(({ key }) => key === "home" || key === "preferences" || pages[key]);
+  return places.filter(({ key }) => (key !== "wallet" || walletVisible)
+    && (key === "home" || key === "preferences" || pages[key]));
 }
 
 async function VendorPageFrameB({ lang, title, current, member, chooseStore, children }: {
   lang: Locale;
   title: string;
-  current: "products" | "notifications";
+  current: "products" | "notifications" | "wallet";
   member: Member;
   chooseStore?: string;
   children: ReactNode;
 }) {
   const store = member.merchantId;
   const linksForStore: VendorFrameLinks = {};
-  for (const { key, href } of links(store)) {
+  const walletVisible = permits({ userId: member.accountId, merchantId: store }, member.memberships, walletReadRight, store);
+  for (const { key, href } of links(store, walletVisible)) {
     if (key !== "preferences") linksForStore[key] = href;
   }
   const mayMessage = messagesOpen(process.env)

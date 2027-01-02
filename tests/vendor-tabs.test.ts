@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pageOfTab, vendorHomeAddress } from "../app/(dash)/[area]/home/vendor-tabs.ts";
 
-const pages = { home: "overview", orders: "orders", products: "products", stock: "stock", suppliers: null, notifications: "notices", settings: "settings" };
+const pages = { home: "overview", orders: "orders", products: "products", stock: "stock", suppliers: null, notifications: "notices", settings: "settings", wallet: "wallet" };
 
 test("a known tab opens its own stored page, and no tab opens the overview", () => {
-  for (const tab of ["products", "stock", "settings"]) assert.equal(pageOfTab(pages, tab, true), tab);
+  for (const tab of ["products", "stock", "settings", "wallet"]) assert.equal(pageOfTab(pages, tab, true), tab);
   assert.equal(pageOfTab(pages, undefined, true), "overview");
   assert.equal(pageOfTab(pages, "suppliers", true), null, "a page that is not built yet keeps the sample home");
 });

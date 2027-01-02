@@ -39,6 +39,8 @@ export const privateActions: ReadonlySet<string> = new Set([
   "supplier.favorite.own",
   "investor.watchlist.own",
   "vendor.order.read",
+  "vendor.finance.read",
+  "vendor.wallet-reference.export",
   "vendor.order.accept",
   "vendor.order.ship",
   "vendor.order.receive",
