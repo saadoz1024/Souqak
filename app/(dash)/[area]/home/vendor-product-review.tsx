@@ -119,7 +119,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const invalidBasics = errors.name ? "name" : errors.category ? "category" : "";
   const invalidPricing = errors.price ? "price" : errors.stock ? "stock" : "";
 
-  const showStep = useCallback((target: ProductReviewStep, fromHistory: boolean) => {
+  const showStep = useCallback((target: ProductReviewStep, fromHistory: boolean, restoreFocus = true) => {
     const nextIndex = productReviewSteps.indexOf(target);
     const invalid = nextIndex > 0 && invalidBasics ? invalidBasics : nextIndex > 2 ? invalidPricing : "";
     const destination = invalid === "name" || invalid === "category" ? "basics" : invalid ? "pricing" : target;
@@ -130,24 +130,27 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       else history.pushState(null, "", address);
       reviewAddress.current = address.pathname + address.search;
     }
-    focus.current = invalid ? fieldId(invalid) : step === "shipping" && destination === "pricing" ? nextId : headingId;
+    focus.current = "";
+    if (restoreFocus)
+      focus.current = invalid ? fieldId(invalid) : step === "shipping" && destination === "pricing" ? nextId : headingId;
     setChecked(!!invalid);
     setStep(destination);
     setHistoryTarget(null);
   }, [invalidBasics, invalidPricing, step]);
 
-  const move = useCallback(async (target: ProductReviewStep, fromHistory: boolean) => {
+  const move = useCallback(async (target: ProductReviewStep, fromHistory: boolean, retrying = false) => {
     const issued = ++operation.current;
     if (fromHistory) setHistoryTarget(target);
     setMoving(true);
     const allowed = await recheck(true);
     if (issued !== operation.current) return;
-    if (allowed) showStep(target, fromHistory);
+    if (allowed) showStep(target, fromHistory,
+      !retrying || document.activeElement === document.body || document.activeElement === retryButton.current);
     setMoving(false);
   }, [recheck, showStep]);
 
   function retry() {
-    if (historyTarget) void move(historyTarget, true);
+    if (historyTarget) void move(historyTarget, true, true);
     else void recheck(true);
   }
 

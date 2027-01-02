@@ -357,6 +357,24 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(page.locator(field("width"))).toHaveValue("12");
             console.log("ok - failed browser Back retried Pricing with retained values and preserved history");
 
+            await holdAccessRequest(page, () => page.evaluate(() => history.back()), async route => {
+              await checkPending();
+              await route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" });
+            });
+            await expect(main.getByRole("alert")).toHaveText(t.failed);
+            await holdAccessRequest(page, () => retry.press("Enter"), async route => {
+              await checkPending();
+              await skip.focus();
+              await route.continue();
+            });
+            await expect(page).toHaveURL(pricing);
+            await expect(head).toHaveText(t.pricing);
+            await expect(skip).toBeFocused();
+            await expect(price).toHaveValue(rawPrice);
+            await page.evaluate(() => history.forward());
+            await expect(head).toHaveText(t.shipping);
+            console.log("ok - history Retry restored Pricing without moving focus from the skip link");
+
             const shippingAddress = target.replace("basics", "shipping");
             const requestsBeforeBack = accessRequests;
             await holdAccessRequest(page, () => page.evaluate(() => history.back()), async route => {
