@@ -7,6 +7,7 @@ import { VendorProducts } from "./vendor-products";
 import { VendorStock } from "./vendor-stock";
 import { VendorStoreSettings } from "./vendor-store-settings";
 import { VendorSuppliers } from "./vendor-suppliers";
+import { VendorTaxonomy } from "./vendor-taxonomy";
 import { VendorWallet } from "./vendor-wallet";
 import { pageOfTab, type VendorTab } from "./vendor-tabs";
 
@@ -24,6 +25,7 @@ export function vendorPages(): Record<VendorTab, StoredVendorPage | null> {
     notifications: VendorNotifications,
     settings: VendorStoreSettings,
     wallet: VendorWallet,
+    categories: VendorTaxonomy,
   };
 }
 
