@@ -195,13 +195,19 @@
 .addStore .storeMark { margin: 0 0 4px; }
 .addStore small { color: var(--muted); font-size: .75rem; font-weight: 400; }
 .scoped .comparisonHeading { gap: 12px 16px; }
-.scoped .comparisonHeading .unavailable button:disabled {
+.scoped .comparisonHeading .unavailable button:disabled,
+.scoped .comparisonHeading .reportButton {
   min-block-size: 48px;
   padding-inline: 20px;
   border-color: transparent;
   border-radius: 12px;
   background: #eef0f4;
   color: var(--purple);
+}
+.scoped .comparisonHeading .reportButton:enabled {
+  border-color: #ded3eb;
+  background: #eeeaf8;
+  color: #553378;
 }
 .scoped .comparisonHeading .headingAdd button:disabled {
   border-color: #ded3eb;
@@ -354,7 +360,8 @@
   .scoped .comparisonTable :is(th, td) { padding-inline: 5px; }
   .scoped .comparisonTable th:first-child { width: 32%; }
   .scoped .metricPanel .unavailable { max-inline-size: 8rem; }
-  .scoped .comparisonHeading .unavailable button:disabled { inline-size: 100%; padding-inline: 10px; }
+  .scoped .comparisonHeading .unavailable button:disabled,
+  .scoped .comparisonHeading .reportButton { inline-size: 100%; padding-inline: 10px; }
   .scoped .comparisonHeading .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: 100%; }
   .aggregatePanel { min-block-size: auto; padding: 12px; }
   .aggregateChart { block-size: 144px; }
