@@ -38,9 +38,10 @@ function listItem(value: unknown): value is ConversationListItem {
 
 function detailItem(value: unknown): value is ConversationDetailItem {
   if (!object(value)) return false;
-  const { messages } = value;
+  const { messages, canSimulateReply } = value;
   return (
     listItem(value) &&
+    (canSimulateReply === undefined || canSimulateReply === true) &&
     Array.isArray(messages) &&
     messages.every(
       (message) =>
@@ -202,5 +203,36 @@ export function createConversationReader(
     }
   }
 
-  return { read, hide, dispose };
+  async function simulateReply(id: string, text: string, signal: AbortSignal) {
+    if (closed || !instance || !generation || detail?.id !== id ||
+        detail.canSimulateReply !== true || Date.now() >= deadline) return "denied";
+    const confirmed = instance;
+    const selected = generation;
+    try {
+      const response = await fetcher("/api/local-conversations", {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        redirect: "error",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Session-Instance": confirmed,
+          "X-Conversation-Generation": selected,
+        },
+        body: JSON.stringify({ action: "simulate-reply", id, text }),
+      });
+      if (response.status === 403 || response.status === 404) return "denied";
+      if (response.status !== 200) return "failed";
+      const data: unknown = await response.json();
+      if (closed || signal.aborted || instance !== confirmed || generation !== selected ||
+          detail?.id !== id || detail.canSimulateReply !== true || Date.now() >= deadline ||
+          response.headers.get("X-Conversation-Generation") !== selected) return "denied";
+      return object(data) && data.simulated === true ? "simulated" : "failed";
+    } catch {
+      return "failed";
+    }
+  }
+
+  return { read, hide, dispose, simulateReply };
 }

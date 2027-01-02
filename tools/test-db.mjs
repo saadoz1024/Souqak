@@ -28,6 +28,7 @@ const leftOut = {
   "fac-007-launcher.mjs": "local launcher, no tests",
   "investor-conversations-stored-browser.mjs": "browser test, needs Chrome",
   "local-cart-browser.mjs": "browser test",
+  "local-conversation-replies-browser.mjs": "browser test, needs a production build and Chrome, requires no database",
   "local-storefront.mjs": "browser check function, no tests",
   "merchant-handover-tab.mjs": "browser test",
   "messages-denied.mjs": "browser test, needs `npm run build` and Chrome",
