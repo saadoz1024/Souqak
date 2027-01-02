@@ -1,12 +1,13 @@
 "use client";
-import { CalendarDays, CircleCheck, Download, Eye, Package, PackageCheck, Search, Store, Timer, Truck, X } from "lucide-react";
+import { CalendarDays, ChevronDown, CircleCheck, Download, Eye, Package, PackageCheck, Search, Store, Timer, Truck, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
 import { countPieces, day, money } from "../../lib/supplier-format";
 import { ordersAddress, pieces, readOrders, stages, stageWords, type OrderAddress, type OrderPage, type Stage, type WholesaleOrder } from "../../lib/supplier-orders";
 import { Choice } from "../choice";
-import { changed } from "./question";
+import { changed, openQuestion } from "./question";
+import { stepsOf, takeStep, refusalWords, type Attempt, type Refusal, type Step } from "../../lib/supplier-order-actions";
 import { Pager, useList } from "./supplier-list";
 import { SupplierOrderDocuments, type OrderDocuments } from "./supplier-order-documents";
 import { SupplierOrderTimeline } from "./supplier-order-timeline";
@@ -21,8 +22,8 @@ const figureIcons = [["being_prepared", Timer], ["ready_to_ship", PackageCheck],
 const typed = ["search", "product", "from", "to"] as const;
 const traderInitials = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : undefined;
 
-/** The supplier's orders, S010, and the details of one of them beside the list, S011. Nothing here changes an order. */
-export function SupplierOrders({ lang, store, storeName, address, list, figures, order, notes, documents, accountId, canExport }: {
+/** The supplier's orders, S010, and the details of one of them beside the list, S011. */
+export function SupplierOrders({ lang, store, storeName, address, list, figures, order, notes, documents, accountId, canExport, canAccept, canShip }: {
   lang: Locale;
   store: string;
   storeName: { ar: string; en: string };
@@ -37,13 +38,17 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
   documents: OrderDocuments;
   accountId: string;
   canExport: boolean;
+  canAccept: boolean;
+  canShip: boolean;
 }) {
   const [message, setMessage] = useState<string[]>([]);
+  const [lateNotice, setLateNotice] = useState<{ scope: string; text: string } | null>(null);
+  const [saved, setSaved] = useState<{ scope: string; order: WholesaleOrder } | null>(null);
   const [exporting, setExporting] = useState(false);
   const exportRequest = useRef<AbortController | null>(null);
   // Closed at once, before the address follows.
   const [shut, setShut] = useState("");
-  const pushed = useRef(false), opener = useRef("");
+  const pushed = useRef(false), opener = useRef(""), refreshAfterClose = useRef(false);
   const top = useRef<HTMLHeadingElement>(null);
   const mobileStatus = useRef<HTMLDivElement>(null), desktopStatus = useRef<HTMLDivElement>(null);
   const statusDescription = useId();
@@ -51,16 +56,30 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
   const { orders, total, page, size, counts } = list;
   const href = (now: OrderAddress, change: Partial<OrderAddress>) => ordersAddress(store, now, change);
   const { router, waiting, chosen, words, clear, panel, go, type } = useList({ lang, address, list, page, rows: orders.map(({ id }) => id).join(), href, read: readOrders, say: setMessage, typed });
-  const wanted = address.order === shut ? "" : address.order, shown = order?.id === wanted ? order : null;
+  const scope = accountId + ":" + store;
+  const late = lateNotice?.scope === scope ? lateNotice.text : "";
+  const recent = saved?.scope === scope ? saved.order : null;
+  const wanted = address.order === shut ? "" : address.order;
+  const shown = order?.id === wanted
+    ? recent?.id === order.id && BigInt(recent.revision) > BigInt(order.revision) ? recent : order
+    : null;
   const lost = !!wanted && !shown;
 
   useEffect(() => {
     setExporting(false);
+    setLateNotice(null);
     return () => {
       exportRequest.current?.abort();
       exportRequest.current = null;
     };
   }, [store, accountId, canExport]);
+
+  useEffect(() => {
+    if (!address.order && refreshAfterClose.current) {
+      refreshAfterClose.current = false;
+      router.refresh();
+    }
+  }, [address.order, router]);
 
   // Forward right after closing: the address had no time to change here, so the mark would keep the order hidden.
   useEffect(() => {
@@ -108,6 +127,11 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
     opener.current = id;
     setShut("");
     go({ order: id, page: String(page) }, false, () => { pushed.current = true; });
+  }
+  function updated(next: WholesaleOrder) {
+    setSaved({ scope, order: next });
+    refreshAfterClose.current = true;
+    router.refresh();
   }
   function close() {
     setShut(wanted);
@@ -268,32 +292,106 @@ export function SupplierOrders({ lang, store, storeName, address, list, figures,
       </div>
 
       <div className={shared.messageBox} role="status">
-        {(message.length > 0 || lost && !waiting) && (
+        {(message.length > 0 || late || lost && !waiting) && (
           <div className={shared.message}>
-            <ul>{(message.length ? message : [t("لم نجد هذا الطلب في متجرك.", "We could not find this order in your store.")]).map(line => <li key={line}>{line}</li>)}</ul>
-            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { if (message.length) setMessage([]); else close(); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
+            <ul>{(message.length ? message : late ? [late] : [t("لم نجد هذا الطلب في متجرك.", "We could not find this order in your store.")]).map(line => <li key={line}>{line}</li>)}</ul>
+            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { if (message.length) setMessage([]); else if (late) setLateNotice(null); else close(); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
           </div>
         )}
       </div>
 
-      {shown && <Details key={shown.id} lang={lang} order={shown} notes={notes} documents={documents} close={close} />}
+      {shown && <Details key={scope + ":" + shown.id} lang={lang} order={shown} notes={notes} documents={documents}
+        accountId={accountId} store={store} canAccept={canAccept} canShip={canShip} close={close} updated={updated}
+        missed={text => setLateNotice({ scope, text })} />}
     </div>
   );
 }
 
-/** S011, to read. */
-function Details({ lang, order, notes, documents, close }: { lang: Locale; order: WholesaleOrder; notes: string | null; documents: OrderDocuments; close: () => void }) {
+const stepWords: Record<Step, readonly [string, string]> = {
+  accept: ["قبول الطلب", "Accept the order"], pack: ["جاهز للشحن", "Ready to ship"], ship: ["تم الشحن", "Shipped"], decline: ["رفض الطلب", "Reject order"],
+};
+
+/** S011, the order and the actions the supplier can take on it. */
+function Details({ lang, order, notes, documents, accountId, store, canAccept, canShip, close, updated, missed }: {
+  lang: Locale; order: WholesaleOrder; notes: string | null; documents: OrderDocuments;
+  accountId: string; store: string; canAccept: boolean; canShip: boolean;
+  close: () => void; updated: (next: WholesaleOrder) => void; missed: (message: string) => void;
+}) {
   const box = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null), closing = useRef(false);
+  const ask = useRef<HTMLDialogElement>(null), field = useRef<HTMLTextAreaElement>(null);
+  const statusButton = useRef<HTMLButtonElement>(null), rejectButton = useRef<HTMLButtonElement>(null);
+  const offered = useRef(order.revision), busy = useRef(false);
+  const [menu, setMenu] = useState(false);
+  const [reason, setReason] = useState("");
+  const [empty, setEmpty] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [retry, setRetry] = useState<Attempt | null>(null);
+  const [notice, setNotice] = useState<{ refusal: Refusal } | { saved: true } | null>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const traderName = order.partner.name[lang];
   const traderInitial = traderInitials?.segment(traderName.trim())[Symbol.iterator]().next().value?.segment;
 
   useLayoutEffect(() => {
+    closing.current = false;
     box.current!.showModal();
     title.current!.focus({ preventScroll: true });
     // The second press of a double click must not reach what has just come under the pointer.
     changed();
+    return () => { closing.current = true; };
   }, []);
+
+  const actions = stepsOf(order, { accept: canAccept, ship: canShip });
+  const moves = actions.filter(step => step !== "decline"), canReject = actions.includes("decline");
+  const refusal = notice && "refusal" in notice ? notice.refusal : null;
+  const blocked = sending || !!retry || (refusal !== null && ["denied", "signed_out", "other_account", "missing", "changed"].includes(refusal));
+  const rejectBlocked = sending || !retry && (blocked || !canReject || refusal === "stale" || refusal === "state");
+
+  function closeMenu() {
+    setMenu(false);
+    changed();
+    statusButton.current?.focus();
+  }
+
+  function closeQuestion() {
+    setConfirming(false);
+    (rejectButton.current ?? title.current)?.focus({ preventScroll: true });
+  }
+
+  async function move(action: Step, why?: string) {
+    if (busy.current || !retry && (blocked || !actions.includes(action))) return;
+    busy.current = true;
+    setMenu(false);
+    setSending(true);
+    setNotice(null);
+    const attempt = retry ?? { action, key: crypto.randomUUID(), revision: offered.current, ...(why !== undefined && { reason: why }) };
+    const answer = await takeStep(accountId, store, order, attempt, lang, () => !closing.current);
+    if (answer.order) updated(answer.order);
+    if (answer.late) missed(answer.late);
+    if (closing.current) return;
+    busy.current = false;
+    setSending(false);
+    setRetry(answer.refusal === "unconfirmed" ? attempt : null);
+    setNotice(answer.refusal ? { refusal: answer.refusal } : { saved: true });
+    if (!answer.refusal) {
+      ask.current?.close();
+      setReason("");
+    }
+    changed();
+    if (!ask.current?.open) title.current?.focus({ preventScroll: true });
+  }
+
+  function reject() {
+    const why = reason.trim();
+    if (!why) { setEmpty(true); field.current?.focus(); return; }
+    void move("decline", why);
+  }
+
+  const noticeView = notice && (
+    <p className={css.actionNotice} role={"refusal" in notice ? "alert" : "status"}>
+      {"refusal" in notice ? refusalWords(notice.refusal, lang) : t("حُفظ تغيير الطلب.", "Order change saved.")}
+    </p>
+  );
 
   function leave() {
     if (closing.current) return;
@@ -306,7 +404,7 @@ function Details({ lang, order, notes, documents, close }: { lang: Locale; order
 
   return (
     <dialog ref={box} className={drawer.drawer + " " + css.details} aria-labelledby="order-title" data-revision={order.revision}
-      onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); leave(); }}
+      onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); if (menu) closeMenu(); else leave(); }}
       onClose={event => { if (event.target === event.currentTarget) leave(); }}
       onClick={event => { if (event.target === event.currentTarget) leave(); }}>
       <div className={drawer.sheet}>
@@ -359,7 +457,59 @@ function Details({ lang, order, notes, documents, close }: { lang: Locale; order
           <SupplierOrderDocuments lang={lang} documents={documents} />
           <SupplierOrderTimeline lang={lang} order={order} />
         </div>
+        {(actions.length > 0 || notice) && <footer className={drawer.foot + " " + css.actionFooter}>
+          {!confirming && noticeView}
+          {!confirming && retry && <button type="button" className={css.changeOrder} onClick={() => void move(retry.action)}>{t("إعادة المحاولة", "Retry change")}</button>}
+          {(moves.includes("ship") || moves.includes("pack")) && <p className={drawer.small}>
+            {t("الشحن تجريبي.", "Shipping is simulated.")}
+          </p>}
+          {actions.length > 0 && <div className={css.orderActions}>
+            {moves.length > 0 && <div className={css.statusActions}>
+              <button ref={statusButton} type="button" className={css.changeOrder} aria-expanded={menu} aria-controls="order-steps"
+                aria-disabled={!!blocked} onClick={() => {
+                  if (blocked || busy.current) return;
+                  if (menu) return closeMenu();
+                  offered.current = order.revision;
+                  setMenu(true);
+                  changed();
+                }}>
+                {t("تغيير الحالة", "Change status")} <ChevronDown size={18} aria-hidden="true" />
+              </button>
+              <ul id="order-steps" className={css.orderSteps} hidden={!menu}>
+                {moves.map(step => <li key={step}><button type="button" onClick={() => void move(step)}>{t(...stepWords[step])}</button></li>)}
+              </ul>
+            </div>}
+            {canReject && <button ref={rejectButton} type="button" className={css.rejectOrder} aria-disabled={!!blocked} onClick={() => {
+              if (blocked || busy.current) return;
+              offered.current = order.revision;
+              setMenu(false);
+              setNotice(null);
+              setEmpty(false);
+              setConfirming(true);
+              openQuestion(ask.current!);
+            }}><X size={18} aria-hidden="true" />{t(...stepWords.decline)}</button>}
+          </div>}
+        </footer>}
       </div>
+      <dialog ref={ask} className={shared.ask + " " + css.rejectQuestion} aria-labelledby="reject-order-title" aria-describedby="reject-order-text"
+        onCancel={event => { event.stopPropagation(); if (busy.current) event.preventDefault(); }}
+        onClose={event => { event.stopPropagation(); closeQuestion(); }}>
+        <h2 id="reject-order-title">{t("رفض الطلب؟", "Reject this order?")}</h2>
+        <p id="reject-order-text">{t("لا يمكن التراجع عن الرفض. يرى التاجر السبب الذي تكتبه.", "Rejection is permanent. The trader sees the reason you write.")}</p>
+        <label htmlFor="reject-order-reason">{t("سبب الرفض", "Reason for rejecting")}</label>
+        <textarea id="reject-order-reason" ref={field} rows={3} maxLength={500} value={reason} readOnly={sending || !!retry}
+          aria-invalid={empty || undefined} aria-describedby={empty ? "reject-order-error" : undefined}
+          onChange={event => { setReason(event.target.value); setEmpty(false); }} />
+        {empty && <p id="reject-order-error" role="alert">{t("اكتب سبب الرفض.", "Enter a reason for rejecting the order.")}</p>}
+        {confirming && noticeView}
+        <button type="button" className={shared.askYes} aria-disabled={rejectBlocked}
+          onClick={() => { if (!rejectBlocked) { if (retry) void move(retry.action); else reject(); } }}>
+          {sending ? t("جارٍ الحفظ…", "Saving…") : retry ? t("إعادة المحاولة", "Retry change") : t(...stepWords.decline)}
+        </button>
+        <button type="button" className={shared.askNo} data-safe aria-disabled={sending} onClick={() => { if (!busy.current) ask.current?.close(); }}>
+          {t("لا، احتفظ بالطلب", "No, keep the order")}
+        </button>
+      </dialog>
     </dialog>
   );
 }

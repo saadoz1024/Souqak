@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import test from "node:test";
-import { setTimeout as delay } from "node:timers/promises";
+import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import { openInventory, readInventory, saveInventory } from "../components/dashboards/vendor-inventory-client.ts";
 import { createActorResolver } from "../lib/server/actor.ts";
 import { createInventory } from "../lib/server/inventory.ts";
 import { createMerchantInventory } from "../lib/server/merchant-inventory.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
+import { cleanUp, within } from "./fixtures/cleanup.mjs";
 
 const host = "127.0.0.1";
 const admin = "rehearsal_admin";
@@ -31,6 +32,32 @@ async function listen(server) {
 
 function close(server) {
   return new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+}
+
+function trackPool(pool) {
+  const connections = new Map();
+  pool.on("connect", client => connections.set(client, Promise.withResolvers()));
+  pool.on("remove", client => {
+    connections.get(client)?.resolve();
+    connections.delete(client);
+  });
+  return async () => {
+    await pool.end();
+    // pg-pool can resolve end() before its clients finish closing, including discarded clients.
+    await Promise.all([...connections.values()].map(({ promise }) => promise));
+  };
+}
+
+function databaseCleanup(drainPools, stop) {
+  return [
+    ["close PostgreSQL pools", async () => {
+      const results = await Promise.allSettled(drainPools.map((drain, index) =>
+        within(`close PostgreSQL pool ${index + 1}`, drain)));
+      const errors = results.filter(result => result.status === "rejected").map(result => result.reason);
+      if (errors.length) throw new AggregateError(errors, "Could not close the PostgreSQL pools");
+    }, 6000],
+    ["stop PostgreSQL", stop, 20_000],
+  ];
 }
 
 test("Vendor stock rehearsal over loopback with fresh native PostgreSQL", { timeout: 120_000 }, async t => {
@@ -52,25 +79,27 @@ test("Vendor stock rehearsal over loopback with fresh native PostgreSQL", { time
   const credential = randomBytes(32).toString("hex");
   const passwordFile = join(root, "init-password");
   const pgEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)));
-  const pools = [];
+  const drainPools = [];
   let postgres, log, app, http;
+  const postgresRunning = () => postgres?.pid && postgres.exitCode === null && postgres.signalCode === null;
   t.after(async () => {
     delete globalThis.souqakMerchantInventory;
     delete process.env.SOUQAK_DASHBOARD_ORIGIN;
     delete process.env.SOUQAK_LOCAL_INVENTORY;
-    try {
-      if (http?.listening) await close(http);
-      await app?.close();
-      await Promise.all(pools.map(pool => pool.end()));
-    } finally {
-      if (postgres?.pid && postgres.exitCode === null && postgres.signalCode === null) {
+    await cleanUp([
+      ["close HTTP", () => http?.listening ? close(http) : undefined],
+      ["close Next", () => app?.close()],
+      ...databaseCleanup(drainPools, async () => {
+        if (!postgresRunning()) return;
         const exited = once(postgres, "exit");
         execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 15_000 });
         await exited;
-      }
-      await log?.close();
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
-    }
+      }),
+      ["close PostgreSQL log", () => log?.close()],
+      ["remove rehearsal directory", () => {
+        if (!postgresRunning()) return rm(root, { recursive: true, force: true, maxRetries: 3 });
+      }],
+    ]);
   });
 
   await writeFile(passwordFile, credential + "\n", { mode: 0o600 });
@@ -88,7 +117,7 @@ test("Vendor stock rehearsal over loopback with fresh native PostgreSQL", { time
   function pool(user, password, db = database) {
     const connection = new Pool({ host, port, database: db, user, password,
       connectionTimeoutMillis: 2000, statement_timeout: 5000 });
-    pools.push(connection);
+    drainPools.push(trackPool(connection));
     return connection;
   }
   const maintenance = pool(admin, credential, "postgres");
@@ -292,4 +321,37 @@ test("Vendor stock rehearsal over loopback with fresh native PostgreSQL", { time
     { product_id: "cedar-cup", on_hand: "9", revision: "2" },
     { product_id: "dune-cup", on_hand: "21", revision: "1" },
   ]);
+});
+
+test("stock rehearsal waits for idle and discarded PostgreSQL connections before stopping", async t => {
+  const { Pool } = createRequire(import.meta.url)("pg");
+  class GatedClient extends EventEmitter {
+    closing = Promise.withResolvers();
+    connect(done) { done(); }
+    end(done) { this.closing.promise.then(done); }
+  }
+
+  const pool = new Pool({ Client: GatedClient });
+  const drain = trackPool(pool);
+  const idle = await pool.connect();
+  const discarded = await pool.connect();
+  idle.release();
+  discarded.release(true);
+
+  const end = t.mock.method(pool, "end");
+  const stop = t.mock.fn();
+  const cleanup = cleanUp(databaseCleanup([drain], stop));
+  try {
+    await end.mock.calls[0].result;
+    await setImmediate();
+    assert.equal(stop.mock.callCount(), 0);
+    idle.closing.resolve();
+    await setImmediate();
+    assert.equal(stop.mock.callCount(), 0);
+  } finally {
+    idle.closing.resolve();
+    discarded.closing.resolve();
+    await cleanup;
+  }
+  assert.equal(stop.mock.callCount(), 1);
 });

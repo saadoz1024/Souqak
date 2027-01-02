@@ -189,3 +189,34 @@
   .list .traderCell { flex-wrap: wrap; justify-content: end; text-align: end; }
   .list .open { margin-inline: 0; }
 }
+.actionFooter { gap: 8px; }
+.orderActions { display: flex; gap: 10px; }
+.orderActions > * { flex: 1 1 0; min-inline-size: 0; }
+.statusActions { position: relative; }
+.changeOrder, .rejectOrder {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  inline-size: 100%; min-block-size: 48px; padding-inline: 8px;
+  border: 1px solid transparent; border-radius: 12px; font-weight: 600;
+}
+.changeOrder { color: #fff; background: var(--purple); }
+.changeOrder[aria-expanded="true"] svg { transform: rotate(180deg); }
+.rejectOrder { color: #b42318; background: #fef3f2; }
+.orderSteps {
+  position: absolute; z-index: 2; inset-block-end: calc(100% + 8px); inset-inline: 0;
+  padding: 4px; border: 1px solid #e9ebf0; border-radius: 12px; background: #fff;
+  box-shadow: 0 4px 12px #0d0d1220;
+}
+.orderSteps button { inline-size: 100%; min-block-size: 44px; padding-inline: 12px; border-radius: 8px; text-align: start; }
+.orderSteps button:hover { background: #f6f8fa; }
+.actionNotice { color: #067647; }
+.actionNotice[role="alert"] { color: #b42318; }
+.rejectQuestion h2 { margin-block-start: 0; }
+.rejectQuestion > p:first-of-type { margin-block-end: 20px; }
+.rejectQuestion label { display: block; margin-block-end: 6px; font-weight: 500; text-align: start; }
+.rejectQuestion textarea {
+  display: block; inline-size: 100%; margin-block-end: 16px; padding: 12px;
+  border: 1px solid #8d93a2; border-radius: 12px; color: #1f242e; background: #fff;
+  font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; resize: vertical; unicode-bidi: plaintext;
+}
+.rejectQuestion textarea[aria-invalid] { border-color: #b42318; margin-block-end: 6px; }
+.rejectQuestion p[role="alert"] { margin: 0 0 16px; color: #b42318; text-align: start; }
