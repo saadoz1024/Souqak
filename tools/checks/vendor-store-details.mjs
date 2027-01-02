@@ -119,7 +119,7 @@ export default async function check({ origin, people, as, addPerson, uploads }) 
           if (store === cedar) {
             const logo = card.getByRole("img", { name: t("شعار المتجر", "Store logo"), exact: true });
             await logo.waitFor();
-            assert.equal(await logo.getAttribute("src"), filePath(cedar, branding[stage].logoFileId));
+            assert.equal(await logo.evaluate(image => image.src), origin + filePath(cedar, branding[stage].logoFileId));
             await logo.evaluate(image => image.decode());
             await unavailable.nth(1).waitFor();
             assert.equal(await card.getByRole("img", { name: t("صورة غلاف المتجر", "Store cover image"), exact: true }).count(), 0);
@@ -202,7 +202,8 @@ export default async function check({ origin, people, as, addPerson, uploads }) 
         assert.deepEqual(result.page, version(closed, "draft"));
         assert.deepEqual(result.live, { revision: "1", page: version(closed, "live") });
         assert.deepEqual(result.versions.map(item => item.revision), ["1"]);
-        assert.deepEqual(result.history, []);
+        assert.deepEqual(result.history.map(({ id, action, revision, changes }) => ({ id, action, revision, changes })),
+          [{ id: closed.id, action: "edit", revision: "2", changes: { parts: ["profile.handle", "profile.name", "theme"] } }]);
         const publicResponse = await fetch(`${origin}/api/stores/${closed.id}`);
         assert.equal(publicResponse.status, 404);
         await owner("UPDATE souqak.memberships SET permissions=$3 WHERE user_id=$1 AND merchant_id=$2", [reader.accountId, closed.id, dashboard]);
