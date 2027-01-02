@@ -43,6 +43,9 @@ const right = {
   "vendor/store/[store]/[[...path]]": { path: [] },
 };
 const bodies = {
+  "local-investor/comparison-report": {
+    period: "7d", storeIds: ["store-paper", "store-travel"], revision: "0".repeat(64),
+  },
   "vendor/products/[store]": { key: uuid, product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة",
     descriptionEn: "Coffee cup", priceMinor: 4500, currency: "SAR" } },
 };
@@ -57,9 +60,16 @@ const paramsOf = route => ({
 test("a page opened for one account never writes for another", async t => {
   // Closed switches answer before anybody is identified. Open, the routes have to ask.
   const switches = ["SOUQAK_PUBLIC_STORES", "SOUQAK_PUBLIC_SALES", "SOUQAK_CUSTOMER_LISTS", "SOUQAK_MESSAGES",
-    "SOUQAK_SIMULATED_PAYMENT", "SOUQAK_INVESTOR_FIGURES", "SOUQAK_RETURN_PHOTOS", "SOUQAK_SUPPLIER_PICTURES"];
+    "SOUQAK_SIMULATED_PAYMENT", "SOUQAK_INVESTOR_FIGURES", "SOUQAK_RETURN_PHOTOS", "SOUQAK_SUPPLIER_PICTURES",
+    "SOUQAK_LOCAL_INVESTOR_DEMO", "SOUQAK_LOCAL_INVESTOR_WATCHLIST", "SOUQAK_LOCAL_INVESTOR_COMPARISON_EXPORT"];
   for (const name of switches) process.env[name] = "1";
   t.after(() => { for (const name of switches) delete process.env[name]; });
+  const dashboardOrigin = process.env.SOUQAK_DASHBOARD_ORIGIN;
+  process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
+  t.after(() => {
+    if (dashboardOrigin === undefined) delete process.env.SOUQAK_DASHBOARD_ORIGIN;
+    else process.env.SOUQAK_DASHBOARD_ORIGIN = dashboardOrigin;
+  });
   const { people, as, close } = await openTestPeople({ origin });
   t.after(close);
   const { POST: signIn } = await import(new URL("account/sign-in/route.ts", root));
@@ -101,17 +111,28 @@ test("a page opened for one account never writes for another", async t => {
       };
       const name = `${method} ${route}`;
       const own = await send(people.vendor.accountId);
+      const other = await send(people.shopper.accountId);
+      const unnamed = await send();
       noticed ||= own.changed;
-      found[name] = [await send(people.shopper.accountId), await send(),
-        own.body?.error !== "other_account" && own.body?.fields?.account === undefined];
+      found[name] = [other, unnamed, own];
     }
   }
   assert.ok(noticed, "this test must be able to notice a change");
   // Opened for another account, without an account, and for the person who is signed in.
   assert.deepEqual(Object.keys(others).filter(route => !routes.includes(route)), [], "routes that are gone");
   const safe = [{ status: 409, body: { error: "other_account" }, changed: false },
-    { status: 400, body: { error: "invalid", fields: { account: "required" } }, changed: false }, true];
-  const unsafe = Object.keys(found).filter(name => !isDeepStrictEqual(found[name], safe));
+    { status: 400, body: { error: "invalid", fields: { account: "required" } }, changed: false }];
+  assert.ok(found["POST local-investor/comparison-report"], "comparison report must be exercised");
+  const unsafe = Object.keys(found).filter(name => {
+    const [other, unnamed, own] = found[name];
+    if (name === "POST local-investor/comparison-report") {
+      // The report requires a synthetic investor session. A stored account is refused in all three cases.
+      const refusal = { status: 404, body: { error: "unavailable" }, changed: false };
+      return !isDeepStrictEqual([other, unnamed, own], [refusal, refusal, refusal]);
+    }
+    return !isDeepStrictEqual([other, unnamed], safe) ||
+      own.body?.error === "other_account" || own.body?.fields?.account !== undefined;
+  });
   assert.deepEqual(unsafe.map(name => [name, ...found[name].map(one => JSON.stringify(one))]), []);
   console.log(`${Object.keys(found).length} writing methods asked, ${Object.keys(others).length} routes left out with a reason`);
 });
