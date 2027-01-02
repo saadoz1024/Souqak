@@ -129,8 +129,20 @@ export default async function mountedCustomers({ origin, people, as, registerVen
     await as(null, "UPDATE souqak.stores SET active=false WHERE id=$1", [merchantId]);
     assert.deepEqual(await ask(list, parentId), denied);
     await as(null, "UPDATE souqak.stores SET active=true WHERE id=$1", [merchantId]);
-    await as(null, "UPDATE team_private.state SET payload=jsonb_set(payload,'{members,0,1,membershipVersion}',to_jsonb($2::text)) WHERE merchant_id=$1",
-      [merchantId, "vendor-review-test-next"]);
+    assert.deepEqual(await ask(list, parentId), approved);
+    const membershipVersion = "vendor-review-test-next";
+    const membership = () => as(null, "SELECT permissions FROM souqak.memberships WHERE merchant_id=$1 AND user_id=$2",
+      [merchantId, vendor.accountId]);
+    const beforeVersionChange = await membership();
+    const [changed] = await as(null, `UPDATE team_private.state
+      SET payload=jsonb_set(payload,'{members,0,1}',
+        payload#>'{members,0,1}' || jsonb_build_object('membershipVersion',$2::text,'permissions',member.permissions))
+      FROM souqak.memberships member WHERE team_private.state.merchant_id=$1
+        AND member.merchant_id=$1 AND member.user_id=$3
+      RETURNING payload#>>'{members,0,1,membershipVersion}' AS version`,
+    [merchantId, membershipVersion, vendor.accountId]);
+    assert.equal(changed?.version, membershipVersion);
+    assert.deepEqual(await membership(), beforeVersionChange);
     assert.deepEqual(await ask(list, parentId), denied);
     assert.equal(await selectVendorReview({ person: vendor, cookie, merchantId }), true);
     assert.deepEqual(await ask(list, parentId), approved);
