@@ -19,6 +19,7 @@ export function InvestorStoredWatchlist({ lang, scope }: { lang: "ar" | "en"; sc
   const [selected, select] = useState("");
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
+  const lastAccess = useRef<number | "denied" | undefined>(undefined);
   const title = useRef<HTMLHeadingElement>(null);
   const endpoint = "/api/local-investor/stored-watchlist/" + encodeURIComponent(scope.business);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -45,7 +46,15 @@ export function InvestorStoredWatchlist({ lang, scope }: { lang: "ar" | "en"; sc
         });
         const next = response.ok ? (await response.json()).result as Watchlist
           : refused(response.status) || response.status === 404 ? "denied" : "failed";
-        if (!read.signal.aborted) setView(next);
+        if (read.signal.aborted) return;
+        if (next !== "failed") {
+          const access = next === "denied" ? next : next.hidden;
+          if (lastAccess.current !== undefined && lastAccess.current !== access) {
+            setFeedback(current => current === "saved" || current === "removed" ? undefined : current);
+          }
+          lastAccess.current = access;
+        }
+        setView(next);
       } catch {
         if (!read.signal.aborted) setView("failed");
       }
@@ -130,6 +139,8 @@ export function InvestorStoredWatchlist({ lang, scope }: { lang: "ar" | "en"; sc
       <button type="button" disabled={pending || page === 1} onClick={() => setPage(page - 1)}>{t("السابق", "Previous")}</button>
       <button type="button" disabled={pending || page * list.size >= list.total} onClick={() => setPage(page + 1)}>{t("التالي", "Next")}</button>
     </nav>}
+    {!!list?.hidden && <p role="status">{t("لم يعد متجر واحد أو أكثر من المتاجر المحفوظة متاحًا، لذا أخفيناه من القائمة.",
+      "One or more saved stores are no longer available and have been hidden.")}</p>}
     {message && view !== "denied" && <p role="status">{message}</p>}
   </section>;
 }
