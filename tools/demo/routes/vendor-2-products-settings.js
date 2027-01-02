@@ -1761,7 +1761,7 @@
   const draftSteps = (frame) => {
     note(notices[frame], "عرض تجريبي: لا يُرفع أي ملف.", "Demo: no file is uploaded.");
     if (productReview()) {
-      $("main .pp-preview .pp-counter")?.remove();
+      for (const indicator of $$("main .pp-photo :is(.pp-counter, .pp-dots)")) indicator.remove();
       $("main .pp-save")?.remove();
       if (frame === "V059") {
         document.documentElement.classList.add("souqak-product-review-shipping");

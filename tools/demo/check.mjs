@@ -552,6 +552,7 @@ checks["product shipping review retains width and restores pricing focus (V059)"
       const counter = page.locator("main .pp-preview .pp-counter");
       const guide = page.locator("#souqak-demo-guide > button");
       expect(!await counter.count(), `${lang} ${width}: empty review preview shows a photo count`);
+      expect(!await page.locator("main .pp-preview .pp-dots").count(), `${lang} ${width}: empty review preview shows pagination dots`);
       if (width < 700) {
         expect(await guide.isVisible() && await guide.evaluate(button => {
           const preview = document.querySelector("main .pp-preview");
