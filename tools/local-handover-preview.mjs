@@ -5,6 +5,7 @@ import {
   createMerchantHandover, createMerchantInvitationCancellation, createMerchantInvitationIssuance,
 } from "../lib/server/merchant-handover.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
+import { createVendorStaffReview } from "../lib/server/vendor-staff-review.ts";
 import { preparePreview, protectedPreviewConfig } from "./render-preview.mjs";
 
 const host = "merchant-handover.test";
@@ -14,7 +15,7 @@ const hex = /^[a-f0-9]{64}$/;
 
 function configuration(env) {
   if (env.SOUQAK_PREVIEW_MODE !== "local-handover") throw new Error();
-  const { dbPort, dbPassword, stores, sessions, issueInvitations, cancelInvitations } =
+  const { dbPort, dbPassword, stores, sessions, issueInvitations, cancelInvitations, staffReview } =
     JSON.parse(env.SOUQAK_LOCAL_HANDOVER ?? "null") ?? {};
   if (!Number.isInteger(dbPort) || dbPort < 1024 || dbPort > 65535 || dbPort === 5432 || dbPort === 55432 ||
       typeof dbPassword !== "string" || !hex.test(dbPassword) ||
@@ -34,6 +35,7 @@ function configuration(env) {
   return {
     dbPort, dbPassword, stores, issueInvitations: issueInvitations === true,
     cancelInvitations: cancelInvitations === true,
+    staffReview: staffReview === true,
     fixtureAccounts: new Set([...principals.values()].map(principal => principal.accountId)),
     auth: {
       resolve(session) {
@@ -69,7 +71,7 @@ function fail() {
 
 try {
   const gate = protectedPreviewConfig(process.env, host, `https://${host}`, 0);
-  const { dbPort, dbPassword, stores, auth, issueInvitations, cancelInvitations, fixtureAccounts } =
+  const { dbPort, dbPassword, stores, auth, issueInvitations, cancelInvitations, staffReview, fixtureAccounts } =
     configuration(process.env);
   delete process.env.SOUQAK_LOCAL_HANDOVER;
   const { Pool } = await import("pg");
@@ -90,6 +92,10 @@ try {
   if (cancelInvitations)
     bindHandover("souqakMerchantInvitationCancellation",
       createMerchantInvitationCancellation(pool, auth, stores, fixtureAccounts));
+  if (staffReview)
+    Object.defineProperty(globalThis, "souqakVendorStaffReview", {
+      value: createVendorStaffReview(pool, auth, stores, fixtureAccounts, gate.origin),
+    });
   const { server } = await preparePreview(gate);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
