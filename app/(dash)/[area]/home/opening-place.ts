@@ -41,15 +41,17 @@ export function keepReturning() {
 }
 
 /** The place to go back to, when the browser's Back or Forward brought this page. Never on a normal load or a reload. */
-export function returnPlace() {
+export function returningOpeningPlace() {
   const place = placeIn(history.state, openedRow());
   if (!place) return null;
-  if (place.returning) {
-    markReturning(place);
-    return place;
-  }
   const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  return load?.type === "back_forward" ? place : null;
+  return place.returning || load?.type === "back_forward" ? place : null;
+}
+
+export function returnPlace() {
+  const place = returningOpeningPlace();
+  if (place?.returning) markReturning(place);
+  return place;
 }
 
 /** Without the row, the old scroll as far as the page allows. */
