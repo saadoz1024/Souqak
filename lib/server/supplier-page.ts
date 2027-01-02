@@ -8,7 +8,7 @@ export type SupplierDoor =
   | { kind: "open"; member: Member; business: Business };
 
 /** `asked` is the store in the address, `rights` what the page needs, all of them. The database checks each once more. */
-export async function openSupplier(headers: Headers, asked: string, ...rights: string[]): Promise<SupplierDoor> {
+export async function openStore(headers: Headers, asked: string, ...rights: string[]): Promise<SupplierDoor> {
   try {
     const running = await app();
     if (!running) return { kind: "closed" };
@@ -25,3 +25,5 @@ export async function openSupplier(headers: Headers, asked: string, ...rights: s
     return { kind: "failed" };
   }
 }
+
+export const openSupplier = openStore;

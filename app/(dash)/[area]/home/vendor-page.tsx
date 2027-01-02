@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { permits, shopperPermits } from "../../../../lib/membership";
+import { localAgreementReview } from "../../../../lib/server/local-agreement-review";
 import { messagesOpen } from "../../../../lib/server/messages";
 import { countNotices } from "../../../../lib/server/notifications";
 import { findStoreOrders } from "../../../../lib/server/orders";
@@ -93,6 +94,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
   let writes = false;
   let walletVisible = false;
+  let quotesVisible = false;
   let choiceSession: string | undefined;
   const body = (content: ReactNode) => <div className={`${styles.home} ${page.page}${tab === "products" ? " " + products.productsPage : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
     <h1>{title}</h1>
@@ -107,6 +109,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
         {links(store, walletVisible).map(({ key, href, ar, en }) =>
           <a key={key} href={href} aria-current={key === tab ? "page" : undefined}>{t(ar, en)}</a>)}
         <a href={`/vendor/conversations?lang=${lang}${writes ? "&store=" + store : ""}`}>{t("الرسائل", "Messages")}</a>
+        {quotesVisible && <a href={"/vendor/quotes?" + new URLSearchParams({ store })}>{t("عروض الأسعار", "Quotes")}</a>}
       </nav>
       <h1>{title}</h1>
       {content}
@@ -149,6 +152,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   if (!store) redirect(here(business.id));
   writes = business.permissions.includes("business.message.read");
   walletVisible = business.permissions.includes(walletReadRight);
+  quotesVisible = localAgreementReview(sent) && business.permissions.includes("vendor.quote.read");
 
   const member = await running.who.member(sent, business.id).catch(() => undefined);
   if (member === undefined) return closed(failed());

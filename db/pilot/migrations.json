@@ -259,5 +259,9 @@
   [
     "2027-01-02-watchlist-consent.sql",
     "1482491ff67b0503b5ed35c8d2ae4e6666909ea4ad4519844e3d592fbf376499"
+  ],
+  [
+    "2027-01-02-wholesale-manufacturing-receipt-summary.sql",
+    "fbde5817ae1d07a8eb54580d578c6dc8a5a05a0599ba4a235003bc0b32483fbb"
   ]
 ]
