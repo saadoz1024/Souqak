@@ -9,6 +9,7 @@ import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
 import { GuestHeaderPanels } from "./guest-header-panels";
 import { HeaderLanguage } from "./header-language";
+import { StorefrontHeader, StorefrontLogo } from "./storefront-header";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
@@ -308,11 +309,7 @@ export function Storefront({
   const shop = { lang, basket, go, products };
   const shareable = shareOrigin && id !== null &&
     (shareableSlugs === undefined || shareableSlugs.includes(id));
-  const logo = (
-    <a href="/" className="logo">
-      <img alt={t("سوقك", "Souqak")} src="/design/logo.svg" />
-    </a>
-  );
+  const logo = <StorefrontLogo lang={lang} />;
   const saved = products.filter((p) => basket.saved.includes(p.slug));
   const added = basket.added;
   const addedProduct = added && products.find((p) => p.slug === added.slug);
@@ -393,9 +390,10 @@ export function Storefront({
       <a className="skip" href="#main">
         {t("تخطّ إلى المحتوى", "Skip to content")}
       </a>
-      <header>
-        <div className="stripe">
-          <div className="wrap between">
+      <StorefrontHeader
+        logo={logo}
+        language={<HeaderLanguage lang={lang} onSelect={switchLang} />}
+        links={
             <nav aria-label={t("روابط سوقك", "Souqak links")}>
               <a href="/dashboards" className="dashboardLink">
                 <LayoutGrid size={16} aria-hidden="true" />
@@ -453,11 +451,8 @@ export function Storefront({
                 </div>
               </div>
             </nav>
-            <HeaderLanguage lang={lang} onSelect={switchLang} />
-          </div>
-        </div>
-        <div className="wrap header">
-          {logo}
+        }
+        search={
           <form
             role="search"
             className="search"
@@ -518,7 +513,9 @@ export function Storefront({
               lang={lang}
             />
           </form>
-          <div className="actions">
+        }
+        actions={
+          <>
             <button
               className="icon"
               data-testid="cart"
@@ -542,9 +539,9 @@ export function Storefront({
                 size={22}
               />
             </button>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
       <main className="wrap" tabIndex={-1} ref={main} id="main">
         {!panel && storageWarning}
         {!panel && !selected && feedback}
