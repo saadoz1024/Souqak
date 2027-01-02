@@ -1,16 +1,18 @@
 import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { MessageCircleText, X } from "lucide-react";
+import { X } from "lucide-react";
 import { FactoryOverviewPresentation, FactoryPresentationHeading } from "../../../../components/dashboards/factory-overview-presentation";
 import { FactoryRequestsPresentation } from "../../../../components/dashboards/factory-requests-presentation";
 import styles from "../../../../components/dashboards/factory-home.module.css";
-import { listManufacturing, readManufacturing, readRequestFiles, type FactoryRequest, type Label } from "../../../../lib/server/manufacturing";
+import { changeManufacturing, listManufacturing, readManufacturing, readRequestFiles, type FactoryRequest, type Label } from "../../../../lib/server/manufacturing";
+import { mayRejectLocalFactoryRequest } from "../../../../lib/server/local-factory-rejection";
 import { listNotices, openNotice, subjectChecks } from "../../../../lib/server/notifications";
 import { accountHeader, accounts, type Business, type Member } from "../../../../lib/server/request";
 import { permits } from "../../../../lib/membership";
 import { FactoryAccess, FactoryAccessStatus, FactoryLoadRetry, FactoryProtected, FactoryProtectedRequest, FactoryRequestPanel } from "./factory-protected-request";
 import { FactoryRequestDetail } from "./factory-request-detail";
+import type { RejectionAttempt, RejectionReply } from "./factory-request-rejection";
 import connected from "./factory-connected.module.css";
 import drawer from "./factory-request-drawer.module.css";
 
@@ -138,8 +140,9 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const openedFor = member.accountId;
   const binding = sessionBinding(signed);
   const canQuote = mayDraft(member);
+  const canReject = mayRejectLocalFactoryRequest(running.origin, member);
   /** `openedStatus` is null when the page shows no request. `openedFiles` is what it shows of the files of one. */
-  const verifyAccess = (openedStatus: FactoryRequest["status"] | null, openedFiles?: string) => async (): Promise<"allowed" | "ended" | "failed"> => {
+  const verifyAccess = (openedStatus: FactoryRequest["status"] | null, openedFiles?: string) => async (duringConfirmation: boolean): Promise<"allowed" | "ended" | "failed"> => {
     "use server";
     try {
       const current = await accounts();
@@ -155,7 +158,10 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
       if (!actor) return "ended";
       const offer = await readManufacturing("factory", actor, id);
       if (!offer.ok) return offer.code === "unavailable" ? "failed" : "ended";
-      if (offer.value.status !== openedStatus || mayDraft(actor) !== canQuote) return "ended";
+      if (canReject && !mayRejectLocalFactoryRequest(current.origin, actor)) return "ended";
+      if (mayDraft(actor) !== canQuote) return "ended";
+      // The dialog resolves status changes through the revision and exact replay.
+      if (offer.value.status !== openedStatus && !(duringConfirmation === true && canReject)) return "ended";
       // Nothing old can be on the page, and a reload would discard a quote draft. Retry on the page loads them.
       if (openedFiles === undefined) return "allowed";
       // A file that was removed must not stay on the page, and a new one belongs on it.
@@ -226,6 +232,41 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
     </main>;
   }
   const request = selected?.ok ? selected.value : null;
+  const reject = request && canReject && draftStatus(request.status) ? {
+    number: request.number, revision: request.revision, quoted: request.status === "quoted",
+    submit: async (attempt: RejectionAttempt): Promise<RejectionReply> => {
+      "use server";
+      const current = await accounts();
+      if (!current) return { outcome: "ended" };
+      const incoming = new Headers(await headers());
+      const presented = current.cookie.read(incoming);
+      if (incoming.get("origin") !== current.origin || !presented || sessionBinding(presented) !== binding)
+        return { outcome: "ended" };
+      incoming.set(accountHeader, openedFor);
+      const businesses = await current.who.businesses(incoming);
+      if (!businesses?.some(business => business.id === store && mayOpen(business))) return { outcome: "ended" };
+      const actor = await current.who.member(incoming, store);
+      if (!actor || !mayRejectLocalFactoryRequest(current.origin, actor)) return { outcome: "ended" };
+      const reason = typeof attempt?.reason === "string" ? attempt.reason.trim() : "";
+      if (!reason) return { outcome: "invalid" };
+      const result = await changeManufacturing("factory", actor, id, {
+        action: "reject", key: attempt.key, revision: attempt.revision, reason,
+      });
+      if (result.ok) return { outcome: "saved" };
+      switch (result.code) {
+        case "unconfirmed": case "unavailable": case "invalid":
+          return { outcome: result.code };
+        case "stale": case "status": case "reused": {
+          const fresh = await readManufacturing("factory", actor, id);
+          if (!fresh.ok) return { outcome: fresh.code === "unavailable" ? "unavailable" : "ended" };
+          if (result.code === "reused" || !draftStatus(fresh.value.status)) return { outcome: "changed" };
+          return { outcome: "review", revision: fresh.value.revision, quoted: fresh.value.status === "quoted" };
+        }
+        default:
+          return { outcome: "ended" };
+      }
+    },
+  } : undefined;
   /** Undefined when they could not be loaded. The rest of the request is still worth showing. */
   const files = request && await readRequestFiles(member, request.id).catch(() => undefined);
   const closed = request?.status === "closed" || request?.status === "rejected" || request?.status === "completed";
@@ -260,18 +301,9 @@ export async function FactoryRequestLink({ query }: { query: Search }) {
   const drafting = request !== null && canQuote && draftStatus(request.status);
   const panel = query.request !== undefined && <FactoryRequestPanel lang={lang} closeHref={rowHref}>
     <section aria-labelledby="factory-linked-request" className={`${styles.detail} ${drawer.request}`}>
-      {request ? <FactoryProtectedRequest key={request.id} lang={lang} draft={drafting} listHref={rowHref} back={back}
+      {request ? <FactoryProtectedRequest key={request.id} lang={lang} draft={drafting} rejection={reject} listHref={rowHref} back={back}
         status={<span className={styles.badge} data-state={request.status}>{states[request.status][lang]}</span>}
-        title={<>{request.specification.productType?.[lang] ?? t("طلب التصنيع", "Manufacturing request")} <bdi>#{request.number}</bdi></>}
-        actions={drafting && <footer className={drawer.actions}>
-          <button type="button" disabled aria-describedby="factory-request-actions">
-            <MessageCircleText size={20} aria-hidden="true" />{t("مراسلة التاجر", "Message merchant")}
-          </button>
-          <button type="button" className={drawer.reject} disabled aria-describedby="factory-request-actions">
-            <X size={20} aria-hidden="true" />{t("رفض الطلب", "Reject request")}
-          </button>
-          <p id="factory-request-actions">{t("المراسلة ورفض الطلب غير متاحين هنا بعد.", "Messaging and rejecting aren’t available here yet.")}</p>
-        </footer>}>
+        title={<>{request.specification.productType?.[lang] ?? t("طلب التصنيع", "Manufacturing request")} <bdi>#{request.number}</bdi></>}>
         {(previous || next) && <nav className={styles.requestNeighbours} aria-label={t("التنقل بين الطلبات المؤهلة", "Eligible requests")}>
           {previous && <a rel="prev" className={styles.protected} href={previous}>{t("الطلب السابق", "Previous request")}</a>}
           {next && <a rel="next" className={styles.protected} href={next}>{t("الطلب التالي", "Next request")}</a>}

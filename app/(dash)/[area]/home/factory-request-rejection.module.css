@@ -1,0 +1,47 @@
+.dialog {
+  box-sizing: border-box;
+  inline-size: min(420px, calc(100% - 32px));
+  max-block-size: calc(100% - 32px);
+  margin: auto;
+  padding: 18px;
+  border: 1px solid var(--soft-line, #e5e5ee);
+  border-radius: 12px;
+  background: white;
+  color: #1f242e;
+  box-shadow: 0 16px 44px #25183122;
+}
+
+.dialog::backdrop { background: rgb(0 0 0 / .4); }
+.dialog h2 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
+.dialog p { margin: 0; color: #565e6d; }
+.fields { display: grid; gap: 5px; margin-block-start: 20px; }
+.fields label { font-weight: 500; }
+.fields textarea {
+  inline-size: 100%;
+  min-block-size: 92px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid #8c8299;
+  border-radius: 8px;
+  font: inherit;
+}
+.fields p { font-size: .8125rem; }
+.fields [role="alert"] { color: #b42318; }
+.message:not(:empty) { margin-block-start: 12px; }
+.actions { display: flex; justify-content: flex-end; gap: 10px; margin-block-start: 20px; }
+.actions button {
+  min-block-size: 44px;
+  padding: 8px 16px;
+  border: 1px solid #d5cfdf;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.actions .confirm { border-color: transparent; background: #b42318; color: white; font-weight: 500; }
+.actions button[aria-disabled="true"] { opacity: .75; }
+.dialog :is(button, textarea):focus-visible { outline: 2px solid #7444a4; outline-offset: 3px; }
+
+@media (max-width: 720px) {
+  .actions { display: grid; justify-content: stretch; }
+}

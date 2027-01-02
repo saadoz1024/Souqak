@@ -42,6 +42,19 @@ process.env.NODE_ENV = dev ? "development" : "production";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
 const { people, as, addPerson, database, close } = await openTestPeople({ origin, native: process.env.SOUQAK_TEST_PG_BIN });
+const rejectionFixtures = new Map();
+const admitFactoryRejection = process.env.SOUQAK_TEST_FACTORY_REJECTION === "1" &&
+  process.env.SOUQAK_DATABASE_URL === "embedded" ? (person, store) => {
+    if (!Object.values(people).includes(person) || !["test-one", "test-two", "test-three"].includes(store))
+      throw Error("Factory rejection requires a person and store from the local fixture");
+    const stores = rejectionFixtures.get(person.accountId) ?? new Set();
+    stores.add(store);
+    rejectionFixtures.set(person.accountId, stores);
+  } : undefined;
+if (admitFactoryRejection) globalThis.souqakFactoryRejectionFixture = {
+  origin, database: globalThis.souqakDatabase,
+  admits: (account, store) => rejectionFixtures.get(account)?.has(store) === true,
+};
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
 const uploads = process.env.SOUQAK_TEST_UPLOADS === "1" ? await openTestUploads({ as }) : null;
@@ -68,6 +81,7 @@ started = true;
 console.log("Ready: " + origin);
 
 async function stop() {
+  if (admitFactoryRejection) delete globalThis.souqakFactoryRejectionFixture;
   server.closeAllConnections();
   await new Promise(done => server.close(done));
   await app.close();
@@ -76,7 +90,7 @@ async function stop() {
 }
 if (check) {
   try {
-    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as, addPerson, database, uploads });
+    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as, addPerson, database, uploads, admitFactoryRejection });
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
