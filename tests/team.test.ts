@@ -129,6 +129,20 @@ test("bound business, explicit authority, grant ceiling and last owner", () => {
   assert.deepEqual(team.audit(), []);
 });
 
+test("the local review exposes only a current owner’s editable ordinary members", () => {
+  const { team, a, b, c, auth, code } = setup();
+  assert.ok(team.invite(a.key, c.id, basic));
+  assert.ok(team.accept(c.key, code()));
+  assert.equal(team.ownerReview(b.key), null);
+  assert.equal(team.ownerReview(c.key), null);
+  const review = team.ownerReview(a.key);
+  assert.ok(review);
+  assert.deepEqual(review.people.filter(person => person.editable).map(person => person.id), [c.id]);
+  assert.deepEqual(review.permissions, owner.permissions);
+  assert.ok(auth.signOut(a.key).ok);
+  assert.equal(team.ownerReview(a.key), null);
+});
+
 test("failed delivery leaves no reservation, usable proof or audit entry", () => {
   const { team, a, c, code, fail } = setup();
   fail(true);
