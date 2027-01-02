@@ -280,7 +280,7 @@ export async function readProduct(actor: Actor, id: unknown):
       ({ product, history, historyTotal }) as { product: Product | null; history: HistoryLine[]; historyTotal: number });
 }
 
-/** What the vendor's home may show of one product. The fields are chosen in db/migrations/2026-12-30-read-vendor-product.sql. */
+/** What the vendor's home may show of one product. Its fields come from souqak.read_vendor_product. */
 export type VendorProduct = Pick<Product, "id" | "number" | "status" | "nameAr" | "nameEn" | "descriptionAr" | "descriptionEn"
   | "priceMinor" | "currency"> & {
   /** Legacy category slug, present only when no taxonomy category is assigned. */
@@ -289,6 +289,15 @@ export type VendorProduct = Pick<Product, "id" | "number" | "status" | "nameAr" 
   sku: string | null;
   /** The store's own names for the category. Null without one, and while it is hidden. */
   categoryNames: { ar: string; en: string } | null;
+  stock: number | null;
+  pictureIds: string[];
+  specifications: {
+    labelAr: string;
+    labelEn: string;
+    textAr: string | null;
+    textEn: string | null;
+    yes: boolean | null;
+  }[];
 };
 
 /** One product of a vendor's store, for the vendor's home, which needs the right to the orders too. A supplier's store is

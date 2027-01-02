@@ -1,10 +1,11 @@
 // The rules of souqak.read_vendor_product, for tests/ven-014-product-details.mjs and its native twin. Synthetic data only.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { findProducts, readProduct, readVendorProduct } from "../../lib/server/products.ts";
 
 const both = ["vendor.catalog.read", "vendor.order.read"];
 const denied = { ok: false, code: "denied" }, missing = { ok: false, code: "missing" };
-export const fields = ["category", "categoryNames", "currency", "descriptionAr", "descriptionEn", "id", "nameAr", "nameEn", "number", "priceMinor", "sku", "status"];
+export const fields = ["category", "categoryNames", "currency", "descriptionAr", "descriptionEn", "id", "nameAr", "nameEn", "number", "pictureIds", "priceMinor", "sku", "specifications", "status", "stock"];
 
 /** `admin` answers rows. `db` is the app's own connection. `a` and `b` are the people of prepare(). */
 export async function checkVendorProduct(t, { admin, db, a, b }) {
@@ -43,7 +44,7 @@ export async function checkVendorProduct(t, { admin, db, a, b }) {
   await t.test("the store's own product has exactly the named fields", async () => {
     const found = await readVendorProduct(seller, "ven14-live");
     assert.deepEqual(found, { ok: true, value: { id: "ven14-live", number, status: "published", nameAr: "كوب بلوط", nameEn: "Oak cup",
-      descriptionAr: "وصف الكوب", descriptionEn: "About the cup", category: "home", categoryNames: null, sku: null, priceMinor: 12950, currency: "SAR" } });
+      descriptionAr: "وصف الكوب", descriptionEn: "About the cup", category: "home", categoryNames: null, sku: null, priceMinor: 12950, currency: "SAR", stock: null, pictureIds: [], specifications: [] } });
     assert.deepEqual(Object.keys(found.value).sort(), fields);
   });
 
@@ -124,6 +125,43 @@ export async function checkVendorProduct(t, { admin, db, a, b }) {
   });
 
   assert.deepEqual(await snapshot(), before, "reading changed a product or its history");
+
+  await t.test("only this product's clean pictures and specifications, with separately authorized stock", async () => {
+    const picture = async (product, store, position, scan, person) => {
+      const id = "f-" + randomUUID();
+      await admin(`INSERT INTO souqak.files (id, merchant_id, purpose, parent_id, position, name, media_type, bytes,
+        sha256, storage_key, uploaded_by, upload_key, scan)
+        VALUES ($1,$2,'product-picture',$3,$4,'synthetic.png','image/png',64,repeat('a',64),gen_random_uuid(),$5,
+          gen_random_uuid(),$6)`, [id, store, product, position, person, scan]);
+      return id;
+    };
+    const first = await picture("ven14-draft", "shop-a", 1, "clean", a.id);
+    await picture("ven14-draft", "shop-a", 2, "waiting", a.id);
+    const third = await picture("ven14-draft", "shop-a", 3, "clean", a.id);
+    await picture("ven14-draft", "shop-b", 1, "clean", b.id);
+    await picture("ven14-live", "shop-a", 1, "clean", a.id);
+    await admin(`INSERT INTO souqak.product_specifications
+      (product_id, merchant_id, position, label_ar, label_en, text_ar, text_en, yes)
+      VALUES ('ven14-draft','shop-a',1,'الخامة','Material','خشب','Wood',NULL),
+             ('ven14-draft','shop-a',2,'قابل للطي','Foldable',NULL,NULL,false)`);
+    await admin("INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES ('ven14-draft','shop-a',0,1)");
+    const [{ membership_version }] = await admin(
+      "DELETE FROM inventory.entitlements WHERE user_id=$1 AND merchant_id='shop-a' AND capability='inventory.read' RETURNING membership_version", [a.id]);
+    const read = async (id = "ven14-draft") => (await readVendorProduct(seller, id)).value;
+    const { specifications, pictureIds, stock } = await read();
+    assert.deepEqual(pictureIds, [first, third]);
+    assert.deepEqual(specifications, [
+      { labelAr: "الخامة", labelEn: "Material", textAr: "خشب", textEn: "Wood", yes: null },
+      { labelAr: "قابل للطي", labelEn: "Foldable", textAr: null, textEn: null, yes: false },
+    ]);
+    assert.equal(stock, null);
+    await admin("INSERT INTO inventory.entitlements VALUES ($1,'shop-a',$2,'inventory.read')", [a.id, membership_version]);
+    assert.equal((await read()).stock, 0);
+    assert.equal((await read("ven14-live")).stock, null);
+    assert.equal((await read()).status, "draft");
+    await admin("UPDATE inventory.stock SET on_hand=27 WHERE product_id='ven14-draft'");
+    assert.equal((await read()).stock, 27);
+  });
 
   await t.test("a category has the store's names only while it and all above it are published", async () => {
     await admin("INSERT INTO souqak.product_details (product_id, merchant_id, category_id, sku, revision) VALUES ('ven14-draft','shop-a',$1,'OAK-7',1)", [cups]);
