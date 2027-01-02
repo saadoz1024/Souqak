@@ -568,6 +568,52 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(head).toHaveText(t.shipping);
             await expectValues({ width: "12", weight: "2.5" });
             console.log("ok - rejected native Forward created no duplicate Pricing entry");
+
+            const main = page.locator("main");
+            const retry = main.getByRole("button", { name: t.retry, exact: true });
+            const focusResults = [];
+            for (const recovery of ["Retry", "poll"]) {
+              for (const moveFocus of [true, false]) {
+                await page.goBack();
+                await expect(next).toBeFocused();
+                await price.fill("0");
+                await holdAccessRequest(page, () => page.evaluate(() => history.forward()), route =>
+                  route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" }));
+                await expect(retry).toBeVisible();
+                await page.evaluate(() => {
+                  const back = history.back;
+                  history.back = () => {
+                    window.releaseReviewCorrection = () => {
+                      delete window.releaseReviewCorrection;
+                      history.back = back;
+                      back.call(history);
+                    };
+                  };
+                });
+                if (recovery === "Retry") await retry.press("Enter");
+                else await page.clock.fastForward(60_000);
+                await expect.poll(() => page.evaluate(() => typeof window.releaseReviewCorrection)).toBe("function");
+                await expect(page).toHaveURL(target.replace("basics", "shipping"));
+                await expect(head).toHaveCount(0);
+                if (moveFocus) {
+                  await skip.focus();
+                  await expect(skip).toBeFocused();
+                }
+                await page.evaluate(() => window.releaseReviewCorrection());
+                await expect(page).toHaveURL(pricingAddress);
+                await expect(price).toHaveAttribute("aria-invalid", "true");
+                await expect(price).toHaveValue("0");
+                const focused = await page.evaluate(() => document.activeElement?.classList.contains("dash-skip")
+                  ? "Skip" : document.activeElement?.id);
+                console.log(`corrective history focus via ${recovery}, moved to Skip ${moveFocus}: ${focused}`);
+                focusResults.push(focused);
+                await price.fill(rawPrice);
+                await next.press("Enter");
+                await expect(head).toHaveText(t.shipping);
+              }
+            }
+            assert.deepEqual(focusResults, ["Skip", "product-review-price", "Skip", "product-review-price"],
+              "corrective history preserves moved focus and restores the invalid field when focus is stranded");
           }
           // These optional inputs have no approved numeric constraints in the preview.
           const width = page.locator(field("width"));

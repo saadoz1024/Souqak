@@ -108,7 +108,12 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const goingBack = useRef(false);
   const operation = useRef(0);
   const reviewAddress = useRef("");
-  const historyCorrection = useRef<{ destination: ProductReviewStep; field: FieldName; restoreFocus: boolean } | null>(null);
+  const historyCorrection = useRef<{
+    destination: ProductReviewStep;
+    field: FieldName;
+    restoreFocus: boolean;
+    recovering: boolean;
+  } | null>(null);
   const t = copy[lang];
   const index = productReviewSteps.indexOf(step);
   const errors = {
@@ -120,13 +125,13 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const invalidBasics = errors.name ? "name" : errors.category ? "category" : "";
   const invalidPricing = errors.price ? "price" : errors.stock ? "stock" : "";
 
-  const showStep = useCallback((target: ProductReviewStep, fromHistory: boolean, restoreFocus = true) => {
+  const showStep = useCallback((target: ProductReviewStep, fromHistory: boolean, restoreFocus = true, recovering = false) => {
     const nextIndex = productReviewSteps.indexOf(target);
     const invalid = nextIndex > 0 && invalidBasics ? invalidBasics : nextIndex > 2 ? invalidPricing : "";
     const destination = invalid === "name" || invalid === "category" ? "basics" : invalid ? "pricing" : target;
     if (fromHistory && invalid) {
       // Return to the existing valid step without turning the rejected entry into a duplicate.
-      historyCorrection.current = { destination, field: invalid, restoreFocus };
+      historyCorrection.current = { destination, field: invalid, restoreFocus, recovering };
       history.back();
       return;
     }
@@ -151,7 +156,8 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     const allowed = await recheck(true);
     if (issued !== operation.current) return;
     if (allowed) showStep(target, fromHistory,
-      !retrying || document.activeElement === document.body || document.activeElement === retryButton.current);
+      !retrying || document.activeElement === document.body || document.activeElement === retryButton.current,
+      retrying);
     setMoving(false);
   }, [recheck, showStep]);
 
@@ -175,8 +181,12 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
         }
         historyCorrection.current = null;
         const returnedToField = target === correction.destination;
+        const active = document.activeElement;
+        // During recovery, a user can move focus after verification and before history settles.
+        const canRestoreFocus = !correction.recovering || active === document.body || active === retryButton.current;
         focus.current = "";
-        if (correction.restoreFocus) focus.current = returnedToField ? fieldId(correction.field) : headingId;
+        if (correction.restoreFocus && canRestoreFocus)
+          focus.current = returnedToField ? fieldId(correction.field) : headingId;
         setChecked(returnedToField);
         setStep(target);
         setHistoryTarget(null);
@@ -204,7 +214,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   useEffect(() => {
     // A successful background access check can also recover a failed history move.
     if (access === "ready" && !moving && historyTarget && !historyCorrection.current)
-      showStep(historyTarget, true, document.activeElement === document.body);
+      showStep(historyTarget, true, document.activeElement === document.body, true);
   }, [access, moving, historyTarget, showStep]);
   useLayoutEffect(() => {
     if (access === "failed" && retryFocused.current && document.activeElement === document.body) {
