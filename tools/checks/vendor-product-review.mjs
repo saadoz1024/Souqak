@@ -5,6 +5,7 @@ import { chromium, expect } from "@playwright/test";
 
 const path = "/vendor/home?tab=products&store=test-one";
 const entry = "#vendor-product-review-entry";
+const entryName = { ar: "معاينة منتج جديد", en: "Review a new product" };
 const field = name => `#product-review-${name}`;
 const copy = {
   en: { next: "Next", back: "Back", exit: "Exit review", basics: "Basic information", images: "Images",
@@ -64,18 +65,38 @@ export default async function check({ origin, people, as, addPerson }) {
             await page.goto(target.replace("basics", "images"));
             await expect(page).toHaveURL(target);
             await expect(page.locator(field("name"))).toHaveValue("");
-            const flag = process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW;
-            try {
-              delete process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW;
-              await expectRefused(page, target);
-            } finally {
-              process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW = flag;
-            }
+          }
+          const flag = process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW;
+          try {
+            delete process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW;
+            if (name === "en-390") await expectRefused(page, target);
+            await page.goto(origin + path);
+            await expect(page.locator("#product-search")).toBeVisible();
+            await expect(page.locator(entry)).toHaveCount(0);
+            await capture(page, name, "products-default-off");
+          } finally {
+            process.env.SOUQAK_LOCAL_VENDOR_PRODUCT_REVIEW = flag;
           }
           const initialAccess = page.waitForRequest(request =>
             request.url() === origin + path && request.method() === "POST" && !!request.headers()["next-action"]);
           await page.goto(origin + path);
-          await expect(page.locator(entry)).toBeVisible();
+          const reviewEntry = page.getByRole("link", { name: entryName[lang], exact: true });
+          await expect(reviewEntry).toBeVisible();
+          await expect(reviewEntry.locator("svg[aria-hidden=true]")).toBeVisible();
+          assert.ok(await reviewEntry.evaluate((link, isPhone) => {
+            const header = link.closest("header");
+            const title = header?.querySelector("h1");
+            const caption = header?.querySelector("p");
+            if (!title || !caption) return false;
+            const box = link.getBoundingClientRect();
+            const heading = title.getBoundingClientRect();
+            const subtitle = caption.getBoundingClientRect();
+            if (box.height < 44 || document.documentElement.scrollWidth > innerWidth) return false;
+            if (isPhone) return box.top >= subtitle.bottom && Math.abs(box.width - header.clientWidth) < 1;
+            const opposite = getComputedStyle(header).direction === "rtl" ? box.right <= heading.left : box.left >= heading.right;
+            return opposite && box.top < heading.bottom && box.bottom > heading.top;
+          }, viewport.width === 390), "Products review entry aligns with the heading and fits the viewport");
+          await capture(page, name, "products-entry");
           const accessAction = (await initialAccess).headers()["next-action"];
           const storage = await browserStorage(page);
           const unexpected = [];

@@ -39,7 +39,7 @@ export type VendorPage =
     choiceSession: string;
     /** The page in its frame, under the name of the store. It is hidden while the session is checked again, which
      * keeps what was typed, and gone when the session or a right has ended. */
-    show: (content: ReactNode) => ReactNode;
+    show: (content: ReactNode, headingAction?: ReactNode) => ReactNode;
     /** The same without the name, for a form that has to keep what was typed. It uses FactoryProtected itself. */
     showForm: (content: ReactNode) => ReactNode;
     failed: () => ReactNode;
@@ -106,8 +106,8 @@ export async function openVendorPage({
   let walletVisible = false;
   let quotesVisible = false;
   let choiceSession: string | undefined;
-  const body = (content: ReactNode) => <div className={`${styles.home} ${page.page}${tab === "products" ? " " + products.productsPage : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-    <h1>{title}</h1>
+  const body = (content: ReactNode, heading?: ReactNode) => <div className={`${styles.home} ${page.page}${tab === "products" ? " " + products.productsPage : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+    {heading ?? <h1>{title}</h1>}
     {content}
   </div>;
   const frame = (content: ReactNode) => layoutB
@@ -200,7 +200,7 @@ export async function openVendorPage({
     }
   }
 
-  const showForm = (content: ReactNode) => {
+  const showForm = (content: ReactNode, heading?: ReactNode) => {
     const confirm = productReview ? null
       : <FactoryProtected><ConfirmVendorBusinessChoice session={choiceSessionId} store={store} /></FactoryProtected>;
     if (!layoutB) return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{confirm}{content}</FactoryAccess>);
@@ -208,22 +208,29 @@ export async function openVendorPage({
         chooseStore={choices.length > 1
           ? tab === "categories" ? here("") + "&from=" + store : `/vendor/home?tab=${tab}&from=${store}`
           : undefined}>
-        {body(<>{!productReview && <FactoryAccessStatus lang={lang} />}{confirm}{content}</>)}
+        {body(<>{!productReview && <FactoryAccessStatus lang={lang} />}{confirm}{content}</>, heading)}
       </VendorPageFrameB>;
     return reviewExpiresAt !== undefined
       ? <VendorProductReviewAccess key={choiceSessionId + ":" + store} lang={lang}
           verifyAction={verifyAccess} expiresAt={reviewExpiresAt}>{dashboard}</VendorProductReviewAccess>
       : <FactoryAccess lang={lang} verifyAction={verifyAccess} status={false}>{dashboard}</FactoryAccess>;
   };
+  const caption = <p className={tab === "products" ? `${styles.caption} ${products.storeCaption}` : styles.caption}>
+    {tab === "products" && <span className={products.storePrefix}>{t("منتجات متجر", "Products for")}{" "}</span>}
+    <bdi>{business.name[lang]}</bdi>
+  </p>;
   return {
     open: true, store, business, member, choiceSession: choiceSessionId, failed, denied, showForm,
-    show: content => showForm(<KeepTyped>
-      <p className={tab === "products" ? `${styles.caption} ${products.storeCaption}` : styles.caption}>
-        {tab === "products" && <span className={products.storePrefix}>{t("منتجات متجر", "Products for")}{" "}</span>}
-        <bdi>{business.name[lang]}</bdi>
-      </p>
-      {content}
-    </KeepTyped>),
+    show: (content, headingAction) => {
+      if (!headingAction) return showForm(<KeepTyped>{caption}{content}</KeepTyped>);
+      return showForm(<KeepTyped>{content}</KeepTyped>, <header className={products.reviewHeading}>
+        <div>
+          <h1>{title}</h1>
+          <FactoryProtected>{caption}</FactoryProtected>
+        </div>
+        <FactoryProtected>{headingAction}</FactoryProtected>
+      </header>);
+    },
   };
 }
 

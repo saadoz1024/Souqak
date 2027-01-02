@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { ChevronLeft, ChevronRight, ImageOff, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, ImageOff, Search } from "lucide-react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import { countProducts } from "../../../../lib/count";
 import { productReviewStep } from "../../../../lib/product-review";
@@ -104,8 +104,6 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
   // Refused words show no product at all, so they hide every chosen one.
   return show(<ProductChoices key={holder} holder={holder} session={choiceSession} store={store} rows={list?.items.map(({ number }) => number) ?? []}
     chosen={list ? chosen : chosen.map(({ number }) => ({ number, shown: false }))}><section className={own.list} aria-label={title}>
-    {reviewEnabled && <div className={own.reviewEntry}><a id="vendor-product-review-entry" className={styles.primary}
-      href={reviewAddress(store)}>{reviewTitle}</a></div>}
     {list && <VendorProductSummary lang={lang} counts={list.counts} />}
     <div className={`${styles.panel} ${own.filterCard}`}>
       <form className={own.find} action="/vendor/home" role="search">
@@ -138,7 +136,8 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
     {list ? results(list) : <ProductChoiceBar lang={lang} />}
     {(search || status || period !== "all") && <p><ProductChoiceLink href={address(store, { words: "", state: "", time: "all" })}>
       {t("مسح البحث والفلاتر", "Clear search and filters")}</ProductChoiceLink></p>}
-  </section>{product?.drawer}</ProductChoices>);
+  </section>{product?.drawer}</ProductChoices>, reviewEnabled && <a id="vendor-product-review-entry"
+    className={styles.primary} href={reviewAddress(store)}><Eye size={18} aria-hidden="true" />{reviewTitle}</a>);
 
   function results({ items, total, size, counts, undated }: FoundProducts) {
     const last = Math.max(1, Math.ceil(total / size));
