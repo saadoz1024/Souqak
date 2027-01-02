@@ -63,7 +63,8 @@ test("a page opened for one account never writes for another", async t => {
   // Closed switches answer before anybody is identified. Open, the routes have to ask.
   const switches = ["SOUQAK_PUBLIC_STORES", "SOUQAK_PUBLIC_SALES", "SOUQAK_CUSTOMER_LISTS", "SOUQAK_MESSAGES",
     "SOUQAK_SIMULATED_PAYMENT", "SOUQAK_INVESTOR_FIGURES", "SOUQAK_RETURN_PHOTOS", "SOUQAK_SUPPLIER_PICTURES",
-    "SOUQAK_LOCAL_INVESTOR_DEMO", "SOUQAK_LOCAL_INVESTOR_WATCHLIST", "SOUQAK_LOCAL_INVESTOR_COMPARISON_EXPORT"];
+    "SOUQAK_LOCAL_INVESTOR_DEMO", "SOUQAK_LOCAL_INVESTOR_WATCHLIST", "SOUQAK_LOCAL_INVESTOR_COMPARISON_EXPORT",
+    "SOUQAK_LOCAL_STORED_INVESTOR_WATCHLIST"];
   for (const name of switches) process.env[name] = "1";
   t.after(() => { for (const name of switches) delete process.env[name]; });
   const dashboardOrigin = process.env.SOUQAK_DASHBOARD_ORIGIN;

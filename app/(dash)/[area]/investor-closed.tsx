@@ -2,12 +2,21 @@ import { cookies, headers } from "next/headers";
 import { investorMessagingBusiness } from "../../../components/conversations/investor-reader";
 import Workspace from "../../../components/dashboards/workspace";
 import { messagesOpen } from "../../../lib/server/messages";
+import { localStoredWatchlist, watchlistMember } from "../../../lib/server/local-investor-watchlist";
 import { app } from "../../../lib/server/request";
 
-/** /investor and /investor/home with the accounts' database: no stored home exists yet, and nobody gets the samples. */
+/** The stored workspace never renders the investor demo samples. */
 export async function InvestorClosed({ query: { lang } }: { query: Record<string, string | string[] | undefined> }) {
   const shown = lang === "ar" || lang === "en" ? lang : (await cookies()).get("souqak-lang")?.value === "en" ? "en" : "ar";
-  return <Workspace area="investor" closed={{ messages: messagesOpen(process.env) && await mayReadMessages() }} initialLang={shown} />;
+  const request = await headers();
+  const [messages, watchlist] = await Promise.all([
+    messagesOpen(process.env) ? mayReadMessages() : false,
+    localStoredWatchlist(request).then(service => service && watchlistMember(service, request)).catch(() => null),
+  ]);
+  return <Workspace area="investor" closed={{
+    messages,
+    watchlist: watchlist ? { accountId: watchlist.accountId, business: watchlist.merchantId } : undefined,
+  }} initialLang={shown} />;
 }
 
 async function mayReadMessages() {
