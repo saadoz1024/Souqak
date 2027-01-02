@@ -74,6 +74,7 @@ export default async function check({ origin, people, as, addPerson }) {
         await visit(vendor, lang, viewport, async page => {
           if (name === "en-390") {
             await page.clock.install();
+            await page.addInitScript(observeReviewPopstate);
             await expectRefused(page, target, { Forwarded: "for=127.0.0.1" });
             await expectRefused(page, target, { "X-Forwarded-For": "127.0.0.1" });
             await page.goto(target.replace("test-one", "test-two"));
@@ -571,49 +572,40 @@ export default async function check({ origin, people, as, addPerson }) {
 
             const main = page.locator("main");
             const retry = main.getByRole("button", { name: t.retry, exact: true });
-            const focusResults = [];
             for (const recovery of ["Retry", "poll"]) {
-              for (const moveFocus of [true, false]) {
+              for (const focusTiming of ["before popstate", "before commit", "stranded"]) {
                 await page.goBack();
                 await expect(next).toBeFocused();
                 await price.fill("0");
                 await holdAccessRequest(page, () => page.evaluate(() => history.forward()), route =>
                   route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" }));
                 await expect(retry).toBeVisible();
-                await page.evaluate(() => {
-                  const back = history.back;
-                  history.back = () => {
-                    window.releaseReviewCorrection = () => {
-                      delete window.releaseReviewCorrection;
-                      history.back = back;
-                      back.call(history);
-                    };
-                  };
-                });
+                await holdCorrectiveBack(page);
                 if (recovery === "Retry") await retry.press("Enter");
                 else await page.clock.fastForward(60_000);
                 await expect.poll(() => page.evaluate(() => typeof window.releaseReviewCorrection)).toBe("function");
                 await expect(page).toHaveURL(target.replace("basics", "shipping"));
                 await expect(head).toHaveCount(0);
-                if (moveFocus) {
+                if (focusTiming === "before popstate") {
                   await skip.focus();
                   await expect(skip).toBeFocused();
                 }
-                await page.evaluate(() => window.releaseReviewCorrection());
+                await page.evaluate(beforeCommit => window.releaseReviewCorrection(beforeCommit),
+                  focusTiming === "before commit");
+                if (focusTiming === "before commit")
+                  await expect.poll(() => page.evaluate(() => window.reviewCorrectionEvidence))
+                    .toEqual({ trusted: true, beforeCommit: true, moved: true });
                 await expect(page).toHaveURL(pricingAddress);
                 await expect(price).toHaveAttribute("aria-invalid", "true");
                 await expect(price).toHaveValue("0");
-                const focused = await page.evaluate(() => document.activeElement?.classList.contains("dash-skip")
-                  ? "Skip" : document.activeElement?.id);
-                console.log(`corrective history focus via ${recovery}, moved to Skip ${moveFocus}: ${focused}`);
-                focusResults.push(focused);
+                const expectedFocus = focusTiming === "stranded" ? price : skip;
+                await expect(expectedFocus, `corrective history focus via ${recovery}, ${focusTiming}`).toBeFocused();
+                console.log(`ok - corrective history focus via ${recovery}, ${focusTiming}`);
                 await price.fill(rawPrice);
                 await next.press("Enter");
                 await expect(head).toHaveText(t.shipping);
               }
             }
-            assert.deepEqual(focusResults, ["Skip", "product-review-price", "Skip", "product-review-price"],
-              "corrective history preserves moved focus and restores the invalid field when focus is stranded");
           }
           // These optional inputs have no approved numeric constraints in the preview.
           const width = page.locator(field("width"));
@@ -653,8 +645,47 @@ export default async function check({ origin, people, as, addPerson }) {
           await next.press("Enter");
           await expect(head).toHaveText(t.shipping);
           await expectValues({ width: "", weight: "" });
-          await page.getByRole("link", { name: t.exit, exact: true }).press("Enter");
+          await back.press("Enter");
+          await expect(head).toHaveText(t.pricing);
+          await back.press("Enter");
+          await expect(head).toHaveText(t.images);
+          for (const sample of ["b", "a"])
+            await page.getByRole("button", { name: `${t.select} · ${t[sample]}`, exact: true }).press("Enter");
+          await expectImageOrder(["b", "a"]);
+          await expect(preview).toContainText(t.product);
+
+          const exit = page.getByRole("link", { name: t.exit, exact: true });
+          const products = origin + path + entry;
+          await page.evaluate(() => { document.documentElement.dataset.reviewTestDocument = "review"; });
+          await exit.press("Enter");
+          await expect(page).toHaveURL(products);
           await expect(page.locator(entry)).toBeFocused();
+          await expect(preview).toHaveCount(0);
+          const marker = page.locator("html");
+          await expect(marker).not.toHaveAttribute("data-review-test-document");
+          await page.evaluate(() => { document.documentElement.dataset.reviewTestDocument = "products"; });
+
+          const response = await page.goBack();
+          assert.ok(response?.ok(), "native Back loads a fresh review document");
+          await expect(page).toHaveURL(target);
+          await expect(marker).not.toHaveAttribute("data-review-test-document");
+          await expect(head).toHaveText(t.basics);
+          await expectValues({ name: "", description: "", category: "", brand: "" });
+          await expect(previewImages).toHaveCount(0);
+          await expect(preview).toContainText(t.empty);
+          await expect(preview).not.toContainText(t.product);
+          await page.locator(field("name")).fill(t.product);
+          await page.locator(field("category")).selectOption("home");
+          await next.press("Enter");
+          await expect(head).toHaveText(t.images);
+          await expect(previewImages).toHaveCount(0);
+          await expect(mainImageStatus).toBeEmpty();
+          for (const sample of ["a", "b"])
+            await expect(page.getByRole("button", { name: `${t.select} · ${t[sample]}`, exact: true })).toBeVisible();
+          await exit.press("Enter");
+          await expect(page).toHaveURL(products);
+          await expect(page.locator(entry)).toBeFocused();
+          console.log(`ok - ${name}: populated Images Exit and native Back opened a fresh review`);
           assert.deepEqual(await browserStorage(page), storage, "review leaves existing browser storage unchanged");
           page.off("request", reviewRequest);
           assert.deepEqual(unexpected, []);
@@ -884,4 +915,49 @@ async function holdAccessRequest(page, trigger, check) {
   } finally {
     await page.unroute(match, intercept);
   }
+}
+
+async function holdCorrectiveBack(page) {
+  await page.evaluate(() => {
+    const back = history.back;
+    history.back = () => {
+      window.releaseReviewCorrection = beforeCommit => {
+        delete window.releaseReviewCorrection;
+        history.back = back;
+        if (beforeCommit) {
+          delete window.reviewCorrectionEvidence;
+          window.afterReviewPopstate = event => {
+            delete window.afterReviewPopstate;
+            const beforeCommit = !document.getElementById("product-review-price");
+            const skip = document.querySelector(".dash-skip");
+            skip.focus();
+            window.reviewCorrectionEvidence = { trusted: event.isTrusted, beforeCommit, moved: document.activeElement === skip };
+          };
+        }
+        back.call(history);
+      };
+    };
+  });
+}
+
+function observeReviewPopstate() {
+  const add = window.addEventListener;
+  const remove = window.removeEventListener;
+  const wrappers = new WeakMap();
+  window.addEventListener = function (type, listener, options) {
+    // Identify the wizard's review-step listener without depending on its bundle name.
+    if (type !== "popstate" || typeof listener !== "function" ||
+        !listener.toString().includes("URLSearchParams") || !/\.get\(\s*["']review["']\s*\)/.test(listener.toString()))
+      return add.call(this, type, listener, options);
+    const wrapped = function (event) {
+      listener.call(this, event);
+      // Run in this same listener invocation, before React can commit the returned form.
+      window.afterReviewPopstate?.(event);
+    };
+    wrappers.set(listener, wrapped);
+    return add.call(this, type, wrapped, options);
+  };
+  window.removeEventListener = function (type, listener, options) {
+    return remove.call(this, type, wrappers.get(listener) ?? listener, options);
+  };
 }
