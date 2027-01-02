@@ -4,6 +4,7 @@ import { isConversationArea, type ConversationAuthority } from "./local-conversa
 export type LocalConversationAssignment = Readonly<{
   source: string;
   permission: string;
+  replyPermission?: string;
   activeMembership: boolean;
   principal: string;
   role: string;
@@ -50,6 +51,8 @@ export function selectLocalConversationScope(
     generation: randomBytes(16).toString("hex"),
     activeMembership: true,
     syntheticConversationRead: true,
+    ...(assignment.replyPermission === "local.conversations.reply.simulate" &&
+      (role === "supplier" || role === "investor") ? { syntheticConversationReply: true } : {}),
   }));
   return true;
 }

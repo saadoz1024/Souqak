@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { Conversations } from "../../../../components/conversations/conversations";
+import { usesLocalInvestorConversations } from "../../../../lib/dashboard-server";
 import {
   conversationLocale,
   type ConversationPageProps,
@@ -15,6 +16,10 @@ export default async function InvestorConversations({
 }: ConversationPageProps) {
   const locale = await conversationLocale(searchParams);
   const request = await headers();
+  if (usesLocalInvestorConversations(request)) {
+    return <Conversations key="synthetic-investor" area="investor" useInvestorReader
+      syntheticInvestor initialLocale={locale} />;
+  }
   const [cartResult, noticeResult] = await Promise.allSettled([
     readLocalCart(request),
     app().then(async found => {
