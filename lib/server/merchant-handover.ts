@@ -115,3 +115,46 @@ export function createMerchantInvitationIssuance(
     }
   };
 }
+
+export function createMerchantInvitationCancellation(
+  pool: Parameters<typeof createTeamRepository>[0],
+  auth: SessionResolver,
+  merchantIds: readonly string[],
+  fixtureAccounts: ReadonlySet<string>,
+) {
+  const stores = new Map(merchantIds.map(merchantId =>
+    [merchantId, createTeamRepository(pool, auth, merchantId, Date.now, () => false)] as const));
+
+  return async function cancelInvitation(request: Request, merchantId: string): Promise<Response> {
+    if (request.method !== "POST")
+      return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });
+
+    try {
+      const session = request.headers.get("authorization")?.match(bearer)?.[1];
+      const principal = session && auth.resolve(session);
+      if (!session || !principal) return new Response(null, { status: 401, headers });
+      if (new URL(request.url).search) return new Response(null, { status: 400, headers });
+      if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
+        return new Response(null, { status: 415, headers });
+
+      const body = await readBody(request.body, 2048);
+      let input: unknown;
+      try { input = body && JSON.parse(body); } catch { /* invalid JSON */ }
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length !== 2 ||
+          !("accountId" in input) || typeof input.accountId !== "string" ||
+          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(input.accountId) ||
+          !("revision" in input) || typeof input.revision !== "string" ||
+          !/^(0|[1-9][0-9]{0,18})$/.test(input.revision) || BigInt(input.revision) > 9223372036854775807n)
+        return new Response(null, { status: 400, headers });
+
+      const store = stores.get(merchantId);
+      if (!store || !fixtureAccounts.has(principal.accountId) || !fixtureAccounts.has(input.accountId))
+        return new Response(null, { status: 403, headers });
+
+      const cancelled = await store.cancel(input.revision, session, input.accountId);
+      return new Response(null, { status: cancelled ? 204 : 403, headers });
+    } catch {
+      return new Response(null, { status: 503, headers });
+    }
+  };
+}

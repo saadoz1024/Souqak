@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { limits } from "../lib/server/auth.ts";
-import { createMerchantHandover, createMerchantInvitationIssuance } from "../lib/server/merchant-handover.ts";
+import {
+  createMerchantHandover, createMerchantInvitationCancellation, createMerchantInvitationIssuance,
+} from "../lib/server/merchant-handover.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
 import { preparePreview, protectedPreviewConfig } from "./render-preview.mjs";
 
@@ -12,7 +14,8 @@ const hex = /^[a-f0-9]{64}$/;
 
 function configuration(env) {
   if (env.SOUQAK_PREVIEW_MODE !== "local-handover") throw new Error();
-  const { dbPort, dbPassword, stores, sessions, issueInvitations } = JSON.parse(env.SOUQAK_LOCAL_HANDOVER ?? "null") ?? {};
+  const { dbPort, dbPassword, stores, sessions, issueInvitations, cancelInvitations } =
+    JSON.parse(env.SOUQAK_LOCAL_HANDOVER ?? "null") ?? {};
   if (!Number.isInteger(dbPort) || dbPort < 1024 || dbPort > 65535 || dbPort === 5432 || dbPort === 55432 ||
       typeof dbPassword !== "string" || !hex.test(dbPassword) ||
       !Array.isArray(stores) || stores.length === 0 || new Set(stores).size !== stores.length ||
@@ -30,6 +33,7 @@ function configuration(env) {
 
   return {
     dbPort, dbPassword, stores, issueInvitations: issueInvitations === true,
+    cancelInvitations: cancelInvitations === true,
     fixtureAccounts: new Set([...principals.values()].map(principal => principal.accountId)),
     auth: {
       resolve(session) {
@@ -65,7 +69,8 @@ function fail() {
 
 try {
   const gate = protectedPreviewConfig(process.env, host, `https://${host}`, 0);
-  const { dbPort, dbPassword, stores, auth, issueInvitations, fixtureAccounts } = configuration(process.env);
+  const { dbPort, dbPassword, stores, auth, issueInvitations, cancelInvitations, fixtureAccounts } =
+    configuration(process.env);
   delete process.env.SOUQAK_LOCAL_HANDOVER;
   const { Pool } = await import("pg");
   const pool = new Pool({ host: "127.0.0.1", port: dbPort, user, password: dbPassword, database,
@@ -82,6 +87,9 @@ try {
   bindHandover("souqakMerchantHandover", createMerchantHandover(pool, auth, stores));
   if (issueInvitations)
     bindHandover("souqakMerchantInvitationIssuance", createMerchantInvitationIssuance(pool, auth, stores, fixtureAccounts));
+  if (cancelInvitations)
+    bindHandover("souqakMerchantInvitationCancellation",
+      createMerchantInvitationCancellation(pool, auth, stores, fixtureAccounts));
   const { server } = await preparePreview(gate);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

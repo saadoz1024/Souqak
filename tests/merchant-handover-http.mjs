@@ -246,7 +246,7 @@ async function openPreview(env) {
   }
 }
 
-test("accepts a protected merchant handover and consumes an issued proof once after restart", { timeout: 120_000 }, async t => {
+test("issues, accepts and cancels protected merchant invitations across restart", { timeout: 120_000 }, async t => {
   let preview;
   t.after(() => preview?.stop());
   const { pool, dbPort, dbPassword, restart } = await openDatabase(t);
@@ -296,16 +296,17 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   server.listen(0, loopback);
   await once(server, "listening");
   let port = server.address().port;
-  async function request({ session, proof, issue, store = merchantId, authorization = gate,
+  async function request({ session, proof, issue, cancel, store = merchantId, authorization = gate,
     requestOrigin = origin } = {}) {
-    const bodyToSend = issue === undefined ? proof : JSON.stringify(issue);
+    const action = cancel !== undefined ? "/invitations/cancel" : issue !== undefined ? "/invitations" : "";
+    const bodyToSend = action ? JSON.stringify(cancel === undefined ? issue : cancel) : proof;
     const headers = { host, "x-forwarded-proto": "https", authorization };
     if (session) headers["x-souqak-handover-session"] = session;
     if (bodyToSend !== undefined) Object.assign(headers, {
-      origin: requestOrigin, "content-type": issue === undefined ? "text/plain" : "application/json",
+      origin: requestOrigin, "content-type": action ? "application/json" : "text/plain",
     });
     const req = httpRequest({ hostname: loopback, port,
-      path: `/api/vendor/handover/${store}` + (issue === undefined ? "" : "/invitations"),
+      path: `/api/vendor/handover/${store}${action}`,
       headers, method: bodyToSend === undefined ? "GET" : "POST",
     });
     req.setTimeout(10_000, () => req.destroy(new Error("Preview request timed out")));
@@ -469,4 +470,64 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.equal(final.revision, "7");
   assert.deepEqual(final.memberships.find(member => member.userId === candidate.userId).permissions, grant.permissions);
   assert.equal(final.audit.filter(event => event.action === "invite").length, 3);
+
+  const issuedForCancellation = await request({ ...issue, session: owner.bearer,
+    issue: { accountId: recipient.userId, grant } });
+  assert.equal(issuedForCancellation.status, 201);
+  const { proof: cancelledProof } = issuedForCancellation.json();
+  assert.match(cancelledProof, /^[a-f0-9]{64}$/);
+  const beforeCancellation = await restartedTeam.read();
+  const cancel = { accountId: recipient.userId, revision: beforeCancellation.revision };
+  const cancelRequest = { session: manager.bearer, cancel };
+  const disabledCancellation = await request(cancelRequest);
+  assert.equal(disabledCancellation.status, 404);
+  assert.match(disabledCancellation.headers.get("cache-control"), /no-store/);
+  assert.deepEqual(await restartedTeam.read(), beforeCancellation);
+
+  await preview.stop();
+  const cancellationEnv = {
+    ...env, SOUQAK_LOCAL_HANDOVER: JSON.stringify({ ...config, cancelInvitations: true }),
+  };
+  preview = await openPreview(cancellationEnv);
+  port = preview.port;
+  const cancelStatus = async options => (await request({ ...cancelRequest, ...options })).status;
+  assert.equal(await cancelStatus({ session: undefined }), 401);
+  assert.equal(await cancelStatus({ session: expired.bearer }), 401);
+  assert.equal(await cancelStatus({ requestOrigin: "https://other.test" }), 403);
+  assert.equal(await cancelStatus({ session: candidate.bearer }), 403);
+  assert.equal(await cancelStatus({ session: other.bearer }), 403);
+  assert.equal(await cancelStatus({ store: secondStore }), 403);
+  assert.equal(await cancelStatus({ store: "unknown-store" }), 403);
+  assert.equal(await cancelStatus({ cancel: { ...cancel, revision: final.revision } }), 403);
+  assert.equal(await cancelStatus({ cancel: { ...cancel, revision: "9223372036854775808" } }), 400);
+  assert.equal(await cancelStatus({ cancel: { ...cancel, accountId: "invalid" } }), 400);
+  assert.equal(await cancelStatus({ cancel: { ...cancel, accountId: randomUUID() } }), 403);
+  assert.deepEqual(await restartedTeam.read(), beforeCancellation);
+
+  const cancellation = await request(cancelRequest);
+  assert.equal(cancellation.status, 204);
+  assert.equal(cancellation.body.length, 0);
+  assert.match(cancellation.headers.get("cache-control"), /no-store/);
+  const cancelled = await restartedTeam.read();
+  assert.equal(cancelled.revision, String(BigInt(beforeCancellation.revision) + 1n));
+  assert.deepEqual(cancelled.memberships, beforeCancellation.memberships);
+  const [{ at: cancelledAt, ...cancellationEvent }, ...extraEvents] =
+    cancelled.audit.slice(beforeCancellation.audit.length);
+  assert.ok(Number.isSafeInteger(cancelledAt) && cancelledAt > 0);
+  assert.deepEqual(extraEvents, []);
+  assert.deepEqual(cancellationEvent, {
+    action: "cancel", merchantId, actor: manager.userId, target: recipient.userId,
+  });
+
+  await preview.stop();
+  const poolAfterCancellation = await restart();
+  const teamAfterCancellation = createTeamRepository(poolAfterCancellation, auth, merchantId, Date.now, () => false);
+  preview = await openPreview(cancellationEnv);
+  port = preview.port;
+  assert.deepEqual(await teamAfterCancellation.read(), cancelled);
+  assert.equal(await cancelStatus({ cancel: { ...cancel, revision: cancelled.revision } }), 403);
+  assert.equal((await request({ session: recipient.bearer, proof: cancelledProof })).status, 403);
+  assert.equal((await request({ session: recipient.bearer })).status, 403);
+  assert.deepEqual((await request({ session: candidate.bearer })).json(), { merchantId });
+  assert.deepEqual(await teamAfterCancellation.read(), cancelled);
 });
