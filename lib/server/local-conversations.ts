@@ -7,6 +7,7 @@ import type {
   LocalizedConversationText,
 } from "../conversations-contract.ts";
 import { createLocalConversationReconnect } from "./local-conversation-reconnect.ts";
+import { conversationReplyLimit } from "../conversations-contract.ts";
 
 export type ConversationAuthority = Readonly<{
   principal: string;
@@ -16,6 +17,7 @@ export type ConversationAuthority = Readonly<{
   generation: string;
   activeMembership: boolean;
   syntheticConversationRead?: boolean;
+  syntheticConversationReply?: boolean;
 }>;
 
 type ReadScope = ConversationAuthority & { role: ConversationArea };
@@ -31,7 +33,10 @@ type LocalGate = {
   flag: string | undefined;
   origin: string | undefined;
   hosted: boolean;
+  simulateReplies?: boolean;
 };
+
+type SimulateReply = { action: "simulate-reply"; id: string; text: string };
 
 type SyntheticThread = ConversationListItem & {
   tenant: string;
@@ -156,6 +161,11 @@ function summary(thread: SyntheticThread): ConversationListItem {
   };
 }
 
+function canSimulateReply(scope: ReadScope) {
+  return (scope.role === "supplier" || scope.role === "investor") &&
+    scope.syntheticConversationReply === true;
+}
+
 export function readLocalConversations(
   authority: ConversationAuthority,
   input: ConversationsRequest,
@@ -183,12 +193,22 @@ export function readLocalConversations(
   };
 }
 
+export function localConversationRepliesEnabled(): boolean {
+  return process.env.SOUQAK_LOCAL_CONVERSATION_REPLIES === "1" &&
+    process.env.SOUQAK_LOCAL_CONVERSATIONS === "1" &&
+    process.env.SOUQAK_DATABASE_URL === undefined && process.env.SOUQAK_LOCAL_CATALOG === undefined &&
+    process.env.RENDER === undefined && process.env.VERCEL === undefined &&
+    process.env.SOUQAK_PREVIEW_MODE === undefined &&
+    !Object.hasOwn(globalThis, "souqakGatedOrigin") && !Object.hasOwn(globalThis, "souqakCatalogRead");
+}
+
 function environment(): LocalGate {
   return {
     flag: process.env.SOUQAK_LOCAL_CONVERSATIONS,
     origin: process.env.SOUQAK_DASHBOARD_ORIGIN,
     hosted: process.env.RENDER !== undefined || process.env.VERCEL !== undefined ||
       process.env.SOUQAK_PREVIEW_MODE !== undefined || Object.hasOwn(globalThis, "souqakGatedOrigin"),
+    simulateReplies: localConversationRepliesEnabled(),
   };
 }
 
@@ -236,7 +256,7 @@ function sameAuthority(first: ReadScope, current: ReadScope) {
     first.generation === current.generation;
 }
 
-async function parseInput(request: Request): Promise<ConversationsRequest | null> {
+async function parseInput(request: Request): Promise<ConversationsRequest | SimulateReply | null> {
   const mediaType = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
   if (mediaType !== "application/json" || new URL(request.url).search) return null;
 
@@ -254,6 +274,11 @@ async function parseInput(request: Request): Promise<ConversationsRequest | null
   if (input.action === "detail" && keys.length === 2 &&
       "id" in input && typeof input.id === "string" && input.id.trim())
     return { action: "detail", id: input.id };
+  if (input.action === "simulate-reply" && keys.length === 3 &&
+      "id" in input && typeof input.id === "string" && input.id.trim() && input.id.length <= 128 &&
+      "text" in input && typeof input.text === "string" && input.text.length <= conversationReplyLimit &&
+      input.text.trim())
+    return { action: "simulate-reply", id: input.id, text: input.text };
   return null;
 }
 
@@ -268,7 +293,8 @@ export function createLocalConversationsPost(
 ) {
   return async function post(request: Request): Promise<Response> {
     const instance = request.headers.get("X-Session-Instance");
-    if (!instance || !trustedLocalConversationPost(request, gate())) return unavailable(403);
+    const initialGate = gate();
+    if (!instance || !trustedLocalConversationPost(request, initialGate)) return unavailable(403);
 
     const first = scopeForRequest(resolve, request, instance);
     const generation = request.headers.get("X-Conversation-Generation");
@@ -276,7 +302,8 @@ export function createLocalConversationsPost(
 
     const input = await parseInput(request);
     const current = scopeForRequest(resolve, request, instance);
-    if (!current || !sameAuthority(first, current) || !trustedLocalConversationPost(request, gate()))
+    const activeGate = gate();
+    if (!current || !sameAuthority(first, current) || !trustedLocalConversationPost(request, activeGate))
       return unavailable(403);
 
     if (!input) return unavailable(400);
@@ -284,10 +311,19 @@ export function createLocalConversationsPost(
     if (anchor !== null && (!anchor || anchor.length > 128 || generation === null || input.action !== "detail"))
       return unavailable(400);
 
+    const responseHeaders = { ...headers, "X-Conversation-Generation": current.generation };
+    if (input.action === "simulate-reply") {
+      if (!generation || initialGate.simulateReplies !== true || activeGate.simulateReplies !== true ||
+          !canSimulateReply(first) || !canSimulateReply(current)) return unavailable(403);
+      if (!readLocalConversations(current, { action: "detail", id: input.id })) return unavailable(404);
+      return Response.json({ simulated: true }, { headers: responseHeaders });
+    }
+
     const result = readLocalConversations(current, input);
     if (!result) return unavailable(404);
+    if ("item" in result && activeGate.simulateReplies === true && canSimulateReply(current))
+      result.item.canSimulateReply = true;
 
-    const responseHeaders = { ...headers, "X-Conversation-Generation": current.generation };
     if (anchor === null || !("item" in result)) return Response.json(result, { headers: responseHeaders });
 
     const reader = createLocalConversationReconnect({

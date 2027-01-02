@@ -34,9 +34,6 @@ export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = 
   lang: Locale; current: string; signedIn: boolean; store?: string; catalogHeader?: boolean; ordersTotal?: number; children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [categories, setCategories] = useState<ReturnType<typeof visibleLabels>["categories"]>([]);
   const [category, setCategory] = useState("");
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -65,15 +62,6 @@ export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = 
   function changeLanguage() {
     document.cookie = `souqak-lang=${next}; Path=/; SameSite=Lax; Max-Age=31536000`;
     router.refresh();
-  }
-
-  async function leave() {
-    if (busy) return;
-    setBusy(true);
-    setFailed(false);
-    if (await signOut()) return window.location.assign("/sign-in");
-    setBusy(false);
-    setFailed(true);
   }
 
   // Refreshing the server content keeps the open draft and its input in place.
@@ -130,47 +118,72 @@ export function SupplierFrame({ lang, current, signedIn, store, catalogHeader = 
         </header>
       ) : <header className="main-bar">{logo}{language}</header>}
       <div className={catalogHeader ? `${frame.body} ${shell.body}` : frame.body}>
-        <nav className={frame.side + " " + frame.phone} data-open={open || undefined} aria-labelledby="side-title">
-          <button type="button" className={frame.toggle} aria-expanded={open} aria-controls="side-menu" onClick={() => setOpen(!open)}>
-            <MenuIcon name="list" /><span>{t("قائمة المورد", "Supplier menu")}</span><MenuIcon name="down" />
-          </button>
-          <div className={frame.title}><p id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
-            <p className={catalogHeader ? "spoken" : frame.soon}>{t("الصفحات الأخرى غير متاحة بعد", "The other pages are not available yet")}</p></div>
-          <div className={frame.menu} id="side-menu">
-            <ul>
-              {places.map(({ key, icon, ar, en, href }) => {
-                if (key === "notifications" && alertsInHeader) return null;
-                const now = key === current;
-                const count = key === "orders" ? orderCount : undefined;
-                const Icon = catalogHeader && key === "messages" ? MessageCircleMore : icon;
-                const inside = <>{typeof Icon === "string" ? <MenuIcon name={Icon} /> : <Icon size={20} strokeWidth={1.25} aria-hidden="true" />}<span>{t(ar, en)}</span></>;
-                const homeAccent = catalogHeader && current === "factories" && key === "home";
-                const linkClass = `${frame.place}${now ? " " + frame.now : homeAccent ? " " + shell.homeAccent : ""}`;
-                return (
-                  <li key={key}>
-                    {href ? <a className={linkClass} href={href + storeQuery} aria-current={now ? "page" : undefined}
-                      aria-describedby={count === undefined ? undefined : "supplier-orders-total"}>
-                      {inside}{count !== undefined && <bdi className={shell.ordersCount} aria-hidden="true">{count}</bdi>}
-                    </a>
-                      : <span className={frame.place + " " + frame.later}>{inside}</span>}
-                    {count !== undefined && <span id="supplier-orders-total" hidden>{t("إجمالي الطلبات", "Total orders")}: {count}</span>}
-                  </li>
-                );
-              })}
-            </ul>
-            {signedIn && (
-              <div className={ordersFrame ? `${frame.end} ${shell.ordersEnd}` : frame.end}>
-                <p role="alert">{failed && t("تعذّر تسجيل الخروج. حاول مرة أخرى.", "Logging out did not work. Try again.")}</p>
-                <button type="button" className={frame.leave} aria-disabled={busy || undefined} onClick={leave}>
-                  <MenuIcon name="leave" width={1.3} /><span>{t("تسجيل الخروج", "Log out")}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </nav>
+        <SupplierNavigation {...{ lang, current, signedIn, store, catalogHeader, alertsInHeader, orderCount }} />
         <main className={frame.content}>{children}</main>
       </div>
     </>
+  );
+}
+
+export function SupplierNavigation({ lang, current, signedIn, store, catalogHeader, alertsInHeader, orderCount, localMessages = false }: {
+  lang: Locale; current: string; signedIn: boolean; store?: string; catalogHeader: boolean;
+  alertsInHeader?: boolean; orderCount?: string; localMessages?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const storeQuery = store ? "?store=" + store : "";
+  const ordersFrame = catalogHeader && current === "orders";
+
+  async function leave() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    if (await signOut()) return window.location.assign("/sign-in");
+    setBusy(false);
+    setFailed(true);
+  }
+
+  return (
+    <nav className={frame.side + " " + frame.phone} data-open={open || undefined} aria-labelledby="side-title">
+      <button type="button" className={frame.toggle} aria-expanded={open} aria-controls="side-menu" onClick={() => setOpen(!open)}>
+        <MenuIcon name="list" /><span>{t("قائمة المورد", "Supplier menu")}</span><MenuIcon name="down" />
+      </button>
+      <div className={frame.title}><p id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
+        {!localMessages && <p className={catalogHeader ? "spoken" : frame.soon}>{t("الصفحات الأخرى غير متاحة بعد", "The other pages are not available yet")}</p>}</div>
+      <div className={frame.menu} id="side-menu">
+        <ul>
+          {places.map(({ key, icon, ar, en, href }) => {
+            if (key === "notifications" && (alertsInHeader || localMessages)) return null;
+            const now = key === current;
+            const count = key === "orders" ? orderCount : undefined;
+            const Icon = catalogHeader && key === "messages" ? MessageCircleMore : icon;
+            const inside = <>{typeof Icon === "string" ? <MenuIcon name={Icon} /> : <Icon size={20} strokeWidth={1.25} aria-hidden="true" />}<span>{t(ar, en)}</span></>;
+            const homeAccent = catalogHeader && current === "factories" && key === "home";
+            const linkClass = `${frame.place}${now ? " " + frame.now : homeAccent ? " " + shell.homeAccent : ""}`;
+            return (
+              <li key={key}>
+                {href ? <a className={linkClass} href={localMessages && key === "messages" ? "/supplier/conversations?lang=" + lang : href + storeQuery} aria-current={now ? "page" : undefined}
+                  aria-describedby={count === undefined ? undefined : "supplier-orders-total"}>
+                  {inside}{count !== undefined && <bdi className={shell.ordersCount} aria-hidden="true">{count}</bdi>}
+                </a>
+                  : <span className={frame.place + " " + frame.later}>{inside}</span>}
+                {count !== undefined && <span id="supplier-orders-total" hidden>{t("إجمالي الطلبات", "Total orders")}: {count}</span>}
+              </li>
+            );
+          })}
+        </ul>
+        {signedIn && (
+          <div className={ordersFrame ? `${frame.end} ${shell.ordersEnd}` : frame.end}>
+            <p role="alert">{failed && t("تعذّر تسجيل الخروج. حاول مرة أخرى.", "Logging out did not work. Try again.")}</p>
+            <button type="button" className={frame.leave} aria-disabled={busy || undefined} onClick={leave}>
+              <MenuIcon name="leave" width={1.3} /><span>{t("تسجيل الخروج", "Log out")}</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </nav>
   );
 }
 

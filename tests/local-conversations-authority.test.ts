@@ -293,3 +293,66 @@ test("dashboard scope rotation clears the prior conversation selection in either
     assert.equal((await POST(request(session))).status, 200);
   }
 });
+
+for (const [requirement, role, id, foreign] of [
+  ["SUP-028", "supplier", "demo-supplier-quote", "demo-investor-update"],
+  ["INV-021", "investor", "demo-investor-update", "demo-supplier-quote"],
+] as const) {
+  test(`${requirement} actual POST simulates only for the selected participant and leaves messages intact`, async (t) => {
+    localMode(t);
+    changeEnv(t, "SOUQAK_LOCAL_CONVERSATION_REPLIES", undefined);
+    const session = await ordinarySession();
+    const actor = {
+      ...assignment, role, principal: `synthetic-${role}-a`,
+      replyPermission: "local.conversations.reply.simulate",
+    };
+    const detail = { action: "detail", id };
+    const reply = { action: "simulate-reply", id, text: "  Synthetic reply\n" };
+    assert.equal(select(session, actor), true);
+    const bind = async (headers: Headers, body: unknown) => {
+      headers.delete("X-Conversation-Generation");
+      const response = await POST(request(headers, body));
+      assert.equal(response.status, 200);
+      const generation = response.headers.get("X-Conversation-Generation");
+      assert.ok(generation);
+      headers.set("X-Conversation-Generation", generation);
+      return response.json();
+    };
+
+    const disabled = await bind(session, detail);
+    assert.equal(disabled.item.canSimulateReply, undefined);
+    await denied(await POST(request(session, reply)));
+    process.env.SOUQAK_LOCAL_CONVERSATION_REPLIES = "1";
+    const available = await bind(session, detail);
+    assert.deepEqual(available, { ...disabled, item: { ...disabled.item, canSimulateReply: true } });
+    const accepted = await POST(request(session, reply));
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.headers.get("Cache-Control"), "no-store");
+    assert.deepEqual(await accepted.json(), { simulated: true });
+    assert.deepEqual(await bind(session, detail), available);
+    await denied(await POST(request(session, { ...reply, id: foreign })), 404);
+    await denied(await POST(request(session, { ...reply, text: " " })), 400);
+    await denied(await POST(request(session, { ...reply, text: "x".repeat(2001) })), 400);
+
+    const observer = await ordinarySession();
+    assert.equal(select(observer, { ...actor, principal: `synthetic-${role}-observer` }), true);
+    assert.deepEqual(await bind(observer, list), { area: role, items: [] });
+    await denied(await POST(request(observer, detail)), 404);
+    await denied(await POST(request(observer, reply)), 404);
+
+    assert.equal(select(session, { ...actor, replyPermission: undefined }), true);
+    const allowedRead = await bind(session, detail);
+    assert.equal(allowedRead.item.canSimulateReply, undefined);
+    await denied(await POST(request(session, reply)));
+    assert.equal(select(session, actor), true);
+    await denied(await POST(request(session, reply)));
+    await bind(session, detail);
+    const pending = request(session, reply);
+    const parse = pending.json.bind(pending);
+    pending.json = async () => {
+      select(session, null);
+      return parse();
+    };
+    await denied(await POST(pending));
+  });
+}
