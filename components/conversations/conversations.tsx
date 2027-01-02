@@ -724,7 +724,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
               </div>
             )}
             {(area === "vendor" || canSimulateReply) && (
-              <div className={styles.draft}>
+              <div className={syntheticInvestor ? `${styles.draft} ${investorStyles.replyDraft}` : styles.draft}>
                 {!draft && (
                   <button
                     ref={draftButton}

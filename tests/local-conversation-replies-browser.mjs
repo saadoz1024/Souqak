@@ -98,7 +98,7 @@ try {
           await expect(page.getByRole("main").getByRole("alert")).toHaveText(copy.failed);
           await expect(field).toHaveValue(draft);
           await expect(field).toBeFocused();
-          if (output) await page.screenshot({ path: `${output}/${requirement}-${layout}-${lang}-failed.png` });
+          if (output) await page.screenshot({ path: `${output}/${requirement}-${layout}-${lang}-failed.png`, fullPage: true });
           await page.getByRole("button", { name: copy.review }).click();
           const response = page.waitForResponse(response =>
             new URL(response.url()).pathname === endpoint && response.request().postDataJSON().action === "simulate-reply");

@@ -405,6 +405,10 @@
   background: white;
   font: 16px/24px var(--field);
 }
+.thread .replyDraft {
+  margin-block-start: 0;
+  padding: 12px 24px;
+}
 
 @media (max-width: 1060px) {
   .workspace { grid-template-columns: 180px minmax(0, 1fr); }
@@ -434,6 +438,7 @@
   .listCard, .thread { block-size: auto; min-block-size: 440px; }
   .rows { max-block-size: 70vh; }
   .threadHeader, .thread .messageLog { padding: 12px; }
+  .thread .replyDraft { padding-inline: 12px; }
   .page .threadActions .back { inline-size: auto; padding-inline: 10px; }
   .thread .messageLog { max-block-size: 65vh; }
   .thread .messageAvatar { inline-size: 32px; block-size: 32px; font-size: 15px; }
