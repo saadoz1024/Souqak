@@ -36,6 +36,12 @@ const uuid = "00000000-0000-4000-8000-000000000001";
 // Some routes check the address or the body before they ask who is there. These pass that check.
 const store = "test-one";
 const invitationCancellation = "vendor/handover/[store]/invitations/cancel";
+const closedVerification = {
+  "POST account/register": "registration_closed",
+  "POST account/register/confirm": "registration_closed",
+  "POST account/profile/email": "unavailable",
+  "POST account/profile/email/confirm": "unavailable",
+};
 const right = {
   "files/[id]": { id: "f-" + uuid },
   "files/mine/[purpose]/[[...record]]": { purpose: "return-picture", record: [uuid] },
@@ -44,6 +50,10 @@ const right = {
   "vendor/store/[store]/[[...path]]": { path: [] },
 };
 const bodies = {
+  "account/register": { email: "new-account@example.invalid", password: uuid },
+  "account/register/confirm": { code: "0".repeat(64), password: uuid },
+  "account/profile/email": { email: "new-contact@example.invalid", password: uuid },
+  "account/profile/email/confirm": { code: "0".repeat(64) },
   "local-investor/comparison-report": {
     period: "7d", storeIds: ["store-paper", "store-travel"], revision: "0".repeat(64),
   },
@@ -129,10 +139,17 @@ test("a page opened for one account never writes for another", async t => {
   assert.ok(found["POST local-investor/comparison-report"], "comparison report must be exercised");
   const cancel = `POST ${invitationCancellation}`;
   assert.ok(found[cancel], "invitation cancellation must be exercised");
+  for (const name of Object.keys(closedVerification)) {
+    assert.ok(found[name], `${name} must be exercised`);
+  }
   const unsafe = Object.keys(found).filter(name => {
     const [other, unnamed, own] = found[name];
     if (name === cancel) {
       const refusal = { status: 404, body: "", changed: false };
+      return !isDeepStrictEqual([other, unnamed, own], [refusal, refusal, refusal]);
+    }
+    if (Object.hasOwn(closedVerification, name)) {
+      const refusal = { status: 503, body: { error: closedVerification[name] }, changed: false };
       return !isDeepStrictEqual([other, unnamed, own], [refusal, refusal, refusal]);
     }
     if (name === "POST local-investor/comparison-report") {
