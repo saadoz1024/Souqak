@@ -40,6 +40,7 @@ export default async function check({ origin, as, addPerson }) {
         const railHome = page.locator("#vendor-frame-home");
         const marketplaceHome = page.locator("#vendor-frame-marketplace-home");
         const summary = page.locator("summary#vendor-frame-account");
+        const notifications = page.locator("#vendor-frame-notifications");
         const account = page.locator("details").filter({ has: summary });
         const accountLink = account.getByRole("link", { name: words.dashboards, exact: true });
         const accountPanel = account.locator('a[href="/dashboards"]');
@@ -49,6 +50,21 @@ export default async function check({ origin, as, addPerson }) {
         await expect(rail).toHaveAttribute("aria-expanded", "false");
         await expect(railLink).toBeHidden();
         await expect(accountPanel).toBeHidden();
+
+        await rail.focus();
+        const clippedPosition = await summary.evaluate(node => Math.ceil(node.getBoundingClientRect().top + scrollY));
+        await page.evaluate(top => window.scrollTo(0, top), clippedPosition);
+        expect(await summary.evaluate(node => node.getBoundingClientRect().top)).toBeLessThan(0);
+        for (const control of [summary, notifications]) {
+          await page.keyboard.press("Shift+Tab");
+          await expect(control).toBeFocused();
+          await expect.poll(() => control.evaluate(node => {
+            const style = getComputedStyle(node);
+            const clearance = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+            return node.matches(":focus-visible") && node.getBoundingClientRect().top >= clearance;
+          })).toBe(true);
+        }
+        console.log(`ok - ${lang} 390×844: reverse Tab scrolls Account and Notifications fully into view`);
 
         await rail.press("Enter");
         await expect(rail).toHaveAttribute("aria-expanded", "true");
@@ -104,6 +120,19 @@ export default async function check({ origin, as, addPerson }) {
         );
 
         await page.setViewportSize(desktop);
+        await page.emulateMedia({ forcedColors: "active" });
+        await expect(railLink).toHaveAttribute("aria-current", "page");
+        await expect(railLink).toHaveCSS("outline-width", "1px");
+        await railHome.focus();
+        await page.keyboard.press("Tab");
+        await expect(railLink).toBeFocused();
+        await expect(railLink).toHaveCSS("outline-width", "2px");
+        await expect(railLink).toHaveCSS("outline-offset", "2px");
+        await page.keyboard.press("Shift+Tab");
+        await expect(railLink).toHaveCSS("outline-width", "1px");
+        await page.emulateMedia({ forcedColors: "none" });
+        console.log(`ok - ${lang} 1366×900: forced colors distinguish current Products from keyboard focus`);
+
         await expect(trigger).toHaveAccessibleName(categoryName(words.allCategories));
         const pickerAxe = await new AxeBuilder({ page })
           .include('header form[action="/search"] button[aria-haspopup="dialog"]')

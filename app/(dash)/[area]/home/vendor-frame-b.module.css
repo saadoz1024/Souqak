@@ -164,8 +164,9 @@ span.row { color: #596273; }
   .mainBar { min-block-size: 72px; padding-inline: 16px; gap: 8px; }
   .logo img { inline-size: 104px; }
   .actions { gap: 8px; }
+  .actions .action { scroll-margin-block: 6px; }
 }
 @media (forced-colors: active) {
-  .row[aria-current], .action[aria-current] { outline: 1px solid Highlight; }
+  :is(.row, .action)[aria-current]:not(:focus-visible) { outline: 1px solid Highlight; }
   .action, .toggle, .bellCount, .orderCount, .avatar { border: 1px solid ButtonText; }
 }
