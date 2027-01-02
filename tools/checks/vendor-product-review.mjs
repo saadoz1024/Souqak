@@ -541,6 +541,34 @@ export default async function check({ origin, people, as, addPerson }) {
             await expectValues({ width: "12", weight: "2.5" });
           }
           console.log(`ok - ${name}: browser Forward refused invalid price and stock edits, then Next recovered Shipping`);
+          if (name === "en-390") {
+            await page.goBack();
+            await expect(next).toBeFocused();
+            await price.fill("0");
+            for (let attempt = 0; attempt < 2; attempt++) {
+              await page.goForward();
+              await expect(page).toHaveURL(pricingAddress);
+              await expect(price).toBeFocused();
+              await expect(price).toHaveAttribute("aria-invalid", "true");
+              await expect(price).toHaveValue("0");
+            }
+            await price.fill(rawPrice);
+            await next.press("Enter");
+            await expect(head).toHaveText(t.shipping);
+            await page.goBack();
+            await expect(page).toHaveURL(pricingAddress);
+            await expect(next).toBeFocused();
+            await page.goBack();
+            await expect(page).toHaveURL(target.replace("basics", "images"));
+            await expect(head).toHaveText(t.images);
+            await expectPromotedImages();
+            await page.goForward();
+            await expectValues({ price: rawPrice, stock: rawStock });
+            await page.goForward();
+            await expect(head).toHaveText(t.shipping);
+            await expectValues({ width: "12", weight: "2.5" });
+            console.log("ok - rejected native Forward created no duplicate Pricing entry");
+          }
           // These optional inputs have no approved numeric constraints in the preview.
           const width = page.locator(field("width"));
           const weight = page.locator(field("weight"));

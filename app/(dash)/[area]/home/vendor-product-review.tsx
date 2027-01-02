@@ -108,6 +108,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const goingBack = useRef(false);
   const operation = useRef(0);
   const reviewAddress = useRef("");
+  const historyCorrection = useRef<{ destination: ProductReviewStep; field: FieldName; restoreFocus: boolean } | null>(null);
   const t = copy[lang];
   const index = productReviewSteps.indexOf(step);
   const errors = {
@@ -123,11 +124,16 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     const nextIndex = productReviewSteps.indexOf(target);
     const invalid = nextIndex > 0 && invalidBasics ? invalidBasics : nextIndex > 2 ? invalidPricing : "";
     const destination = invalid === "name" || invalid === "category" ? "basics" : invalid ? "pricing" : target;
-    if (!fromHistory || invalid) {
+    if (fromHistory && invalid) {
+      // Return to the existing valid step without turning the rejected entry into a duplicate.
+      historyCorrection.current = { destination, field: invalid, restoreFocus };
+      history.back();
+      return;
+    }
+    if (!fromHistory) {
       const address = new URL(location.href);
       address.searchParams.set("review", destination);
-      if (fromHistory) history.replaceState(null, "", address);
-      else history.pushState(null, "", address);
+      history.pushState(null, "", address);
       reviewAddress.current = address.pathname + address.search;
     }
     focus.current = "";
@@ -159,13 +165,29 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     const restored = () => {
       // A fragment belongs to the current step, even while the visible step is waiting for access.
       const address = location.pathname + location.search;
+      const target = productReviewStep(new URLSearchParams(location.search).get("review"));
+      const correction = historyCorrection.current;
+      if (correction && target) {
+        reviewAddress.current = address;
+        if (productReviewSteps.indexOf(target) > productReviewSteps.indexOf(correction.destination)) {
+          history.back();
+          return;
+        }
+        historyCorrection.current = null;
+        const returnedToField = target === correction.destination;
+        focus.current = "";
+        if (correction.restoreFocus) focus.current = returnedToField ? fieldId(correction.field) : headingId;
+        setChecked(returnedToField);
+        setStep(target);
+        setHistoryTarget(null);
+        return;
+      }
       if (address === reviewAddress.current) {
         if (goingBack.current) history.back();
         return;
       }
       goingBack.current = false;
       reviewAddress.current = address;
-      const target = productReviewStep(new URLSearchParams(location.search).get("review"));
       if (target) void move(target, true);
     };
     window.addEventListener("popstate", restored);
@@ -181,7 +203,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   }, []);
   useEffect(() => {
     // A successful background access check can also recover a failed history move.
-    if (access === "ready" && !moving && historyTarget)
+    if (access === "ready" && !moving && historyTarget && !historyCorrection.current)
       showStep(historyTarget, true, document.activeElement === document.body);
   }, [access, moving, historyTarget, showStep]);
   useLayoutEffect(() => {
