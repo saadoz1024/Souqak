@@ -63,8 +63,8 @@ export default async function check({ origin, as, addPerson, people: cast }) {
       statistics: ["إحصائيات المنتج", "الفترة غير متاحة", "الطلبات", "المشاهدات", "إجمالي المبيعات"],
       unavailable: "غير متاح هنا",
       cup: ["كوب خزفي", "SKU: CUP-9", "منشور",
-        "صور المنتج غير متاحة هنا.", "معلومات المنتج", "السعر", "129.50 ر.س", "المخزون", "غير متاح هنا",
-        "الفئة", "الرعاية المنزلية", "الوصف", long.ar, "عرض المزيد"] },
+        "صور المنتج غير متاحة هنا.", "معلومات المنتج", "السعر", "129.50 ر.س", "المخزون", "قطعة واحدة",
+        "الفئة", "الرعاية المنزلية", "المواصفات", "غير متاح هنا", "الوصف", long.ar, "عرض المزيد"] },
     en: { title: "Product details", back: "Back to products", view: "View details", next: "Next", none: "We couldn’t find this product.", denied: "You can’t view this dashboard.",
       search: "Search by product name", pages: "Product pages", current: "Page 2 of 2", previous: "Previous",
       more: "Show more", less: "Show less", states: { published: "Published", waiting: "Waiting for approval", draft: "Draft", archived: "Archived" },
@@ -73,8 +73,8 @@ export default async function check({ origin, as, addPerson, people: cast }) {
       statistics: ["Product statistics", "Period unavailable", "Orders", "Views", "Total sales"],
       unavailable: "Unavailable here",
       cup: ["Clay cup", "SKU: CUP-9", "Published",
-        "Product images are unavailable here.", "Product information", "Price", "129.50 SAR", "Stock", "Unavailable here",
-        "Category", "Home care", "Description", long.en, "Show more"] },
+        "Product images are unavailable here.", "Product information", "Price", "129.50 SAR", "Stock", "1 piece",
+        "Category", "Home care", "Specifications", "Unavailable here", "Description", long.en, "Show more"] },
   };
   const { open, sound, shot, run, settle } = await openBrowser({ origin, world: { people } });
   const base = "/vendor/home?tab=products&store=" + store;
