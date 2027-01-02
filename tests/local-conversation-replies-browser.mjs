@@ -66,8 +66,10 @@ try {
   for (const [requirement, role, id, title] of roles) {
     for (const [layout, viewport] of [
       ["desktop", { width: 1366, height: 900 }], ["phone", { width: 390, height: 844 }],
+      ...(output ? [["comparison", { width: 1440, height: role === "supplier" ? 1185 : 1221 }]] : []),
     ]) {
       for (const [lang, copy] of Object.entries(words)) {
+        if (layout === "comparison" && lang !== "ar") continue;
         const context = await browser.newContext({ viewport, baseURL: origin });
         try {
           await assign(context, role, `synthetic-${role}-a`);
@@ -92,6 +94,16 @@ try {
           await page.getByRole("button", { name: copy.write }).click();
           const field = page.getByRole("textbox", { name: copy.text });
           await expect(field).toBeFocused();
+          if (layout === "comparison") {
+            await page.evaluate(async () => {
+              await document.fonts.ready;
+              document.activeElement.blur();
+              window.scrollTo(0, 0);
+            });
+            await page.screenshot({ path: `${output}/${requirement}-comparison-ar.png` });
+            console.log(`${new Date().toISOString()} ${requirement} Arabic open composer captured at ${viewport.width}×${viewport.height}`);
+            continue;
+          }
           await field.fill(draft);
           await page.getByRole("button", { name: copy.review }).click();
           await page.getByRole("button", { name: copy.simulate }).click();
