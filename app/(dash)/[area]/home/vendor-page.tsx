@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import styles from "../../../../components/dashboards/vendor-home.module.css";
 import type { Locale } from "../../../../lib/catalog";
 import { permits, shopperPermits } from "../../../../lib/membership";
+import { localAgreementReview } from "../../../../lib/server/local-agreement-review";
+import { localTaxonomyPreview } from "../../../../lib/server/local-taxonomy-preview";
 import { messagesOpen } from "../../../../lib/server/messages";
 import { countNotices } from "../../../../lib/server/notifications";
 import { findStoreOrders } from "../../../../lib/server/orders";
@@ -89,11 +91,14 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
-  const layoutB = tab === "products" || tab === "notifications" || tab === "wallet";
-  const rights = [...(tab === "wallet" ? [walletReadRight] : required), ...extraRights];
+  const layoutB = tab === "products" || tab === "notifications" || tab === "wallet" || tab === "categories";
+  const tabRights = tab === "wallet" ? [walletReadRight]
+    : tab === "categories" ? ["vendor.taxonomy.read"] : required;
+  const rights = [...tabRights, ...extraRights];
   // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
   let writes = false;
   let walletVisible = false;
+  let quotesVisible = false;
   let choiceSession: string | undefined;
   const body = (content: ReactNode) => <div className={`${styles.home} ${page.page}${tab === "products" ? " " + products.productsPage : ""}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
     <h1>{title}</h1>
@@ -108,6 +113,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
         {links(store, walletVisible).map(({ key, href, ar, en }) =>
           <a key={key} href={href} aria-current={key === tab ? "page" : undefined}>{t(ar, en)}</a>)}
         <a href={`/vendor/conversations?lang=${lang}${writes ? "&store=" + store : ""}`}>{t("الرسائل", "Messages")}</a>
+        {quotesVisible && <a href={"/vendor/quotes?" + new URLSearchParams({ store })}>{t("عروض الأسعار", "Quotes")}</a>}
       </nav>
       <h1>{title}</h1>
       {content}
@@ -150,6 +156,7 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   if (!store) redirect(here(business.id));
   writes = business.permissions.includes("business.message.read");
   walletVisible = business.permissions.includes(walletReadRight);
+  quotesVisible = localAgreementReview(sent) && business.permissions.includes("vendor.quote.read");
 
   const member = await running.who.member(sent, business.id).catch(() => undefined);
   if (member === undefined) return closed(failed());
@@ -187,7 +194,9 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
     if (!layoutB) return frame(<FactoryAccess lang={lang} verifyAction={verifyAccess}>{confirm}{content}</FactoryAccess>);
     return <FactoryAccess lang={lang} verifyAction={verifyAccess} status={false}>
       <VendorPageFrameB lang={lang} title={title} current={tab} member={member}
-        chooseStore={choices.length > 1 ? `/vendor/home?tab=${tab}&from=${store}` : undefined}>
+        chooseStore={choices.length > 1
+          ? tab === "categories" ? here("") + "&from=" + store : `/vendor/home?tab=${tab}&from=${store}`
+          : undefined}>
         {body(<><FactoryAccessStatus lang={lang} />{confirm}{content}</>)}
       </VendorPageFrameB>
     </FactoryAccess>;
@@ -226,7 +235,7 @@ function links(store: string, walletVisible: boolean) {
 async function VendorPageFrameB({ lang, title, current, member, chooseStore, children }: {
   lang: Locale;
   title: string;
-  current: "products" | "notifications" | "wallet";
+  current: "products" | "notifications" | "wallet" | "categories";
   member: Member;
   chooseStore?: string;
   children: ReactNode;
@@ -236,6 +245,10 @@ async function VendorPageFrameB({ lang, title, current, member, chooseStore, chi
   const walletVisible = permits({ userId: member.accountId, merchantId: store }, member.memberships, walletReadRight, store);
   for (const { key, href } of links(store, walletVisible)) {
     if (key !== "preferences") linksForStore[key] = href;
+  }
+  if (localTaxonomyPreview(await headers()) &&
+      permits({ userId: member.accountId, merchantId: store }, member.memberships, "vendor.taxonomy.read", store)) {
+    linksForStore.categories = `/vendor/home?${new URLSearchParams({ tab: "categories", store, lang })}`;
   }
   const mayMessage = messagesOpen(process.env)
     && permits({ userId: member.accountId, merchantId: store }, member.memberships, "business.message.read", store);

@@ -48,7 +48,23 @@ dialog.panel { inline-size: 455px; border: 1px solid var(--detail-line); border-
   text-align: center;
 }
 .thumbnails { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.thumbnails span { block-size: 80px; border-radius: 12px; background: #f6f8fa; }
+.picture {
+  inline-size: 100%;
+  block-size: 170px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #f6f8fa;
+}
+.thumbnails button {
+  block-size: 80px;
+  padding: 3px;
+  border: 2px solid var(--detail-line);
+  border-radius: 12px;
+  background: #f6f8fa;
+  cursor: pointer;
+}
+.thumbnails button[aria-pressed="true"] { border-color: var(--purple); }
+.thumbnails img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; border-radius: 8px; }
 
 .section { display: grid; gap: 12px; min-inline-size: 0; }
 .panel .section > h3 { margin: 0; font-weight: 500; }
@@ -65,6 +81,8 @@ dialog.panel { inline-size: 455px; border: 1px solid var(--detail-line); border-
 }
 .panel .facts dd { color: #1f242e; }
 .panel .facts > :first-child dd { color: var(--purple); }
+.panel .specifications { display: grid; gap: 8px; padding: 4px 0; }
+.specifications > div { overflow-wrap: anywhere; }
 
 .text { display: grid; grid-template-columns: fit-content(70%) minmax(0, 1fr); column-gap: 8px; }
 .text p { grid-column: 1 / -1; margin: 0; color: var(--grey); }
