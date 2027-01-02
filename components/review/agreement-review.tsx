@@ -37,10 +37,11 @@ export function ReviewPage({ lang, children }: { lang: Locale; children: React.R
 
 function QuoteTerms({ offer, lang }: { offer: Offer; lang: Locale }) {
   const t = words(lang);
+  const amount = (minor: number | null) => minor === null ? "—" : <bdi>{money(minor, lang)}</bdi>;
   return <>
     <dl className={css.facts}>
       <div><dt>{t("الإصدار", "Version")}</dt><dd>{offer.version}</dd></div>
-      <div><dt>{t("الإجمالي", "Total")}</dt><dd>{offer.totalMinor === null ? "—" : <bdi>{money(offer.totalMinor, lang)}</bdi>}</dd></div>
+      {offer.sentAt && <div><dt>{t("تاريخ الإرسال", "Sent on")}</dt><dd>{day(offer.sentAt, lang)}</dd></div>}
       <div><dt>{t("مدة التسليم", "Delivery window")}</dt><dd>{offer.deliveryDaysMin === null || offer.deliveryDaysMax === null
         ? "—" : daysWords(offer.deliveryDaysMin, offer.deliveryDaysMax, lang)}</dd></div>
       <div><dt>{t("صالح حتى", "Valid until")}</dt><dd>{offer.validUntil ? day(offer.validUntil, lang) : "—"}</dd></div>
@@ -49,6 +50,12 @@ function QuoteTerms({ offer, lang }: { offer: Offer; lang: Locale }) {
       <span>{lang === "ar" ? line.nameAr : line.nameEn} {lang === "ar" ? line.optionAr : line.optionEn}</span>
       <bdi>{line.quantity} × {line.unitPriceMinor === null ? "—" : money(line.unitPriceMinor, lang)}</bdi>
     </li>)}</ul>
+    <dl className={css.facts}>
+      <div><dt>{t("إجمالي المنتجات", "Items subtotal")}</dt><dd>{amount(offer.subtotalMinor)}</dd></div>
+      <div><dt>{t("الشحن", "Shipping")}</dt><dd>{amount(offer.shippingMinor)}</dd></div>
+      <div><dt>{t("الخصم", "Discount")}</dt><dd>{amount(offer.discountMinor ? -offer.discountMinor : offer.discountMinor)}</dd></div>
+      <div><dt>{t("الإجمالي", "Total")}</dt><dd>{amount(offer.totalMinor)}</dd></div>
+    </dl>
     {offer.notes && <p className={css.note}>{offer.notes}</p>}
   </>;
 }
@@ -116,6 +123,7 @@ export function VendorQuoteReview({ initial, lang, account, address, back, mayAc
       <QuoteTerms offer={offer} lang={lang} />
     </details>)}
     {quote.orderId && <p>{t("طلب التوريد", "Supplier order")} <bdi>{quote.orderId}</bdi></p>}
+    {mayAct && quote.status === "offered" && <p>{t("قبول العرض ينشئ طلب توريد.", "Accepting this quote creates a supplier order.")}</p>}
     <p role="status">{message || (quote.status === "expired" ? t("انتهت صلاحية العرض.", "This offer expired.") : "")}</p>
     <div className={css.actions}>
       {mayAct && quote.status === "offered" && current && <button type="button" className={css.primary}
