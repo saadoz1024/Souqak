@@ -27,6 +27,9 @@ export type StoreComparison = {
   source: "synthetic-order-samples";
   items: ComparedStore[];
 };
+export const comparisonMetrics = ["orderCount", "totalHalalas", "averageOrderHalalas", "activeDays"] as const;
+export const comparisonReportRevisionHeader = "X-Comparison-Revision";
+export const comparisonReportFilename = "synthetic-store-comparison.json";
 export type DiscoveryRead =
   | { action: "supplier.factories.read" }
   | { action: "investor.compare.read"; period?: DemoPeriod };

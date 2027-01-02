@@ -22,7 +22,7 @@ export const demoMemberships: readonly Membership[] = [{
     "demo.vendor.notifications.list", "demo.vendor.suppliers.list",
     "demo.supplier.home.read", "demo.supplier.quotes.list", "demo.supplier.orders.list",
     "demo.supplier.products.list", "demo.supplier.notifications.list",
-    "demo.supplier.factories.list", "demo.investor.compare.read",
+    "demo.supplier.factories.list", "demo.investor.compare.read", "demo.investor.compare.export",
     "demo.investor.home.read", "demo.investor.stores.list", "demo.investor.opportunities.list",
     "demo.investor.notifications.list", "demo.factory.home.read", "demo.factory.requests.list",
     "demo.factory.request.specifications.read",
