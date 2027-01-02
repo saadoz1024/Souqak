@@ -587,6 +587,102 @@ export default async function check({ origin, as, addPerson, people }) {
     await expect(page.getByTestId("choice-count")).toHaveAttribute("data-chosen", "0", { timeout: 30_000 });
     await expect(page.locator("[data-product] input:checked")).toHaveCount(0);
     step("the choice ends when a right is withdrawn, and does not come back with the right");
+
+    // ACC-002 uses the already signed-in two-store vendor and the protected chooser.
+    await page.goto(origin + address());
+    await chosen([]);
+    await tick(id(12)).check();
+    await chosen([id(12)]);
+    const oldAddress = page.url();
+
+    async function openStoreChooser() {
+      await page.locator("#vendor-frame-account").click();
+      await page.getByRole("link", { name: "اختر متجرًا آخر", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "اختر المتجر", exact: true })).toBeVisible();
+    }
+    async function switchStore(nextStore) {
+      await openStoreChooser();
+      await page.locator(`main a[href="${address({}, nextStore)}"]`).click();
+      await expect(page).toHaveURL(url => url.searchParams.get("store") === nextStore);
+      await chosen([]);
+    }
+    async function selectionEnded(target, why) {
+      await expect(target.getByTestId("choice-count"), why).toHaveAttribute("data-chosen", "0");
+      await expect(target.locator("[data-product] input:checked"), why).toHaveCount(0);
+    }
+    async function backTo(expected) {
+      await Promise.all([
+        page.waitForURL(expected, { waitUntil: "domcontentloaded" }),
+        page.evaluate(() => setTimeout(() => history.back(), 0)),
+      ]);
+    }
+
+    const otherTab = await context.newPage();
+    await otherTab.goto(oldAddress);
+    await chosen([id(12)], 0, otherTab);
+    await page.bringToFront();
+    await switchStore(many);
+    await tick("many-112").check();
+    await chosen(["many-112"]);
+    const oldManyAddress = page.url();
+    await switchStore(store);
+    await backTo(url => url.searchParams.get("from") === many);
+    await backTo(oldManyAddress);
+    await selectionEnded(page, "Back does not restore the other store's selection");
+    await backTo(url => url.searchParams.get("from") === store);
+    await backTo(oldAddress);
+    await selectionEnded(page, "Back does not restore the original selection");
+    await page.goto(oldAddress);
+    await selectionEnded(page, "the original selection stays invalid after switching back");
+    await shot(page, "choice-after-switch-ar-computer");
+    await page.goto(oldManyAddress);
+    await selectionEnded(page, "the selection from the other store also ended");
+    await otherTab.reload();
+    await chosen([id(12)], 0, otherTab);
+    await otherTab.close();
+    step("switching stores retires old selections on Back and old addresses in the switching tab");
+
+    await page.goto(oldAddress);
+    await tick(id(12)).check();
+    await chosen([id(12)]);
+    const freshAddress = page.url();
+    assert.notEqual(freshAddress, oldAddress);
+    await page.reload();
+    await chosen([id(12)]);
+    await status("published").click();
+    await chosen([id(12)], 1);
+    await switchStore(store);
+    await page.goto(freshAddress);
+    await chosen([id(12)]);
+    step("a fresh selection survives reload, filtering and choosing the same store");
+
+    await openStoreChooser();
+    await giveRights("v4-denied-switch", rights.slice(1));
+    await page.locator(`main a[href="${address({}, many)}"]`).click();
+    await expect(page.getByRole("alert").filter({ hasText: words.denied })).toBeVisible();
+    await expect(page.locator("[data-product], [data-testid=choice-bar]")).toHaveCount(0);
+    await giveRights("v5-after-denial", rights);
+    await page.goto(origin + address({}, many));
+    await chosen([]);
+    await page.goto(freshAddress);
+    await chosen([id(12)]);
+    step("a denied switch does not retire a selection on a later ordinary store visit");
+
+    const independent = await visitor("en");
+    await independent.page.goto(oldAddress);
+    await signIn(independent.page, chooser);
+    await chosen([id(12)], 0, independent.page);
+    await independent.page.addInitScript(() => {
+      Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("Storage blocked", "SecurityError"); } });
+    });
+    await independent.page.reload();
+    await selectionEnded(independent.page, "an address selection is unavailable when tab storage is blocked");
+    await tick(id(12), independent.page).tap();
+    await chosen([id(12)], 0, independent.page);
+    await shot(independent.page, "choice-without-storage-en-phone");
+    assert.deepEqual(independent.problems, []);
+    await independent.context.close();
+    step("a separate sign-in can open the original choice and blocked tab storage allows fresh choices only");
     assert.deepEqual(problems, []);
     await context.close();
   }

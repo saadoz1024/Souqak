@@ -64,7 +64,7 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
     here: store => keepChoice(address(store, { number: at, product: asked })),
     failure: t("تعذّر تحميل المنتجات.", "Couldn’t load products.") });
   if (!opened.open) return opened.view;
-  const { store, member, show, failed, denied } = opened;
+  const { store, member, choiceSession, show, failed, denied } = opened;
   const product = asked === undefined ? null : await openProduct({ lang, asked, back: keepChoice(address(store, { number: at })), page: opened });
   if (product && "view" in product) return product.view;
 
@@ -87,7 +87,7 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
   ].filter(({ state, count }) => count > 0 || state === "" || state === "published" || state === "draft" || state === status) : [];
 
   // Refused words show no product at all, so they hide every chosen one.
-  return show(<ProductChoices key={holder} holder={holder} rows={list?.items.map(({ number }) => number) ?? []}
+  return show(<ProductChoices key={holder} holder={holder} session={choiceSession} store={store} rows={list?.items.map(({ number }) => number) ?? []}
     chosen={list ? chosen : chosen.map(({ number }) => ({ number, shown: false }))}><section className={own.list} aria-label={title}>
     {list && <VendorProductSummary lang={lang} counts={list.counts} />}
     <div className={`${styles.panel} ${own.filterCard}`}>
