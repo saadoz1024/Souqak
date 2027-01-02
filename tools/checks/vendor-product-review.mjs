@@ -144,11 +144,7 @@ export default async function check({ origin, people, as, addPerson }) {
           await page.keyboard.press("Enter");
           await expect(page.locator("#vendor-frame-content")).toBeFocused();
           await expect(skip).not.toBeInViewport();
-          await page.evaluate(() => {
-            const url = new URL(location.href);
-            url.hash = "";
-            history.replaceState(history.state, "", url);
-          });
+          await expect(page).toHaveURL(target);
           await checkRequired(page, ["name", "category"], t.required);
           await checkAccessibility(page, name, "Basics");
           await expect(preview).toContainText(t.empty);

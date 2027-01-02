@@ -4,7 +4,7 @@ import "@fontsource-variable/readex-pro";
 import { MenuIcon, type MenuIconName } from "../../../../components/store/dashboard-icons";
 import type { Locale } from "../../../../lib/catalog";
 import { FactoryProtected } from "./factory-protected-request";
-import { VendorAccountMenu, VendorLanguage, VendorMenu, VendorSearchCategory, VendorSignOut } from "./vendor-frame-b-controls";
+import { VendorAccountMenu, VendorLanguage, VendorMenu, VendorReviewSkipLink, VendorSearchCategory, VendorSignOut } from "./vendor-frame-b-controls";
 import { VendorReviewActive } from "./vendor-product-review-access";
 import styles from "./vendor-frame-b.module.css";
 
@@ -40,12 +40,14 @@ export function VendorFrameB({ lang, title, current, links, counts, chooseStore,
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const notice = t("الإشعارات", "Notifications");
+  const skip = t("انتقل إلى المحتوى", "Skip to content");
   const search = t("ابحث عن منتج أو علامة تجارية", "Search for a product or brand");
   const unread = counts?.notices;
   const fresh = counts?.orders;
   return <div className={styles.shell} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
     <title>{title + " | " + t("سوقك", "Souqak")}</title>
-    <a className="dash-skip" href="#vendor-frame-content">{t("انتقل إلى المحتوى", "Skip to content")}</a>
+    {productReview ? <VendorReviewSkipLink href="#vendor-frame-content">{skip}</VendorReviewSkipLink>
+      : <a className="dash-skip" href="#vendor-frame-content">{skip}</a>}
     <header className={styles.header}>
       <div className={styles.utility}>
         <nav aria-label={t("السوق", "Marketplace")}>

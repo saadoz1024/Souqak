@@ -11,6 +11,17 @@ import { signOut } from "../../../../lib/sign-in";
 import { keepOpeningPlace, returningOpeningPlace } from "./opening-place";
 import styles from "./vendor-frame-b.module.css";
 
+export function VendorReviewSkipLink({ href, children }: { href: string; children: ReactNode }) {
+  return <a className="dash-skip" href={href} onClick={event => {
+    const main = document.getElementById(href.slice(1));
+    if (!main) return;
+    // The fragment would create a history entry that the review treats as a step navigation.
+    event.preventDefault();
+    main.focus({ preventScroll: true });
+    main.scrollIntoView({ block: "start" });
+  }}>{children}</a>;
+}
+
 export function VendorSearchCategory({ lang }: { lang: Locale }) {
   const [desktop, setDesktop] = useState(false);
   const [category, setCategory] = useState("");
