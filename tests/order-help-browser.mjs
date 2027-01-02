@@ -116,6 +116,18 @@ test("case details stay with the owning account and outside help", async t => {
   assert.equal((await owner.request.get(route)).status(), 404);
 });
 
+test("the shopper storefront keeps its existing shared header controls", async t => {
+  const context = await browser.newContext({ baseURL: origin });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: "سوقك", exact: true })).toHaveAttribute("href", "/");
+  await expect(header.getByTestId("search")).toBeVisible();
+  await expect(header.getByTestId("cart")).toBeEnabled();
+  await expect(header.getByTestId("language")).toBeEnabled();
+});
+
 for (const lang of ["en", "ar"]) {
   for (const width of [390, 1366]) {
     test(`search, browse and recover in ${lang} at ${width}px`, async t => {
@@ -138,10 +150,21 @@ for (const lang of ["en", "ar"]) {
       const topicLink = `${en ? "View topic" : "عرض الموضوع"} · ${orders}`;
       const cards = page.locator('section[aria-labelledby="help-topics"]').getByRole("article");
       const title = en ? "Cancel an order" : "إلغاء طلب";
-      const search = page.getByRole("searchbox");
+      const search = page.getByRole("main").getByRole("searchbox");
 
       await page.goto(`${route}?lang=${lang}`);
       await expect(page.locator("html")).toHaveAttribute("dir", en ? "ltr" : "rtl");
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("search")).toHaveAttribute("action", "/search");
+      await expect(header.getByTestId("language")).toBeEnabled();
+      const contacts = page.getByRole("region", { name: en ? "Contact support" : "التواصل مع الدعم" });
+      const contactActions = contacts.getByRole("button");
+      await expect(contactActions).toHaveText(en ? ["Send an email", "Call now"] : ["أرسل بريدًا إلكترونيًا", "اتصل الآن"]);
+      for (const action of await contactActions.all()) {
+        await expect(action).toBeDisabled();
+        await expect(action).toHaveCSS("background-color", "rgb(116, 68, 164)");
+      }
+      if (!phone) assert.equal(Math.round((await header.boundingBox()).height), 160);
       await expect(page.getByRole("heading", { name: orders, exact: true })).toBeVisible();
       await expect(cards.getByRole("heading", { level: 3 })).toHaveText(en
         ? ["Shipping and delivery", "Orders", "Account", "Technical support", "Returns", "Payments and billing"]
@@ -186,6 +209,8 @@ for (const lang of ["en", "ar"]) {
       await expect(search).toHaveValue("");
       await expect(page.getByRole("link", { name: allOrders, exact: true })).toBeVisible();
       await expect(cards).toHaveCount(6);
+      await header.getByTestId("language").click();
+      await expect(page.locator("html")).toHaveAttribute("lang", en ? "ar" : "en");
       assert.deepEqual(errors, []);
     }, { timeout: 45000 });
   }

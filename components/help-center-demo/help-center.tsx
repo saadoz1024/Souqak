@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChevronDown,
   CircleHelp,
   CreditCard,
   Headphones,
@@ -14,18 +15,23 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { OrderHelpResults } from "../../lib/server/order-help";
+import { HeaderLanguage } from "../header-language";
+import { StorefrontHeader, StorefrontLogo } from "../storefront-header";
 import styles from "./help-center.module.css";
 
 const copy = {
   en: {
     home: "Home",
     profile: "Profile & settings",
+    profileTitle: "Profile",
     title: "Help and support",
     intro: "Get help with your account or orders.",
     support: "Contact support",
     phone: "Prefer to talk?",
     call: "Call now",
     email: "Need to write to us?",
+    orderEmail: "Need help? Email us",
+    orderPhone: "Prefer to talk? Call us",
     write: "Send an email",
     contactUnavailable: "This channel is unavailable in the preview.",
     topics: "What do you need help with?",
@@ -66,12 +72,15 @@ const copy = {
   ar: {
     home: "الرئيسية",
     profile: "الملف الشخصي والإعدادات",
+    profileTitle: "الملف الشخصي",
     title: "المساعدة والدعم",
     intro: "احصل على المساعدة بشأن حسابك أو طلباتك.",
     support: "التواصل مع الدعم",
     phone: "تفضّل التحدّث؟",
     call: "اتصل الآن",
     email: "تفضّل مراسلتنا؟",
+    orderEmail: "تحتاج إلى مساعدة؟ أرسل لنا بريدًا إلكترونيًا",
+    orderPhone: "تفضّل التحدث؟ اتصل بنا",
     write: "أرسل بريدًا إلكترونيًا",
     contactUnavailable: "هذه القناة غير متاحة في النسخة التجريبية.",
     topics: "ما نوع المساعدة التي تحتاج إليها؟",
@@ -153,14 +162,20 @@ export function HelpCenterDemo({ locale, orderHelp }: {
     if (topic) params.set("topic", topic);
     return `?${params}`;
   }
-  const channels = [
-    { title: t.phone, action: t.call, Icon: Phone },
-    { title: t.email, action: t.write, Icon: Mail },
-  ];
+  const phone = { title: orderHelp ? t.orderPhone : t.phone, action: t.call, Icon: Phone };
+  const email = { title: orderHelp ? t.orderEmail : t.email, action: t.write, Icon: Mail };
+  const channels = orderHelp ? [email, phone] : [phone, email];
 
   return (
+    <>
+    {orderHelp && (
+      <OrderHelpHeader
+        locale={locale}
+        onSelect={(lang) => window.location.assign(helpLink("", orderHelp.selectedTopic, lang))}
+      />
+    )}
     <main
-      className={styles.page}
+      className={orderHelp ? `${styles.page} ${styles.orderPage}` : styles.page}
       lang={locale}
       dir={locale === "ar" ? "rtl" : "ltr"}
     >
@@ -171,17 +186,17 @@ export function HelpCenterDemo({ locale, orderHelp }: {
           </a>{" "}
           / {t.profile}
         </div>
-        <a
-          href={helpLink("", orderHelp?.selectedTopic, locale === "en" ? "ar" : "en")}
+        {!orderHelp && <a
+          href={helpLink("", null, locale === "en" ? "ar" : "en")}
           lang={locale === "en" ? "ar" : "en"}
           onClick={rememberSearch}
         >
           {locale === "en" ? "العربية" : "English"}
-        </a>
+        </a>}
       </div>
       <div className={styles.layout}>
         <aside className={styles.sidebar} aria-labelledby="help-profile">
-          <h2 id="help-profile">{t.profile}</h2>
+          <h2 id="help-profile">{orderHelp ? t.profileTitle : t.profile}</h2>
           <ul>
             {t.menu.slice(0, -1).map((label) => (
               <li key={label}>
@@ -207,13 +222,14 @@ export function HelpCenterDemo({ locale, orderHelp }: {
             <p>{t.intro}</p>
           </header>
           <div className={styles.content}>
-            <section className={styles.channels} aria-label={t.support}>
+            <section id="help-contact" className={styles.channels} aria-label={t.support}>
               {channels.map(({ title, action, Icon }) => (
                 <article className={styles.channel} key={action}>
                   <div>
                     <h2>{title}</h2>
                     <p>{t.contactUnavailable}</p>
                     <button type="button" disabled>
+                      {orderHelp && <Icon size={16} aria-hidden />}
                       {action}
                     </button>
                   </div>
@@ -308,5 +324,55 @@ export function HelpCenterDemo({ locale, orderHelp }: {
         </div>
       </div>
     </main>
+    </>
+  );
+}
+
+function OrderHelpHeader({ locale, onSelect }: {
+  locale: "ar" | "en";
+  onSelect: (lang: "ar" | "en") => void;
+}) {
+  const text = (arabic: string, english: string) => locale === "ar" ? arabic : english;
+  const search = text("ابحث عن منتج أو علامة تجارية", "Search for a product or brand");
+  return (
+    <StorefrontHeader
+      className={styles.helpStorefront}
+      logo={<StorefrontLogo lang={locale} />}
+      language={<HeaderLanguage lang={locale} onSelect={onSelect} />}
+      links={
+        <nav aria-label={text("روابط سوقك", "Souqak links")}>
+          <a href="/?shop=1">{text("مول", "Mall")}</a>
+          <span>{text("عضويتنا", "Membership")}</span>
+          <a href="/about">{text("من نحن", "About us")}</a>
+          <a href="#help-contact">{text("اتصل بنا", "Contact us")}</a>
+          <span>{text("أكواد خصم", "Discount codes")}</span>
+        </nav>
+      }
+      search={
+        <form role="search" aria-label={search} className="search" action="/search">
+          <span className={styles.catalogCategory}>
+            {text("جميع الفئات", "All categories")}
+            <ChevronDown size={16} aria-hidden />
+          </span>
+          <button type="submit" aria-label={text("بحث عن منتجات", "Search products")}>
+            <Search size={20} aria-hidden />
+          </button>
+          <input type="search" name="q" aria-label={search} placeholder={search} required />
+        </form>
+      }
+      actions={
+        <>
+          <button className="icon" type="button" disabled aria-label={text("السلة غير متاحة هنا", "Basket unavailable here")}>
+            <img src="/design/cart.svg" alt="" />
+          </button>
+          <button className="icon" type="button" disabled aria-label={text("التنبيهات غير متاحة هنا", "Notifications unavailable here")}>
+            <img src="/design/bell.svg" alt="" />
+          </button>
+          <a className="icon" href="#help-profile" aria-label={text("الملف الشخصي", "Profile")}>
+            <UserRound size={22} aria-hidden />
+          </a>
+        </>
+      }
+    />
   );
 }

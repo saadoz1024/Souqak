@@ -10,6 +10,94 @@
 .page[lang="ar"] {
   font-family: "Alexandria Variable", sans-serif;
 }
+.helpStorefront,
+.page.orderPage {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  --purple: #7444a4;
+}
+.helpStorefront {
+  border-block-end: 1px solid var(--line);
+}
+.helpStorefront :global(.header) {
+  min-block-size: 99px;
+}
+.helpStorefront input,
+.orderPage input {
+  font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif;
+}
+.catalogCategory {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 40px;
+  padding-inline: 12px;
+  background: #f6f8fa;
+  border-radius: 10px;
+}
+.orderPage {
+  font-size: 14px;
+  line-height: 20px;
+}
+.orderPage .support {
+  border-radius: 16px;
+}
+.orderPage .heading {
+  padding-block: 24px;
+  border-start-start-radius: 16px;
+  border-start-end-radius: 16px;
+  background: #f6f8fa;
+}
+.orderPage .heading h1 {
+  margin-block: 0 8px;
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 600;
+}
+.orderPage .heading p {
+  margin: 0;
+}
+.orderPage .sidebar {
+  padding: 0;
+  border: 0;
+}
+.orderPage .sidebar h2 {
+  font-size: 20px;
+  line-height: 30px;
+}
+.orderPage .sidebar li {
+  min-block-size: 48px;
+  padding-inline: 12px;
+}
+.orderPage .sidebar li[aria-current="page"] {
+  color: #1f242e;
+  background: #f1f3f7;
+}
+.orderPage .channel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.orderPage .channel button:disabled {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 16px;
+  color: white;
+  background: var(--purple);
+  border: 0;
+  border-radius: 12px;
+}
+.orderPage .channelIcon {
+  inline-size: 56px;
+  block-size: 56px;
+}
+.orderPage .channel h2,
+.orderPage .categoryHeading h2,
+.orderPage .card h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
 .page :focus-visible {
   outline: 2px solid var(--purple);
   outline-offset: 3px;
@@ -280,6 +368,12 @@
 }
 
 @media (max-width: 720px) {
+  .helpStorefront nav > span {
+    display: none;
+  }
+  .helpStorefront .catalogCategory {
+    display: none;
+  }
   .layout,
   .channels,
   .grid {
