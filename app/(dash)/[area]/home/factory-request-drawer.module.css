@@ -290,14 +290,14 @@
 
 .foot:empty { display: none; }
 
-.foot:not(:has(form, section)) {
+.foot:not(:has(form:not(dialog form), section)) {
   position: sticky;
   inset-block-end: 0;
   padding-block: 12px;
 }
 
 /* Only the button that opens the draft: no line above it, as drawn. */
-.foot:not(:has(form, section)) > [data-factory-protected] {
+.foot:not(:has(form:not(dialog form), section)) > [data-factory-protected] {
   margin: 0;
   padding: 0;
   border: 0;
@@ -316,8 +316,7 @@
   gap: 12px;
 }
 
-/* In their drawn colours although neither can be used yet: the line under them says so. */
-.actions button {
+.actions > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -339,7 +338,7 @@
   color: #d81f13;
 }
 
-.actions p {
+.actions > p {
   grid-column: 1 / -1;
   color: #686e7d;
   font-size: .8125rem;
