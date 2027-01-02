@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { OrderHelpResults } from "../../lib/server/order-help";
 import styles from "./help-center.module.css";
 
 const copy = {
@@ -31,7 +32,13 @@ const copy = {
     topicIntro: "Browse frequently asked question categories.",
     search: "Search FAQ categories",
     empty: "No categories match your search.",
+    orderSearch: "Search order help",
+    searchAction: "Search",
+    noGuidance: "No order help matches your search.",
+    backToResults: "Back to results",
+    allTopics: "Browse all order topics",
     view: "View all",
+    viewTopic: "View topic",
     articlesUnavailable: "Articles are unavailable in the preview.",
     sidebarUnavailable: "Account actions are unavailable from this preview.",
     menu: [
@@ -71,7 +78,13 @@ const copy = {
     topicIntro: "تصفّح فئات الأسئلة الشائعة.",
     search: "ابحث في فئات الأسئلة الشائعة",
     empty: "لا توجد فئات تطابق بحثك.",
+    orderSearch: "ابحث في مساعدة الطلبات",
+    searchAction: "بحث",
+    noGuidance: "لا توجد إرشادات للطلبات تطابق بحثك.",
+    backToResults: "العودة إلى نتائج البحث",
+    allTopics: "تصفّح جميع مواضيع الطلبات",
     view: "عرض الكل",
+    viewTopic: "عرض الموضوع",
     articlesUnavailable: "المقالات غير متاحة في النسخة التجريبية.",
     sidebarUnavailable: "إجراءات الحساب غير متاحة من هذه النسخة التجريبية.",
     menu: ["حسابي", "طلباتي", "طرق الدفع", "عنواني", "تسجيل الخروج"],
@@ -95,7 +108,12 @@ const categoryIcons = [
   Headphones,
 ];
 
-export function HelpCenterDemo({ locale }: { locale: "en" | "ar" }) {
+const categoryIds = ["account", "orders", "shipping", "payment", "returns", "technical"];
+
+export function HelpCenterDemo({ locale, orderHelp }: {
+  locale: "en" | "ar";
+  orderHelp?: OrderHelpResults;
+}) {
   const [query, setQuery] = useState("");
   useEffect(() => {
     const previousQuery = window.history.state?.helpCenterQuery;
@@ -113,13 +131,22 @@ export function HelpCenterDemo({ locale }: { locale: "en" | "ar" }) {
   const normalizedQuery = query.trim().toLocaleLowerCase(locale);
   const categories = t.categories
     .map(([title, summary], index) => ({
+      id: categoryIds[index],
       title,
       summary,
       Icon: categoryIcons[index],
+      guidance: orderHelp?.topics.find(({ id }) => id === categoryIds[index]),
     }))
-    .filter(({ title, summary }) =>
-      `${title} ${summary}`.toLocaleLowerCase(locale).includes(normalizedQuery),
+    .filter(({ title, summary, guidance }) =>
+      orderHelp ? guidance !== undefined
+        : `${title} ${summary}`.toLocaleLowerCase(locale).includes(normalizedQuery),
     );
+  function helpLink(q = "", topic?: string | null, lang = locale) {
+    const params = new URLSearchParams({ lang });
+    if (q) params.set("q", q);
+    if (topic) params.set("topic", topic);
+    return `?${params}`;
+  }
   const channels = [
     { title: t.phone, action: t.call, Icon: Phone },
     { title: t.email, action: t.write, Icon: Mail },
@@ -139,7 +166,7 @@ export function HelpCenterDemo({ locale }: { locale: "en" | "ar" }) {
           / {t.profile}
         </div>
         <a
-          href={locale === "en" ? "?lang=ar" : "?lang=en"}
+          href={helpLink("", orderHelp?.selectedTopic, locale === "en" ? "ar" : "en")}
           lang={locale === "en" ? "ar" : "en"}
           onClick={rememberSearch}
         >
@@ -194,7 +221,21 @@ export function HelpCenterDemo({ locale }: { locale: "en" | "ar" }) {
                   <h2 id="help-topics">{t.topics}</h2>
                   <p>{t.topicIntro}</p>
                 </div>
-                <label className={styles.search}>
+                {orderHelp ? (
+                  <form method="get" role="search" className={styles.search}>
+                    <input type="hidden" name="lang" value={locale} />
+                    <input
+                      aria-label={t.orderSearch}
+                      type="search"
+                      name="q"
+                      defaultValue={orderHelp.query}
+                      placeholder={t.orderSearch}
+                    />
+                    <button className={styles.searchSubmit} type="submit" aria-label={t.searchAction}>
+                      <Search size={18} aria-hidden />
+                    </button>
+                  </form>
+                ) : <label className={styles.search}>
                   <span className={styles.srOnly}>{t.search}</span>
                   <Search size={18} aria-hidden />
                   <input
@@ -203,26 +244,50 @@ export function HelpCenterDemo({ locale }: { locale: "en" | "ar" }) {
                     placeholder={t.search}
                     onChange={(event) => setQuery(event.target.value)}
                   />
-                </label>
+                </label>}
               </div>
               <div role="status">
-                {categories.length === 0 ? t.empty : null}
+                {categories.length === 0 ? (orderHelp ? t.noGuidance : t.empty) : null}
               </div>
-              <div className={styles.grid}>
-                {categories.map(({ title, summary, Icon }) => (
-                  <article className={styles.card} key={title}>
+              {orderHelp && (orderHelp.selectedTopic || !categories.length) && (
+                <a className={styles.topicLink} href={helpLink(orderHelp.selectedTopic ? orderHelp.query : "")}>
+                  {orderHelp.selectedTopic ? t.backToResults : t.allTopics}
+                </a>
+              )}
+              <div className={orderHelp?.selectedTopic ? undefined : styles.grid}>
+                {categories.map(({ id, title, summary, Icon, guidance }) => (
+                  <article className={styles.card} key={id}>
                     <div className={styles.cardIcon}>
                       <Icon size={24} aria-hidden />
                     </div>
                     <div className={styles.cardBody}>
                       <h3>{title}</h3>
                       <p>{summary}</p>
-                      <div className={styles.cardAction}>
+                      {guidance ? orderHelp?.selectedTopic ? (
+                        <ul className={styles.articles}>
+                          {guidance.articles.map(({ title: articleTitle, body }) => (
+                            <li key={articleTitle}>
+                              <h4>{articleTitle}</h4>
+                              <p>{body}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <div className={styles.cardAction}>
+                          <a
+                            className={styles.topicLink}
+                            href={helpLink(orderHelp?.query, id)}
+                            aria-label={`${t.viewTopic} · ${title}`}
+                          >
+                            {t.viewTopic}
+                          </a>
+                        </div>
+                      ) : <div className={styles.cardAction}>
                         <button type="button" disabled>
                           {t.view}
                         </button>
                         <small>{t.articlesUnavailable}</small>
-                      </div>
+                      </div>}
                     </div>
                   </article>
                 ))}

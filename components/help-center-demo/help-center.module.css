@@ -161,6 +161,31 @@
   min-block-size: 44px;
   border: 0;
   background: transparent;
+  unicode-bidi: plaintext;
+}
+
+.searchSubmit,
+.topicLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--purple);
+}
+.searchSubmit {
+  justify-content: center;
+  flex: none;
+  inline-size: 44px;
+  border: 0;
+  background: transparent;
+}
+.topicLink {
+  text-decoration: underline;
+}
+.articles {
+  display: grid;
+  gap: 16px;
+  margin-block: 12px 0;
+  padding-inline-start: 20px;
 }
 
 .card {
