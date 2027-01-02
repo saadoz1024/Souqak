@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DemoHome, DemoPeriod } from "../../lib/demo-contract";
-import type { StoreComparison } from "../../lib/demo-discovery-contract";
+import { comparisonReportRevisionHeader, type StoreComparison } from "../../lib/demo-discovery-contract";
 import { InvestorDemoAnalytics, InvestorDemoComparison } from "./investor-demo-analysis";
 import { InvestorDemoChat } from "./investor-demo-chat";
 import { InvestorDemoDirectory, InvestorDemoPortfolio } from "./investor-demo-portfolio";
@@ -26,6 +26,7 @@ function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
   const [revision, setRevision] = useState(0);
   const [response, setResponse] = useState<{
     query: string; revision: number; data: DemoHome | StoreComparison | "denied" | "failed";
+    reportRevision: string | null;
   }>();
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   const periodControlId = useId();
@@ -56,9 +57,11 @@ function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
         });
         if (!result.ok && result.status !== 404) throw new Error("Watchlist unavailable");
         const data = result.ok ? await result.json() : "denied";
-        if (!controller.signal.aborted) setResponse({ query, revision, data });
+        if (!controller.signal.aborted) setResponse({
+          query, revision, data, reportRevision: result.headers.get(comparisonReportRevisionHeader),
+        });
       } catch {
-        if (!controller.signal.aborted) setResponse({ query, revision, data: "failed" });
+        if (!controller.signal.aborted) setResponse({ query, revision, data: "failed", reportRevision: null });
       }
     }
     void load();
@@ -109,7 +112,7 @@ function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
   } } };
   return view === "comparison"
     ? <InvestorDemoComparison {...props} periodControlId={periodControlId}
-      selection={{ ids: comparisonIds, setIds: setComparisonIds }} />
+      selection={{ ids: comparisonIds, setIds: setComparisonIds }} reportRevision={response?.reportRevision} />
     : <InvestorDemoAnalytics {...props} />;
 }
 
