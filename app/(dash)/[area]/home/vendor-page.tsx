@@ -72,7 +72,7 @@ export async function canOpenVendorPages() {
 }
 
 /** Asks who is here and for which store, before anything of the store is read. */
-export async function openVendorPage({ query, lang, tab, title, failure, here, stock = false, sameRights = false }: {
+export async function openVendorPage({ query, lang, tab, title, failure, here, stock = false, sameRights = false, extraRights = [] }: {
   query: VendorQuery;
   lang: Locale;
   tab: VendorTab | "preferences";
@@ -85,11 +85,12 @@ export async function openVendorPage({ query, lang, tab, title, failure, here, s
   stock?: boolean;
   /** The page holds something that ends with any change of the person's rights in the store. It is then loaded again. */
   sameRights?: boolean;
+  extraRights?: readonly string[];
 }): Promise<VendorPage> {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const store = storeOf(query);
   const layoutB = tab === "products" || tab === "notifications" || tab === "wallet";
-  const rights = tab === "wallet" ? [walletReadRight] : required;
+  const rights = [...(tab === "wallet" ? [walletReadRight] : required), ...extraRights];
   // Only a store whose messages the person may read. Without one, Messages finds the right store itself.
   let writes = false;
   let walletVisible = false;
