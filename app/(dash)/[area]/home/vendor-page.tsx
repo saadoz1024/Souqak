@@ -240,23 +240,25 @@ async function VendorPageFrameB({ lang, title, current, member, chooseStore, chi
 }) {
   const store = member.merchantId;
   const linksForStore: VendorFrameLinks = {};
-  const walletVisible = permits({ userId: member.accountId, merchantId: store }, member.memberships, walletReadRight, store);
+  const may = (right: string) => permits({ userId: member.accountId, merchantId: store }, member.memberships, right, store);
+  const walletVisible = may(walletReadRight);
+  const mayOpenStoredPages = required.every(may);
   for (const { key, href } of links(store, walletVisible)) {
-    if (key !== "preferences") linksForStore[key] = href;
+    if (key === "preferences") continue;
+    // The notification bell and Wallet have their own visibility checks.
+    if (key === "notifications" || key === "wallet" || mayOpenStoredPages) linksForStore[key] = href;
   }
-  if (localTaxonomyPreview(await headers()) &&
-      permits({ userId: member.accountId, merchantId: store }, member.memberships, "vendor.taxonomy.read", store)) {
+  if (localTaxonomyPreview(await headers()) && may("vendor.taxonomy.read")) {
     linksForStore.categories = `/vendor/home?${new URLSearchParams({ tab: "categories", store, lang })}`;
   }
-  const mayMessage = messagesOpen(process.env)
-    && permits({ userId: member.accountId, merchantId: store }, member.memberships, "business.message.read", store);
+  const mayMessage = messagesOpen(process.env) && may("business.message.read");
   if (mayMessage) linksForStore.messages = `/vendor/conversations?${new URLSearchParams({ lang, store })}`;
 
   const mayReadNotices = shopperPermits(member.accountId, "shopper.notification.read");
   if (!mayReadNotices) delete linksForStore.notifications;
 
   const [orders, notices] = await Promise.all([
-    findStoreOrders(member, { status: "new", size: "1" }).catch(() => undefined),
+    linksForStore.orders ? findStoreOrders(member, { status: "new", size: "1" }).catch(() => undefined) : undefined,
     mayReadNotices ? countNotices(member).catch(() => undefined) : undefined,
   ]);
   const checked = (value: number | undefined) => value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : undefined;

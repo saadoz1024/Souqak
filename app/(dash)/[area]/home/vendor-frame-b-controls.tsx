@@ -8,6 +8,7 @@ import { MenuIcon } from "../../../../components/store/dashboard-icons";
 import type { Locale, Product } from "../../../../lib/catalog";
 import { visibleLabels } from "../../../../lib/labels";
 import { signOut } from "../../../../lib/sign-in";
+import { keepOpeningPlace, returningOpeningPlace } from "./opening-place";
 import styles from "./vendor-frame-b.module.css";
 
 export function VendorSearchCategory({ lang }: { lang: Locale }) {
@@ -66,6 +67,9 @@ export function VendorLanguage({ lang }: { lang: Locale }) {
 export function VendorMenu({ lang, children }: { lang: Locale; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (returningOpeningPlace()?.id.startsWith("vendor-frame-")) setOpen(true);
+  }, []);
   return <nav className={styles.rail} aria-label={lang === "ar" ? "لوحة التحكم" : "Dashboard"}
     onKeyDown={event => {
       if (event.key !== "Escape" || !open || !toggle.current?.getClientRects().length) return;
@@ -79,7 +83,11 @@ export function VendorMenu({ lang, children }: { lang: Locale; children: ReactNo
       {lang === "ar" ? "قائمة المتجر" : "Store menu"}
     </button>
     <p className={styles.railTitle}>{lang === "ar" ? "لوحة التحكم" : "Dashboard"}</p>
-    <div className={styles.menu} id="vendor-frame-menu" data-open={open ? "" : undefined}>{children}</div>
+    <div className={styles.menu} id="vendor-frame-menu" data-open={open ? "" : undefined} onClick={event => {
+      if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[id^=vendor-frame-]");
+      if (link) keepOpeningPlace(link);
+    }}>{children}</div>
   </nav>;
 }
 
