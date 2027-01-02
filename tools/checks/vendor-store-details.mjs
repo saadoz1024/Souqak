@@ -1,8 +1,11 @@
-// VEN-038. After a build: SOUQAK_PUBLIC_STORES=1 node tools/app-local.mjs <port> tools/checks/vendor-store-details.mjs
+// VEN-038. After a build: SOUQAK_PUBLIC_STORES=1 SOUQAK_TEST_UPLOADS=1 node tools/app-local.mjs <port> tools/checks/vendor-store-details.mjs
 import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { png } from "../../tests/file-samples.ts";
 import { openBrowser } from "./supplier-browser.mjs";
 
-export default async function check({ origin, people, as, addPerson }) {
+export default async function check({ origin, people, as, addPerson, uploads }) {
+  assert.ok(uploads, "Run with SOUQAK_TEST_UPLOADS=1 to check synthetic store branding");
   const owner = (sql, values) => as(null, sql, values);
   const reader = await addPerson("ProfileReader");
   const limited = await addPerson("ProfileLimited");
@@ -13,12 +16,20 @@ export default async function check({ origin, people, as, addPerson }) {
     { id: "profile-dune", name: "Dune", draft: "yellow", live: "default" },
     { id: "profile-closed", name: "Closed", draft: "green", live: "blue", closed: true },
   ];
+  const [cedar, dune, closed] = stores;
+  const branding = {
+    draft: { logoFileId: `f-${randomUUID()}`, coverFileId: `f-${randomUUID()}` },
+    live: { logoFileId: `f-${randomUUID()}` },
+  };
   const version = (store, phase) => ({
     theme: store[phase],
-    profile: { handle: store.id, name: { ar: `${phase === "live" ? "المنشور" : "المسودة"} ${store.name}`, en: `${store.name} ${phase}` } },
+    profile: { handle: store.id, name: { ar: `${phase === "live" ? "المنشور" : "المسودة"} ${store.name}`, en: `${store.name} ${phase}` },
+      ...(store === cedar ? branding[phase] : {}) },
   });
 
   for (const store of stores) {
+    const members = [[reader.accountId, { membershipVersion: "v1" }]];
+    if (store === cedar) members.push([limited.accountId, { membershipVersion: "v1" }]);
     await owner("INSERT INTO souqak.stores (id,active,kind,label) VALUES ($1,$2,'vendor',$3)", [store.id, !store.closed, store.name]);
     await owner("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [reader.accountId, store.id, read]);
     await owner("INSERT INTO souqak.store_handles (handle,merchant_id) VALUES ($1,$1)", [store.id]);
@@ -26,15 +37,24 @@ export default async function check({ origin, people, as, addPerson }) {
     await owner("INSERT INTO appearance_private.live_versions VALUES ($1,1,$1)", [store.id]);
     await owner("INSERT INTO appearance_private.drafts VALUES ($1,2,$2)", [store.id, version(store, "draft")]);
     await owner("INSERT INTO team_private.state (merchant_id,payload) VALUES ($1,$2)", [
-      store.id, { members: [[reader.accountId, { membershipVersion: "v1" }]], pending: [], events: [] },
+      store.id, { members, pending: [], events: [] },
     ]);
     await owner("INSERT INTO inventory.entitlements VALUES ($1,$2,'v1','inventory.read')", [reader.accountId, store.id]);
   }
-  const [cedar, dune, closed] = stores;
   await owner("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [limited.accountId, cedar.id, dashboard]);
-  await owner("UPDATE team_private.state SET payload=jsonb_set(payload, '{members}', payload->'members' || $2::jsonb) WHERE merchant_id=$1",
-    [cedar.id, JSON.stringify([[limited.accountId, { membershipVersion: "v1" }]])]);
   await owner("INSERT INTO inventory.entitlements VALUES ($1,$2,'v1','inventory.read')", [limited.accountId, cedar.id]);
+  const draftLogo = png(120, 120);
+  const publishedLogo = png(160, 120);
+  const brokenCover = draftLogo.subarray(0, 16);
+  for (const [id, bytes, width] of [[branding.draft.logoFileId, draftLogo, 120], [branding.live.logoFileId, publishedLogo, 160],
+    [branding.draft.coverFileId, brokenCover, 120]]) {
+    const key = randomUUID();
+    await uploads.seedContent(key, bytes);
+    await owner(`INSERT INTO souqak.files
+      (id,merchant_id,purpose,parent_id,position,name,media_type,bytes,width,height,sha256,storage_key,scan,uploaded_by,upload_key)
+      VALUES ($1,$2,'store-picture',$1,1,'test.png','image/png',$3,$4,120,$5,$6,'clean',$7,$8)`,
+    [id, cedar.id, bytes.length, width, createHash("sha256").update(bytes).digest("hex"), key, reader.accountId, randomUUID()]);
+  }
 
   const snapshot = () => owner(`
     SELECT s.id, to_jsonb(d) AS draft, to_jsonb(v) AS published, to_jsonb(l) AS live,
@@ -46,6 +66,7 @@ export default async function check({ origin, people, as, addPerson }) {
     JOIN appearance_private.published_versions v ON v.merchant_id=s.id AND v.revision=l.revision
     WHERE s.id=ANY($1) ORDER BY s.id`, [stores.map(store => store.id)]);
   const privatePath = store => `/api/vendor/store/${store.id}`;
+  const filePath = (store, id) => `/api/files/${id}?as=${store.id}`;
   async function json(request, path, status) {
     const response = await request.get(origin + path, { maxRedirects: 0 });
     assert.equal(response.status(), status, path);
@@ -94,7 +115,21 @@ export default async function check({ origin, people, as, addPerson }) {
           const card = page.getByRole("region", { name, exact: true });
           await card.getByText(version(store, stage).profile.name[lang], { exact: true }).waitFor();
           assert.equal(await card.getByText(t(...themeNames[store[stage]]), { exact: true }).count(), 1);
-          assert.equal(await card.getByText(t("غير متاح", "Unavailable"), { exact: true }).count(), 3);
+          const unavailable = card.getByText(t("غير متاح", "Unavailable"), { exact: true });
+          if (store === cedar) {
+            const logo = card.getByRole("img", { name: t("شعار المتجر", "Store logo"), exact: true });
+            await logo.waitFor();
+            assert.equal(await logo.getAttribute("src"), filePath(cedar, branding[stage].logoFileId));
+            await logo.evaluate(image => image.decode());
+            await unavailable.nth(1).waitFor();
+            assert.equal(await card.getByRole("img", { name: t("صورة غلاف المتجر", "Store cover image"), exact: true }).count(), 0);
+          } else {
+            assert.equal(await card.locator("img[src*='/api/files/']").count(), 0);
+            for (const name of [version(cedar, "draft").profile.name[lang], version(cedar, "live").profile.name[lang]]) {
+              assert.equal(await card.getByText(name, { exact: true }).count(), 0);
+            }
+          }
+          assert.equal(await unavailable.count(), store === cedar ? 2 : 3);
         }
         assert.equal(await page.locator("main :is(form,input,select,textarea,[contenteditable])").count(), 0);
         await sound(page, width, "main");
@@ -107,6 +142,22 @@ export default async function check({ origin, people, as, addPerson }) {
       return seen;
     }])));
   await run(cases, {
+    "private branding is scoped to its store": async () => {
+      const member = await open("ProfileReader", "en", 1366);
+      const { request } = member.context;
+      const logo = await request.get(origin + filePath(cedar, branding.draft.logoFileId));
+      assert.equal(logo.status(), 200);
+      assert.match(logo.headers()["cache-control"], /no-store/);
+      assert.deepEqual(await logo.body(), draftLogo);
+      const published = await request.get(origin + filePath(cedar, branding.live.logoFileId));
+      assert.equal(published.status(), 200);
+      assert.deepEqual(await published.body(), publishedLogo);
+      const cover = await request.get(origin + filePath(cedar, branding.draft.coverFileId));
+      assert.equal(cover.status(), 200);
+      assert.deepEqual(await cover.body(), brokenCover);
+      assert.deepEqual(await json(request, filePath(dune, branding.draft.logoFileId), 404), { error: "missing" });
+      return member;
+    },
     "mounted protected store reads": async () => {
       const member = await open("ProfileReader", "en", 1366);
       const guest = await open(null, "en", 1366);
@@ -135,14 +186,6 @@ export default async function check({ origin, people, as, addPerson }) {
         await Promise.all([guest.context.close(), noRight.context.close(), foreign.context.close()]);
       }
     },
-    "inactive store profile API denial": async () => {
-      const member = await open("ProfileReader", "en", 1366);
-      try {
-        assert.deepEqual(await json(member.context.request, privatePath(closed), 403), { error: "denied" });
-      } finally {
-        await member.context.close();
-      }
-    },
     "inactive store dashboard denial": async () => {
       const member = await open("ProfileReader", "en", 1366);
       await member.go(details(closed));
@@ -150,22 +193,51 @@ export default async function check({ origin, people, as, addPerson }) {
       assert.equal(await member.page.getByRole("region", { name: "Draft" }).count(), 0);
       return member;
     },
-    "dashboard denial for missing store read and foreign stores": async () => {
-      const noRight = await open("ProfileLimited", "en", 1366);
-      const foreign = await open("vendor", "en", 1366);
+    "inactive store profile is private and requires store read": async () => {
+      const member = await open("ProfileReader", "en", 1366);
       try {
-        await noRight.go(settings(cedar));
-        await noRight.page.getByRole("listitem").filter({ hasText: "Store details" }).waitFor();
-        assert.equal(await noRight.page.getByRole("link", { name: "Store details", exact: true }).count(), 0);
-        for (const caller of [noRight, foreign]) {
-          await caller.go(details(cedar));
-          await caller.page.getByRole("alert").filter({ hasText: "You can’t view this dashboard." }).waitFor();
-          assert.equal(await caller.page.getByRole("region", { name: "Draft" }).count(), 0);
-        }
+        const { request } = member.context;
+        const { result } = await json(request, privatePath(closed), 200);
+        assert.equal(result.revision, "2");
+        assert.deepEqual(result.page, version(closed, "draft"));
+        assert.deepEqual(result.live, { revision: "1", page: version(closed, "live") });
+        assert.deepEqual(result.versions.map(item => item.revision), ["1"]);
+        assert.deepEqual(result.history, []);
+        const publicResponse = await fetch(`${origin}/api/stores/${closed.id}`);
+        assert.equal(publicResponse.status, 404);
+        await owner("UPDATE souqak.memberships SET permissions=$3 WHERE user_id=$1 AND merchant_id=$2", [reader.accountId, closed.id, dashboard]);
+        assert.deepEqual(await json(request, privatePath(closed), 403), { error: "denied" });
       } finally {
-        await Promise.all([noRight.context.close(), foreign.context.close()]);
+        await member.context.close();
       }
     },
+    "settings row is inert without store read": async () => {
+      assert.deepEqual(await owner(`
+        SELECT s.active AS store_active, m.active AS member_active, m.permissions,
+          EXISTS (SELECT FROM inventory.entitlements e
+            WHERE e.user_id=m.user_id AND e.merchant_id=m.merchant_id AND e.capability='inventory.read') AS stock_entitled
+        FROM souqak.memberships m JOIN souqak.stores s ON s.id=m.merchant_id
+        WHERE m.user_id=$1 AND s.id=$2`, [limited.accountId, cedar.id]),
+      [{ store_active: true, member_active: true, permissions: dashboard, stock_entitled: true }]);
+      const noRight = await open("ProfileLimited", "en", 1366);
+      await noRight.go(settings(cedar));
+      const panel = noRight.page.getByRole("region", { name: "Other settings", exact: true });
+      assert.equal(await panel.count(), 1, await noRight.page.locator("main").innerText());
+      const row = panel.getByRole("listitem").filter({ hasText: "Store details" });
+      assert.equal(await row.count(), 1);
+      assert.equal(await row.locator("a,button,input,[tabindex],[role=button],[role=link]").count(), 0);
+      assert.equal(await noRight.page.getByRole("link", { name: "Store details", exact: true }).count(), 0);
+      assert.equal(await noRight.page.getByRole("region", { name: "Draft" }).count(), 0);
+      return noRight;
+    },
+    ...Object.fromEntries([["missing store read", "ProfileLimited"], ["foreign member", "vendor"]].map(([label, person]) =>
+      [`direct dashboard denial for ${label}`, async () => {
+        const caller = await open(person, "en", 1366);
+        await caller.go(details(cedar));
+        await caller.page.getByRole("alert").filter({ hasText: "You can’t view this dashboard." }).waitFor();
+        assert.equal(await caller.page.getByRole("region", { name: "Draft" }).count(), 0);
+        return caller;
+      }])),
     "dashboard permission loss and continued access to the other store": async () => {
       const member = await open("ProfileReader", "en", 1366);
       await member.go(details(cedar));
