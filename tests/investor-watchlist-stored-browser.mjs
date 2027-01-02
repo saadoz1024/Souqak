@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { expect, chromium } from "@playwright/test";
 import next from "next";
+import { holdInvestorRead } from "./fixtures/hold-investor-read.ts";
 import { openTestPeople } from "./fixtures/test-people.mjs";
 
 test("stored investor watchlist through the dashboard", { timeout: 150_000 }, async () => {
@@ -172,21 +173,83 @@ test("stored investor watchlist through the dashboard", { timeout: 150_000 }, as
   await expect(page.getByText("This store is no longer available to watch.")).toBeVisible();
   await expect(selection).toBeDisabled();
   await expect(selection).toHaveText("No stores available");
-  await sql("UPDATE souqak.watchlist_consents SET revoked_at=now() WHERE store_id='test-paper'");
+  await page.bringToFront();
+  await sql("UPDATE souqak.watchlist_consents SET revoked_at=NULL WHERE store_id='test-clay'");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByText("There are no stores on this page.")).toBeVisible();
+  await expect(selection).toBeEnabled();
+  await choose("Clay Studio");
+  await add.click();
+  const clay = page.getByRole("rowheader", { name: "Clay Studio" });
+  await expect(clay).toBeVisible();
+  await expect(paper).toBeVisible();
+
+  const notice = page.getByRole("region", { name: "Watchlist" })
+    .getByText("One or more saved stores are no longer available and have been hidden.", { exact: true });
+  const saved = page.getByText("Store added.", { exact: true });
+  const removed = page.getByText("Store removed.", { exact: true });
+  await expect(saved).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  const oldRead = await holdInvestorRead(page, path);
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await oldRead.ready();
+    await sql("UPDATE souqak.watchlist_consents SET revoked_at=now() WHERE store_id='test-paper'");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(clay).toBeVisible();
+    await expect(paper).toHaveCount(0);
+    await expect(notice).toBeVisible();
+    await expect(saved).toHaveCount(0);
+  } finally {
+    await oldRead.release();
+  }
+  await expect(clay).toBeVisible();
   await expect(paper).toHaveCount(0);
+  await expect(notice).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  await expect(page.getByText("This store is no longer available to watch.", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Paper Studio")).toHaveCount(0);
+  await capture(page, "watchlist-en-desktop-revoked");
+  await arabic.reload();
+  const arabicNotice = arabic.getByText("لم يعد متجر واحد أو أكثر من المتاجر المحفوظة متاحًا، لذا أخفيناه من القائمة.", { exact: true });
+  await expect(arabicNotice).toBeVisible();
+  await expect(arabic.getByRole("rowheader", { name: "Clay Studio" })).toBeVisible();
+  await expect(arabic.getByText("Paper Studio")).toHaveCount(0);
+  await capture(arabic, "watchlist-ar-phone-revoked");
+
+  await page.bringToFront();
+  await page.getByRole("button", { name: "Remove Clay Studio" }).press("Enter");
+  await expect(clay).toHaveCount(0);
+  await expect(notice).toBeVisible();
+  await expect(removed).toBeVisible();
+  await choose("Clay Studio");
+  await add.click();
+  await expect(clay).toBeVisible();
+  await expect(notice).toBeVisible();
+  await expect(saved).toBeVisible();
+
   await sql("UPDATE souqak.watchlist_consents SET revoked_at=NULL WHERE store_id='test-paper'");
+  await page.bringToFront();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(paper).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await expect(saved).toHaveCount(0);
+  if (output) await page.screenshot({ path: join(output, "watchlist-en-desktop-restored.png"), animations: "disabled" });
+  await arabic.reload();
+  await expect(arabic.getByRole("rowheader", { name: "Paper Studio" })).toBeVisible();
+  await expect(arabicNotice).toHaveCount(0);
+  if (output) await arabic.screenshot({ path: join(output, "watchlist-ar-phone-restored.png"), animations: "disabled" });
+  await page.bringToFront();
   await page.getByRole("button", { name: "Remove Paper Studio" }).press("Enter");
   await expect(page.getByText("Store removed.")).toBeVisible();
   await expect(heading).toBeFocused();
+  await page.getByRole("button", { name: "Remove Clay Studio" }).press("Enter");
+  await expect(clay).toHaveCount(0);
   assert.deepEqual(await sql("SELECT target_id FROM souqak.business_hearts WHERE kind='investment'"), []);
 
   await sql("UPDATE souqak.memberships SET permissions=ARRAY[]::text[] WHERE user_id=$1", [investor.accountId]);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.getByText("You can’t view this watchlist.")).toBeVisible();
+  await expect(notice).toHaveCount(0);
   await expect(add).toHaveCount(0);
   assert.deepEqual(errors, []);
 });
