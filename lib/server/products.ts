@@ -248,18 +248,26 @@ export type FoundProducts = Pick<ProductList, "total" | "page" | "size"> & {
 /** Finds the store's products by name, status and the period they were created in: 7d, 30d, 90d or
  * all. Without a period: all time. It is for the vendor home, so the database also asks for the right to orders. */
 export async function findProducts(actor: Actor, input: Record<string, unknown> = {}, now = Date.now()): Promise<Result<FoundProducts>> {
-  const { period = "all", ...rest } = input;
-  const checked = validateList(rest);
-  const errors: Record<string, FieldError> = "errors" in checked ? { ...checked.errors } : {};
-  for (const name of ["category", "stock"]) if (Object.hasOwn(rest, name)) errors[name] = "not_supported";
-  if (typeof period !== "string" || !Object.hasOwn(periodDays, period)) errors.period = "invalid";
-  if ("errors" in checked || Object.keys(errors).length) return invalid(errors);
+  const checked = validateProductSearch(input, ["page", "size"]);
+  if ("errors" in checked) return invalid(checked.errors);
   if (!may(actor, "read")) return refuse("denied");
   const { search = null, status = null, page = "1", size = "10" } = checked.filter as Partial<Record<string, string>>;
   return call(actor, "SELECT souqak.find_products($1,$2,$3::date,$4::integer,$5::integer) AS answer",
-    [search, status, firstDay(period as string, now), page, size],
+    [search, status, firstDay(checked.period, now), page, size],
     ({ items, total, counts, undated }) =>
       ({ items, total, page: Number(page), size: Number(size), counts, undated }) as FoundProducts);
+}
+
+export function validateProductSearch(input: Record<string, unknown>, extra: readonly string[] = []):
+  { filter: Record<string, string>; period: string } | { errors: Record<string, FieldError> } {
+  const { period = "all", ...rest } = input;
+  const checked = validateList(rest);
+  const errors: Record<string, FieldError> = "errors" in checked ? { ...checked.errors } : {};
+  for (const name of Object.keys(rest)) {
+    if (!["search", "status", ...extra].includes(name)) errors[name] = "not_supported";
+  }
+  if (typeof period !== "string" || !Object.hasOwn(periodDays, period)) return { errors: { ...errors, period: "invalid" } };
+  return "errors" in checked || Object.keys(errors).length ? { errors } : { filter: checked.filter, period };
 }
 
 /** `product` is null for a deleted draft. `history` has the newest 100 lines of `historyTotal`. */

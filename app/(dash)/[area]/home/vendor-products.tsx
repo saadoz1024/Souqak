@@ -4,10 +4,11 @@ import styles from "../../../../components/dashboards/vendor-home.module.css";
 import { countProducts } from "../../../../lib/count";
 import { findProducts, type FoundProducts } from "../../../../lib/server/products";
 import { readProductChoice } from "../../../../lib/server/vendor-product-choice";
+import { mayExportProducts } from "../../../../lib/server/vendor-product-export";
 import { money } from "../../../../lib/supplier-format";
 import page from "./vendor-notifications.module.css";
 import { openVendorPage, vendorLang, type VendorQuery } from "./vendor-page";
-import { ProductChoiceBar, ProductChoiceField, ProductChoiceLink, ProductChoices, ProductTick } from "./vendor-product-choice";
+import { ProductChoiceBar, ProductChoiceField, ProductChoiceLink, ProductChoices, ProductExportActions, ProductTick } from "./vendor-product-choice";
 import { numbersIn, withChoice, writtenChoice } from "./vendor-product-choice-address";
 import { openProduct, ProductLink } from "./vendor-product-details";
 import { VendorProductSummary } from "./vendor-product-summary";
@@ -144,7 +145,10 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
         <ProductChoiceLink href={address(store, { time: "all" })}>{t("عرض كل الوقت", "Show all time")}</ProductChoiceLink>
       </p>}
       <div className={own.tableCard}>
-        <ProductChoiceBar lang={lang} />
+        <ProductChoiceBar lang={lang}>
+          {mayExportProducts(member) && <ProductExportActions lang={lang} store={store} accountId={member.accountId}
+            filters={{ search, status, period }} hasMatches={total > 0} />}
+        </ProductChoiceBar>
         {items.length ? <div className={own.tableScroll} role="region" aria-label={t("صفوف المنتجات", "Product rows")} tabIndex={0}>
           <table className={`${styles.records} ${own.products}`} aria-label={title}>
             <thead><tr>

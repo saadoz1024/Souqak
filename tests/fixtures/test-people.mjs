@@ -11,7 +11,7 @@ import { openNativePostgres } from "./native-postgres.mjs";
 
 const stores = { "test-one": true, "test-two": true, "test-three": true, "test-closed": false };
 
-// "all" is every vendor right the database knows, "read" only looking at products.
+// "all" is the usual vendor test access. Export needs an explicit grant in its own test.
 const cast = {
   shopper: {},
   vendor: { "test-one": "all" },
@@ -56,7 +56,7 @@ export async function openTestPeople({ origin, native, through } = {}) {
 
     for (const [id, active] of Object.entries(stores)) await as(null, "INSERT INTO souqak.stores VALUES ($1,$2)", [id, active]);
     const [{ all }] = await as(null, `SELECT array_agg(name ORDER BY name) AS all FROM souqak.permissions
-      WHERE kind='business' AND name LIKE 'vendor.%'`);
+      WHERE kind='business' AND name LIKE 'vendor.%' AND name <> 'vendor.catalog.export'`);
     const rights = { all, read: ["vendor.catalog.read"] };
 
     const people = {};
