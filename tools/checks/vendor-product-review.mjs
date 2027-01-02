@@ -25,6 +25,9 @@ export default async function check({ origin, people, as, addPerson }) {
   const ordersOnly = await addPerson("productReviewOrdersOnly");
   for (const [person, right] of [[catalogOnly, "vendor.catalog.read"], [ordersOnly, "vendor.order.read"]])
     await as(null, "INSERT INTO souqak.memberships VALUES ($1,'test-one',true,$2)", [person.accountId, [right]]);
+  const switcher = await addPerson("productReviewSwitcher");
+  await as(null, "INSERT INTO souqak.memberships VALUES ($1,'test-one',true,$2),($1,'test-two',true,$2)",
+    [switcher.accountId, ["vendor.catalog.read", "vendor.order.read"]]);
 
   const vendor = people.vendor;
   const target = origin + path + "&review=basics";
@@ -207,6 +210,47 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(head).toBeFocused();
           await page.locator(field("weight")).fill("2.5");
           await page.locator(field("width")).fill("12");
+          if (name === "en-390") {
+            const main = page.locator("main");
+            const pricing = target.replace("basics", "pricing");
+            const checkPending = async () => {
+              await expect(main.getByRole("status").filter({ hasText: t.checking })).toBeVisible();
+              await expect(head).toHaveCount(0);
+              await expect(page).toHaveURL(pricing);
+            };
+            await holdAccessRequest(page, () => page.evaluate(() => history.back()), async route => {
+              await checkPending();
+              await route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" });
+            });
+            await expect(main.getByRole("alert")).toHaveText(t.failed);
+            await expect(head).toHaveCount(0);
+            await expect(page).toHaveURL(pricing);
+            await capture(page, name, "history-failed");
+            const retry = main.getByRole("button", { name: t.retry, exact: true });
+            await holdAccessRequest(page, () => retry.press("Enter"), async route => {
+              await checkPending();
+              await capture(page, name, "history-retry-pending");
+              await route.continue();
+            });
+            await expect(page).toHaveURL(pricing);
+            await expect(head).toHaveText(t.pricing);
+            await expect(next).toBeFocused();
+            await expect(price).toHaveValue(rawPrice);
+            await expect(stock).toHaveValue(rawStock);
+            await capture(page, name, "history-recovered");
+            await page.evaluate(() => history.back());
+            await expect(page).toHaveURL(target.replace("basics", "images"));
+            await expect(head).toHaveText(t.images);
+            await page.evaluate(() => history.forward());
+            await expect(page).toHaveURL(pricing);
+            await expect(head).toHaveText(t.pricing);
+            await page.evaluate(() => history.forward());
+            await expect(page).toHaveURL(target.replace("basics", "shipping"));
+            await expect(head).toHaveText(t.shipping);
+            await expect(page.locator(field("weight"))).toHaveValue("2.5");
+            await expect(page.locator(field("width"))).toHaveValue("12");
+            console.log("ok - failed browser Back retried Pricing with retained values and preserved history");
+          }
           await back.press("Enter");
           await expect(next).toBeFocused();
           await expect(price).toHaveValue(rawPrice);
@@ -233,6 +277,56 @@ export default async function check({ origin, people, as, addPerson }) {
         });
       }
     }
+
+    await visit(switcher, "en", { width: 1366, height: 900 }, async page => {
+      await page.goto(origin + path);
+      await page.locator("#vendor-frame-account").click();
+      await page.getByRole("link", { name: "Choose another store", exact: true }).click();
+      const choice = page.locator(`main a[href="${path.replace("test-one", "test-two")}"]`);
+      await expect(choice).toBeVisible();
+      const stored = () => page.evaluate(() => sessionStorage.getItem("souqak-vendor-business-choice"));
+      await page.evaluate(() => document.addEventListener("click", event => event.preventDefault(), { once: true }));
+      await choice.click();
+      const pending = await stored();
+      assert.equal(JSON.parse(pending)?.nextStore, "test-two");
+      await page.goto(target.replace("test-one", "test-three"));
+      await expect(page.locator("main").getByRole("alert")).toContainText("You can’t view this dashboard.");
+      await expect(page.locator(field("name"))).toHaveCount(0);
+      assert.equal(await stored(), pending, "denied preview preserves the pending business selection");
+      await page.goto(origin + path.replace("test-one", "test-two"));
+      await expect(page.locator("#product-search")).toBeVisible();
+      await expect.poll(async () => JSON.parse(await stored())?.nextStore).toBe(null);
+      assert.match(JSON.parse(await stored()).generation, /^[0-9a-f]{32}$/);
+      console.log("ok - denied direct review preserved the pending business switch until normal confirmation");
+    });
+
+    await visit(vendor, "en", { width: 1366, height: 900 }, async page => {
+      await page.clock.install();
+      await as(null, "UPDATE auth_private.sessions SET expires_at=$1 WHERE account_id=$2", [Date.now() + 75_000, vendor.accountId]);
+      await page.goto(target);
+      await page.locator(field("name")).fill("Will expire with a poll pending");
+      const protectedControls = page.locator("#vendor-frame-account, #vendor-frame-notifications, #vendor-frame-products");
+      await expect(protectedControls).toHaveCount(3);
+      const notice = page.locator("main").getByRole("alert");
+      await holdAccessRequest(page, () => page.clock.fastForward(60_000), async route => {
+        await expect(protectedControls).toHaveCount(3);
+        await expect(page.locator(field("name"))).toBeVisible();
+        await page.clock.fastForward(20_000);
+        await expect(notice).toHaveText(copy.en.ended);
+        await expect(notice).toBeFocused();
+        await expect(protectedControls).toHaveCount(0);
+        await expect(page.locator(field("name"))).toHaveCount(0);
+        await capture(page, "en-1366", "timer-expired-poll-pending");
+        const completed = route.request().response();
+        await route.continue();
+        const response = await completed;
+        assert.equal(response?.status(), 200);
+        await response.finished();
+      });
+      await expect(protectedControls).toHaveCount(0);
+      await expect(page.locator(field("name"))).toHaveCount(0);
+      console.log("ok - the expiry timer discarded the form and protected controls while a poll was held");
+    });
 
     const expiryVendor = people.twoStores;
     const expiryTarget = target.replace("test-one", "test-two");

@@ -5,6 +5,7 @@ import { MenuIcon, type MenuIconName } from "../../../../components/store/dashbo
 import type { Locale } from "../../../../lib/catalog";
 import { FactoryProtected } from "./factory-protected-request";
 import { VendorAccountMenu, VendorLanguage, VendorMenu, VendorSearchCategory, VendorSignOut } from "./vendor-frame-b-controls";
+import { VendorReviewActive } from "./vendor-product-review-access";
 import styles from "./vendor-frame-b.module.css";
 
 const rows = [
@@ -62,7 +63,7 @@ export function VendorFrameB({ lang, title, current, links, counts, chooseStore,
           <button type="submit" aria-label={t("بحث", "Search")}><Search size={20} aria-hidden="true" /></button>
           <input name="q" type="search" dir="auto" aria-label={search} placeholder={search} />
         </form>}
-        {links && <FactoryProtected><div className={styles.actions}>
+        {links && <VendorReviewActive><FactoryProtected><div className={styles.actions}>
           <span className={styles.cart} aria-label={t("السلة غير متاحة هنا", "Cart unavailable here")} role="img">
             <ShoppingCart size={20} aria-hidden="true" />
           </span>
@@ -78,11 +79,11 @@ export function VendorFrameB({ lang, title, current, links, counts, chooseStore,
               {chooseStore && <li><a href={chooseStore}>{t("اختر متجرًا آخر", "Choose another store")}</a></li>}
             </ul>
           </VendorAccountMenu>
-        </div></FactoryProtected>}
+        </div></FactoryProtected></VendorReviewActive>}
       </div>
     </header>
     <div className={styles.body} data-rail={links ? "" : undefined}>
-      {links && <VendorMenu lang={lang}>
+      {links && <VendorReviewActive><VendorMenu lang={lang}>
         <FactoryProtected>
           <ul className={styles.rows} role="list">
             {rows.map(([key, icon, ar, en]) => {
@@ -107,7 +108,7 @@ export function VendorFrameB({ lang, title, current, links, counts, chooseStore,
           </p>
           <VendorSignOut lang={lang} />
         </FactoryProtected>
-      </VendorMenu>}
+      </VendorMenu></VendorReviewActive>}
       <main className={styles.content} id="vendor-frame-content" tabIndex={-1}>{children}</main>
     </div>
   </div>;

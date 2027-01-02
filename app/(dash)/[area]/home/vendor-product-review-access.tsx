@@ -7,6 +7,10 @@ import { FactoryAccess } from "./factory-protected-request";
 const ReviewEnded = createContext(false);
 export const useVendorReviewEnded = () => useContext(ReviewEnded);
 
+export function VendorReviewActive({ children }: { children: ReactNode }) {
+  return useVendorReviewEnded() ? null : children;
+}
+
 export function VendorProductReviewAccess({ lang, expiresAt, verifyAction, children }: {
   lang: Locale;
   expiresAt: number;

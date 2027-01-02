@@ -52,7 +52,7 @@ const headingId = "product-review-step";
 const nextId = "product-review-next";
 
 export function VendorProductReview({ lang, exitHref }: { lang: Locale; exitHref: string }) {
-  const { access, recheck } = useFactoryAccess();
+  const { access } = useFactoryAccess();
   const reviewEnded = useVendorReviewEnded() || access === "ended";
   const ended = useRef<HTMLParagraphElement>(null);
   const t = copy[lang];
@@ -60,15 +60,7 @@ export function VendorProductReview({ lang, exitHref }: { lang: Locale; exitHref
     if (reviewEnded) ended.current?.focus();
   }, [reviewEnded]);
 
-  if (!reviewEnded) return <>
-    {access === "failed" ? <div className={`${shared.panel} ${styles.ended}`}>
-      <p role="alert">{lang === "ar" ? "تعذّر التحقّق من الجلسة." : "Couldn’t verify the session."}</p>
-      <button type="button" className={shared.secondary} onClick={() => void recheck(true)}>
-        {lang === "ar" ? "إعادة المحاولة" : "Retry"}
-      </button>
-    </div> : <FactoryAccessStatus lang={lang} />}
-    <ReviewSteps lang={lang} exitHref={exitHref} />
-  </>;
+  if (!reviewEnded) return <ReviewSteps lang={lang} exitHref={exitHref} />;
   return <section className={`${shared.panel} ${styles.ended}`}>
     <p ref={ended} tabIndex={-1} role="alert">{t.ended}</p>
     <a className={shared.secondary} href={exitHref}>{t.return}</a>
@@ -82,6 +74,7 @@ function ReviewSteps({ lang, exitHref }: { lang: Locale; exitHref: string }) {
   const [images, setImages] = useState<Sample[]>([]);
   const [checked, setChecked] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [historyTarget, setHistoryTarget] = useState<ProductReviewStep | null>(null);
   const focus = useRef("");
   const operation = useRef(0);
   const t = copy[lang];
@@ -95,13 +88,7 @@ function ReviewSteps({ lang, exitHref }: { lang: Locale; exitHref: string }) {
   const invalidBasics = errors.name ? "name" : errors.category ? "category" : "";
   const invalidPricing = errors.price ? "price" : errors.stock ? "stock" : "";
 
-  const move = useCallback(async (target: ProductReviewStep, fromHistory: boolean) => {
-    const issued = ++operation.current;
-    setMoving(true);
-    const allowed = await recheck(true);
-    if (issued !== operation.current) return;
-    setMoving(false);
-    if (!allowed) return;
+  const showStep = useCallback((target: ProductReviewStep, fromHistory: boolean) => {
     const nextIndex = productReviewSteps.indexOf(target);
     const invalid = nextIndex > 0 && invalidBasics ? invalidBasics : nextIndex > 2 ? invalidPricing : "";
     const destination = invalid === "name" || invalid === "category" ? "basics" : invalid ? "pricing" : target;
@@ -114,7 +101,23 @@ function ReviewSteps({ lang, exitHref }: { lang: Locale; exitHref: string }) {
     focus.current = invalid ? fieldId(invalid) : step === "shipping" && destination === "pricing" ? nextId : headingId;
     setChecked(!!invalid);
     setStep(destination);
-  }, [invalidBasics, invalidPricing, recheck, step]);
+    setHistoryTarget(null);
+  }, [invalidBasics, invalidPricing, step]);
+
+  const move = useCallback(async (target: ProductReviewStep, fromHistory: boolean) => {
+    const issued = ++operation.current;
+    if (fromHistory) setHistoryTarget(target);
+    setMoving(true);
+    const allowed = await recheck(true);
+    if (issued !== operation.current) return;
+    if (allowed) showStep(target, fromHistory);
+    setMoving(false);
+  }, [recheck, showStep]);
+
+  function retry() {
+    if (historyTarget) void move(historyTarget, true);
+    else void recheck(true);
+  }
 
   useEffect(() => {
     const restored = () => {
@@ -125,11 +128,15 @@ function ReviewSteps({ lang, exitHref }: { lang: Locale; exitHref: string }) {
     return () => window.removeEventListener("popstate", restored);
   }, [move]);
   useEffect(() => () => { operation.current++; }, []);
+  useEffect(() => {
+    // A successful background access check can also recover a failed history move.
+    if (access === "ready" && !moving && historyTarget) showStep(historyTarget, true);
+  }, [access, moving, historyTarget, showStep]);
   useLayoutEffect(() => {
-    if (access !== "ready" || moving || !focus.current) return;
+    if (access !== "ready" || moving || historyTarget || !focus.current) return;
     document.getElementById(focus.current)?.focus();
     focus.current = "";
-  }, [access, moving, step]);
+  }, [access, moving, historyTarget, step]);
 
   function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -177,12 +184,12 @@ function ReviewSteps({ lang, exitHref }: { lang: Locale; exitHref: string }) {
     return value && <div><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>;
   }
 
-  return <div className={styles.review}>
+  const form = <div className={styles.review}>
     <header className={styles.reviewHeader}>
       <p>{t.intro}</p>
       <a id="product-review-exit" className={step === "shipping" ? shared.primary : shared.secondary} href={exitHref}>{t.exit}</a>
     </header>
-    {access === "ready" && <>
+    {access === "ready" && !moving && !historyTarget && <>
       <ol className={styles.steps} aria-label={lang === "ar" ? "خطوات المعاينة" : "Review steps"}>
         {productReviewSteps.map((item, position) => <li key={item} aria-current={step === item ? "step" : undefined}>
           <span aria-hidden="true">{new Intl.NumberFormat(lang).format(position + 1)}</span>{t[item]}
@@ -234,4 +241,13 @@ function ReviewSteps({ lang, exitHref }: { lang: Locale; exitHref: string }) {
       </div>
     </>}
   </div>;
+  return <>
+    {access === "failed" ? <div className={`${shared.panel} ${styles.ended}`}>
+      <p role="alert">{lang === "ar" ? "تعذّر التحقّق من الجلسة." : "Couldn’t verify the session."}</p>
+      <button type="button" className={shared.secondary} onClick={retry}>
+        {lang === "ar" ? "إعادة المحاولة" : "Retry"}
+      </button>
+    </div> : <FactoryAccessStatus lang={lang} />}
+    {form}
+  </>;
 }

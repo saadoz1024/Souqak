@@ -126,7 +126,7 @@ export async function openVendorPage({
     </div>
   </main>;
   const problem = (message: string, retry = false) => frame(<div className={styles.empty}>
-    {choiceSession && <ConfirmVendorBusinessChoice session={choiceSession} store={null} />}
+    {!productReview && choiceSession && <ConfirmVendorBusinessChoice session={choiceSession} store={null} />}
     <p role="alert">{message}</p>
     {retry && <FactoryLoadRetry lang={lang} />}
   </div>);
