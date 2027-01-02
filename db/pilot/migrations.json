@@ -251,5 +251,9 @@
   [
     "2027-01-02-vendor-catalog-export.sql",
     "996bbf6fb122397f790c2ba86fa49da6ebb791ac001ad49f365386f33b6cfb6b"
+  ],
+  [
+    "2027-01-02-vendor-wallet.sql",
+    "5e9b1e40a50fc36cc323f2c11aca320247e33f9cfcd4164e094d7db932e7b244"
   ]
 ]

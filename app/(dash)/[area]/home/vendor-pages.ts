@@ -7,6 +7,7 @@ import { VendorProducts } from "./vendor-products";
 import { VendorStock } from "./vendor-stock";
 import { VendorStoreSettings } from "./vendor-store-settings";
 import { VendorSuppliers } from "./vendor-suppliers";
+import { VendorWallet } from "./vendor-wallet";
 import { pageOfTab, type VendorTab } from "./vendor-tabs";
 
 export type StoredVendorPage = (props: { query: VendorQuery }) => Promise<ReactNode>;
@@ -22,6 +23,7 @@ export function vendorPages(): Record<VendorTab, StoredVendorPage | null> {
     suppliers: VendorSuppliers,
     notifications: VendorNotifications,
     settings: VendorStoreSettings,
+    wallet: VendorWallet,
   };
 }
 
