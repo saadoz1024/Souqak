@@ -316,6 +316,11 @@
   };
   const clear = (button) => {
     place(button, "start");
+    if (getComputedStyle(button).position === "static") {
+      if (added) document.body.style.marginBlockEnd = "";
+      added = 0;
+      return;
+    }
     const controls = [...document.body.querySelectorAll(CONTROLS)];
     const home = button.getBoundingClientRect();
     const beside = (box) => box.width > 0 && box.height > 0 && box.right > home.left && box.left < home.right;

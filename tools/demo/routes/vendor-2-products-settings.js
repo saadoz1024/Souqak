@@ -1738,7 +1738,7 @@
     const before = d.key && productOf(d.key);
     const old = before && !before.made;
     /* The same picture as in the list (setPicture): a watch, the design's own product by its name, or the empty box. */
-    $("main").dataset.picture = d.cat === WATCHES ? "watch" : old ? "" : "none";
+    $("main").dataset.picture = normalProductDemo() ? (d.cat === WATCHES ? "watch" : old ? "" : "none") : "none";
     const about = d.title ?? before?.about ?? "";
     const none = t("لم يُحدد بعد", "Not set yet");
     $("h3", card).textContent = d.name || t("اسم المنتج", "Product name");
@@ -1761,8 +1761,10 @@
   const draftSteps = (frame) => {
     note(notices[frame], "عرض تجريبي: لا يُرفع أي ملف.", "Demo: no file is uploaded.");
     if (productReview()) {
+      $("main .pp-preview .pp-counter")?.remove();
       $("main .pp-save")?.remove();
       if (frame === "V059") {
+        document.documentElement.classList.add("souqak-product-review-shipping");
         $("main .pp-primary")?.remove();
         $("main .pp-back")?.removeAttribute("aria-describedby");
         note("#note-actions", "الحفظ والنشر غير متاحين في هذه المعاينة.", "Saving and publishing are unavailable in this review.");
@@ -1770,7 +1772,7 @@
     }
     const d = draft();
     /* A later step that is opened on its own, without a draft, keeps the design's watch. */
-    if (frame === "V057" || read()[draftKey()]) showPreview(d);
+    if (productReview() || frame === "V057" || read()[draftKey()]) showPreview(d);
     else sampleText();
     if (d.key) {
       for (const element of $$("main h1, main nav [aria-current=page]")) element.textContent = t("تعديل المنتج", "Edit product");

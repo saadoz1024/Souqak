@@ -549,6 +549,15 @@ checks["product shipping review retains width and restores pricing focus (V059)"
       await at(page, "V059", lang);
       expect(await shippingWidth.inputValue() === "12.5", `${lang} ${width}: shipping width did not survive Back`);
       expect(!await page.locator("main .pp-save, main .pp-primary").count(), `${lang} ${width}: a catalog action was exposed in review mode`);
+      const counter = page.locator("main .pp-preview .pp-counter");
+      const guide = page.locator("#souqak-demo-guide > button");
+      expect(!await counter.count(), `${lang} ${width}: empty review preview shows a photo count`);
+      if (width < 700) {
+        expect(await guide.isVisible() && await guide.evaluate(button => {
+          const preview = document.querySelector("main .pp-preview");
+          return getComputedStyle(button).position === "static" && button.getBoundingClientRect().top >= preview.getBoundingClientRect().bottom;
+        }), `${lang} ${width}: the guide overlaps the review preview`);
+      }
       entry.searchParams.delete("review");
       await page.goto(entry.href);
       await at(page, "V056", lang);
@@ -556,6 +565,7 @@ checks["product shipping review retains width and restores pricing focus (V059)"
       await at(page, "V059", lang);
       const publish = action(lang === "ar" ? "نشر المنتج" : "Publish product");
       expect(await publish.isVisible() && await publish.isEnabled(), `${lang} ${width}: the regular demo lost Publish`);
+      expect(await counter.isVisible() && await guide.evaluate(button => getComputedStyle(button).position === "fixed"), `${lang} ${width}: the regular demo lost its photo count or floating guide`);
       expect(await page.evaluate(() => !window.SouqakDemo.read().products && !window.SouqakDemo.read().published), `${lang} ${width}: the catalog changed`);
       expect(!errors.length, errors[0]);
     } finally {
