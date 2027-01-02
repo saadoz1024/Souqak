@@ -153,6 +153,12 @@ for (const lang of ["en", "ar"]) {
           en ? "Articles are unavailable in the preview." : "المقالات غير متاحة في النسخة التجريبية.",
         );
       }
+      if (!phone) {
+        const actionRows = await cards.evaluateAll(items =>
+          items.map(card => Math.round(card.querySelector("a, button").getBoundingClientRect().top)));
+        assert.equal(new Set(actionRows.slice(0, 3)).size, 1);
+        assert.equal(new Set(actionRows.slice(3)).size, 1);
+      }
       await page.getByRole("link", { name: allOrders, exact: true }).click();
       await expect(cards).toHaveCount(1);
       await expect(page.getByRole("heading", { name: title })).toBeVisible();

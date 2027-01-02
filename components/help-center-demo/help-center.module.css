@@ -233,6 +233,14 @@
   border: 1px solid var(--line);
   border-radius: 50%;
 }
+.orderCard .cardAction {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+}
+.orderCard .cardAction small {
+  margin-block-start: 0;
+}
 .orderCard .topicAction,
 .orderCard .topicAction:disabled {
   display: flex;
