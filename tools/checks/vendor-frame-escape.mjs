@@ -125,6 +125,8 @@ export default async function check({ origin, as, addPerson }) {
         await expect(railLink).toHaveCSS("outline-width", "1px");
         await railHome.focus();
         await page.keyboard.press("Tab");
+        await expect(page.locator("#vendor-frame-orders")).toBeFocused();
+        await page.keyboard.press("Tab");
         await expect(railLink).toBeFocused();
         await expect(railLink).toHaveCSS("outline-width", "2px");
         await expect(railLink).toHaveCSS("outline-offset", "2px");
