@@ -1,6 +1,10 @@
 /* Only the demo guide. The screens keep their own styles. */
 #souqak-demo-guide { font: 14px/1.5 "Readex Pro", "Segoe UI", Tahoma, sans-serif; color: #161524; }
 #souqak-demo-guide > button { position: fixed; inset-block-end: 12px; inset-inline-start: 12px; z-index: 2147483000; min-height: 44px; padding: 0 16px; border: 1px solid #fff; border-radius: 22px; background: #161524; color: #fff; font: inherit; cursor: pointer; }
+@media (max-width: 699px) {
+  .souqak-product-review-shipping #souqak-demo-guide { padding: 12px; }
+  .souqak-product-review-shipping #souqak-demo-guide > button { position: static; }
+}
 #souqak-demo-guide dialog { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 96px); margin: auto; padding: 0 20px 20px; border: 1px solid transparent; border-radius: 16px; background: #fff; color: inherit; overflow: auto; }
 #souqak-demo-guide dialog::backdrop { background: rgb(22 21 36 / 45%); }
 #souqak-demo-guide dialog div { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-inline: -20px; padding: 12px 20px; background: #fff; font-size: 18px; }

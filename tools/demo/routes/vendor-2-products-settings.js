@@ -1575,7 +1575,10 @@
   };
 
   rule("V056", "tr[data-key] button[data-view]", { to: "V054", run: (button) => view(keyOf(button)) });
-  rule("V056", "tr[data-key] button[data-act=edit]", { to: "V057", run: (button) => startEdit(keyOf(button)) });
+  const productReview = () => new URLSearchParams(location.search).get("review") === "product";
+  const normalProductDemo = () => !productReview();
+  const draftKey = () => productReview() ? "productReviewDraft" : "draft";
+  rule("V056", "tr[data-key] button[data-act=edit]", { to: "V057", when: normalProductDemo, run: (button) => startEdit(keyOf(button)) });
   rule("V056", "tr[data-key] button[data-act=more]", { see: "#d-menu", run: (button) => {
     const key = keyOf(button);
     const product = productOf(key);
@@ -1623,7 +1626,7 @@
     paginate();
     $(".pager [aria-current]")?.focus();
   } });
-  rule("V056", "a.btn.main", { to: "V057", run: () => { save({ draft: null }); } });
+  rule("V056", "a.btn.main", { to: "V057", run: () => { save({ [draftKey()]: null }); } });
   onEnter("V056", () => {
     readRows();
     for (const element of $$("#row-note, #pager-note")) element.hidden = true;
@@ -1699,8 +1702,8 @@
   const nameField = "main input[data-placeholder=example]";
   const categoryField = "main select:has(option[value=watches])";
   const brandField = "main select:has(option[value=example])";
-  const draft = () => read().draft ?? {};
-  const setDraft = (patch) => save({ draft: { ...draft(), ...patch } });
+  const draft = () => read()[draftKey()] ?? {};
+  const setDraft = (patch) => save({ [draftKey()]: { ...draft(), ...patch } });
   /* The design's own product. It stands for whatever is missing when a later step is opened on its own and saved. */
   const SAMPLE = { name: both("ساعة رجالية جلد فاخرة", "Luxury leather watch"), price: 849.99, stock: "25", cat: WATCHES };
   const keep = (status) => {
@@ -1735,7 +1738,7 @@
     const before = d.key && productOf(d.key);
     const old = before && !before.made;
     /* The same picture as in the list (setPicture): a watch, the design's own product by its name, or the empty box. */
-    $("main").dataset.picture = d.cat === WATCHES ? "watch" : old ? "" : "none";
+    $("main").dataset.picture = normalProductDemo() ? (d.cat === WATCHES ? "watch" : old ? "" : "none") : "none";
     const about = d.title ?? before?.about ?? "";
     const none = t("لم يُحدد بعد", "Not set yet");
     $("h3", card).textContent = d.name || t("اسم المنتج", "Product name");
@@ -1757,9 +1760,19 @@
   };
   const draftSteps = (frame) => {
     note(notices[frame], "عرض تجريبي: لا يُرفع أي ملف.", "Demo: no file is uploaded.");
+    if (productReview()) {
+      for (const indicator of $$("main .pp-photo :is(.pp-counter, .pp-dots)")) indicator.remove();
+      $("main .pp-save")?.remove();
+      if (frame === "V059") {
+        document.documentElement.classList.add("souqak-product-review-shipping");
+        $("main .pp-primary")?.remove();
+        $("main .pp-back")?.removeAttribute("aria-describedby");
+        note("#note-actions", "الحفظ والنشر غير متاحين في هذه المعاينة.", "Saving and publishing are unavailable in this review.");
+      }
+    }
     const d = draft();
     /* A later step that is opened on its own, without a draft, keeps the design's watch. */
-    if (frame === "V057" || read().draft) showPreview(d);
+    if (productReview() || frame === "V057" || read()[draftKey()]) showPreview(d);
     else sampleText();
     if (d.key) {
       for (const element of $$("main h1, main nav [aria-current=page]")) element.textContent = t("تعديل المنتج", "Edit product");
@@ -1780,24 +1793,36 @@
     } });
   }
   const saveDraft = both("حفظ كمسودة", "Save as draft");
-  for (const frame of ["V058", "V061", "V059"]) rule(frame, "main button", { text: saveDraft, to: "V056", run: () => {
+  for (const frame of ["V058", "V061", "V059"]) rule(frame, "main button", { text: saveDraft, to: "V056", when: normalProductDemo, run: () => {
     if (frame === "V061") readPrice();
     keep("off");
   } });
 
   /* The form's own choice is "watches"; the list's categories are added as c1, c2 and so on. */
   const chosenCategory = () => (valueOf(categoryField) === "watches" ? WATCHES : Number(valueOf(categoryField).slice(1)) || undefined);
+  const basicName = { selector: nameField, error: "souqak-d-name-error", message: both("اكتب اسم المنتج أولًا.", "Enter the product name first.") };
+  const basicCategory = { selector: categoryField, error: "souqak-d-category-error", message: both("اختر التصنيف أولًا.", "Choose a category first.") };
+  const requireBasic = ({ selector, error, message }) => {
+    if (valueOf(selector)) return true;
+    const field = $(selector);
+    $(`#${error}`).textContent = pick(message);
+    field.setAttribute("aria-invalid", "true");
+    field.focus();
+    return false;
+  };
   const basics = () => {
-    if (!need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.")) return false;
     setDraft({ name: valueOf(nameField).slice(0, 60), title: valueOf("main textarea").slice(0, 200), brand: valueOf(brandField), cat: chosenCategory() });
-    return true;
   };
   rule("V057", "main button", { text: both("التالي", "Next"), to: "V058",
     setup: [fill(nameField, "Sample watch"), fill(categoryField, "watches")],
-    run: () => (need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.") && need(categoryField, "اختر التصنيف أولًا.", "Choose a category first.")) && basics(),
+    run: () => {
+      if (!requireBasic(basicName) || !requireBasic(basicCategory)) return false;
+      basics();
+    },
   });
-  rule("V057", "main button", { text: saveDraft, to: "V056", setup: [fill(nameField, "Sample watch")], run: () => {
-    if (!basics()) return false;
+  rule("V057", "main button", { text: saveDraft, to: "V056", when: normalProductDemo, setup: [fill(nameField, "Sample watch")], run: () => {
+    if (!requireBasic(basicName)) return false;
+    basics();
     keep("off");
   } });
   rule("V057", "main button", { text: both("إضافة مواصفة", "Add specification"), see: ".souqak-d-spec",
@@ -1817,6 +1842,29 @@
   onEnter("V057", () => {
     const category = $(categoryField);
     if (category) CATS.forEach((cat, i) => { if (i + 1 !== WATCHES) category.add(new Option(pick(cat), `c${i + 1}`)); });
+    style(`.souqak-d-basics-error { margin: 0; color: #b42318; font-size: 13px; }
+      .souqak-d-basics-error:not(:empty) { margin-block-start: 4px; }`);
+    for (const { selector, error } of [basicName, basicCategory]) {
+      if ($(`#${error}`)) continue;
+      const field = $(selector);
+      const label = field.closest("label");
+      const group = make("div");
+      label.before(group);
+      group.append(label);
+      const notice = make("p", "", group);
+      notice.id = error;
+      notice.className = "souqak-d-basics-error";
+      notice.setAttribute("role", "alert");
+      const descriptions = (field.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+      field.setAttribute("aria-describedby", [...new Set([...descriptions, error])].join(" "));
+      const clear = () => {
+        if (!valueOf(selector)) return;
+        notice.textContent = "";
+        field.removeAttribute("aria-invalid");
+      };
+      field.addEventListener("input", clear);
+      field.addEventListener("change", clear);
+    }
     note("#specs-reason", "عرض تجريبي: يمكن إضافة اللون فقط.", "Demo: only the color can be added.");
     draftSteps("V057");
     const d = draft();
@@ -1833,7 +1881,7 @@
   rule("V058", "main button", { text: both("التالي", "Next"), to: "V061" });
   rule("V058", "main button", { text: both("العودة", "Back"), to: "V057" });
   rule("V058", "button.pi-remove", { see: "main", run: (button) => { button.closest("li").remove(); } });
-  rule("V058", "main button", { text: [/انقر للتصفح/, /click to browse/, /إضافة صورة/, /Add image/], see: ".d-files li", run: (button) => uploads(button, true, "sample-picture.png", "240 KB") });
+  rule("V058", "main button", { text: [/انقر للتصفح/, /click to browse/, /إضافة صورة/, /Add image/], when: normalProductDemo, see: ".d-files li", run: (button) => uploads(button, true, "sample-picture.png", "240 KB") });
   onEnter("V058", () => draftSteps("V058"));
 
   rule("V061", "main button", { text: both("التالي", "Next"), to: "V059", run: () => {
@@ -1842,7 +1890,7 @@
     readPrice();
   } });
   rule("V061", "main button", { text: both("العودة", "Back"), to: "V058", run: () => { readPrice(); } });
-  rule("V061", "main button", { text: both("إنشاء سمة جديدة", "Create a new option"), to: "V062", run: () => { readPrice(); } });
+  rule("V061", "main button", { text: both("إنشاء سمة جديدة", "Create a new option"), to: "V062", when: normalProductDemo, run: () => { readPrice(); } });
   rule("V061", "button.op-delete", { see: "main", run: (button) => {
     const row = button.closest("tr");
     /* A removed option stays removed on this product, whether the page drew it or the person made it. */
@@ -1861,10 +1909,13 @@
     if ($(priceField) && d.price) $(priceField).value = Number(d.price).toFixed(2);
     if ($("#qty") && d.stock) $("#qty").value = String(Number(d.stock));
     /* The step begins with the price and quantity in its own fields, and the preview follows them. */
-    if (read().draft && $(priceField) && $("#qty")) {
+    if (read()[draftKey()] && $(priceField) && $("#qty")) {
       const priced = () => showPreview({ ...draft(), price: number($(priceField).value) || 0, stock: Math.trunc(number($("#qty").value)) || 0 });
       priced();
       for (const field of [priceField, "#qty"]) $(field).addEventListener("input", priced);
+    }
+    if (productReview() && read().from === "V059") {
+      requestAnimationFrame(() => $("main .pp-primary")?.focus());
     }
     const toggle = $("main input[role=switch]");
     toggle?.addEventListener("change", () => {
@@ -1891,13 +1942,18 @@
     }
   });
 
-  rule("V059", "main button", { text: both("نشر المنتج", "Publish product"), to: "V060", run: () => { keep("on"); } });
+  rule("V059", "main button", { text: both("نشر المنتج", "Publish product"), to: "V060", when: normalProductDemo, run: () => { keep("on"); } });
   rule("V059", "main button", { text: both("العودة", "Back"), to: "V061" });
   onEnter("V059", () => {
     editable();
     draftSteps("V059");
     if ($("#weight") && draft().weight) $("#weight").value = draft().weight;
-    if (read().draft) $("#weight")?.addEventListener("input", () => { setDraft({ weight: parseFloat(digits(valueOf("#weight"))) || "" }); showPreview(draft()); });
+    if (read()[draftKey()]) $("#weight")?.addEventListener("input", () => { setDraft({ weight: parseFloat(digits(valueOf("#weight"))) || "" }); showPreview(draft()); });
+    if (productReview()) {
+      const width = $("#side-1");
+      if (draft().width !== undefined) width.value = draft().width;
+      width.addEventListener("input", () => setDraft({ width: width.value }));
+    }
     for (const why of $$("#note-visibility")) why.hidden = true;
     note("#note-shipping", "عرض تجريبي: يمكنك كتابة الأبعاد والتكلفة. الوحدات والقوائم ثابتة.", "Demo: you can type the sizes and cost. Units and menus are fixed.");
     note("#note-seo", "عرض تجريبي: يمكنك الكتابة هنا. نسخ الرابط وإزالة الكلمات غير متاحين.", "Demo: you can type here. Copying the link and removing tags are unavailable.");
