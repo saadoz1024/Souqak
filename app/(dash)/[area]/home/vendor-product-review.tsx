@@ -104,6 +104,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const [historyTarget, setHistoryTarget] = useState<ProductReviewStep | null>(null);
   const focus = useRef("");
   const operation = useRef(0);
+  const reviewAddress = useRef("");
   const t = copy[lang];
   const index = productReviewSteps.indexOf(step);
   const errors = {
@@ -124,6 +125,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       address.searchParams.set("review", destination);
       if (fromHistory) history.replaceState(null, "", address);
       else history.pushState(null, "", address);
+      reviewAddress.current = address.pathname + address.search;
     }
     focus.current = invalid ? fieldId(invalid) : step === "shipping" && destination === "pricing" ? nextId : headingId;
     setChecked(!!invalid);
@@ -147,8 +149,13 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   }
 
   useEffect(() => {
+    reviewAddress.current ||= location.pathname + location.search;
     const restored = () => {
-      const target = productReviewStep(new URL(location.href).searchParams.get("review"));
+      // A fragment belongs to the current step, even while the visible step is waiting for access.
+      const address = location.pathname + location.search;
+      if (address === reviewAddress.current) return;
+      reviewAddress.current = address;
+      const target = productReviewStep(new URLSearchParams(location.search).get("review"));
       if (target) void move(target, true);
     };
     window.addEventListener("popstate", restored);

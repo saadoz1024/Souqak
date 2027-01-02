@@ -71,6 +71,7 @@ export default async function check({ origin, people, as, addPerson }) {
         const name = `${lang}-${viewport.width}`;
         await visit(vendor, lang, viewport, async page => {
           if (name === "en-390") {
+            await page.clock.install();
             await expectRefused(page, target, { Forwarded: "for=127.0.0.1" });
             await expectRefused(page, target, { "X-Forwarded-For": "127.0.0.1" });
             await page.goto(target.replace("test-one", "test-two"));
@@ -113,11 +114,13 @@ export default async function check({ origin, people, as, addPerson }) {
           const accessAction = (await initialAccess).headers()["next-action"];
           const storage = await browserStorage(page);
           const unexpected = [];
+          let accessRequests = 0;
           const reviewRequest = request => {
             const url = new URL(request.url());
             const allowed = request.method() === "POST" && url.pathname === "/vendor/home" &&
               url.searchParams.get("tab") === "products" && url.searchParams.get("store") === "test-one" &&
               request.headers()["next-action"] === accessAction;
+            if (allowed) accessRequests++;
             if (!allowed && !["http:", "data:"].includes(url.protocol)) unexpected.push("protocol");
             if (url.protocol === "http:" && url.origin !== origin) unexpected.push("origin");
             if (!allowed && !["GET", "HEAD"].includes(request.method())) unexpected.push(`${request.method()} ${url.pathname}`);
@@ -284,6 +287,7 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(price).toHaveValue(rejected);
             await expect(stock).toHaveValue("-2");
           }
+          await captureValidationViewport(page, name, "price-error", skip);
           const rawPrice = lang === "ar" ? "٠٠٤٥٫٥٠" : "0045.50";
           const rawStock = lang === "ar" ? "٠٠" : "00";
           await price.fill(rawPrice);
@@ -348,6 +352,31 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(page.locator(field("weight"))).toHaveValue("2.5");
             await expect(page.locator(field("width"))).toHaveValue("12");
             console.log("ok - failed browser Back retried Pricing with retained values and preserved history");
+
+            const shippingAddress = target.replace("basics", "shipping");
+            const requestsBeforeBack = accessRequests;
+            await holdAccessRequest(page, () => page.evaluate(() => history.back()), async route => {
+              await checkPending();
+              await page.evaluate(() => history.forward());
+              await expect(page).toHaveURL(shippingAddress);
+              await page.clock.fastForward(60_000);
+              await expect(main.getByRole("status").filter({ hasText: t.checking })).toBeVisible();
+              await expect(head).toHaveCount(0);
+              assert.equal(accessRequests, requestsBeforeBack + 1, "Forward and the poll share the held access check");
+              await route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" });
+            });
+            await expect(main.getByRole("alert")).toHaveText(t.failed);
+            await expect(head).toHaveCount(0);
+            await holdAccessRequest(page, () => page.clock.fastForward(60_000), async route => {
+              await expect(page).toHaveURL(shippingAddress);
+              await expect(head).toHaveCount(0);
+              await route.continue();
+            });
+            await expect(page).toHaveURL(shippingAddress);
+            await expect(head).toHaveText(t.shipping);
+            await expect(head).toBeFocused();
+            await expect(page.locator(field("width"))).toHaveValue("12");
+            console.log("ok - Forward superseded the held Back; a later poll restored only current Shipping");
           }
           await back.press("Enter");
           await expect(next).toBeFocused();
@@ -363,6 +392,40 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(page.getByRole("link", { name: t.exit, exact: true })).toHaveCount(1);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no horizontal overflow");
           await capture(page, name, "shipping");
+          if (shots && viewport.width === 390) {
+            const width = page.locator(field("width"));
+            const weight = page.locator(field("weight"));
+            const exit = page.getByRole("link", { name: t.exit, exact: true });
+            await width.focus();
+            for (const [control, stage] of [[width, "width"], [weight, "weight"], [back, "back"], [exit, "exit"]]) {
+              await expect(control).toBeFocused();
+              await page.screenshot({ path: `${shots}/${name}-shipping-${stage}-focus.png` });
+              if (stage !== "exit") await page.keyboard.press("Tab");
+            }
+          }
+          if (name === "en-390") {
+            const shippingAddress = page.url();
+            const width = page.locator(field("width"));
+            const requestsBeforeFragment = accessRequests;
+            await width.focus();
+            for (const [action, expected] of [
+              ["fragment", shippingAddress + "#review-history-check"],
+              ["back", shippingAddress],
+              ["forward", shippingAddress + "#review-history-check"],
+            ]) {
+              await page.evaluate(action => new Promise(resolve => {
+                window.addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(resolve)), { once: true });
+                if (action === "fragment") location.hash = "review-history-check";
+                else history[action]();
+              }), action);
+              await expect(page).toHaveURL(expected);
+              assert.equal(accessRequests, requestsBeforeFragment, `${action}: fragment-only navigation did not recheck access`);
+              await expect(head).toHaveText(t.shipping);
+              await expect(width).toHaveValue("12");
+              await expect(width).toBeFocused();
+            }
+            console.log("ok - fragment changes and same-step Back/Forward retained content and focus with no access action");
+          }
           assert.deepEqual(await browserStorage(page), storage, "review leaves existing browser storage unchanged");
           await page.getByRole("link", { name: t.exit, exact: true }).press("Enter");
           await expect(page.locator(entry)).toBeFocused();
