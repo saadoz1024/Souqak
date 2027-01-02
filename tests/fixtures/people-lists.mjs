@@ -6,7 +6,7 @@ import { customers, prepare } from "./app-database.mjs";
 
 export async function start(t, pglite) {
   t.after(() => pglite.close());
-  const { a, b } = customers();
+  const { auth, a, b } = customers();
   await prepare({ exec: sql => pglite.exec(sql), query: (sql, values) => pglite.query(sql, values) }, a.id, b.id);
 
   // PGlite has one connection, so everybody waits for a turn and starts as the administrator.
@@ -63,5 +63,6 @@ export async function start(t, pglite) {
     query: (sql, values) => db.query({ personId: accountId, businessId: merchantId }, sql, values),
     transaction: work => db.transaction({ personId: accountId, businessId: merchantId }, work),
   });
-  return { db, admin, person, member, a: person(a.id), b: person(b.id) };
+  return { db, admin, person, member, a: person(a.id), b: person(b.id), auth,
+    signIns: { a: a.session, b: b.session } };
 }

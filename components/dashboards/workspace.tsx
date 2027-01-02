@@ -17,6 +17,7 @@ import Factory from "./factory";
 import { restartSession, run, sessionState, watchSession } from "./session";
 import Drawer, { useRecordTrigger } from "./drawer";
 import { InvestorClosedNotice } from "./investor-closed-notice";
+import type { StoredWatchlistScope } from "./investor-stored-watchlist";
 import { DashboardLanguage } from "./dashboard-language";
 import type { DashboardProps } from "./contract";
 
@@ -203,7 +204,7 @@ export default function Workspace({
   overview?: boolean;
   appearance?: boolean;
   /** The notice in place of the investor's samples. `messages`: this person may read messages. */
-  closed?: { messages: boolean };
+  closed?: { messages: boolean; watchlist?: StoredWatchlistScope };
   notifications?: boolean;
   /** For the list of dashboards: the accounts' database is there. */
   stored?: boolean;
@@ -299,7 +300,7 @@ export default function Workspace({
       </header>
       {closed ? (
         <main className="dash-directory" id="workspace" tabIndex={-1}>
-          <InvestorClosedNotice lang={lang} title={title} messages={closed.messages} />
+          <InvestorClosedNotice lang={lang} title={title} messages={closed.messages} watchlist={closed.watchlist} />
         </main>
       ) : overview && area !== "home" ? (
         <main className="overview" id="workspace" tabIndex={-1}>
