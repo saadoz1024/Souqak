@@ -37,6 +37,8 @@ const uuid = "00000000-0000-4000-8000-000000000001";
 const store = "test-one";
 const invitationCancellation = "vendor/handover/[store]/invitations/cancel";
 const staffReview = "vendor/staff";
+const storedWatchlistRoute = "local-investor/stored-watchlist/[business]";
+const storedWatchlistSwitch = "SOUQAK_LOCAL_STORED_INVESTOR_WATCHLIST";
 const right = {
   "files/[id]": { id: "f-" + uuid },
   "files/mine/[purpose]/[[...record]]": { purpose: "return-picture", record: [uuid] },
@@ -46,6 +48,7 @@ const right = {
 };
 const bodies = {
   [staffReview]: { action: "remove", target: uuid, revision: "0" },
+  [storedWatchlistRoute]: { store: "test-two", watched: true },
   "local-investor/comparison-report": {
     period: "7d", storeIds: ["store-paper", "store-travel"], revision: "0".repeat(64),
   },
@@ -65,7 +68,8 @@ test("a page opened for one account never writes for another", async t => {
   // Closed switches answer before anybody is identified. Open, the routes have to ask.
   const switches = ["SOUQAK_PUBLIC_STORES", "SOUQAK_PUBLIC_SALES", "SOUQAK_CUSTOMER_LISTS", "SOUQAK_MESSAGES",
     "SOUQAK_SIMULATED_PAYMENT", "SOUQAK_INVESTOR_FIGURES", "SOUQAK_RETURN_PHOTOS", "SOUQAK_SUPPLIER_PICTURES",
-    "SOUQAK_LOCAL_INVESTOR_DEMO", "SOUQAK_LOCAL_INVESTOR_WATCHLIST", "SOUQAK_LOCAL_INVESTOR_COMPARISON_EXPORT"];
+    "SOUQAK_LOCAL_INVESTOR_DEMO", "SOUQAK_LOCAL_INVESTOR_WATCHLIST", "SOUQAK_LOCAL_INVESTOR_COMPARISON_EXPORT",
+    storedWatchlistSwitch];
   for (const name of switches) process.env[name] = "1";
   t.after(() => { for (const name of switches) delete process.env[name]; });
   const dashboardOrigin = process.env.SOUQAK_DASHBOARD_ORIGIN;
@@ -87,6 +91,7 @@ test("a page opened for one account never writes for another", async t => {
   const routes = readdirSync(root, { recursive: true }).map(file => file.replaceAll("\\", "/"))
     .filter(file => file.endsWith("/route.ts")).map(file => file.slice(0, -"/route.ts".length)).sort();
   const found = {};
+  let storedWatchlistOff;
   let noticed = false;
   for (const route of routes) {
     const file = new URL(route.replaceAll("[", "%5B").replaceAll("]", "%5D") + "/route.ts", root);
@@ -118,6 +123,14 @@ test("a page opened for one account never writes for another", async t => {
         return { status: response.status, body, changed: await changes() !== before };
       };
       const name = `${method} ${route}`;
+      if (route === storedWatchlistRoute && method === "POST") {
+        delete process.env[storedWatchlistSwitch];
+        try {
+          storedWatchlistOff = [await send(people.shopper.accountId), await send(), await send(people.vendor.accountId)];
+        } finally {
+          process.env[storedWatchlistSwitch] = "1";
+        }
+      }
       const own = await send(people.vendor.accountId);
       const other = await send(people.shopper.accountId);
       const unnamed = await send();
@@ -135,6 +148,9 @@ test("a page opened for one account never writes for another", async t => {
   assert.ok(found[cancel], "invitation cancellation must be exercised");
   for (const method of ["GET", "POST"])
     assert.ok(found[`${method} ${staffReview}`], "Staff route must be exercised when the preview is closed");
+  assert.ok(found["POST " + storedWatchlistRoute], "stored watchlist must be exercised");
+  const watchlistClosed = { status: 404, body: { error: "missing" }, changed: false };
+  assert.deepEqual(storedWatchlistOff, [watchlistClosed, watchlistClosed, watchlistClosed]);
   const unsafe = Object.keys(found).filter(name => {
     const [other, unnamed, own] = found[name];
     if (name === cancel || name === `GET ${staffReview}` || name === `POST ${staffReview}`) {

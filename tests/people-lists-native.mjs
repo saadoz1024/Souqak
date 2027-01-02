@@ -121,6 +121,7 @@ test("two changes of one person at the same moment", { timeout: 90_000 }, async 
   // Two hearts for the last free place of the 500: one is kept.
   await admin.query("UPDATE souqak.memberships SET permissions = ARRAY['investor.watchlist.own'] WHERE user_id=$1", [a.id]);
   await admin.query("INSERT INTO souqak.stores (id, active) SELECT 'many-' || n, true FROM generate_series(1, 501) n");
+  await admin.query("INSERT INTO souqak.watchlist_consents (store_id) VALUES ('many-500'), ('many-501')");
   await admin.query(`INSERT INTO souqak.business_hearts (account_id, merchant_id, kind, target_id)
     SELECT $1, 'shop-a', 'investment', 'many-' || n FROM generate_series(1, 499) n`, [a.id]);
   const member = {

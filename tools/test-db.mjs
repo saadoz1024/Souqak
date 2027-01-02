@@ -27,6 +27,7 @@ const leftOut = {
   "discount-catalog-fixture.mjs": "browser check",
   "fac-007-launcher.mjs": "local launcher, no tests",
   "investor-conversations-stored-browser.mjs": "browser test, needs Chrome",
+  "investor-watchlist-stored-browser.mjs": "browser test, needs a production build and Chrome",
   "local-cart-browser.mjs": "browser test",
   "local-conversation-replies-browser.mjs": "browser test, needs a production build and Chrome, requires no database",
   "local-storefront.mjs": "browser check function, no tests",

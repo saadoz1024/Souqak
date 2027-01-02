@@ -22,7 +22,8 @@ export type FavoriteProduct = {
   productId: string; supplier: string; nameAr: string; nameEn: string; priceMinor: number; currency: "SAR";
   addedAt: string;
 };
-export type Watched = { store: string; addedAt: string };
+export type Watched = { store: string; name: string | null; addedAt: string };
+export type Watchlist = Part<Watched> & { choices: { store: string; name: string }[] };
 export type Followed = { store: string; followedAt: string };
 
 export const pageSizes = [10, 20] as const;
@@ -169,12 +170,15 @@ export async function changeSearches(shopper: Shopper, input: Record<string, unk
   return "value" in word ? history(shopper, step, word.value) : invalid({ [name]: word.error });
 }
 
-export async function listWatched(member: Member, search: URLSearchParams): Promise<Result<Part<Watched>>> {
+export async function listWatched(member: Member, search: URLSearchParams): Promise<Result<Watchlist>> {
   const asked = readPage(search);
   if ("errors" in asked) return invalid(asked.errors);
   if (!may(member, "investor.watchlist.own")) return refuse("denied");
   return call(member.query, "SELECT souqak.list_watched($1::integer,$2::integer) AS answer",
-    [asked.page, asked.size], part<Watched>);
+    [asked.page, asked.size], answer => ({
+      ...part<Watched>(answer),
+      choices: Array.isArray(answer.choices) ? answer.choices as Watchlist["choices"] : [],
+    }));
 }
 
 export async function setWatched(member: Member, store: unknown, watched: unknown): Promise<Result<object>> {
