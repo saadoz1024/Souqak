@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { isDeepStrictEqual } from "node:util";
+import { sessionCookie } from "../lib/server/session-cookie.ts";
+import { vendorReviewMembership } from "../lib/server/vendor-review.ts";
 import { openTestPeople } from "./fixtures/test-people.mjs";
+import { createCustomersFixture } from "./fixtures/vendor-review-customers.mjs";
 
 const origin = "http://127.0.0.1:3000";
 const writes = ["POST", "PUT", "PATCH", "DELETE"];
@@ -39,6 +42,9 @@ const invitationCancellation = "vendor/handover/[store]/invitations/cancel";
 const staffReview = "vendor/staff";
 const storedWatchlistRoute = "local-investor/stored-watchlist/[business]";
 const storedWatchlistSwitch = "SOUQAK_LOCAL_STORED_INVESTOR_WATCHLIST";
+const vendorReviewRoute = "local-vendor/review";
+const vendorReviewSwitch = "SOUQAK_LOCAL_VENDOR_REVIEW";
+const vendorReviewRequest = { action: "vendor.customers.read", parentId: "customers-sample", input: {} };
 const closedVerification = {
   "POST account/register": "registration_closed",
   "POST account/register/confirm": "registration_closed",
@@ -55,6 +61,7 @@ const right = {
 const bodies = {
   [staffReview]: { action: "remove", target: uuid, revision: "0" },
   [storedWatchlistRoute]: { store: "test-two", watched: true },
+  [vendorReviewRoute]: vendorReviewRequest,
   "account/register": { email: "new-account@example.invalid", password: uuid },
   "account/register/confirm": { code: "0".repeat(64), password: uuid },
   "account/profile/email": { email: "new-contact@example.invalid", password: uuid },
@@ -74,6 +81,44 @@ const paramsOf = route => ({
   ...right[route],
 });
 
+async function checkEnabledVendorReview({ send, people, cookie, database }) {
+  const accountId = people.vendor.accountId;
+  const session = sessionCookie(origin).read(new Headers({ cookie }));
+  const version = await vendorReviewMembership(database, accountId, store);
+  assert.ok(session && version, "The fixture has an active vendor session and membership");
+  const { action, parentId } = vendorReviewRequest;
+  const { source } = createCustomersFixture([{ merchantId: store, storeId: parentId }]);
+  const selection = { accountId, merchantId: store, version, generation: "vendor-review-account-test" };
+  let loads = 0;
+  const registration = {
+    parent: { kind: "store", id: parentId },
+    source: { async load(merchantId) { loads++; return source.load(merchantId); } },
+  };
+
+  process.env[vendorReviewSwitch] = "1";
+  globalThis.souqakDirectProductReview = () => true;
+  globalThis.souqakVendorReview = {
+    database: globalThis.souqakDatabase,
+    selected: presented => presented === session ? selection : undefined,
+    registration: (account, merchant, right, parent) =>
+      account === accountId && merchant === store && right === action && parent === parentId ? registration : undefined,
+  };
+  try {
+    const refusal = { status: 403, body: { error: "denied" }, changed: false };
+    assert.deepEqual(await send(people.shopper.accountId), refusal);
+    assert.deepEqual(await send(), refusal);
+    assert.equal(loads, 0, "Refused reads never load the fixture");
+    const own = await send(accountId);
+    assert.equal(own.status, 200, "The enabled fixture is reachable by the signed-in account");
+    assert.equal(own.body.result.rows[0].customerRef, "vendor-customer-sample");
+    assert.equal(loads, 1);
+  } finally {
+    delete globalThis.souqakVendorReview;
+    delete globalThis.souqakDirectProductReview;
+    delete process.env[vendorReviewSwitch];
+  }
+}
+
 test("a page opened for one account never writes for another", async t => {
   // Closed switches answer before anybody is identified. Open, the routes have to ask.
   const switches = ["SOUQAK_PUBLIC_STORES", "SOUQAK_PUBLIC_SALES", "SOUQAK_CUSTOMER_LISTS", "SOUQAK_MESSAGES",
@@ -88,7 +133,12 @@ test("a page opened for one account never writes for another", async t => {
     if (dashboardOrigin === undefined) delete process.env.SOUQAK_DASHBOARD_ORIGIN;
     else process.env.SOUQAK_DASHBOARD_ORIGIN = dashboardOrigin;
   });
-  const { people, as, close } = await openTestPeople({ origin });
+  const vendorReviewSetting = process.env[vendorReviewSwitch];
+  delete process.env[vendorReviewSwitch];
+  t.after(() => {
+    if (vendorReviewSetting !== undefined) process.env[vendorReviewSwitch] = vendorReviewSetting;
+  });
+  const { people, as, close, database } = await openTestPeople({ origin });
   t.after(close);
   const { POST: signIn } = await import(new URL("account/sign-in/route.ts", root));
   const headers = { host: "127.0.0.1:3000", origin, "content-type": "application/json" };
@@ -146,6 +196,8 @@ test("a page opened for one account never writes for another", async t => {
       const unnamed = await send();
       noticed ||= own.changed;
       found[name] = [other, unnamed, own];
+      if (route === vendorReviewRoute && method === "POST")
+        await checkEnabledVendorReview({ send, people, cookie, database });
     }
   }
   assert.ok(noticed, "this test must be able to notice a change");
@@ -164,6 +216,8 @@ test("a page opened for one account never writes for another", async t => {
   assert.ok(found["POST " + storedWatchlistRoute], "stored watchlist must be exercised");
   const watchlistClosed = { status: 404, body: { error: "missing" }, changed: false };
   assert.deepEqual(storedWatchlistOff, [watchlistClosed, watchlistClosed, watchlistClosed]);
+  const reviewClosed = { status: 404, body: { error: "closed" }, changed: false };
+  assert.ok(found["POST " + vendorReviewRoute], "local Vendor review must be exercised when closed");
   const unsafe = Object.keys(found).filter(name => {
     const [other, unnamed, own] = found[name];
     if (name === cancel || name === `GET ${staffReview}` || name === `POST ${staffReview}`) {
@@ -179,6 +233,8 @@ test("a page opened for one account never writes for another", async t => {
       const refusal = { status: 404, body: { error: "unavailable" }, changed: false };
       return !isDeepStrictEqual([other, unnamed, own], [refusal, refusal, refusal]);
     }
+    if (name === "POST " + vendorReviewRoute)
+      return !isDeepStrictEqual([other, unnamed, own], [reviewClosed, reviewClosed, reviewClosed]);
     return !isDeepStrictEqual([other, unnamed], safe) ||
       own.body?.error === "other_account" || own.body?.fields?.account !== undefined;
   });

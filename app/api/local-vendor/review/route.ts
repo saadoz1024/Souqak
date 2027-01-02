@@ -1,1 +1,1 @@
-export { postVendorReview as POST } from "../../../../lib/server/vendor-review";
+export { postVendorReview as POST } from "../../../../lib/server/vendor-review.ts";
