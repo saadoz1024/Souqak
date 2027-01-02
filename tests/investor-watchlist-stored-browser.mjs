@@ -78,23 +78,54 @@ test("stored investor watchlist through the dashboard", { timeout: 150_000 }, as
   const page = await desktop.newPage();
   page.on("pageerror", error => errors.push(error.message));
   assert.equal((await page.goto(origin + "/investor/home?lang=en")).status(), 200);
-  const selection = page.getByRole("combobox", { name: "Store" });
+  const selection = page.getByRole("button", { name: "Store", exact: true });
+  const filter = page.getByRole("combobox", { name: "Search stores" });
   const add = page.getByRole("button", { name: "Add store" });
   const paper = page.getByRole("rowheader", { name: "Paper Studio" });
-  const deniedLabels = () => expect(selection.locator("option")).toHaveText(["Choose a store", "Clay Studio", "Paper Studio"]);
-  await deniedLabels();
+  const heading = page.getByRole("heading", { name: "Watchlist" });
+  async function choose(name) {
+    await selection.press("Enter");
+    await expect(filter).toBeFocused();
+    await filter.fill(name);
+    await filter.press("ArrowDown");
+    await filter.press("Enter");
+    await expect(selection).toBeFocused();
+    await expect(selection).toHaveText(name);
+  }
+  await selection.press("Enter");
+  await expect(filter).toBeFocused();
+  await expect(page.getByRole("option")).toHaveText(["Choose a store", "Clay Studio", "Paper Studio"]);
+  await filter.fill("unknown-fixture");
+  await expect(page.getByText("No matches.")).toBeVisible();
+  await filter.press("Escape");
+  await expect(selection).toBeFocused();
+  await expect(selection).toHaveCSS("outline-style", "solid");
   await expect(page.getByText("There are no stores on this page.")).toBeVisible();
-  await selection.selectOption("test-paper");
-  await add.focus();
+  await choose("Paper Studio");
+  await page.keyboard.press("Tab");
+  await expect(add).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(paper).toBeVisible();
   await expect(page.getByText("Store added.")).toBeVisible();
+  await expect(heading).toBeFocused();
   assert.deepEqual(await sql("SELECT target_id FROM souqak.business_hearts WHERE kind='investment'"), [{ target_id: "test-paper" }]);
   await page.reload();
   await expect(paper).toBeVisible();
   async function capture(target, name) {
     await target.evaluate(() => document.fonts.ready.then(() => null));
     assert.ok(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const actions = target.getByRole("table").locator("thead th:last-child, tbody button");
+    assert.equal(await actions.count(), 2);
+    for (const action of await actions.all()) {
+      const geometry = await action.evaluate(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lines = [...range.getClientRects()];
+        const bounds = element.getBoundingClientRect();
+        return lines.length === 1 && lines[0].width <= bounds.width && element.scrollWidth <= element.clientWidth;
+      });
+      assert.ok(geometry, "the action label fits on one line");
+    }
     if (output) await target.screenshot({ path: join(output, name + ".png"), animations: "disabled" });
   }
   await capture(page, "watchlist-en-desktop");
@@ -102,6 +133,8 @@ test("stored investor watchlist through the dashboard", { timeout: 150_000 }, as
   await rtlDesktop.goto(origin + "/investor/home?lang=ar");
   await expect(rtlDesktop.getByRole("rowheader", { name: "Paper Studio" })).toBeVisible();
   await capture(rtlDesktop, "watchlist-ar-desktop");
+  await rtlDesktop.setViewportSize({ width: 1440, height: 1459 });
+  await capture(rtlDesktop, "watchlist-ar-i001-size");
 
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   cleanup.defer(() => phone.close());
@@ -112,6 +145,13 @@ test("stored investor watchlist through the dashboard", { timeout: 150_000 }, as
   await expect(arabic.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(arabic.getByRole("rowheader", { name: "Paper Studio" })).toBeVisible();
   await capture(arabic, "watchlist-ar-phone");
+  const rtlSelection = arabic.getByRole("button", { name: "المتجر", exact: true });
+  const rtlFilter = arabic.getByRole("combobox", { name: "ابحث عن متجر" });
+  await rtlSelection.press("Enter");
+  await expect(rtlFilter).toBeFocused();
+  if (output) await arabic.screenshot({ path: join(output, "watchlist-ar-phone-chooser-focus.png"), animations: "disabled" });
+  await rtlFilter.press("Escape");
+  await expect(rtlSelection).toBeFocused();
   const english = await phone.newPage();
   await english.goto(origin + "/investor/home?lang=en");
   await expect(english.getByRole("rowheader", { name: "Paper Studio" })).toBeVisible();
@@ -126,11 +166,12 @@ test("stored investor watchlist through the dashboard", { timeout: 150_000 }, as
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(paper).toBeVisible();
 
-  await selection.selectOption("test-clay");
+  await choose("Clay Studio");
   await sql("UPDATE souqak.watchlist_consents SET revoked_at=now() WHERE store_id='test-clay'");
   await add.click();
   await expect(page.getByText("This store is no longer available to watch.")).toBeVisible();
-  await expect(selection.locator("option")).toHaveText(["No stores available"]);
+  await expect(selection).toBeDisabled();
+  await expect(selection).toHaveText("No stores available");
   await sql("UPDATE souqak.watchlist_consents SET revoked_at=now() WHERE store_id='test-paper'");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.getByText("There are no stores on this page.")).toBeVisible();
@@ -138,8 +179,9 @@ test("stored investor watchlist through the dashboard", { timeout: 150_000 }, as
   await sql("UPDATE souqak.watchlist_consents SET revoked_at=NULL WHERE store_id='test-paper'");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(paper).toBeVisible();
-  await page.getByRole("button", { name: "Remove Paper Studio" }).click();
+  await page.getByRole("button", { name: "Remove Paper Studio" }).press("Enter");
   await expect(page.getByText("Store removed.")).toBeVisible();
+  await expect(heading).toBeFocused();
   assert.deepEqual(await sql("SELECT target_id FROM souqak.business_hearts WHERE kind='investment'"), []);
 
   await sql("UPDATE souqak.memberships SET permissions=ARRAY[]::text[] WHERE user_id=$1", [investor.accountId]);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Watchlist } from "../../lib/server/lists";
+import { Choice } from "../choice";
 import shared from "../store/products.module.css";
 import styles from "./investor-stored-watchlist.module.css";
 
@@ -64,11 +65,10 @@ export function InvestorStoredWatchlist({ lang, scope }: { lang: "ar" | "en"; sc
       });
       if (response.ok) {
         setFeedback(watched ? "saved" : "removed");
+        title.current?.focus();
         if (watched) {
           select("");
           setPage(1);
-        } else {
-          title.current?.focus();
         }
       } else if (!refused(response.status)) {
         setFeedback(response.status === 404 ? "missing" : "failed");
@@ -97,12 +97,17 @@ export function InvestorStoredWatchlist({ lang, scope }: { lang: "ar" | "en"; sc
         event.preventDefault();
         void change(choice, true);
       }}>
-        <label>{t("المتجر", "Store")}
-          <select value={choice} onChange={event => select(event.target.value)} disabled={pending || !list.choices.length}>
-            <option value="">{list.choices.length ? t("اختر متجرًا", "Choose a store") : t("لا توجد متاجر متاحة", "No stores available")}</option>
+        <div className={styles.field}>
+          <span id="watchlist-store">{t("المتجر", "Store")}</span>
+          <Choice aria-labelledby="watchlist-store" className={styles.chooser} value={choice}
+            disabled={pending || !list.choices.length} onChange={event => select(event.target.value)}
+            filter={{ label: t("ابحث عن متجر", "Search stores"),
+              initial: t("اختر متجرًا", "Choose a store"), empty: t("لا توجد نتائج.", "No matches."),
+              popupLabel: t("اختر متجرًا", "Choose a store") }}>
+            <option value="" disabled>{list.choices.length ? t("اختر متجرًا", "Choose a store") : t("لا توجد متاجر متاحة", "No stores available")}</option>
             {list.choices.map(store => <option key={store.store} value={store.store}>{store.name}</option>)}
-          </select>
-        </label>
+          </Choice>
+        </div>
         <button type="submit" disabled={pending || !choice}>{t("أضف متجرًا", "Add store")}</button>
       </form>}
     </div>
