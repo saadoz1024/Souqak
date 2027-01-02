@@ -63,6 +63,10 @@ export default async function check({ origin, people, as, addPerson }) {
   const snapshots = await snapshot();
   assert.equal(snapshots.length, 3);
   const publicBefore = await publicPages();
+  async function assertUnchangedSnapshots() {
+    assert.deepEqual(await snapshot(), snapshots);
+    assert.deepEqual(await publicPages(), publicBefore);
+  }
   const themeNames = { blue: ["أزرق", "Blue"], green: ["أخضر", "Green"], yellow: ["أصفر", "Yellow"], default: ["افتراضي", "Default"] };
 
   const cases = Object.fromEntries(["ar", "en"].flatMap(lang => [390, 1366].map(width =>
@@ -103,7 +107,7 @@ export default async function check({ origin, people, as, addPerson }) {
       return seen;
     }])));
   await run(cases, {
-    "mounted protected store reads and public snapshots": async () => {
+    "mounted protected store reads": async () => {
       const member = await open("ProfileReader", "en", 1366);
       const guest = await open(null, "en", 1366);
       const noRight = await open("ProfileLimited", "en", 1366);
@@ -121,36 +125,61 @@ export default async function check({ origin, people, as, addPerson }) {
         }
         for (const [caller, store, status, error] of [
           [guest, cedar, 401, "signed_out"], [noRight, cedar, 403, "denied"],
-          [foreign, cedar, 403, "denied"], [member, closed, 403, "denied"],
+          [foreign, cedar, 403, "denied"],
         ]) {
           assert.deepEqual(await json(caller.context.request, privatePath(store), status), { error });
         }
-        assert.deepEqual(await snapshot(), snapshots);
-        assert.deepEqual(await publicPages(), publicBefore);
-
-        await noRight.go(settings(cedar));
-        await noRight.page.getByRole("listitem").filter({ hasText: "Store details" }).waitFor();
-        assert.equal(await noRight.page.getByRole("link", { name: "Store details", exact: true }).count(), 0);
-        for (const [caller, store] of [[noRight, cedar], [foreign, cedar], [member, closed]]) {
-          await caller.go(details(store));
-          await caller.page.getByRole("alert").filter({ hasText: "You can’t view this dashboard." }).waitFor();
-          assert.equal(await caller.page.getByRole("region", { name: "Draft" }).count(), 0);
-        }
-
-        await member.go(details(cedar));
-        await member.page.getByText(version(cedar, "draft").profile.name.en, { exact: true }).waitFor();
-        await owner("UPDATE souqak.memberships SET permissions=$3 WHERE user_id=$1 AND merchant_id=$2", [reader.accountId, cedar.id, dashboard]);
-        await member.page.evaluate(() => dispatchEvent(new Event("focus")));
-        await member.page.getByRole("alert").filter({ hasText: "You can’t view this dashboard." }).waitFor();
-        assert.equal(await member.page.getByRole("region", { name: "Draft" }).count(), 0);
-        await member.go(details(dune));
-        await member.page.getByText(version(dune, "draft").profile.name.en, { exact: true }).waitFor();
-        assert.deepEqual(await snapshot(), snapshots);
-        assert.deepEqual(await publicPages(), publicBefore);
+        await assertUnchangedSnapshots();
         return member;
       } finally {
         await Promise.all([guest.context.close(), noRight.context.close(), foreign.context.close()]);
       }
+    },
+    "inactive store profile API denial": async () => {
+      const member = await open("ProfileReader", "en", 1366);
+      try {
+        assert.deepEqual(await json(member.context.request, privatePath(closed), 403), { error: "denied" });
+      } finally {
+        await member.context.close();
+      }
+    },
+    "inactive store dashboard denial": async () => {
+      const member = await open("ProfileReader", "en", 1366);
+      await member.go(details(closed));
+      await member.page.getByRole("alert").filter({ hasText: "You can’t view this dashboard." }).waitFor();
+      assert.equal(await member.page.getByRole("region", { name: "Draft" }).count(), 0);
+      return member;
+    },
+    "dashboard denial for missing store read and foreign stores": async () => {
+      const noRight = await open("ProfileLimited", "en", 1366);
+      const foreign = await open("vendor", "en", 1366);
+      try {
+        await noRight.go(settings(cedar));
+        await noRight.page.getByRole("listitem").filter({ hasText: "Store details" }).waitFor();
+        assert.equal(await noRight.page.getByRole("link", { name: "Store details", exact: true }).count(), 0);
+        for (const caller of [noRight, foreign]) {
+          await caller.go(details(cedar));
+          await caller.page.getByRole("alert").filter({ hasText: "You can’t view this dashboard." }).waitFor();
+          assert.equal(await caller.page.getByRole("region", { name: "Draft" }).count(), 0);
+        }
+      } finally {
+        await Promise.all([noRight.context.close(), foreign.context.close()]);
+      }
+    },
+    "dashboard permission loss and continued access to the other store": async () => {
+      const member = await open("ProfileReader", "en", 1366);
+      await member.go(details(cedar));
+      await member.page.getByText(version(cedar, "draft").profile.name.en, { exact: true }).waitFor();
+      await owner("UPDATE souqak.memberships SET permissions=$3 WHERE user_id=$1 AND merchant_id=$2", [reader.accountId, cedar.id, dashboard]);
+      await member.page.evaluate(() => dispatchEvent(new Event("focus")));
+      await member.page.getByRole("alert").filter({ hasText: "You can’t view this dashboard." }).waitFor();
+      assert.equal(await member.page.getByRole("region", { name: "Draft" }).count(), 0);
+      await member.go(details(dune));
+      await member.page.getByText(version(dune, "draft").profile.name.en, { exact: true }).waitFor();
+      return member;
+    },
+    "unchanged private and public store snapshots": async () => {
+      await assertUnchangedSnapshots();
     },
   });
 }
