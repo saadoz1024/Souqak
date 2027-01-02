@@ -145,9 +145,10 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
         <ProductChoiceLink href={address(store, { time: "all" })}>{t("عرض كل الوقت", "Show all time")}</ProductChoiceLink>
       </p>}
       <div className={own.tableCard}>
-        <ProductChoiceBar lang={lang} />
-        {mayExportProducts(member) && <ProductExportActions lang={lang} store={store} accountId={member.accountId}
-          filters={{ search, status, period }} hasMatches={total > 0} />}
+        <ProductChoiceBar lang={lang}>
+          {mayExportProducts(member) && <ProductExportActions lang={lang} store={store} accountId={member.accountId}
+            filters={{ search, status, period }} hasMatches={total > 0} />}
+        </ProductChoiceBar>
         {items.length ? <div className={own.tableScroll} role="region" aria-label={t("صفوف المنتجات", "Product rows")} tabIndex={0}>
           <table className={`${styles.records} ${own.products}`} aria-label={title}>
             <thead><tr>

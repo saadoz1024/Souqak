@@ -78,9 +78,10 @@
 .clear { margin-inline-start: auto; }
 
 .tableCard .bar { margin-block-start: 0; padding: 5px 14px; }
-.exportActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 14px; }
+.exportActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; padding-block: 4px; }
 .exportActions > button { min-block-size: 44px; }
 .exportActions > button:is(:disabled, [aria-disabled="true"]) { cursor: default; opacity: .65; }
+.exportActions > [role="status"]:empty { position: absolute; }
 .products { margin-block: 0; }
 .tableCard .products th {
   block-size: 48px;
@@ -138,16 +139,11 @@
     line-height: 20px;
   }
   .storePrefix { display: inline; }
-  .list { row-gap: 10px; }
+  .list { row-gap: 12px; }
   .list .filterCard {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    min-block-size: 88px;
-    padding: 8px 16px;
+    gap: 8px;
+    padding: 12px 22px;
   }
-  .find { flex: 1 1 240px; min-inline-size: 0; }
   .find label { display: none; }
   .field { gap: 0; }
   .field input { border-start-end-radius: 0; border-end-end-radius: 0; }
@@ -159,19 +155,19 @@
   }
   .field :is(input, button):focus-visible { position: relative; z-index: 1; }
   .filters {
-    flex: 0 1 auto;
-    max-inline-size: calc(100% - 252px);
-    justify-content: flex-end;
-    gap: 4px 8px;
+    justify-content: space-between;
+    column-gap: 24px;
   }
-  .filters nav { margin-block-end: 0; gap: 4px; }
-  .list .filters nav a { padding: 6px 8px; font-size: .875rem; }
-  .tableCard .bar { min-block-size: 52px; padding-block: 2px; }
+  .filters nav { margin-block-end: 0; gap: 8px; }
+  .list .filters nav a { padding: 6px 12px; font-size: .875rem; }
+  .tableCard .bar { min-block-size: 66px; padding-block: 8px; }
+  .exportActions { flex-basis: auto; margin-inline-start: auto; padding-block: 0; }
+  .clear + .exportActions { margin-inline-start: 0; }
   .tableCard .products th { block-size: 44px; }
-  .resultList { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 16px; }
+  .resultList { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px 16px; }
   .resultList > :is(.note, .tableCard) { grid-column: 1 / -1; }
   .range { order: 1; grid-column: 1; align-self: center; margin-block: 0; }
-  .list .pagination { order: 2; grid-column: 2; padding-block-start: 0; }
+  .list .pagination { order: 2; grid-column: 2; justify-self: center; padding-block-start: 0; }
   .pageCount { display: none; }
   .numberedPages, .pageEntry { display: flex; align-items: center; gap: 4px; }
   .list .pagination .pageEntry a, .currentPage { padding-inline: 8px; }
@@ -184,9 +180,13 @@
   }
 }
 
+@media (min-width: 1280px) {
+  .productsPage.productsPage { padding-inline-end: 34px; }
+}
+
 @media (min-width: 1100px) and (min-height: 1050px) {
   .tableScroll {
-    max-block-size: calc(100dvh - 740px);
+    max-block-size: calc(100dvh - 715px);
     overflow: auto;
     scroll-padding-block-start: 52px;
   }

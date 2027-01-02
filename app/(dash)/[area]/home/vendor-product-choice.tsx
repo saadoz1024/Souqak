@@ -68,7 +68,7 @@ export function ProductTick({ number, nameId }: { number: number; nameId: string
 }
 
 /** Over the list: all of this page, how many are chosen, and the end of the choice. Without a list only while something is chosen. */
-export function ProductChoiceBar({ lang }: { lang: Locale }) {
+export function ProductChoiceBar({ lang, children }: { lang: Locale; children?: ReactNode }) {
   const { numbers, hidden, rows, inPart, choose } = useContext(Choice);
   // What the box of the page could not take. The next change of the choice ends the message.
   const [refused, setRefused] = useState<{ after: number[]; left: number; room: number } | null>(null);
@@ -78,7 +78,7 @@ export function ProductChoiceBar({ lang }: { lang: Locale }) {
   const room = choiceLimit - numbers.length;
   const all = left.length === 0;
   const mixed = !all && left.length < rows.length;
-  if (!rows.length && !numbers.length && !inPart && !cleared) return null;
+  if (!rows.length && !numbers.length && !inPart && !cleared && !children) return null;
 
   function choosePage() {
     if (all) choose(numbers.filter(number => !rows.includes(number)));
@@ -118,6 +118,7 @@ export function ProductChoiceBar({ lang }: { lang: Locale }) {
     </p>
     {numbers.length > 0 && <button id="choose-clear" type="button" className={`${styles.textButton} ${own.clear}`} data-testid="choice-clear" onClick={clear}>
       {t("إلغاء الاختيار", "Clear selection")}</button>}
+    {children}
   </div>;
 }
 
