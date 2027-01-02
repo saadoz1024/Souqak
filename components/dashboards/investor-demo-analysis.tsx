@@ -5,7 +5,7 @@ import { CalendarDays, ChevronLeft, Download, Plus, SquarePlus } from "lucide-re
 import { useId, useState, type ReactNode } from "react";
 import { Choice } from "../choice";
 import type { DemoPeriod } from "../../lib/demo-contract";
-import type { ComparedStore, StoreComparison } from "../../lib/demo-discovery-contract";
+import { comparisonReportFilename, type ComparedStore, type StoreComparison } from "../../lib/demo-discovery-contract";
 import comparison from "./investor-explore.module.css";
 import styles from "./investor-demo-analysis.module.css";
 
@@ -288,9 +288,55 @@ function selectedStores(items: ComparedStore[], [firstId, secondId]: ComparisonS
   return [first, second].filter(store => store !== undefined);
 }
 
-export function InvestorDemoComparison({ lang, watchlist, selection, periodControlId }: Props & {
+function ComparisonReport({ lang, period, storeIds, revision }: {
+  lang: Lang; period: DemoPeriod; storeIds: string[]; revision: string;
+}) {
+  const [status, setStatus] = useState<"loading" | "saved" | "stale" | "denied" | "failed">();
+  const ar = lang === "ar";
+  const labels = {
+    loading: ar ? "جارٍ تجهيز التقرير…" : "Preparing report…",
+    saved: ar ? "التقرير جاهز للتنزيل." : "Report ready to download.",
+    stale: ar ? "تغيّرت المقارنة. حدّث الصفحة وحاول مجددًا." : "The comparison changed. Refresh the page and try again.",
+    denied: ar ? "لا يمكنك تصدير التقرير لهذه المتاجر." : "You can’t export a report for these stores.",
+    failed: ar ? "تعذّر تصدير التقرير. حاول مجددًا." : "Couldn’t export the report. Try again.",
+  };
+
+  async function download() {
+    setStatus("loading");
+    try {
+      const response = await fetch("/api/local-investor/comparison-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ period, storeIds, revision }),
+      });
+      if (!response.ok) {
+        setStatus(response.status === 409 ? "stale" : response.status === 404 ? "denied" : "failed");
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = comparisonReportFilename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      setStatus("saved");
+    } catch {
+      setStatus("failed");
+    }
+  }
+
+  return <div className={styles.unavailable}>
+    <button className={styles.reportButton} type="button" disabled={status === "loading"} onClick={download}>
+      <Download size={16} aria-hidden="true" />{ar ? "تصدير التقرير" : "Export report"}
+    </button>
+    {status && <small role="status">{labels[status]}</small>}
+  </div>;
+}
+
+export function InvestorDemoComparison({ lang, watchlist, selection, periodControlId, reportRevision }: Props & {
   selection?: ComparisonSelection;
   periodControlId?: string;
+  reportRevision?: string | null;
 }) {
   const [demoPeriod, setDemoPeriod] = useState<DemoPeriod>("30d");
   const period = watchlist?.data.period ?? demoPeriod;
@@ -327,8 +373,12 @@ export function InvestorDemoComparison({ lang, watchlist, selection, periodContr
       <div className={styles.actions}>
         {!watchlist && <UnavailableAction label={addStore}
           reason={ar ? "المقارنة التجريبية تشمل متجرين فقط" : "The demo compares two stores"} />}
-        <UnavailableAction label={ar ? "تصدير التقرير" : "Export report"} reason={unavailable[lang]}
-          icon={watchlist && <Download size={16} aria-hidden="true" />} />
+        {reportRevision && visibleStores?.length === 2
+          ? <ComparisonReport key={JSON.stringify([reportRevision, ...visibleStores.map(store => store.id)])}
+            lang={lang} period={period} storeIds={visibleStores.map(store => store.id)} revision={reportRevision} />
+          : <UnavailableAction label={ar ? "تصدير التقرير" : "Export report"}
+            reason={reportRevision ? (ar ? "اختر متجرين للمقارنة" : "Choose two stores to compare") : unavailable[lang]}
+            icon={watchlist && <Download size={16} aria-hidden="true" />} />}
         {watchlist && <div className={styles.headingAdd}>
           <UnavailableAction label={addStore} reason={visibleStores?.length === 2 ? addStoreReason : unavailable[lang]}
             icon={<SquarePlus size={18} aria-hidden="true" />} />

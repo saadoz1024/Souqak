@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { comparisonReportFilename, comparisonReportRevisionHeader } from "../lib/demo-discovery-contract";
 import type { ComparedStore, StoreComparison } from "../lib/demo-discovery-contract";
 
 const demo = process.env.SOUQAK_LOCAL_INVESTOR_DEMO === "1";
 const watchlist = process.env.SOUQAK_LOCAL_INVESTOR_WATCHLIST === "1";
+const exportEnabled = watchlist && process.env.SOUQAK_LOCAL_INVESTOR_COMPARISON_EXPORT === "1";
 
 for (const lang of ["ar", "en"] as const) {
   test(`protected Comparison table and period (${lang})`, async ({ page, baseURL, request }, info) => {
@@ -43,8 +46,11 @@ for (const lang of ["ar", "en"] as const) {
     }
     const unavailableDemo = ar ? "غير متاح في العرض التجريبي" : "Unavailable in this demo";
     const report = page.getByRole("button", { name: ar ? "تصدير التقرير" : "Export report" });
-    await expect(report).toBeDisabled();
-    await expect(report).toHaveAccessibleDescription(unavailableDemo);
+    if (exportEnabled) await expect(report).toBeEnabled();
+    else {
+      await expect(report).toBeDisabled();
+      await expect(report).toHaveAccessibleDescription(unavailableDemo);
+    }
     const period = page.getByRole("combobox", { name: ar ? "الفترة" : "Period" });
     const chart = page.getByRole("slider", { name: ar ? "اختر تاريخًا في الرسم البياني" : "Choose a date on the chart" });
     if (watchlist) {
@@ -95,5 +101,62 @@ for (const lang of ["ar", "en"] as const) {
     expect(errors).toEqual([]);
     await table.screenshot({ path: info.outputPath("comparison-table.png") });
     await page.screenshot({ path: info.outputPath("comparison.png"), fullPage: true });
+  });
+
+  test(`INV-022 downloads selected stores and period (${lang})`, async ({ page, baseURL, request }, info) => {
+    test.skip(!demo || !exportEnabled, "Requires the local Investor comparison report");
+    const ar = lang === "ar";
+    const Origin = new URL(baseURL!).origin;
+    const endpoint = "/api/local-investor/comparison-report";
+    expect((await page.request.post("/api/dashboard/session", { headers: { Origin } })).status()).toBe(204);
+    await page.goto("/investor/demo/comparison?lang=" + lang);
+    const first = page.getByRole("combobox", { name: ar ? "المتجر الأول" : "First store" });
+    const period = page.getByRole("combobox", { name: ar ? "الفترة" : "Period" });
+    const report = page.getByRole("button", { name: ar ? "تصدير التقرير" : "Export report" });
+    await expect(report).toBeEnabled();
+    const initial = await page.request.get("/api/local-investor/watchlist?period=30d");
+    await first.click();
+    await page.getByRole("option", { name: ar ? /سفر/ : /Travel/ }).click();
+    await period.click();
+    await page.getByRole("option", { name: ar ? "آخر ٧ أيام" : "Last 7 days", exact: true }).click();
+    const table = page.getByRole("table", { name: ar ? "مقارنة" : "Comparison" });
+    await expect(table).toBeVisible();
+
+    const current = await page.request.get("/api/local-investor/watchlist?period=7d");
+    const projection: StoreComparison = await current.json();
+    const storeIds = ["store-travel", "store-planters"];
+    const items = storeIds.map(id => projection.items.find(store => store.id === id)!);
+    await expect(table.getByRole("columnheader")).toHaveText([ar ? "المؤشر" : "Metric", ...items.map(item => item.name[lang])]);
+    const money = (halalas: number) => (halalas / 100).toLocaleString(ar ? "ar-SA-u-nu-arab" : "en",
+      { style: "currency", currency: "SAR" });
+    const count = (amount: number) => amount.toLocaleString(ar ? "ar-SA-u-nu-arab" : "en");
+    await expect(table.getByRole("cell")).toHaveText([
+      ar ? "لا ينطبق" : "Not applicable", money(7700),
+      count(0), count(2), money(0), money(15399), count(0), count(2),
+    ]);
+
+    const input = { period: "7d", storeIds, revision: current.headers()[comparisonReportRevisionHeader.toLowerCase()] };
+    expect((await request.post(endpoint, { headers: { Origin }, data: input })).status()).toBe(404);
+    expect((await page.request.post(endpoint, { headers: { Origin },
+      data: { ...input, storeIds: ["store-travel", "store-shelving"] } })).status()).toBe(404);
+    expect((await page.request.post(endpoint, { headers: { Origin },
+      data: { ...input, revision: initial.headers()[comparisonReportRevisionHeader.toLowerCase()] } })).status()).toBe(409);
+
+    await page.route("**" + endpoint, route => route.fulfill({ status: 503 }), { times: 1 });
+    await report.click();
+    await expect(page.getByRole("status").filter({ hasText: ar ? "تعذّر تصدير التقرير" : "Couldn’t export the report" }))
+      .toBeVisible();
+    await expect(table.getByRole("columnheader")).toHaveText([ar ? "المؤشر" : "Metric", ...items.map(item => item.name[lang])]);
+    const download = page.waitForEvent("download");
+    await report.focus();
+    await report.press("Enter");
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(comparisonReportFilename);
+    expect(JSON.parse(await readFile((await file.path())!, "utf8"))).toEqual({ ...projection, items });
+    expect(await report.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      await page.evaluate(() => innerWidth),
+    );
+    await page.screenshot({ path: info.outputPath("comparison-export.png"), fullPage: true });
   });
 }

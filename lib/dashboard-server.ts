@@ -8,6 +8,11 @@ import { entries } from "./data.ts";
 import { queryCatalog } from "./public-catalog.ts";
 import { investorWatchlist } from "./demo-investor.ts";
 import {
+  comparisonMetrics, comparisonReportFilename, comparisonReportRevisionHeader,
+  type StoreComparison,
+} from "./demo-discovery-contract.ts";
+import { readJson } from "./server/route.ts";
+import {
   createDashboardFixture,
   dashboardAction,
   dashboardProducts,
@@ -186,17 +191,81 @@ export function localInvestorDemoWatchlistEnabled() {
   return !!localInvestorWatchlist();
 }
 
+function investorComparison(fixture: DashboardFixture, period: string) {
+  const data = fixture.action({ action: "investor.compare.read", period });
+  return data && "source" in data && data.source === "synthetic-order-samples" ? data : null;
+}
+
+function mayExportInvestorComparison(record: RecordState) {
+  const membership = record.fixture.selection().membership;
+  return process.env.SOUQAK_LOCAL_INVESTOR_COMPARISON_EXPORT === "1" &&
+    !process.env.SOUQAK_DATABASE_URL && membership?.active === true &&
+    membership.permissions.includes("demo.investor.compare.export");
+}
+
+function comparisonRevision(record: RecordState, data: StoreComparison) {
+  return createHash("sha256").update(JSON.stringify([sessionInstance(record), data])).digest("hex");
+}
+
 export function readLocalInvestorDemoWatchlist(request: Request) {
   if (request.method !== "GET" || !localInvestorDemoWatchlistEnabled()) return denied(404);
-  const fixture = localInvestorDemoRecord(request.headers)?.fixture;
-  if (!fixture) return denied(404);
+  const record = localInvestorDemoRecord(request.headers);
+  if (!record) return denied(404);
+  const { fixture } = record;
   const query = new URL(request.url).searchParams;
   const period = query.get("period");
   if (query.size !== Number(period !== null)) return denied(404);
   const home = fixture.action({ action: "investor.home.read", period: "all" });
   if (!home || !("tabs" in home)) return denied(404);
-  const data = period === null ? home : fixture.action({ action: "investor.compare.read", period });
-  return data ? Response.json(data, { headers }) : denied(404);
+  if (period === null) return Response.json(home, { headers });
+  const data = investorComparison(fixture, period);
+  if (!data) return denied(404);
+  const responseHeaders = new Headers(headers);
+  if (mayExportInvestorComparison(record)) {
+    responseHeaders.set(comparisonReportRevisionHeader, comparisonRevision(record, data));
+  }
+  return Response.json(data, { headers: responseHeaders });
+}
+
+export async function exportLocalInvestorComparison(request: Request) {
+  if (request.method !== "POST" || !trustedRequest(request) ||
+      !localInvestorDemoRecord(request.headers)) return denied(404);
+  const input = await readJson(request, 512);
+  if (input instanceof Response) return input;
+  const { period, storeIds, revision } = input;
+  if (Object.keys(input).length !== 3 || typeof period !== "string" ||
+      !Array.isArray(storeIds) || storeIds.length !== 2 ||
+      !storeIds.every(id => typeof id === "string" && /^store-[a-z-]+$/.test(id)) ||
+      storeIds[0] === storeIds[1] || typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision)) {
+    return denied(400);
+  }
+
+  // Resolve the session and grants after reading the body, since they can change while it arrives.
+  const record = localInvestorDemoRecord(request.headers);
+  const watchlist = localInvestorWatchlist();
+  if (!record || !watchlist || !mayExportInvestorComparison(record)) return denied(404);
+  const home = record.fixture.action({ action: "investor.home.read", period: "all" });
+  const data = investorComparison(record.fixture, period);
+  if (!home || !("tabs" in home) || !data) return denied(404);
+
+  const items = [];
+  for (const id of storeIds) {
+    const listings = watchlist.listings.filter(listing => listing.id === id);
+    const listing = listings[0];
+    const store = data.items.find(item => item.id === id);
+    if (!store || listings.length !== 1 || listing.visible !== true || listing.consented !== true ||
+        !comparisonMetrics.every(metric => listing.reportMetrics?.includes(metric))) return denied(404);
+    const { name, available, orderCount, totalHalalas, averageOrderHalalas, activeDays } = store;
+    items.push({ id: store.id, name, available, orderCount, totalHalalas, averageOrderHalalas, activeDays });
+  }
+  if (revision !== comparisonRevision(record, data)) return denied(409);
+
+  const { illustrative, source, from, asOf } = data;
+  return Response.json({ illustrative, source, period: data.period, from, asOf, items }, { headers: {
+    ...headers,
+    "Content-Disposition": `attachment; filename="${comparisonReportFilename}"`,
+    "X-Content-Type-Options": "nosniff",
+  } });
 }
 
 /** Read the current synthetic supplier selection without creating or extending a session. */
