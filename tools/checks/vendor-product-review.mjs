@@ -28,6 +28,9 @@ export default async function check({ origin, people, as, addPerson }) {
   const switcher = await addPerson("productReviewSwitcher");
   await as(null, "INSERT INTO souqak.memberships VALUES ($1,'test-one',true,$2),($1,'test-two',true,$2)",
     [switcher.accountId, ["vendor.catalog.read", "vendor.order.read"]]);
+  const timerVendor = await addPerson("productReviewTimer");
+  await as(null, "INSERT INTO souqak.memberships VALUES ($1,'test-one',true,$2)",
+    [timerVendor.accountId, ["vendor.catalog.read", "vendor.order.read"]]);
 
   const vendor = people.vendor;
   const target = origin + path + "&review=basics";
@@ -122,6 +125,7 @@ export default async function check({ origin, people, as, addPerson }) {
           const preview = page.getByRole("complementary", { name: t.preview });
           await expect(head).toHaveText(t.basics);
           await expect(preview).toContainText(t.empty);
+          if (name === "ar-1366") await captureSourceFrame(page, "v057", 1176);
           await next.press("Enter");
           await expect(page.locator(field("name"))).toBeFocused();
           await expect(page.locator(field("name"))).toHaveAttribute("aria-invalid", "true");
@@ -182,10 +186,16 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect.poll(() => preview.getByRole("img").evaluateAll(images => images.every(image =>
             image.complete && image.naturalWidth > 0))).toBe(true);
           await capture(page, name, "images-main");
+          if (name === "ar-1366") await captureSourceFrame(page, "v058", 1106);
           await next.press("Enter");
           await expect(head).toHaveText(t.pricing);
           const price = page.locator(field("price"));
           const stock = page.locator(field("stock"));
+          if (name === "ar-1366") {
+            await price.fill("120.00");
+            await stock.fill("25");
+            await captureSourceFrame(page, "v061", 1495);
+          }
           await stock.fill("-2");
           for (const rejected of ["0", "45.555"]) {
             await price.fill(rejected);
@@ -208,6 +218,7 @@ export default async function check({ origin, people, as, addPerson }) {
           await next.press("Enter");
           await expect(head).toHaveText(t.shipping);
           await expect(head).toBeFocused();
+          if (name === "ar-1366") await captureSourceFrame(page, "v059", 1826);
           await page.locator(field("weight")).fill("2.5");
           await page.locator(field("width")).fill("12");
           if (name === "en-390") {
@@ -300,9 +311,9 @@ export default async function check({ origin, people, as, addPerson }) {
       console.log("ok - denied direct review preserved the pending business switch until normal confirmation");
     });
 
-    await visit(vendor, "en", { width: 1366, height: 900 }, async page => {
+    await visit(timerVendor, "en", { width: 1366, height: 900 }, async page => {
       await page.clock.install();
-      await as(null, "UPDATE auth_private.sessions SET expires_at=$1 WHERE account_id=$2", [Date.now() + 75_000, vendor.accountId]);
+      await as(null, "UPDATE auth_private.sessions SET expires_at=$1 WHERE account_id=$2", [Date.now() + 75_000, timerVendor.accountId]);
       await page.goto(target);
       await page.locator(field("name")).fill("Will expire with a poll pending");
       const protectedControls = page.locator("#vendor-frame-account, #vendor-frame-notifications, #vendor-frame-products");
@@ -380,6 +391,21 @@ export default async function check({ origin, people, as, addPerson }) {
 
   async function capture(page, name, stage) {
     if (shots) await page.screenshot({ path: `${shots}/${name}-${stage}.png`, fullPage: true });
+  }
+
+  async function captureSourceFrame(page, frame, height) {
+    if (!shots) return;
+    const original = page.viewportSize();
+    try {
+      await page.setViewportSize({ width: 1440, height });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        window.scrollTo(0, 0);
+      });
+      await page.screenshot({ path: `${shots}/ar-1440-${frame}.png` });
+    } finally {
+      await page.setViewportSize(original);
+    }
   }
 }
 
