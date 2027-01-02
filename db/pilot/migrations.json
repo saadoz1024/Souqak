@@ -255,5 +255,9 @@
   [
     "2027-01-02-vendor-wallet.sql",
     "5e9b1e40a50fc36cc323f2c11aca320247e33f9cfcd4164e094d7db932e7b244"
+  ],
+  [
+    "2027-01-02-watchlist-consent.sql",
+    "5816da70185caf760ee6c3017adf85e8a4aadf008c9c94f18806ee9a497a1921"
   ]
 ]

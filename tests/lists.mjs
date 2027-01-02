@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import {
-  changeSearches, listFavoriteFactories, listFavoriteProducts, listFavoriteSuppliers, listFollowed, listSaved, listSearches, listWatched,
+  changeSearches, createWatchlist, listFavoriteFactories, listFavoriteProducts, listFavoriteSuppliers, listFollowed, listSaved, listSearches, listWatched,
   setFavoriteFactory, setFavoriteProduct, setFavoriteSupplier, setFollowed, setSaved, setWatched, storeFollowers,
 } from "../lib/server/lists.ts";
+import { accountHeader, createAccounts } from "../lib/server/request.ts";
 import { start } from "./fixtures/people-lists.mjs";
 
 // The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
@@ -18,7 +19,7 @@ const ask = (search = "") => new URLSearchParams(search);
 const ok = answer => (assert.ok(answer.ok, JSON.stringify(answer)), answer.value);
 
 test("lists", async t => {
-  const { db, admin, person, member, a, b } = await start(t, new PGlite());
+  const { db, admin, person, member, a, b, auth, signIns } = await start(t, new PGlite());
   const rights = ["vendor.favorite.own", "supplier.favorite.own", "investor.watchlist.own"];
   await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[]", [rights]);
   const shopA = member(a.accountId, "shop-a", rights);
@@ -202,16 +203,78 @@ test("lists", async t => {
 
   await t.test("an investor watches an open store once", async () => {
     await admin("INSERT INTO souqak.stores (id, active, kind) VALUES ('v1', true, 'vendor')");
+    assert.deepEqual(await setWatched(shopA, "v1", true), await setWatched(shopA, "no-store", true));
+    await admin(`INSERT INTO souqak.business_hearts (account_id, merchant_id, kind, target_id)
+      VALUES ($1, 'shop-a', 'investment', 'v1')`, [a.accountId]);
+    const legacy = ok(await listWatched(shopA, ask()));
+    assert.deepEqual([legacy.items, legacy.total, legacy.hidden], [[], 0, 1]);
+    ok(await setWatched(shopA, "v1", false));
+    await admin("INSERT INTO souqak.watchlist_consents (store_id) VALUES ('shop-b'), ('v1')");
     for (const store of ["shop-b", "v1", "shop-b"]) ok(await setWatched(shopA, store, true));
     assert.equal((await setWatched(shopA, "no-store", true)).code, "missing");
     const list = ok(await listWatched(shopA, ask()));
     assert.deepEqual([list.items.map(x => x.store), list.total], [["v1", "shop-b"], 2]);
+    await admin("UPDATE souqak.watchlist_consents SET revoked_at=now() WHERE store_id='v1'");
+    const withdrawn = ok(await listWatched(shopA, ask()));
+    assert.deepEqual([withdrawn.items, withdrawn.total, withdrawn.hidden], [list.items.slice(1), 1, 1]);
+    assert.equal((await setWatched(shopA, "v1", true)).code, "missing");
+    await admin("UPDATE souqak.watchlist_consents SET revoked_at=NULL WHERE store_id='v1'");
+    assert.deepEqual(ok(await listWatched(shopA, ask())), list);
     await admin("UPDATE souqak.stores SET active=false WHERE id='v1'");
     const left = ok(await listWatched(shopA, ask()));
     assert.deepEqual([left.total, left.hidden], [1, 1]);
+    assert.equal((await setWatched(shopA, "v1", true)).code, "missing");
     ok(await setWatched(shopA, "v1", false));
     assert.equal(ok(await listWatched(shopA, ask())).hidden, 0);
     assert.equal(ok(await listWatched(shopB, ask())).total, 0);
+  });
+
+  await t.test("watchlist requests use the signed-in account and recheck stored consent", async () => {
+    const origin = "http://127.0.0.1:3142";
+    const accounts = createAccounts(db, { origin }, { security: { authFor: () => auth } });
+    const handle = createWatchlist(async headers => {
+      const businesses = await accounts.who.businesses(headers);
+      const active = businesses?.filter(business => business.active);
+      return active?.length === 1 ? accounts.who.member(headers, active[0].id) : null;
+    }, origin);
+    const request = (session, accountId, body) => handle(new Request(origin + "/watchlist", {
+      method: body ? "POST" : "GET",
+      headers: {
+        ...(session && { cookie: accounts.cookie.write(session).split(";")[0] }),
+        ...(body && { origin, "content-type": "application/json", [accountHeader]: accountId }),
+        host: new URL(origin).host,
+      },
+      ...(body && { body: JSON.stringify(body) }),
+    }));
+    const watched = { store: "shop-b", watched: true };
+    const post = (body = watched) => request(signIns.a, a.accountId, body);
+    const read = async () => {
+      const response = await request(signIns.a);
+      assert.equal(response.status, 200);
+      return (await response.json()).result;
+    };
+
+    assert.equal((await request()).status, 401);
+    assert.equal((await request(signIns.b, a.accountId, watched)).status, 409);
+    assert.equal((await post({ ...watched, merchantId: "shop-b" })).status, 400);
+    assert.equal((await post({ ...watched, store: "shop-a" })).status, 404);
+    assert.equal((await post()).status, 200);
+    assert.equal((await post()).status, 200);
+    const first = await read();
+    assert.deepEqual(first.items.map(item => item.store), ["shop-b"]);
+    const other = await request(signIns.b);
+    assert.equal(other.status, 200);
+    assert.deepEqual((await other.json()).result.items, []);
+    assert.deepEqual(await admin("SELECT target_id FROM souqak.business_hearts WHERE kind='investment'"),
+      [{ target_id: "shop-b" }]);
+
+    await admin("UPDATE souqak.watchlist_consents SET revoked_at=now() WHERE store_id='shop-b'");
+    assert.equal((await post()).status, 404);
+    assert.deepEqual((await read()).items, []);
+    await admin("UPDATE souqak.watchlist_consents SET revoked_at=NULL WHERE store_id='shop-b'");
+    assert.deepEqual(await read(), first);
+    assert.equal((await post({ ...watched, watched: false })).status, 200);
+    assert.deepEqual((await read()).items, []);
   });
 
   await t.test("without the right, the store or the person nothing opens, also in the database", async () => {
@@ -231,7 +294,8 @@ test("lists", async t => {
     assert.equal((await setSaved(a, "shop-a-cup", false)).code, "denied");
     assert.equal((await listSaved(a, ask())).code, "denied");
     await admin("INSERT INTO souqak.permissions VALUES ('shopper.saved.own','shopper')");
-    for (const sql of ["SELECT * FROM souqak.business_hearts", "SELECT souqak.investor_may_see('shop-a')",
+    for (const sql of ["SELECT * FROM souqak.business_hearts", "SELECT * FROM souqak.watchlist_consents",
+      "UPDATE souqak.watchlist_consents SET revoked_at=NULL", "SELECT souqak.investor_may_see('shop-a')",
       "SELECT souqak.put_heart('shop-a','investment','shop-b')"])
       await assert.rejects(a.query(sql), { code: "42501" }, sql);
   });
@@ -239,6 +303,7 @@ test("lists", async t => {
   await t.test("at most 500 of each", async () => {
     await admin("UPDATE souqak.memberships SET permissions = $2::text[] WHERE user_id=$1", [a.accountId, rights]);
     await admin("INSERT INTO souqak.stores (id, active) SELECT 'many-' || n, true FROM generate_series(1, 500) n");
+    await admin("INSERT INTO souqak.watchlist_consents (store_id) VALUES ('many-500')");
     await admin(`INSERT INTO souqak.business_hearts (account_id, merchant_id, kind, target_id)
       SELECT $1, 'shop-a', 'investment', 'many-' || n FROM generate_series(1, 499) n`, [a.accountId]);
     ok(await setWatched(shopA, "shop-b", true));
