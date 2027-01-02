@@ -21,7 +21,10 @@ export type ConversationMessage = {
 
 export type ConversationDetailItem = ConversationListItem & {
   messages: ConversationMessage[];
+  canSimulateReply?: true;
 };
+
+export const conversationReplyLimit = 2000;
 
 export type ConversationsRequest =
   | { action: "list" }

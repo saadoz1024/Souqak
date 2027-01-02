@@ -24,7 +24,7 @@ import {
   selectLocalConversationScope,
   type LocalConversationAssignment,
 } from "./server/local-conversations-authority.ts";
-import { trustedLocalConversationPost } from "./server/local-conversations.ts";
+import { localConversationRepliesEnabled, trustedLocalConversationPost } from "./server/local-conversations.ts";
 
 
 const draft: Entry = {
@@ -474,6 +474,15 @@ function confirmedLocalConversationRecord(request: Request) {
 export function readLocalConversationAuthority(request: Request) {
   const record = confirmedLocalConversationRecord(request);
   return record ? readLocalConversationSelection(record) : null;
+}
+
+export function usesLocalInvestorConversations(headers: RequestHeaders): boolean {
+  if (!localConversationRepliesEnabled()) return false;
+  const record = lookup(headers);
+  if (!record) return false;
+  const instance = sessionInstance(record);
+  const selection = readLocalConversationSelection(record);
+  return selection?.instance === instance && selection.role === "investor";
 }
 
 // The isolated synthetic launcher selects or revokes a scope on an already

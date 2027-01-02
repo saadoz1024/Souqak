@@ -3,9 +3,10 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { ArrowLeft, Bell, ChevronDown, CircleUserRound, Ellipsis, History, House, MessageSquareText, Search, ShoppingCart, Star } from "lucide-react";
-import type {
-  ConversationArea,
-  ConversationsRequest,
+import {
+  conversationReplyLimit,
+  type ConversationArea,
+  type ConversationsRequest,
 } from "../../lib/conversations-contract";
 import { copy, type ConversationLocale } from "./copy";
 import {
@@ -24,8 +25,8 @@ import styles from "./conversations.module.css";
 import investorStyles from "./investor-conversations.module.css";
 
 type Props = { area: ConversationArea; initialLocale: ConversationLocale } & (
-  | { area: "investor"; useInvestorReader: true; cart?: { count?: number }; noticeCount?: number }
-  | { useInvestorReader?: false; cart?: never; noticeCount?: never }
+  | { area: "investor"; useInvestorReader: true; syntheticInvestor?: true; cart?: { count?: number }; noticeCount?: number }
+  | { useInvestorReader?: false; syntheticInvestor?: never; cart?: never; noticeCount?: never }
 );
 type Request = ConversationsRequest | InvestorRequest;
 type View = ConversationView | InvestorView;
@@ -49,18 +50,21 @@ function isInvestorList(view: View | undefined): view is Extract<InvestorView, {
   return view?.kind === "list" && "next" in view;
 }
 
-export function Conversations({ area, initialLocale, useInvestorReader = false, cart, noticeCount }: Props) {
+export function Conversations({ area, initialLocale, useInvestorReader = false, syntheticInvestor, cart, noticeCount }: Props) {
   const [locale, setLocale] = useState(initialLocale);
   const [view, setView] = useState<View>({ kind: "checking" });
   const [filter, setFilter] = useState<ConversationFilter>("all");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft>(null);
   const [canceled, setCanceled] = useState(false);
+  const [replyStatus, setReplyStatus] = useState<"pending" | "failed" | "simulated">();
+  const reply = useRef<AbortController>(null);
   const [investorList, setInvestorList] = useState<Extract<InvestorView, { kind: "list" }>>();
   const [messageSearch, setMessageSearch] = useState<string>();
   const [showListControls, setShowListControls] = useState(false);
   const reader = useRef<{
     read: (request: Request) => Promise<View | undefined>;
+    simulateReply?: ReturnType<typeof createConversationReader>["simulateReply"];
   } | null>(null);
   const investorRead = useRef<(request: InvestorRequest, restoreDetail?: InvestorRequest) => void>(null);
   const investorListRequest = useRef<Extract<InvestorRequest, { action: "list" }>>(listRequest);
@@ -105,7 +109,17 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
   const unread = counts === undefined ? undefined : unreadSummary(locale, counts.messages);
   const showSiteCounts = view.kind === "list" || view.kind === "detail";
   const openId = view.kind === "detail" ? view.item.id : undefined;
+  const canSimulateReply = (area === "supplier" || syntheticInvestor) &&
+    view.kind === "detail" && view.item.canSimulateReply === true;
   const Frame = useInvestorReader ? "div" : Fragment;
+
+  function clearDraft() {
+    reply.current?.abort();
+    reply.current = null;
+    setDraft(null);
+    setCanceled(false);
+    setReplyStatus(undefined);
+  }
 
   useEffect(() => {
     command.current = listRequest;
@@ -169,21 +183,29 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
         setQuery("");
         setFilter("all");
       }
-      if (next.kind !== "detail" && next.kind !== "checking") {
-        setDraft(null);
-        setCanceled(false);
-      }
+      if (next.kind !== "checking" && (next.kind !== "detail" ||
+          (area !== "vendor" && next.item.canSimulateReply !== true))) clearDraft();
       setView(next);
     };
-    const investor = useInvestorReader ? createInvestorConversationReader(publish, fetch, true) : undefined;
-    const controller = investor ?? createConversationReader(area, publish);
+    const local = createConversationReader(area, next => {
+      const request = activeInvestorRead?.request;
+      if (syntheticInvestor && next.kind === "list" && request?.action === "list") {
+        publish({ kind: "list", items: filterConversations(next.items, request.show ?? "all", request.find ?? ""), next: null });
+      } else if (syntheticInvestor && next.kind === "detail") {
+        publish({ ...next, more: false });
+      } else {
+        publish(next);
+      }
+    });
+    const storedInvestor = useInvestorReader && !syntheticInvestor
+      ? createInvestorConversationReader(publish, fetch, true) : undefined;
+    const controller = storedInvestor ?? local;
     const requestInvestor = async (
       request: InvestorRequest, background = false, restoreDetail?: InvestorRequest,
     ) => {
-      if (!investor) return;
       const operation = { request, background, restoreDetail };
       activeInvestorRead = operation;
-      const result = await investor.read(request, true);
+      const result = syntheticInvestor ? await local.read(request) : await storedInvestor?.read(request, true);
       if (activeInvestorRead !== operation) return;
       activeInvestorRead = undefined;
       if (restoreDetail && command.current === restoreDetail && result?.kind === "list") {
@@ -193,13 +215,13 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
         refresh();
       }
     };
-    investorRead.current = investor ? (request, restoreDetail) => {
+    investorRead.current = useInvestorReader ? (request, restoreDetail) => {
       void requestInvestor(request, false, restoreDetail);
     } : null;
     reader.current = controller;
     const refresh = () => {
       if (document.hidden) return;
-      if (investor) {
+      if (useInvestorReader) {
         if (activeInvestorRead && !activeInvestorRead.background) {
           refreshQueued = true;
           return;
@@ -237,8 +259,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
     };
     const leaving = () => {
       flushSync(() => {
-        setDraft(null);
-        setCanceled(false);
+        clearDraft();
       });
       hide();
     };
@@ -253,6 +274,8 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
     const interval = window.setInterval(refresh, 60_000);
     refresh();
     return () => {
+      reply.current?.abort();
+      reply.current = null;
       controller.dispose();
       reader.current = null;
       investorRead.current = null;
@@ -262,7 +285,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
       window.removeEventListener("pageshow", restore);
       window.clearInterval(interval);
     };
-  }, [area, useInvestorReader]);
+  }, [area, syntheticInvestor, useInvestorReader]);
 
   useLayoutEffect(() => {
     if (view.kind !== "list" || !restoreListScroll.current) return;
@@ -350,13 +373,13 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
   function showList() {
     setOpeningPhoneThread(false);
     setMessageSearch(undefined);
-    setDraft(null);
-    setCanceled(false);
+    clearDraft();
     if (useInvestorReader) restoreListScroll.current = true;
     read(useInvestorReader ? investorListRequest.current : listRequest);
   }
 
   function openThread(id: string) {
+    if (selectedId.current !== id) clearDraft();
     const request = { action: "detail", id } as const;
     if (useInvestorReader) {
       listScroll.current = listRows.current?.scrollTop ?? 0;
@@ -376,7 +399,8 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
 
   function readInvestorList(next: Extract<InvestorRequest, { action: "list" }>) {
     listScroll.current = 0;
-    read(next, false, command.current.action === "detail");
+    if (syntheticInvestor && command.current.action === "detail") clearDraft();
+    read(next, false, !syntheticInvestor && command.current.action === "detail");
   }
 
   function search(next: string) {
@@ -394,11 +418,33 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
     setDraft((value) => updateDraft(value, { action: "review" }));
   }
 
+  async function simulateReply() {
+    const simulate = reader.current?.simulateReply;
+    if (!simulate || !canSimulateReply || !openId || draft?.phase !== "review" || reply.current) return;
+    const operation = new AbortController();
+    reply.current = operation;
+    setReplyStatus("pending");
+    const result = await simulate(openId, draft.text, operation.signal);
+    if (reply.current !== operation) return;
+    reply.current = null;
+    if (result === "denied") {
+      clearDraft();
+      read({ action: "detail", id: openId });
+    } else if (result === "failed") {
+      setDraft(updateDraft(draft, { action: "edit" }));
+      setReplyStatus("failed");
+    } else {
+      setDraft(null);
+      setReplyStatus("simulated");
+    }
+  }
+
   useEffect(() => {
+    if (replyStatus === "pending") return;
     if (draft?.phase === "edit") draftField.current?.focus();
     if (draft?.phase === "review") reviewHeading.current?.focus();
-    if (canceled) draftButton.current?.focus();
-  }, [draft?.phase, canceled]);
+    if (canceled || replyStatus === "simulated") draftButton.current?.focus();
+  }, [draft?.phase, canceled, replyStatus]);
 
   return (
     <main
@@ -671,13 +717,13 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
             ) : (
               <p>{messageSearch ? (ar ? "لا توجد رسائل مطابقة." : "No matching messages.") : t.noMessages}</p>
             )}
-            {useInvestorReader && (
+            {useInvestorReader && !canSimulateReply && (
               <div className={investorStyles.composer}>
                 <input disabled aria-label={ar ? "إرسال الرسائل غير متاح هنا" : "Sending messages is unavailable here"}
                   placeholder={ar ? "إرسال الرسائل غير متاح هنا" : "Sending messages is unavailable here"} />
               </div>
             )}
-            {area === "vendor" && (
+            {(area === "vendor" || canSimulateReply) && (
               <div className={styles.draft}>
                 {!draft && (
                   <button
@@ -686,6 +732,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
                     type="button"
                     onClick={() => {
                       setCanceled(false);
+                      setReplyStatus(undefined);
                       setDraft(updateDraft(null, { action: "open" }));
                     }}
                   >
@@ -702,6 +749,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
                       ref={draftField}
                       dir="auto"
                       rows={4}
+                      maxLength={canSimulateReply ? conversationReplyLimit : undefined}
                       value={draft.text}
                       onChange={(event) =>
                         setDraft(
@@ -735,24 +783,32 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
                       {draft.text}
                     </p>
                     <div className={styles.controls}>
+                      {canSimulateReply && (
+                        <button className={styles.primary} type="button" onClick={() => void simulateReply()}
+                          disabled={replyStatus === "pending"}>
+                          {replyStatus === "pending" ? t.simulating : t.simulate}
+                        </button>
+                      )}
                       <button
-                        className={styles.primary}
+                        className={canSimulateReply ? undefined : styles.primary}
                         type="button"
+                        disabled={replyStatus === "pending"}
                         onClick={() => {
                           setDraft(updateDraft(draft, { action: "edit" }));
                         }}
                       >
                         {t.edit}
                       </button>
-                      <button type="button" onClick={cancelDraft}>
+                      <button type="button" onClick={cancelDraft} disabled={replyStatus === "pending"}>
                         {t.cancel}
                       </button>
                     </div>
                   </>
                 )}
                 <p className={styles.notice} role="status">
-                  {canceled ? t.canceled : null}
+                  {canceled ? t.canceled : replyStatus === "simulated" ? t.simulated : null}
                 </p>
+                {replyStatus === "failed" && <p role="alert">{t.simulationFailed}</p>}
               </div>
             )}
           </Frame>
@@ -801,6 +857,7 @@ export function Conversations({ area, initialLocale, useInvestorReader = false, 
   );
 
   function cancelDraft() {
+    setReplyStatus(undefined);
     setDraft(updateDraft(draft, { action: "cancel" }));
     setCanceled(true);
   }
