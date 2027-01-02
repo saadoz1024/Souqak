@@ -158,7 +158,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     const issued = ++operation.current;
     if (fromHistory) setHistoryTarget(target);
     setMoving(true);
-    const allowed = await recheck(true);
+    const allowed = await recheck(true, true);
     if (issued !== operation.current) return;
     if (allowed) showStep(target, fromHistory,
       !retrying || document.activeElement === document.body || document.activeElement === retryButton.current,

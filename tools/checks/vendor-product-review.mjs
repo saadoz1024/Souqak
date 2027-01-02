@@ -429,8 +429,16 @@ export default async function check({ origin, people, as, addPerson }) {
               await page.clock.fastForward(60_000);
               await expect(main.getByRole("status").filter({ hasText: t.checking })).toBeVisible();
               await expect(head).toHaveCount(0);
-              assert.equal(accessRequests, requestsBeforeBack + 1, "Forward and the poll share the held access check");
-              await route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" });
+              assert.equal(accessRequests, requestsBeforeBack + 1, "Forward waits for the held Back check to settle");
+              const fail = route => route.fulfill({ status: 503, contentType: "text/plain", body: "Temporary synthetic failure" });
+              await holdAccessRequest(page, () => fail(route), async fresh => {
+                assert.equal(accessRequests, requestsBeforeBack + 2, "Forward dispatched a fresh check");
+                await expect(main.getByRole("status").filter({ hasText: t.checking })).toBeVisible();
+                await expect(main.getByRole("alert")).toHaveCount(0);
+                await expect(head).toHaveCount(0);
+                await expect(preview).toHaveCount(0);
+                await fail(fresh);
+              });
             });
             await expect(main.getByRole("alert")).toHaveText(t.failed);
             await expect(head).toHaveCount(0);
@@ -443,7 +451,7 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(head).toHaveText(t.shipping);
             await expect(head).toBeFocused();
             await expect(page.locator(field("width"))).toHaveValue("12");
-            console.log("ok - Forward superseded the held Back; a later poll restored only current Shipping");
+            console.log("ok - Forward required a fresh check after the held Back; a later poll recovered its failure");
           }
           await back.press("Enter");
           await expect(next).toBeFocused();

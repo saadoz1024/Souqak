@@ -19,6 +19,7 @@ export function VendorProductReviewAccess({ lang, expiresAt, verifyAction, child
 }) {
   const [ended, setEnded] = useState(false);
   const closed = useRef(false);
+  const isClosed = useCallback(() => closed.current, []);
   const end = useCallback(() => {
     closed.current = true;
     setEnded(true);
@@ -50,6 +51,6 @@ export function VendorProductReviewAccess({ lang, expiresAt, verifyAction, child
   }, [end, expiresAt]);
 
   return <ReviewEnded value={ended}>
-    <FactoryAccess lang={lang} status={false} verifyAction={verify}>{children}</FactoryAccess>
+    <FactoryAccess lang={lang} status={false} verifyAction={verify} isClosed={isClosed}>{children}</FactoryAccess>
   </ReviewEnded>;
 }
