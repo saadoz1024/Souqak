@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Eye } from "lucide-react";
 import type { Locale } from "../../../../lib/catalog";
 import { productReviewStep, productReviewSteps, validReviewPrice, validReviewStock, type ProductReviewStep } from "../../../../lib/product-review";
 import shared from "../../../../components/dashboards/vendor-home.module.css";
@@ -11,6 +12,7 @@ import styles from "./vendor-product-review.module.css";
 const copy = {
   en: {
     basics: "Basic information", images: "Images", pricing: "Price and stock", shipping: "Shipping information",
+    priceGroup: "Price", stockGroup: "Stock", dimensions: "Dimensions",
     intro: "This is a preview. Your entries disappear when you exit.",
     name: "Product name", description: "Description", category: "Category", brand: "Brand",
     categoryEmpty: "Choose a category", home: "Home", office: "Office",
@@ -25,6 +27,7 @@ const copy = {
   },
   ar: {
     basics: "المعلومات الأساسية", images: "الصور", pricing: "السعر والمخزون", shipping: "معلومات الشحن",
+    priceGroup: "السعر", stockGroup: "المخزون", dimensions: "الأبعاد",
     intro: "هذه معاينة. ستختفي المدخلات عند الخروج.",
     name: "اسم المنتج", description: "الوصف", category: "الفئة", brand: "العلامة التجارية",
     categoryEmpty: "اختر فئة", home: "المنزل", office: "المكتب",
@@ -51,7 +54,9 @@ const fieldId = (field: FieldName) => `product-review-${field}`;
 const headingId = "product-review-step";
 const nextId = "product-review-next";
 
-export function VendorProductReview({ lang, exitHref }: { lang: Locale; exitHref: string }) {
+type ReviewProps = { lang: Locale; title: string; exitHref: string };
+
+export function VendorProductReview({ lang, title, exitHref }: ReviewProps) {
   const { access } = useFactoryAccess();
   const reviewEnded = useVendorReviewEnded() || access === "ended";
   const ended = useRef<HTMLParagraphElement>(null);
@@ -60,14 +65,17 @@ export function VendorProductReview({ lang, exitHref }: { lang: Locale; exitHref
     if (reviewEnded) ended.current?.focus();
   }, [reviewEnded]);
 
-  if (!reviewEnded) return <ReviewSteps lang={lang} exitHref={exitHref} />;
-  return <section className={`${shared.panel} ${styles.ended}`}>
-    <p ref={ended} tabIndex={-1} role="alert">{t.ended}</p>
-    <a className={shared.secondary} href={exitHref}>{t.return}</a>
-  </section>;
+  if (!reviewEnded) return <ReviewSteps lang={lang} title={title} exitHref={exitHref} />;
+  return <>
+    <h1>{title}</h1>
+    <section className={`${shared.panel} ${styles.ended}`}>
+      <p ref={ended} tabIndex={-1} role="alert">{t.ended}</p>
+      <a className={shared.secondary} href={exitHref}>{t.return}</a>
+    </section>
+  </>;
 }
 
-function ReviewSteps({ lang, exitHref }: { lang: Locale; exitHref: string }) {
+function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
   const { access, recheck } = useFactoryAccess();
   const [step, setStep] = useState<ProductReviewStep>("basics");
   const [values, setValues] = useState(blank);
@@ -184,70 +192,103 @@ function ReviewSteps({ lang, exitHref }: { lang: Locale; exitHref: string }) {
     return value && <div><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>;
   }
 
-  const form = <div className={styles.review}>
-    <header className={styles.reviewHeader}>
-      <p>{t.intro}</p>
-      <a id="product-review-exit" className={step === "shipping" ? shared.primary : shared.secondary} href={exitHref}>{t.exit}</a>
-    </header>
-    {access === "ready" && !moving && !historyTarget && <>
-      <ol className={styles.steps} aria-label={lang === "ar" ? "خطوات المعاينة" : "Review steps"}>
-        {productReviewSteps.map((item, position) => <li key={item} aria-current={step === item ? "step" : undefined}>
-          <span aria-hidden="true">{new Intl.NumberFormat(lang).format(position + 1)}</span>{t[item]}
-        </li>)}
-      </ol>
-      <div className={styles.columns}>
-        <form className={`${shared.panel} ${styles.card}`} onSubmit={next} noValidate autoComplete="off" aria-labelledby={headingId}>
-          <h2 id={headingId} tabIndex={-1}>{t[step]}</h2>
-          {step === "basics" && <div className={styles.fields}>
-            {field("name")}{field("category")}{field("description")}{field("brand")}
-          </div>}
-          {step === "images" && <>
-            <p>{t.samples}</p>
-            <ul className={styles.samples} role="list">
-              {samples.map(sample => <li key={sample} id={`product-review-image-${sample}`} tabIndex={-1}>
-                {sampleImage(sample, "")}
-                <span>{t[sample]}</span>
-                {sample === images[0] ? <strong className={styles.mainImage}>{t.main}</strong>
-                  : <button type="button" className={shared.secondary} onClick={() => choose(sample)}
-                    aria-label={`${images.includes(sample) ? t.promote : t.select} · ${t[sample]}`}>
-                    {images.includes(sample) ? t.promote : t.select}
-                  </button>}
-              </li>)}
-            </ul>
-          </>}
-          {step === "pricing" && <div className={styles.fields}>{field("price", "decimal")}{field("stock", "numeric")}</div>}
-          {step === "shipping" && <div className={styles.fields}>{field("weight", "decimal")}{field("width", "decimal")}</div>}
-          <div className={styles.actions}>
-            {step !== "shipping" && <button id={nextId} type="submit" className={shared.primary} disabled={moving}>{t.next}</button>}
-            {index > 0 && <button type="button" className={shared.secondary} disabled={moving} onClick={() => history.back()}>{t.back}</button>}
+  const ready = access === "ready" && !moving && !historyTarget;
+  const Previous = lang === "ar" ? ArrowRight : ArrowLeft;
+  const Next = lang === "ar" ? ArrowLeft : ArrowRight;
+  const exit = <a id="product-review-exit" className={ready && step === "shipping" ? shared.primary : shared.secondary}
+    href={exitHref}>{t.exit}</a>;
+
+  return <div className={styles.review}>
+    <div className={styles.flow}>
+      <header className={styles.reviewHeader}>
+        <h1>{title}</h1>
+        <p>{t.intro}</p>
+      </header>
+      {access === "failed" ? <div className={`${shared.panel} ${styles.ended}`}>
+        <p role="alert">{lang === "ar" ? "تعذّر التحقّق من الجلسة." : "Couldn’t verify the session."}</p>
+        <button type="button" className={shared.secondary} onClick={retry}>
+          {lang === "ar" ? "إعادة المحاولة" : "Retry"}
+        </button>
+      </div> : <FactoryAccessStatus lang={lang} />}
+      {!ready ? <div>{exit}</div> : <>
+        <ol className={`${shared.panel} ${styles.steps}`} aria-label={lang === "ar" ? "خطوات المعاينة" : "Review steps"}>
+          {productReviewSteps.map((item, position) => <li key={item} aria-current={step === item ? "step" : undefined}
+            data-complete={position < index || undefined}>
+            <span aria-hidden="true">{new Intl.NumberFormat(lang).format(position + 1)}</span>{t[item]}
+          </li>)}
+        </ol>
+        <form className={styles.flow} onSubmit={next} noValidate autoComplete="off" aria-labelledby={headingId}>
+          <section className={`${shared.panel} ${styles.card}`}>
+            <h2 id={headingId} tabIndex={-1}>{t[step]}</h2>
+            {step === "basics" && <div className={styles.basics}>
+              {field("name")}{field("description")}
+              <div className={styles.fields}>{field("brand")}{field("category")}</div>
+            </div>}
+            {step === "images" && <>
+              <p className={styles.hint}>{t.samples}</p>
+              <ul className={styles.samples} role="list">
+                {[...images, ...samples.filter(sample => !images.includes(sample))].map(sample =>
+                  <li key={sample} id={`product-review-image-${sample}`} tabIndex={-1}>
+                    <div className={styles.sampleImage}>
+                      {sampleImage(sample, "")}
+                      {sample === images[0] && <span className={styles.mainBadge} aria-hidden="true">
+                        {new Intl.NumberFormat(lang).format(1)}
+                      </span>}
+                    </div>
+                    <span>{t[sample]}</span>
+                    {sample === images[0] ? <strong className={styles.mainImage}>{t.main}</strong>
+                      : <button type="button" className={shared.secondary} onClick={() => choose(sample)}
+                        aria-label={`${images.includes(sample) ? t.promote : t.select} · ${t[sample]}`}>
+                        {images.includes(sample) ? t.promote : t.select}
+                      </button>}
+                  </li>)}
+              </ul>
+            </>}
+            {step === "pricing" && <div className={styles.group}>
+              <h3>{t.priceGroup}</h3>
+              {field("price", "decimal")}
+            </div>}
+            {step === "shipping" && <>
+              <div className={`${styles.group} ${styles.dimensions}`}>
+                <h3>{t.dimensions}</h3>
+                {field("width", "decimal")}
+              </div>
+              {field("weight", "decimal")}
+            </>}
+          </section>
+          {step === "pricing" && <section className={`${shared.panel} ${styles.card} ${styles.group}`}>
+            <h3>{t.stockGroup}</h3>
+            {field("stock", "numeric")}
+          </section>}
+          <div className={`${shared.panel} ${styles.actions}`}>
+            {step !== "shipping" && exit}
+            <div className={styles.stepButtons}>
+              {index > 0 && <button type="button" className={shared.secondary} onClick={() => history.back()}>
+                <Previous size={16} aria-hidden="true" />{t.back}
+              </button>}
+              {step === "shipping" ? exit : <button id={nextId} type="submit" className={shared.primary}>
+                {t.next}<Next size={16} aria-hidden="true" />
+              </button>}
+            </div>
           </div>
         </form>
-        <aside className={`${shared.panel} ${styles.preview}`} aria-labelledby="product-review-preview">
-          <h2 id="product-review-preview">{t.preview}</h2>
-          {images.length ? <ol className={styles.previewImages} aria-label={t.images}>
-            {images.map(sample => <li key={sample}>{sampleImage(sample)}</li>)}
-          </ol> : <p className={styles.empty}>{t.noImage}</p>}
-          {values.name && <h3><bdi>{values.name}</bdi></h3>}
-          {values.description && <p dir="auto">{values.description}</p>}
-          <dl>
-            {summary(t.category, values.category === "home" ? t.home : values.category === "office" ? t.office : "")}
-            {summary(t.brand, values.brand)}
-            {summary(t.price, validReviewPrice(values.price) && values.price)}
-            {summary(t.stock, validReviewStock(values.stock) && values.stock)}
-            {summary(t.weight, values.weight)}
-            {summary(t.width, values.width)}
-          </dl>
-        </aside>
-      </div>
-    </>}
+      </>}
+    </div>
+    {ready && <aside className={`${shared.panel} ${styles.preview}`} aria-labelledby="product-review-preview">
+      <h2 id="product-review-preview"><Eye size={18} aria-hidden="true" />{t.preview}</h2>
+      {images.length ? <ol className={styles.previewImages} aria-label={t.images}>
+        {images.map(sample => <li key={sample}>{sampleImage(sample)}</li>)}
+      </ol> : <p className={styles.empty}>{t.noImage}</p>}
+      {validReviewPrice(values.price) && <p className={styles.previewPrice}>{t.price} <bdi>{values.price}</bdi></p>}
+      {values.name && <h3><bdi>{values.name}</bdi></h3>}
+      {values.description && <p dir="auto">{values.description}</p>}
+      <dl>
+        {summary(t.category, values.category === "home" ? t.home : values.category === "office" ? t.office : "")}
+        {summary(t.brand, values.brand)}
+        {summary(t.stock, validReviewStock(values.stock) && values.stock)}
+        {summary(t.weight, values.weight)}
+        {summary(t.width, values.width)}
+      </dl>
+    </aside>}
   </div>;
-  return <>
-    {access === "failed" ? <div className={`${shared.panel} ${styles.ended}`}>
-      <p role="alert">{lang === "ar" ? "تعذّر التحقّق من الجلسة." : "Couldn’t verify the session."}</p>
-      <button type="button" className={shared.secondary} onClick={retry}>
-        {lang === "ar" ? "إعادة المحاولة" : "Retry"}
-      </button>
-    </div> : <FactoryAccessStatus lang={lang} />}
-    {form}
-  </>;
 }

@@ -36,6 +36,7 @@
 .search:dir(rtl) input[name="q"] { text-align: right; }
 .search input[name="q"]::placeholder { color: #505969; }
 .searchCategory, .noteBrief { display: none; }
+.reviewSearch { gap: 12px; padding-inline: 12px; }
 .actions { display: flex; align-items: center; gap: 12px; flex: none; }
 .action, .cart {
   position: relative;
@@ -128,6 +129,8 @@ span.row { color: #596273; }
     background: #f3f5f8;
   }
   .search input[name="q"] { padding-inline-start: 0; }
+  .reviewSearch { padding-inline-start: 0; }
+  .reviewSearch .searchCategory { align-items: center; justify-content: space-between; padding-inline: 16px; }
   .search button[type="submit"] { color: #161524; }
   .action, .cart { border-width: 2px; }
   .rows > li > .row { inline-size: 100%; }

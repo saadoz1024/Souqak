@@ -41,7 +41,7 @@ export type VendorPage =
      * keeps what was typed, and gone when the session or a right has ended. */
     show: (content: ReactNode, headingAction?: ReactNode) => ReactNode;
     /** The same without the name, for a form that has to keep what was typed. It uses FactoryProtected itself. */
-    showForm: (content: ReactNode) => ReactNode;
+    showForm: (content: ReactNode, heading?: ReactNode) => ReactNode;
     failed: () => ReactNode;
     /** A refusal, with this page's own words if it has any. It stands outside the check of the session, which would load a
      * page without the right again and again. */

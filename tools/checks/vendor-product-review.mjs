@@ -123,8 +123,17 @@ export default async function check({ origin, people, as, addPerson }) {
           const next = page.getByRole("button", { name: t.next, exact: true });
           const back = page.getByRole("button", { name: t.back, exact: true });
           const preview = page.getByRole("complementary", { name: t.preview });
+          const progress = page.locator("ol:has(li[aria-current=step])");
           await expect(head).toHaveText(t.basics);
           await expect(preview).toContainText(t.empty);
+          await expect(progress.locator(":scope > li")).toHaveCount(4);
+          await expect(progress.locator("a, button")).toHaveCount(0);
+          await expect(progress.locator("li[aria-current=step]")).toContainText(t.basics);
+          await expect(page.locator("form[action='/search']")).toHaveCount(0);
+          const unavailableSearch = page.getByText(lang === "ar" ? "البحث غير متاح في المعاينة" : "Search is unavailable in preview");
+          if (viewport.width > 760) await expect(unavailableSearch).toBeVisible();
+          assert.ok(await head.evaluate(heading => [...heading.closest("form").querySelectorAll("button, a")]
+            .every(control => control.getBoundingClientRect().height >= 44)), "preview actions are at least 44 CSS pixels tall");
           if (name === "ar-1366") await captureSourceFrame(page, "v057", 1176);
           await next.press("Enter");
           await expect(page.locator(field("name"))).toBeFocused();
@@ -218,6 +227,9 @@ export default async function check({ origin, people, as, addPerson }) {
           await next.press("Enter");
           await expect(head).toHaveText(t.shipping);
           await expect(head).toBeFocused();
+          await expect(progress.locator("li[aria-current=step] > span")).toHaveText(
+            await page.evaluate(locale => new Intl.NumberFormat(locale).format(4), lang)
+          );
           if (name === "ar-1366") await captureSourceFrame(page, "v059", 1826);
           await page.locator(field("weight")).fill("2.5");
           await page.locator(field("width")).fill("12");

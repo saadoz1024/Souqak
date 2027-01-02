@@ -78,7 +78,7 @@ export async function VendorProducts({ query }: { query: VendorQuery }) {
   if (review) {
     if (review !== "basics") redirect(reviewAddress(store));
     return opened.showForm(<VendorProductReview key={choiceSession + ":" + store}
-      lang={lang} exitHref={address(store, { number: at }) + "#vendor-product-review-entry"} />);
+      lang={lang} title={reviewTitle} exitHref={address(store, { number: at }) + "#vendor-product-review-entry"} />, <></>);
   }
   const product = asked === undefined ? null : await openProduct({ lang, asked, back: keepChoice(address(store, { number: at })), page: opened });
   if (product && "view" in product) return product.view;

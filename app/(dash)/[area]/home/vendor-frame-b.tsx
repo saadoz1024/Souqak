@@ -1,4 +1,4 @@
-import { Bell, Search, ShoppingCart, Warehouse } from "lucide-react";
+import { Bell, ChevronDown, Search, ShoppingCart, Warehouse } from "lucide-react";
 import type { ReactNode } from "react";
 import "@fontsource-variable/readex-pro";
 import { MenuIcon, type MenuIconName } from "../../../../components/store/dashboard-icons";
@@ -58,7 +58,11 @@ export function VendorFrameB({ lang, title, current, links, counts, chooseStore,
         <a id="vendor-frame-marketplace-home" className={styles.logo} href="/" aria-label={t("سوقك، الصفحة الرئيسية", "Souqak, home page")}>
           <img src="/design/logo.svg" alt="" />
         </a>
-        {!productReview && <form className={styles.search} action="/search" role="search" aria-label={t("بحث السوق", "Marketplace search")}>
+        {productReview ? <div className={`${styles.search} ${styles.reviewSearch}`}>
+          <span className={styles.searchCategory}>{t("جميع الفئات", "All categories")}<ChevronDown size={16} aria-hidden="true" /></span>
+          <Search size={18} aria-hidden="true" />
+          <span>{t("البحث غير متاح في المعاينة", "Search is unavailable in preview")}</span>
+        </div> : <form className={styles.search} action="/search" role="search" aria-label={t("بحث السوق", "Marketplace search")}>
           <VendorSearchCategory lang={lang} />
           <button type="submit" aria-label={t("بحث", "Search")}><Search size={20} aria-hidden="true" /></button>
           <input name="q" type="search" dir="auto" aria-label={search} placeholder={search} />
