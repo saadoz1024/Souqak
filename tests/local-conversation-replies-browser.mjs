@@ -95,7 +95,7 @@ try {
           await field.fill(draft);
           await page.getByRole("button", { name: copy.review }).click();
           await page.getByRole("button", { name: copy.simulate }).click();
-          await expect(page.getByRole("alert")).toHaveText(copy.failed);
+          await expect(page.getByRole("main").getByRole("alert")).toHaveText(copy.failed);
           await expect(field).toHaveValue(draft);
           await expect(field).toBeFocused();
           if (output) await page.screenshot({ path: `${output}/${requirement}-${layout}-${lang}-failed.png` });
@@ -140,6 +140,9 @@ try {
       }
     }
   }
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
 } finally {
   await browser?.close();
   server.closeAllConnections();
