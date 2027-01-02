@@ -165,3 +165,27 @@ p.place { flex-wrap: nowrap; }
   .actions > * { flex: 1 1 auto; }
   .products { gap: 10px; }
 }
+
+.quoteForm.form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 12px 0;
+}
+
+.quoteProduct { grid-column: 1 / -1; }
+.quoteField { display: grid; gap: 6px; min-width: 0; font-size: .875rem; }
+.quoteError { color: #b42318; }
+
+.reviewDetails { margin-block: 12px; }
+.reviewDetails div {
+  display: grid;
+  grid-template-columns: minmax(85px, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  padding-block: 9px;
+  border-block-end: 1px solid var(--line);
+}
+.reviewDetails dt { color: var(--muted); }
+.reviewDetails dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 560px) {
+  .quoteForm.form { grid-template-columns: minmax(0, 1fr); }
+}
