@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import {
-  answerCase, changeCase, listCases, listStaffCases, openCase, openStaffCase, readCase, writeCase,
+  answerCase, changeCase, listCases, listStaffCases, openCase, openStaffCase, readCase, staffCases, writeCase,
 } from "../lib/server/support.ts";
 import { openDatabase } from "./fixtures/service-database.mjs";
 
@@ -11,6 +11,7 @@ const staffRights = ["staff.support.read", "staff.support.answer", "staff.suppor
   "staff.dispute.read", "staff.dispute.decide", "staff.dispute.assign"];
 const storeRights = ["business.support.read", "business.support.write", "business.dispute.read", "business.dispute.write"];
 const paid = "ord-261223-aaaaaaaa", unpaid = "ord-261223-bbbbbbbb";
+const returned = "ord-261223-cccccccc";
 
 test("support cases and disputes", async t => {
   const app = await openDatabase();
@@ -25,7 +26,7 @@ test("support cases and disputes", async t => {
   for (const name of ["judge", "second", "both"])
     await db.query("INSERT INTO souqak.staff VALUES ($1,true,$2)", [name, staffRights]);
   const delivery = "standard";
-  for (const [id, part] of [[paid, "new"], [unpaid, "unpaid"]]) {
+  for (const [id, part] of [[paid, "new"], [unpaid, "unpaid"], [returned, "new"]]) {
     const state = part === "unpaid" ? "awaiting_payment" : "paid";
     await db.query(`INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision,
       status, held_until, delivery, ship_to, bill_to, items_minor, savings_minor, discount_minor, shipping_minor,
@@ -45,6 +46,17 @@ test("support cases and disputes", async t => {
   const first = (words, extra = {}) => ({ topic: "shipping", words, key: randomUUID(), ...extra });
   const rows = async () => [await count("service_private.cases"), await count("service_private.case_messages"),
     await count("service_private.history")];
+
+  async function upload(name) {
+    const who = app.person(name), keys = [randomUUID(), randomUUID()], id = `f-${randomUUID()}`;
+    const ask = async (sql, values) => (await who.query(sql, values)).rows[0].answer;
+    assert.equal((await ask("SELECT souqak.begin_upload($1,$2,NULL,'case-attachment',NULL,9) AS answer", keys)).outcome, "ok");
+    const content = { mediaType: "image/png", width: 9, height: 9, name: `${name}.png`, bytes: 9, sha256: "a".repeat(64) };
+    assert.equal((await ask("SELECT souqak.finish_upload($1,$2,NULL,'case-attachment',NULL,$3,$4::jsonb) AS answer",
+      [...keys, id, JSON.stringify(content)])).outcome, "ok");
+    return id;
+  }
+  const opened = async (who, id) => (await who.query("SELECT souqak.open_file($1) AS answer", [id])).rows[0].answer.outcome;
 
   await t.test("a customer and a store each open a support case that staff answer and close", async () => {
     for (const [who, stranger, side] of [[buyer, other, "customer"], [owner, rival, "business"]]) {
@@ -127,16 +139,6 @@ test("support cases and disputes", async t => {
   });
 
   await t.test("files travel with a message and open for both sides and the assignee", async () => {
-    async function upload(name) {
-      const who = app.person(name), keys = [randomUUID(), randomUUID()], id = `f-${randomUUID()}`;
-      const ask = async (sql, values) => (await who.query(sql, values)).rows[0].answer;
-      assert.equal((await ask("SELECT souqak.begin_upload($1,$2,NULL,'case-attachment',NULL,9) AS answer", keys)).outcome, "ok");
-      const content = { mediaType: "image/png", width: 9, height: 9, name: `${name}.png`, bytes: 9, sha256: "a".repeat(64) };
-      assert.equal((await ask("SELECT souqak.finish_upload($1,$2,NULL,'case-attachment',NULL,$3,$4::jsonb) AS answer",
-        [...keys, id, JSON.stringify(content)])).outcome, "ok");
-      return id;
-    }
-    const opened = async (who, id) => (await who.query("SELECT souqak.open_file($1) AS answer", [id])).rows[0].answer.outcome;
     const [mine, theirs] = [await upload("buyer"), await upload("other")];
     const before = await rows();
     assert.deepEqual(why(await openCase(buyer, "support", first("x", { files: [theirs] }))), { files: "invalid" });
@@ -162,6 +164,86 @@ test("support cases and disputes", async t => {
     const shops = good(await openCase(owner, "support", first("Ours", { files: [await upload("owner")] })));
     assert.equal(await opened(helper, shops.messages[0].files[0].id), "waiting", "the store's readers");
     assert.equal(await opened(rival, shops.messages[0].files[0].id), "missing");
+  });
+
+  await t.test("OPS-009: a staff request escalates a disputed return with evidence and preserves decisions", async () => {
+    const right = "staff.dispute.escalate";
+    const evidence = await upload("buyer");
+    const draft = await upload("buyer");
+    const outside = await upload("other");
+    good(await openCase(other, "support", first("Elsewhere", { files: [outside] })));
+    const made = good(await openCase(buyer, "dispute",
+      first("Disputed return", { topic: "returns", orderId: returned, storeId: "shop", files: [evidence] })));
+    const taken = good(await changeCase(second, "dispute", made.id, { action: "take", revision: made.revision }));
+    good(await openStaffCase(second, "dispute", made.id));
+    const moved = good(await changeCase(second, "dispute", made.id,
+      { action: "assign", revision: taken.revision, personId: "judge", words: "Initial review" }));
+    const decided = good(await changeCase(judge, "dispute", made.id,
+      { action: "business", revision: moved.revision, words: "First decision" }));
+    const input = { action: "escalate", revision: decided.revision, personId: "second",
+      words: "Review the receipt", files: [evidence] };
+    const origin = "http://127.0.0.1:3000";
+    async function route(actor, body, id = made.id) {
+      const request = new Request(`${origin}/api/staff/cases/dispute/${id}`, {
+        headers: { host: "127.0.0.1:3000", ...(body !== undefined && { origin, "content-type": "application/json" }) },
+        ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }),
+      });
+      const response = await staffCases({ origin, who: { staff: async () => actor } }, request, "dispute", id);
+      const answer = await response.json();
+      return [response.status, response.ok ? answer.result : answer];
+    }
+
+    assert.deepEqual(await route(judge, input), [403, { error: "denied" }], "disabled by default");
+    const claimed = await app.staff("judge", [...staffRights, right]);
+    assert.deepEqual(await route(claimed, input), [403, { error: "denied" }], "database checks the grant");
+    await db.query("UPDATE souqak.staff SET permissions = array_append(permissions, $1) WHERE user_id IN ('judge','second')", [right]);
+    const [escalator, reviewer] = [await app.staff("judge"), await app.staff("second")];
+    assert.deepEqual(await route(escalator, input), [403, { error: "denied" }], "must open under the current assignment");
+    assert.equal((await route(escalator))[0], 200);
+    const before = await rows();
+    assert.deepEqual(await route(reviewer, input), [403, { error: "denied" }], "a former assignee cannot escalate");
+    const shipping = good(await listCases(owner, "dispute")).find(item => item.topic === "shipping");
+    assert.equal((await route(escalator, input, shipping.id))[0], 404);
+    for (const files of [[evidence], [outside], [draft], [evidence, evidence]]) {
+      const [status, body] = await route(escalator, { ...input, files });
+      assert.equal(status, 400);
+      assert.deepEqual(body.fields, { files: "invalid" });
+    }
+    assert.equal((await route(escalator, { ...input, revision: moved.revision }))[0], 409);
+    assert.equal((await route(escalator, { ...input, personId: "both" }))[0], 400);
+    assert.deepEqual(await rows(), before);
+    assert.equal(good(await readCase(buyer, "dispute", made.id)).decision.words, "First decision");
+
+    for (const id of [evidence, outside, draft]) {
+      await db.query("SELECT souqak.set_scan_result(storage_key, 'clean') FROM souqak.files WHERE id = $1", [id]);
+    }
+    for (const id of [outside, draft]) {
+      const [status, body] = await route(escalator, { ...input, files: [id] });
+      assert.equal(status, 400);
+      assert.deepEqual(body.fields, { files: "invalid" });
+    }
+    assert.equal(await opened(escalator, evidence), "ok");
+    const [status, result] = await route(escalator, input);
+    assert.equal(status, 200);
+    assert.deepEqual(result, { id: made.id, revision: String(Number(decided.revision) + 1), outcome: null, assignee: "second" });
+    assert.deepEqual(await route(escalator, input), [200, result], "a repeat only confirms the handoff");
+    assert.equal(await opened(escalator, evidence), "missing");
+    assert.equal(await opened(reviewer, evidence), "missing", "a look under the first assignment is insufficient");
+    assert.equal(await opened(other, evidence), "missing");
+    const [openedStatus, detail] = await route(reviewer);
+    assert.equal(openedStatus, 200);
+    assert.equal(await opened(reviewer, evidence), "ok");
+    const entries = detail.history.filter(line => line.action === "escalate");
+    assert.equal(entries.length, 1);
+    assert.deepEqual(entries[0], { action: "escalate", actor: "judge", assignee: "second",
+      revision: result.revision, note: input.words, files: [evidence], at: entries[0].at });
+    assert.ok(Number.isFinite(Date.parse(entries[0].at)));
+    assert.ok(detail.history.some(line => line.action === "business" && line.note === "First decision"));
+    assert.equal(good(await readCase(buyer, "dispute", made.id)).history, undefined);
+    assert.equal((await route(reviewer, { action: "customer", revision: result.revision, words: "Second decision" }))[0], 200);
+    const [, closed] = await route(reviewer);
+    assert.deepEqual(closed.history.filter(line => ["customer", "business"].includes(line.action)).map(line => line.note),
+      ["Second decision", "First decision"]);
   });
 
   await t.test("staff take no part in a case of their own", async () => {
