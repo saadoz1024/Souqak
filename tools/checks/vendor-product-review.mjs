@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const path = "/vendor/home?tab=products&store=test-one";
 const entry = "#vendor-product-review-entry";
@@ -13,12 +14,16 @@ const copy = {
     product: "Sample desk organizer", description: "A desktop tray for pens and small supplies.", brand: "Sample brand",
     empty: "No images selected.", select: "Select image", promote: "Make main image",
     a: "Sample image A", b: "Sample image B", main: "Main image", ended: "Your access to this review ended.",
+    captions: { a: "Image A", b: "Image B" },
+    required: "(required)",
     checking: "Checking session…", failed: "Couldn’t verify the session.", retry: "Retry" },
   ar: { next: "التالي", back: "رجوع", exit: "الخروج من المعاينة", basics: "المعلومات الأساسية", images: "الصور",
     pricing: "السعر", shipping: "معلومات الشحن", preview: "معاينة المنتج",
     product: "منظم مكتب تجريبي", description: "صينية مكتبية للأقلام والأدوات الصغيرة.", brand: "علامة تجريبية",
     empty: "لم يتم اختيار صور.", select: "اختيار الصورة", promote: "تعيين كصورة رئيسية",
     a: "الصورة التجريبية أ", b: "الصورة التجريبية ب", main: "الصورة الرئيسية", ended: "انتهت صلاحية وصولك إلى هذه المعاينة.",
+    captions: { a: "صورة أ", b: "صورة ب" },
+    required: "(مطلوب)",
     checking: "جارٍ التحقق من الجلسة…", failed: "تعذّر التحقّق من الجلسة.", retry: "إعادة المحاولة" },
 };
 
@@ -126,7 +131,26 @@ export default async function check({ origin, people, as, addPerson }) {
           const back = page.getByRole("button", { name: t.back, exact: true });
           const preview = page.getByRole("complementary", { name: t.preview });
           const progress = page.locator("ol:has(li[aria-current=step])");
+          const skip = page.locator("a.dash-skip[href='#vendor-frame-content']");
+          const pageDirection = lang === "ar" ? "rtl" : "ltr";
           await expect(head).toHaveText(t.basics);
+          await expect(skip).not.toBeInViewport();
+          await skip.focus();
+          await page.keyboard.press("Shift+Tab");
+          await page.keyboard.press("Tab");
+          await expect(skip).toBeFocused();
+          await expect(skip).toBeInViewport();
+          if (shots) await page.screenshot({ path: `${shots}/${name}-skip-focused.png` });
+          await page.keyboard.press("Enter");
+          await expect(page.locator("#vendor-frame-content")).toBeFocused();
+          await expect(skip).not.toBeInViewport();
+          await page.evaluate(() => {
+            const url = new URL(location.href);
+            url.hash = "";
+            history.replaceState(history.state, "", url);
+          });
+          await checkRequired(page, ["name", "category"], t.required);
+          await checkAccessibility(page, name, "Basics");
           await expect(preview).toContainText(t.empty);
           await expect(preview.getByRole("img")).toHaveCount(0);
           await expect(preview.locator("dl > div")).toHaveCount(5);
@@ -138,12 +162,22 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(page.locator("form[action='/search']")).toHaveCount(0);
           const unavailableSearch = page.getByText(lang === "ar" ? "البحث غير متاح في المعاينة" : "Search is unavailable in preview");
           if (viewport.width > 760) await expect(unavailableSearch).toBeVisible();
-          assert.ok(await head.evaluate(heading => [...heading.closest("form").querySelectorAll("button, a")]
-            .every(control => control.getBoundingClientRect().height >= 44)), "preview actions are at least 44 CSS pixels tall");
+          for (const name of ["name", "description", "brand"]) {
+            const input = page.locator(field(name));
+            await expect(input).toHaveCSS("direction", pageDirection);
+            await input.fill("Synthetic text");
+            await expect(input).toHaveCSS("direction", "ltr");
+            await input.fill("نص تجريبي");
+            await expect(input).toHaveCSS("direction", "rtl");
+            await input.clear();
+            await expect(input).toHaveCSS("direction", pageDirection);
+          }
           if (name === "ar-1366") await captureSourceFrame(page, "v057", 1176);
           await next.press("Enter");
           await expect(page.locator(field("name"))).toBeFocused();
           await expect(page.locator(field("name"))).toHaveAttribute("aria-invalid", "true");
+          await expect(page.locator(field("name"))).toHaveAttribute("aria-describedby", field("name").slice(1) + "-error");
+          await captureValidationViewport(page, name, "basics-error", skip);
           await capture(page, name, "basics-error");
           await page.locator(field("name")).fill(t.product);
           await page.locator(field("description")).fill(t.description);
@@ -202,6 +236,11 @@ export default async function check({ origin, people, as, addPerson }) {
             await expect(tile.getByText(t.main, { exact: true })).toBeVisible();
             await expect.poll(() => tile.evaluate(node => getComputedStyle(node).outlineStyle)).toBe("solid");
             await expect(preview.getByRole("img").first()).toHaveAttribute("alt", t[sample]);
+            const captionA = await page.locator("#product-review-image-a").getByText(t.captions.a, { exact: true }).boundingBox();
+            const captionB = await page.locator("#product-review-image-b").getByText(t.captions.b, { exact: true }).boundingBox();
+            assert.ok(captionA && captionB && captionA.y === captionB.y && captionA.height === captionB.height,
+              "both sample captions stay aligned after promotion");
+            if (viewport.width === 390 && sample === "a") await capture(page, name, "images-main-a");
           }
           await expect(page.getByRole("button", { name: t.main, exact: true })).toHaveCount(0);
           await expect(preview.getByRole("img")).toHaveCount(2);
@@ -211,8 +250,14 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(preview.getByText(t.brand, { exact: true })).toBeVisible();
           const populatedSlot = await preview.getByRole("img").first().boundingBox();
           assert.ok(populatedSlot && Math.abs(populatedSlot.height - emptySlot.height) <= 1, "selection keeps the image slot height");
-          assert.ok(await page.locator("form").getByRole("button", { name: `${t.promote} · ${t.a}` })
-            .evaluate(control => control.offsetHeight >= 44 && control.offsetWidth >= 44), "sample promotion remains a 44 CSS pixel target");
+          const promoteA = page.getByRole("button", { name: `${t.promote} · ${t.a}` });
+          await page.keyboard.press("Tab");
+          await expect(promoteA).toBeFocused();
+          await page.keyboard.press("Tab");
+          await expect(page.getByRole("link", { name: t.exit, exact: true })).toBeFocused();
+          await page.keyboard.press("Shift+Tab");
+          await expect(promoteA).toBeFocused();
+          await checkAccessibility(page, name, "Images");
           await expect.poll(() => preview.getByRole("img").evaluateAll(images => images.every(image =>
             image.complete && image.naturalWidth > 0))).toBe(true);
           await capture(page, name, "images-main");
@@ -228,6 +273,8 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(head).toHaveText(t.pricing);
           const price = page.locator(field("price"));
           const stock = page.locator(field("stock"));
+          await checkRequired(page, ["price", "stock"], t.required);
+          await checkAccessibility(page, name, "Pricing");
           if (name === "ar-1366") {
             await price.fill("١٢٠٫٠٠");
             await stock.fill("٢٥");
@@ -247,6 +294,8 @@ export default async function check({ origin, people, as, addPerson }) {
           await next.press("Enter");
           await expect(stock).toBeFocused();
           await expect(stock).toHaveAttribute("aria-invalid", "true");
+          await expect(stock).toHaveAttribute("aria-describedby", field("stock").slice(1) + "-error");
+          await captureValidationViewport(page, name, "stock-error", skip);
           await capture(page, name, "stock-error");
           await stock.fill("1.5");
           await next.press("Enter");
@@ -255,6 +304,8 @@ export default async function check({ origin, people, as, addPerson }) {
           await next.press("Enter");
           await expect(head).toHaveText(t.shipping);
           await expect(head).toBeFocused();
+          await checkRequired(page, [], t.required);
+          await checkAccessibility(page, name, "Shipping");
           await expect(progress.locator("li[aria-current=step] > span")).toHaveText(
             await page.evaluate(locale => new Intl.NumberFormat(locale).format(4), lang)
           );
@@ -422,6 +473,10 @@ export default async function check({ origin, people, as, addPerson }) {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      page.on("console", message => {
+        if (message.type() === "error" && !/^Failed to load resource:.*\b(?:404|503)\b/.test(message.text()))
+          errors.push(message.text());
+      });
       await run(page);
       assert.deepEqual(errors, []);
     } finally {
@@ -430,7 +485,26 @@ export default async function check({ origin, people, as, addPerson }) {
   }
 
   async function capture(page, name, stage) {
-    if (shots) await page.screenshot({ path: `${shots}/${name}-${stage}.png`, fullPage: true });
+    if (!shots) return;
+    const scroll = await page.evaluate(() => {
+      const position = { x: scrollX, y: scrollY };
+      window.scrollTo(0, 0);
+      return position;
+    });
+    try {
+      await page.screenshot({ path: `${shots}/${name}-${stage}.png`, fullPage: true });
+    } finally {
+      await page.evaluate(({ x, y }) => window.scrollTo(x, y), scroll);
+    }
+  }
+
+  async function captureValidationViewport(page, name, stage, skip) {
+    const geometry = await skip.evaluate(link => ({
+      scrollY, focused: link.matches(":focus"), rect: link.getBoundingClientRect().toJSON(),
+    }));
+    assert.ok(!geometry.focused && geometry.rect.bottom <= 0, `${name} ${stage}: unfocused skip link is above the live viewport`);
+    console.log(`ok - ${name} ${stage}: skip link above viewport, scrollY=${geometry.scrollY}, rect=${JSON.stringify(geometry.rect)}`);
+    if (shots) await page.screenshot({ path: `${shots}/${name}-${stage}-viewport.png` });
   }
 
   async function captureSourceFrame(page, frame, height) {
@@ -470,6 +544,30 @@ export default async function check({ origin, people, as, addPerson }) {
       await focused.dispose();
     }
   }
+}
+
+async function checkRequired(page, fields, cue) {
+  const form = page.locator("main form");
+  await expect(form.locator(":required")).toHaveCount(fields.length);
+  for (const name of fields) {
+    await expect(form.locator(field(name))).toHaveJSProperty("required", true);
+    await expect(form.locator(`label[for="${field(name).slice(1)}"]`).getByText(cue, { exact: true })).toBeVisible();
+  }
+}
+
+async function checkAccessibility(page, context, step) {
+  const missedTargets = await page.locator("main form").evaluate(form =>
+    [...form.querySelectorAll("button, a, input, select, textarea")].filter(control => {
+      const { width, height } = control.getBoundingClientRect();
+      return width < 44 || height < 44;
+    }).map(control => control.id || control.textContent.trim())
+  );
+  assert.deepEqual(missedTargets, [], `${context} ${step}: 44 CSS pixel targets`);
+  await page.evaluate(async () => { await document.fonts.ready; });
+  const { violations, incomplete } = await new AxeBuilder({ page }).include("main")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  assert.deepEqual(violations.map(item => [item.id, item.nodes.map(node => node.target)]), [], `${context} ${step}: axe`);
+  console.log(`ok - ${context} ${step}: 44px targets, axe WCAG 2.1 A/AA; review items: ${incomplete.map(item => item.id).join(", ") || "none"}`);
 }
 
 async function expectRefused(page, url, headers) {

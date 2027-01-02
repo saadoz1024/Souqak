@@ -100,6 +100,7 @@
 
 .field { display: grid; align-content: start; gap: 6px; }
 .field label, .field [role="alert"] { font-size: .8125rem; }
+.required { color: var(--muted); }
 .review .field :is(input, select, textarea), .unitField {
   box-sizing: border-box;
   inline-size: 100%;
@@ -114,6 +115,7 @@
 }
 
 .field :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.review .field :is(input:not([data-number]), textarea):placeholder-shown { direction: inherit; text-align: start; }
 .field input[data-number]:dir(ltr) { text-align: left; }
 .field:dir(rtl) input[data-number]:dir(ltr) { text-align: right; }
 .unitField { display: flex; align-items: center; padding: 0; gap: 0; }

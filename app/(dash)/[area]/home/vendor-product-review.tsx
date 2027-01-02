@@ -17,6 +17,7 @@ const copy = {
     priceHint: "Set the selling price.", stockHint: "Enter the quantity available for sale.",
     intro: "This is a preview. Your entries disappear when you exit.",
     name: "Product name", description: "Description", category: "Category", brand: "Brand",
+    required: "(required)",
     categoryEmpty: "Choose a category", home: "Home", office: "Office",
     nameError: "Enter a product name.", categoryError: "Choose a category.",
     price: "Selling price", stock: "Available quantity", weight: "Weight", width: "Width",
@@ -29,6 +30,7 @@ const copy = {
     main: "Main image", preview: "Product preview", noImage: "No images selected.",
     noPrice: "Price not entered", noName: "Product name not entered", noDescription: "No description yet.", noValue: "Not entered",
     a: "Sample image A", b: "Sample image B", next: "Next", back: "Back", exit: "Exit review",
+    sampleCaptions: { a: "Image A", b: "Image B" },
     ended: "Your access to this review ended.", return: "Return to Products",
   },
   ar: {
@@ -38,6 +40,7 @@ const copy = {
     priceHint: "حدد سعر البيع.", stockHint: "أدخل الكمية المتاحة للبيع.",
     intro: "هذه معاينة. ستختفي المدخلات عند الخروج.",
     name: "اسم المنتج", description: "الوصف", category: "الفئة", brand: "العلامة التجارية",
+    required: "(مطلوب)",
     categoryEmpty: "اختر فئة", home: "المنزل", office: "المكتب",
     nameError: "أدخل اسم المنتج.", categoryError: "اختر فئة.",
     price: "سعر البيع", stock: "الكمية المتاحة", weight: "الوزن", width: "العرض",
@@ -50,6 +53,7 @@ const copy = {
     main: "الصورة الرئيسية", preview: "معاينة المنتج", noImage: "لم يتم اختيار صور.",
     noPrice: "لم يُدخل السعر", noName: "لم يُدخل اسم المنتج", noDescription: "لا يوجد وصف بعد.", noValue: "غير مدخل",
     a: "الصورة التجريبية أ", b: "الصورة التجريبية ب", next: "التالي", back: "رجوع", exit: "الخروج من المعاينة",
+    sampleCaptions: { a: "صورة أ", b: "صورة ب" },
     ended: "انتهت صلاحية وصولك إلى هذه المعاينة.", return: "العودة إلى المنتجات",
   },
 } as const;
@@ -175,10 +179,11 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
 
   function field(name: FieldName, inputMode?: "decimal" | "numeric") {
     const id = fieldId(name);
-    const error = checked && name in errors ? errors[name as keyof typeof errors] : "";
+    const required = name in errors;
+    const error = checked && required ? errors[name as keyof typeof errors] : "";
     const unit = name === "price" || name === "weight" || name === "width" ? t.units[name] : undefined;
     const placeholder = name in t.examples ? t.examples[name as keyof typeof t.examples] : undefined;
-    const props = { id, value: values[name], "aria-invalid": error ? true : undefined,
+    const props = { id, required, value: values[name], "aria-invalid": error ? true : undefined,
       "aria-describedby": error ? id + "-error" : name === "description" ? id + "-tip" : undefined,
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         setValues({ ...values, [name]: event.currentTarget.value });
@@ -186,7 +191,10 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     const input = <input {...props} placeholder={placeholder} inputMode={inputMode} maxLength={inputMode ? 32 : 120}
       dir={inputMode ? "ltr" : "auto"} data-number={!!inputMode || undefined} autoComplete="off" />;
     return <div className={styles.field}>
-      <label htmlFor={id}>{t[name]}{unit && <span className={styles.visuallyHidden}> ({unit})</span>}</label>
+      <label htmlFor={id}>
+        {t[name]}{unit && <span className={styles.visuallyHidden}> ({unit})</span>}
+        {required && <span aria-hidden="true" className={styles.required}> {t.required}</span>}
+      </label>
       {name === "category" ? <select {...props}><option value="">{t.categoryEmpty}</option>
         <option value="home">{t.home}</option><option value="office">{t.office}</option></select>
         : name === "description" ? <div className={styles.description}>
@@ -267,7 +275,7 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
                         {new Intl.NumberFormat(lang).format(1)}
                       </span>}
                     </div>
-                    <span>{t[sample]}</span>
+                    <span>{t.sampleCaptions[sample]}</span>
                     {sample === images[0] ? <strong className={styles.mainImage}>{t.main}</strong>
                       : <button type="button" className={shared.secondary} onClick={() => choose(sample)}
                         aria-label={`${images.includes(sample) ? t.promote : t.select} · ${t[sample]}`}>
