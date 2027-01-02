@@ -7,23 +7,23 @@
 .header {
   justify-content: space-between;
 }
-.tabs a, .actions button, .primary, .table th > a, .brands > li > a {
+.tabs a, .header > button.primary, .form .actions button, .table th > a, .brands > li > a {
   min-block-size: 44px;
   display: inline-flex;
   align-items: center;
   border-radius: 0.5rem;
   padding-inline: 0.75rem;
 }
-.tabs a[aria-current="page"], .primary {
+.tabs a[aria-current="page"], .header > button.primary, .form .actions button.primary {
   background: var(--purple);
   color: #fff;
 }
-.primary, .actions button {
+.header > button.primary, .form .actions button {
   border: 1px solid currentColor;
   font: inherit;
   cursor: pointer;
 }
-.actions button:disabled {
+.form .actions button:disabled {
   opacity: 0.6;
   cursor: default;
 }
