@@ -221,6 +221,39 @@
   margin-block-start: 4px;
 }
 
+.orderCard {
+  border-radius: 16px;
+  background: linear-gradient(var(--selection), white 76px);
+}
+.orderCard .cardIcon {
+  inline-size: 52px;
+  block-size: 52px;
+  margin: 16px 16px 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.orderCard .topicAction,
+.orderCard .topicAction:disabled {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  background: var(--soft);
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+}
+.orderCard a.topicAction {
+  color: inherit;
+  text-decoration: none;
+}
+.orderCard a.topicAction:hover {
+  background: var(--selection);
+}
+
 .srOnly {
   position: absolute;
   inline-size: 1px;

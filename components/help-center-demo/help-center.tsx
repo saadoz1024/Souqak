@@ -108,7 +108,8 @@ const categoryIcons = [
   Headphones,
 ];
 
-const categoryIds = ["account", "orders", "shipping", "payment", "returns", "technical"];
+const categoryIds = ["account", "orders", "shipping", "payment", "returns", "technical"] as const;
+const initialTopicOrder = ["shipping", "orders", "account", "technical", "returns", "payment"];
 
 export function HelpCenterDemo({ locale, orderHelp }: {
   locale: "en" | "ar";
@@ -129,6 +130,7 @@ export function HelpCenterDemo({ locale, orderHelp }: {
 
   const t = copy[locale];
   const normalizedQuery = query.trim().toLocaleLowerCase(locale);
+  const browsingAll = orderHelp && !orderHelp.query && !orderHelp.selectedTopic && orderHelp.topics.length > 0;
   const categories = t.categories
     .map(([title, summary], index) => ({
       id: categoryIds[index],
@@ -138,9 +140,13 @@ export function HelpCenterDemo({ locale, orderHelp }: {
       guidance: orderHelp?.topics.find(({ id }) => id === categoryIds[index]),
     }))
     .filter(({ title, summary, guidance }) =>
-      orderHelp ? guidance !== undefined
+      orderHelp ? browsingAll || guidance !== undefined
         : `${title} ${summary}`.toLocaleLowerCase(locale).includes(normalizedQuery),
     );
+  if (browsingAll) {
+    categories.sort((a, b) => initialTopicOrder.indexOf(a.id) - initialTopicOrder.indexOf(b.id));
+  }
+  const topicAction = browsingAll ? t.view : t.viewTopic;
   function helpLink(q = "", topic?: string | null, lang = locale) {
     const params = new URLSearchParams({ lang });
     if (q) params.set("q", q);
@@ -256,7 +262,7 @@ export function HelpCenterDemo({ locale, orderHelp }: {
               )}
               <div className={orderHelp?.selectedTopic ? undefined : styles.grid}>
                 {categories.map(({ id, title, summary, Icon, guidance }) => (
-                  <article className={styles.card} key={id}>
+                  <article className={orderHelp ? `${styles.card} ${styles.orderCard}` : styles.card} key={id}>
                     <div className={styles.cardIcon}>
                       <Icon size={24} aria-hidden />
                     </div>
@@ -275,18 +281,23 @@ export function HelpCenterDemo({ locale, orderHelp }: {
                       ) : (
                         <div className={styles.cardAction}>
                           <a
-                            className={styles.topicLink}
+                            className={styles.topicAction}
                             href={helpLink(orderHelp?.query, id)}
-                            aria-label={`${t.viewTopic} · ${title}`}
+                            aria-label={`${topicAction} · ${title}`}
                           >
-                            {t.viewTopic}
+                            {topicAction}
                           </a>
                         </div>
                       ) : <div className={styles.cardAction}>
-                        <button type="button" disabled>
+                        <button
+                          type="button"
+                          className={orderHelp ? styles.topicAction : undefined}
+                          aria-describedby={orderHelp ? `unavailable-${id}` : undefined}
+                          disabled
+                        >
                           {t.view}
                         </button>
-                        <small>{t.articlesUnavailable}</small>
+                        <small id={orderHelp ? `unavailable-${id}` : undefined}>{t.articlesUnavailable}</small>
                       </div>}
                     </div>
                   </article>

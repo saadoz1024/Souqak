@@ -134,14 +134,27 @@ for (const lang of ["en", "ar"]) {
       const en = lang === "en";
       const query = en ? "cancel" : "إلغاء";
       const orders = en ? "Orders" : "الطلبات";
+      const allOrders = `${en ? "View all" : "عرض الكل"} · ${orders}`;
       const topicLink = `${en ? "View topic" : "عرض الموضوع"} · ${orders}`;
+      const cards = page.locator('section[aria-labelledby="help-topics"]').getByRole("article");
       const title = en ? "Cancel an order" : "إلغاء طلب";
       const search = page.getByRole("searchbox");
 
       await page.goto(`${route}?lang=${lang}`);
       await expect(page.locator("html")).toHaveAttribute("dir", en ? "ltr" : "rtl");
       await expect(page.getByRole("heading", { name: orders, exact: true })).toBeVisible();
-      await page.getByRole("link", { name: topicLink, exact: true }).click();
+      await expect(cards.getByRole("heading", { level: 3 })).toHaveText(en
+        ? ["Shipping and delivery", "Orders", "Account", "Technical support", "Returns", "Payments and billing"]
+        : ["الشحن والتسليم", "الطلبات", "الحساب", "الدعم الفني", "المرتجعات", "الدفع والفوترة"]);
+      for (const heading of en ? ["Account", "Technical support"] : ["الحساب", "الدعم الفني"]) {
+        const card = cards.filter({ has: page.getByRole("heading", { name: heading, exact: true }) });
+        await expect(card.getByRole("button")).toBeDisabled();
+        await expect(card.getByRole("button")).toHaveAccessibleDescription(
+          en ? "Articles are unavailable in the preview." : "المقالات غير متاحة في النسخة التجريبية.",
+        );
+      }
+      await page.getByRole("link", { name: allOrders, exact: true }).click();
+      await expect(cards).toHaveCount(1);
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
       await page.getByRole("link", { name: en ? "Back to results" : "العودة إلى نتائج البحث" }).click();
       await expect(search).toHaveValue("");
@@ -149,6 +162,7 @@ for (const lang of ["en", "ar"]) {
       await search.fill(query);
       await search.press("Enter");
       await expect(page.getByRole("link", { name: topicLink, exact: true })).toBeVisible();
+      await expect(cards).toHaveCount(1);
       await expect(page.getByRole("link", { name: /Shipping and delivery|الشحن والتسليم/ })).toHaveCount(0);
       await page.getByRole("link", { name: topicLink, exact: true }).press("Enter");
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
@@ -157,13 +171,15 @@ for (const lang of ["en", "ar"]) {
       await page.goBack();
       await expect(search).toHaveValue(query);
       await expect(page.getByRole("link", { name: topicLink, exact: true })).toBeVisible();
+      await expect(cards).toHaveCount(1);
 
       await search.fill("no-match-123");
       await search.press("Enter");
       await expect(page.getByRole("status")).toContainText(en ? "No order help matches" : "لا توجد إرشادات");
       await page.getByRole("link", { name: en ? "Browse all order topics" : "تصفّح جميع مواضيع الطلبات" }).click();
       await expect(search).toHaveValue("");
-      await expect(page.getByRole("link", { name: topicLink, exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: allOrders, exact: true })).toBeVisible();
+      await expect(cards).toHaveCount(6);
       assert.deepEqual(errors, []);
     }, { timeout: 45000 });
   }
