@@ -20,6 +20,13 @@ export type Summary = {
 export type Case = Summary & {
   kind: Kind; revision: string; decision: { words: string; at: string } | null; messages: Message[];
 };
+export type StaffCase = Case & {
+  assignee: string | null;
+  history: {
+    action: string; actor: string; revision: string; note: string | null; at: string;
+    assignee?: string; files?: string[];
+  }[];
+};
 
 /** A person asks for themselves, or a member for their store. */
 type Side = Person | Member;
@@ -121,10 +128,11 @@ export async function listStaffCases(staff: Staff, wanted: unknown, closed: unkn
 }
 
 /** Only for whoever the case is assigned to. Every look leaves a line. */
-export async function openStaffCase(staff: Staff, wanted: unknown, id: unknown): Promise<Result<Case>> {
+export async function openStaffCase(staff: Staff, wanted: unknown, id: unknown): Promise<Result<StaffCase>> {
   if (!kind(wanted) || !isId(id)) return refuse("missing");
   if (!staffPermits(staff.granted, answerRight[wanted])) return refuse("denied");
-  return ask(staff.query, "service_private.open_assigned_case($1,$2)", [wanted, id], picked);
+  return ask(staff.query, "service_private.open_assigned_case($1,$2)", [wanted, id],
+    answer => answer.case as StaffCase);
 }
 
 export async function answerCase(staff: Staff, wanted: unknown, id: unknown, text: unknown, key: unknown, files?: unknown):
@@ -137,21 +145,25 @@ export async function answerCase(staff: Staff, wanted: unknown, id: unknown, tex
     [wanted, id, sent.key, sent.words, sent.files], picked);
 }
 
-export type Change = { action?: unknown; revision?: unknown; personId?: unknown; words?: unknown };
+export type Change = { action?: unknown; revision?: unknown; personId?: unknown; words?: unknown; files?: unknown };
 
 /** "take" an unassigned case, "assign" it to somebody with a reason, "reopen" a dispute with a reason,
- * or close it: "solved" for support; "customer", "business" or "shared" for a dispute. The words of a
- * closing are the decision, which both sides read. `revision` is the version the staff member saw. */
+ * "escalate" a return dispute with evidence, or close it: "solved" for support; "customer",
+ * "business" or "shared" for a dispute. Both sides read the closing decision.
+ * `revision` is the version the staff member saw. */
 export async function changeCase(staff: Staff, wanted: unknown, id: unknown, input: Change): Promise<Result<Changed>> {
   if (!kind(wanted) || !isId(id)) return refuse("missing");
-  const step = oneOf(["take", "assign", ...wanted === "dispute" ? ["reopen"] : [], ...outcomes[wanted]])(input.action);
+  const step = oneOf(["take", "assign", ...wanted === "dispute" ? ["reopen", "escalate"] : [], ...outcomes[wanted]])(input.action);
   if ("error" in step) return invalid({ action: step.error });
   const action = step.value as string;
-  const right = action === "assign" || action === "reopen" ? `staff.${wanted}.assign` : answerRight[wanted];
+  const escalate = action === "escalate";
+  const right = escalate ? "staff.dispute.escalate"
+    : action === "assign" || action === "reopen" ? `staff.${wanted}.assign` : answerRight[wanted];
   if (!staffPermits(staff.granted, right)) return refuse("denied");
+  if (escalate && !staffPermits(staff.granted, answerRight.dispute)) return refuse("denied");
   if (!isRevision(input.revision)) return invalid({ revision: input.revision === undefined ? "required" : "invalid" });
   let person: string | null = null, why: unknown = null;
-  if (action === "assign") {
+  if (action === "assign" || escalate) {
     if (!isId(input.personId)) return invalid({ personId: input.personId === undefined ? "required" : "invalid" });
     person = input.personId;
   } else if (input.personId !== undefined) return invalid({ personId: "not_supported" });
@@ -160,6 +172,15 @@ export async function changeCase(staff: Staff, wanted: unknown, id: unknown, inp
     if ("error" in checked) return invalid({ words: checked.error });
     why = checked.value;
   } else if (input.words !== undefined) return invalid({ words: "not_supported" });
+  if (escalate) {
+    const files = input.files;
+    if (files === undefined || Array.isArray(files) && files.length === 0) return invalid({ files: "required" });
+    if (!Array.isArray(files) || files.length > 5 || new Set(files).size !== files.length || !files.every(isId))
+      return invalid({ files: "invalid" });
+    return ask(staff.query, "service_private.escalate_return_dispute($1,$2::bigint,$3,$4,$5::jsonb)",
+      [id, input.revision, person, why, JSON.stringify(files)], answer => answer.case as Changed);
+  }
+  if ("files" in input) return invalid({ files: "not_supported" });
   return ask(staff.query, "service_private.change_case($1,$2,$3::bigint,$4,$5,$6)",
     [wanted, id, input.revision, action, person, why], answer => answer.case as Changed);
 }
@@ -203,7 +224,7 @@ export function staffCases(app: App | null, request: Request, wanted: string, id
       run: async (staff, input): Promise<Result<unknown>> => {
         if (input.action === undefined && input.revision === undefined)
           return answerCase(staff, wanted, id, input.words, input.key, input.files);
-        const extra = ["files", "key"].filter(name => name in input);
+        const extra = ["files", "key"].filter(name => name in input && (name !== "files" || input.action !== "escalate"));
         return extra.length ? invalid(Object.fromEntries(extra.map(name => [name, "not_supported" as const])))
           : changeCase(staff, wanted, id, input);
       },
