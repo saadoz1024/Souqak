@@ -473,6 +473,107 @@ for (const [frame, row, bin] of [["V058", "li:has(button.pi-remove)", "button.pi
 }
 /* Head's five points of 23 December: empty boxes, the preview of a new product, quick presses, the basket after Back, the photo. */
 const VIEWS = [["ar", 1440], ["en", 1440], ["ar", 390], ["en", 390]];
+checks["product basics displays and clears inline required field errors (V057)"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context, errors } = await open("V057", lang, {
+      width,
+      setup: () => document.addEventListener("DOMContentLoaded", () => {
+        document.querySelector("main input[data-placeholder=example]")?.setAttribute("aria-describedby", "description-tip");
+      }),
+    });
+    try {
+      const next = page.getByRole("button", { name: lang === "ar" ? "التالي" : "Next", exact: true });
+      const name = page.locator("main input[data-placeholder=example]");
+      const category = page.locator("main select:has(option[value=watches])");
+      const entered = lang === "ar" ? "مصباح أزرق" : "Blue lamp";
+      const checkError = async (field, message) => {
+        const result = await field.evaluate(input => {
+          const descriptions = (input.getAttribute("aria-describedby") ?? "").split(/\s+/);
+          const error = input.closest("label").nextElementSibling;
+          return input.getAttribute("aria-invalid") === "true" && document.activeElement === input &&
+            descriptions.includes(error?.id) && error.textContent;
+        });
+        expect(result === message, `${lang} ${width}: missing associated, focused error: ${message}`);
+        await at(page, "V057", lang);
+      };
+      await next.press("Enter");
+      await checkError(name, lang === "ar" ? "اكتب اسم المنتج أولًا." : "Enter the product name first.");
+      expect((await name.getAttribute("aria-describedby")).split(/\s+/).includes("description-tip"), `${lang} ${width}: the original field description was removed`);
+      await name.fill(entered);
+      expect(await name.getAttribute("aria-invalid") === null, `${lang} ${width}: name remains invalid`);
+      await next.press("Enter");
+      await checkError(category, lang === "ar" ? "اختر التصنيف أولًا." : "Choose a category first.");
+      await category.selectOption("c3");
+      expect(await category.getAttribute("aria-invalid") === null, `${lang} ${width}: category remains invalid`);
+      await next.press("Enter");
+      await at(page, "V058", lang);
+      await page.getByRole("button", { name: lang === "ar" ? "العودة" : "Back", exact: true }).press("Enter");
+      await at(page, "V057", lang);
+      expect(await name.inputValue() === entered && await category.inputValue() === "c3", `${lang} ${width}: basics did not survive Back`);
+      expect(!errors.length, errors[0]);
+    } finally {
+      await context.close();
+    }
+  }
+};
+checks["product shipping review retains width and restores pricing focus (V059)"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context, errors } = await open("V056", lang, { width });
+    const action = name => page.locator("main").getByRole("button", { name, exact: true });
+    const next = () => action(lang === "ar" ? "التالي" : "Next");
+    const back = () => action(lang === "ar" ? "العودة" : "Back");
+    try {
+      const entry = new URL(page.url());
+      entry.searchParams.set("review", "product");
+      await page.goto(entry.href);
+      await at(page, "V056", lang);
+      await page.locator("main a.btn.main").press("Enter");
+      await at(page, "V057", lang);
+      await page.locator("main input[data-placeholder=example]").fill("Review item");
+      await page.locator("main select:has(option[value=watches])").selectOption("c3");
+      await next().press("Enter");
+      await at(page, "V058", lang);
+      await next().press("Enter");
+      await at(page, "V061", lang);
+      await page.locator("#money-0").fill("41.25");
+      await page.locator("#qty").fill("17");
+      await next().press("Enter");
+      await at(page, "V059", lang);
+      const shippingWidth = page.locator("#side-1");
+      await shippingWidth.fill("12.5");
+      await back().press("Enter");
+      await at(page, "V061", lang);
+      await page.waitForFunction(() => document.activeElement === document.querySelector("main .pp-primary"));
+      expect(await page.locator("#money-0").inputValue() === "41.25" && await page.locator("#qty").inputValue() === "17", `${lang} ${width}: pricing did not survive Back`);
+      await next().press("Enter");
+      await at(page, "V059", lang);
+      expect(await shippingWidth.inputValue() === "12.5", `${lang} ${width}: shipping width did not survive Back`);
+      expect(!await page.locator("main .pp-save, main .pp-primary").count(), `${lang} ${width}: a catalog action was exposed in review mode`);
+      const counter = page.locator("main .pp-preview .pp-counter");
+      const guide = page.locator("#souqak-demo-guide > button");
+      expect(!await counter.count(), `${lang} ${width}: empty review preview shows a photo count`);
+      expect(!await page.locator("main .pp-preview .pp-dots").count(), `${lang} ${width}: empty review preview shows pagination dots`);
+      if (width < 700) {
+        expect(await guide.isVisible() && await guide.evaluate(button => {
+          const preview = document.querySelector("main .pp-preview");
+          return getComputedStyle(button).position === "static" && button.getBoundingClientRect().top >= preview.getBoundingClientRect().bottom;
+        }), `${lang} ${width}: the guide overlaps the review preview`);
+      }
+      entry.searchParams.delete("review");
+      await page.goto(entry.href);
+      await at(page, "V056", lang);
+      await page.evaluate(() => window.SouqakDemo.go("V059"));
+      await at(page, "V059", lang);
+      const publish = action(lang === "ar" ? "نشر المنتج" : "Publish product");
+      expect(await publish.isVisible() && await publish.isEnabled(), `${lang} ${width}: the regular demo lost Publish`);
+      expect(await counter.isVisible() && await guide.evaluate(button => getComputedStyle(button).position === "fixed"), `${lang} ${width}: the regular demo lost its photo count or floating guide`);
+      expect(await page.evaluate(() => !window.SouqakDemo.read().products && !window.SouqakDemo.read().published), `${lang} ${width}: the catalog changed`);
+      expect(!errors.length, errors[0]);
+    } finally {
+      await context.close();
+    }
+  }
+};
 checks["an empty product box has the sign, and clothes of another colour are empty (F002)"] = async () => {
   for (const [lang, width] of VIEWS) {
     const { page, context } = await open("F002", lang, { width });
