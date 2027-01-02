@@ -475,7 +475,10 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.equal(issuedForCancellation.status, 201);
   const { proof: cancelledProof } = issuedForCancellation.json();
   const beforeCancellation = await restartedTeam.read();
-  assert.ok(await restartedTeam.cancel(beforeCancellation.revision, owner.bearer, recipient.userId));
+  assert.equal(await restartedTeam.cancel(beforeCancellation.revision, candidate.bearer, recipient.userId), false);
+  assert.equal(await restartedTeam.cancel(beforeCancellation.revision, other.bearer, recipient.userId), false);
+  assert.deepEqual(await restartedTeam.read(), beforeCancellation);
+  assert.ok(await restartedTeam.cancel(beforeCancellation.revision, manager.bearer, recipient.userId));
   const cancelled = await restartedTeam.read();
   assert.equal(cancelled.revision, String(BigInt(beforeCancellation.revision) + 1n));
   assert.deepEqual(cancelled.memberships, beforeCancellation.memberships);
@@ -484,7 +487,7 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.ok(Number.isSafeInteger(cancelledAt) && cancelledAt > 0);
   assert.deepEqual(extraEvents, []);
   assert.deepEqual(cancellationEvent, {
-    action: "cancel", merchantId, actor: owner.userId, target: recipient.userId,
+    action: "cancel", merchantId, actor: manager.userId, target: recipient.userId,
   });
 
   await preview.stop();
