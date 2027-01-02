@@ -72,6 +72,7 @@ export default async function check({ origin, people, as, addPerson }) {
         const t = copy[lang];
         const name = `${lang}-${viewport.width}`;
         await visit(vendor, lang, viewport, async page => {
+          if (viewport.width === 1366) await page.addInitScript(commitStockDuringShippingForward);
           if (name === "en-390") {
             await page.clock.install();
             await page.addInitScript(observeReviewPopstate);
@@ -246,6 +247,7 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(head).toHaveText(t.images);
           await page.getByRole("button", { name: `${t.select} · ${t.b}`, exact: true }).press("Enter");
           await expectImageOrder(["b"]);
+          await expect(page.locator("#product-review-image-b")).toBeFocused();
           await expect(tiles.first()).toHaveAttribute("id", "product-review-image-b");
           await expect(tiles.first().getByText(t.main, { exact: true })).toBeVisible();
           await page.getByRole("button", { name: `${t.select} · ${t.a}`, exact: true }).press("Enter");
@@ -617,7 +619,36 @@ export default async function check({ origin, people, as, addPerson }) {
           ]);
           await back.press("Enter");
           await expect(next).toBeFocused();
-          await page.goForward();
+          if (viewport.width === 1366) {
+            // Commit a change during native Forward, before the review's own popstate listener runs.
+            await stock.fill("-1");
+            const previewStock = preview.locator("dl > div:nth-child(3) dd > bdi");
+            await expect(previewStock).toHaveCount(0);
+            await page.evaluate(value => { window.stockForShippingForward = value; }, rawStock);
+            const shippingUrl = target.replace("basics", "shipping");
+            const responses = [];
+            const recordResponse = response => {
+              const request = response.request();
+              if (request.url() === shippingUrl && request.method() === "POST" &&
+                  request.headers()["next-action"] === accessAction) responses.push(response);
+            };
+            page.on("response", recordResponse);
+            try {
+              await page.goForward();
+              await expect(page).toHaveURL(shippingUrl);
+              assert.deepEqual(await page.evaluate(() => window.shippingForwardCommit),
+                { trusted: true, before: null, after: rawStock });
+              await expect(head).toHaveText(t.shipping);
+              await expect.poll(() => responses.length, { message: "one genuine Shipping access recheck" }).toBe(1);
+              assert.equal(responses[0].status(), 200, "Shipping access recheck succeeded");
+              assert.match(await responses[0].text(), /"allowed"/);
+              console.log("ok - " + name + ": native Shipping Forward survived a committed change during popstate");
+            } finally {
+              page.off("response", recordResponse);
+            }
+          } else {
+            await page.goForward();
+          }
           await expect(head).toHaveText(t.shipping);
           await expectValues({ width: "-12", weight: "abc" });
           await expect(width).not.toHaveAttribute("aria-invalid", "true");
@@ -649,8 +680,9 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(head).toHaveText(t.pricing);
           await back.press("Enter");
           await expect(head).toHaveText(t.images);
-          for (const sample of ["b", "a"])
-            await page.getByRole("button", { name: `${t.select} · ${t[sample]}`, exact: true }).press("Enter");
+          await page.getByRole("button", { name: `${t.select} · ${t.b}`, exact: true }).press("Enter");
+          await expect(page.locator("#product-review-image-b")).toBeFocused();
+          await page.getByRole("button", { name: `${t.select} · ${t.a}`, exact: true }).press("Enter");
           await expectImageOrder(["b", "a"]);
           await expect(preview).toContainText(t.product);
 
@@ -937,6 +969,21 @@ async function holdCorrectiveBack(page) {
         back.call(history);
       };
     };
+  });
+}
+
+function commitStockDuringShippingForward() {
+  window.addEventListener("popstate", event => {
+    const value = window.stockForShippingForward;
+    if (value === undefined || new URLSearchParams(location.search).get("review") !== "shipping") return;
+    delete window.stockForShippingForward;
+    const stock = document.getElementById("product-review-stock");
+    const previewStock = () => document
+      .querySelector('aside[aria-labelledby="product-review-preview"] dl > div:nth-child(3) dd > bdi')?.textContent ?? null;
+    const before = previewStock();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(stock, value);
+    stock.dispatchEvent(new Event("input", { bubbles: true }));
+    window.shippingForwardCommit = { trusted: event.isTrusted, before, after: previewStock() };
   });
 }
 

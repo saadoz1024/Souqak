@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Eye, ImageOff, Info, Layers, Ruler, Shapes, Tag, Weight } from "lucide-react";
 import type { Locale } from "../../../../lib/catalog";
 import { productReviewStep, productReviewSteps, validReviewPrice, validReviewStock, type ProductReviewStep } from "../../../../lib/product-review";
@@ -170,6 +170,11 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
     else void recheck(true);
   }
 
+  const moveFromHistory = useEffectEvent((target: ProductReviewStep) => {
+    void move(target, true);
+  });
+
+  // Another listener can trigger a commit while popstate is being dispatched.
   useEffect(() => {
     reviewAddress.current ||= location.pathname + location.search;
     const restored = () => {
@@ -199,11 +204,11 @@ function ReviewSteps({ lang, title, exitHref }: ReviewProps) {
       }
       goingBack.current = false;
       reviewAddress.current = address;
-      if (target) void move(target, true);
+      if (target) moveFromHistory(target);
     };
     window.addEventListener("popstate", restored);
     return () => window.removeEventListener("popstate", restored);
-  }, [move]);
+  }, []);
   useEffect(() => () => { operation.current++; }, []);
   useEffect(() => {
     function trackFocus(event: FocusEvent) {
