@@ -129,6 +129,7 @@ export const staffActions: ReadonlySet<string> = new Set<string>([
   "staff.dispute.read",
   "staff.dispute.decide",
   "staff.dispute.assign",
+  "staff.dispute.escalate",
   "staff.content.write",
   "staff.review.hide",
 ]);
