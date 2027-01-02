@@ -35,6 +35,7 @@ const root = new URL("../app/api/", import.meta.url);
 const uuid = "00000000-0000-4000-8000-000000000001";
 // Some routes check the address or the body before they ask who is there. These pass that check.
 const store = "test-one";
+const invitationCancellation = "vendor/handover/[store]/invitations/cancel";
 const right = {
   "files/[id]": { id: "f-" + uuid },
   "files/mine/[purpose]/[[...record]]": { purpose: "return-picture", record: [uuid] },
@@ -48,6 +49,7 @@ const bodies = {
   },
   "vendor/products/[store]": { key: uuid, product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة",
     descriptionEn: "Coffee cup", priceMinor: 4500, currency: "SAR" } },
+  [invitationCancellation]: { accountId: uuid, revision: "1" },
 };
 
 /** The names in an address. A store is one of the person who is signed in. */
@@ -106,7 +108,9 @@ test("a page opened for one account never writes for another", async t => {
         const response = await module[method](new Request(`${origin}/api/${address}`, { method, body: JSON.stringify(bodies[route] ?? {}),
           headers: { ...headers, cookie, ...(account && { "x-souqak-account": account }) } }),
           { params: Promise.resolve(params) });
-        const body = await response.json().catch(() => null);
+        const body = route === invitationCancellation
+          ? await response.text()
+          : await response.json().catch(() => null);
         return { status: response.status, body, changed: await changes() !== before };
       };
       const name = `${method} ${route}`;
@@ -123,8 +127,14 @@ test("a page opened for one account never writes for another", async t => {
   const safe = [{ status: 409, body: { error: "other_account" }, changed: false },
     { status: 400, body: { error: "invalid", fields: { account: "required" } }, changed: false }];
   assert.ok(found["POST local-investor/comparison-report"], "comparison report must be exercised");
+  const cancel = `POST ${invitationCancellation}`;
+  assert.ok(found[cancel], "invitation cancellation must be exercised");
   const unsafe = Object.keys(found).filter(name => {
     const [other, unnamed, own] = found[name];
+    if (name === cancel) {
+      const refusal = { status: 404, body: "", changed: false };
+      return !isDeepStrictEqual([other, unnamed, own], [refusal, refusal, refusal]);
+    }
     if (name === "POST local-investor/comparison-report") {
       // The report requires a synthetic investor session. A stored account is refused in all three cases.
       const refusal = { status: 404, body: { error: "unavailable" }, changed: false };
