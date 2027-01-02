@@ -118,6 +118,20 @@ export function VendorAccountMenu({ lang, children }: { lang: Locale; children: 
   </details>;
 }
 
+export function VendorHeaderActions({ children }: { children: ReactNode }) {
+  return <div className={styles.actions} onFocus={({ target }) => {
+    if (!target.classList.contains(styles.action) || !target.matches(":focus-visible")) return;
+    const margin = parseFloat(getComputedStyle(target).scrollMarginBlockStart);
+    if (!margin) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== target) return;
+      const top = target.getBoundingClientRect().top;
+      // Reverse Tab can stop with the control's top edge partially outside the viewport.
+      if (top < margin) window.scrollBy({ top: Math.floor(top - margin), behavior: "instant" });
+    });
+  }}>{children}</div>;
+}
+
 export function VendorSignOut({ lang }: { lang: Locale }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

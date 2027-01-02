@@ -4,7 +4,7 @@ import "@fontsource-variable/readex-pro";
 import { MenuIcon, type MenuIconName } from "../../../../components/store/dashboard-icons";
 import type { Locale } from "../../../../lib/catalog";
 import { FactoryProtected } from "./factory-protected-request";
-import { VendorAccountMenu, VendorLanguage, VendorMenu, VendorReviewSkipLink, VendorSearchCategory, VendorSignOut } from "./vendor-frame-b-controls";
+import { VendorAccountMenu, VendorHeaderActions, VendorLanguage, VendorMenu, VendorReviewSkipLink, VendorSearchCategory, VendorSignOut } from "./vendor-frame-b-controls";
 import { VendorReviewActive } from "./vendor-product-review-access";
 import styles from "./vendor-frame-b.module.css";
 
@@ -69,7 +69,7 @@ export function VendorFrameB({ lang, title, current, links, counts, chooseStore,
           <button type="submit" aria-label={t("بحث", "Search")}><Search size={20} aria-hidden="true" /></button>
           <input name="q" type="search" dir="auto" aria-label={search} placeholder={search} />
         </form>}
-        {links && <VendorReviewActive><FactoryProtected><div className={styles.actions}>
+        {links && <VendorReviewActive><FactoryProtected><VendorHeaderActions>
           <span className={styles.cart} aria-label={t("السلة غير متاحة هنا", "Cart unavailable here")} role="img">
             <ShoppingCart size={20} aria-hidden="true" />
           </span>
@@ -85,7 +85,7 @@ export function VendorFrameB({ lang, title, current, links, counts, chooseStore,
               {chooseStore && <li><a href={chooseStore}>{t("اختر متجرًا آخر", "Choose another store")}</a></li>}
             </ul>
           </VendorAccountMenu>
-        </div></FactoryProtected></VendorReviewActive>}
+        </VendorHeaderActions></FactoryProtected></VendorReviewActive>}
       </div>
     </header>
     <div className={styles.body} data-rail={links ? "" : undefined}>
