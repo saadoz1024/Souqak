@@ -188,6 +188,8 @@ function BatchReceipt({ batch, lang, account, address, mayAct, refresh, lock }: 
       setPending(null);
       setMessage(t("تعذّر تسجيل الاستلام. راجع الكميات وصلاحيتك.", "Couldn’t record receipt. Check the quantities and your access."));
     }
+    lock.current = false;
+    setBusy(false);
   }
 
   return <section className={css.card}>
