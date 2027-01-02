@@ -133,6 +133,17 @@ export default async function check({ origin, people, as, addPerson }) {
           const next = page.getByRole("button", { name: t.next, exact: true });
           const back = page.getByRole("button", { name: t.back, exact: true });
           const preview = page.getByRole("complementary", { name: t.preview });
+          const previewImages = preview.getByRole("img");
+          const expectPromotedImages = async () => {
+            await expect(previewImages).toHaveCount(2);
+            await expect(previewImages.first()).toHaveAttribute("alt", t.b);
+            await expect(previewImages.last()).toHaveAttribute("alt", t.a);
+          };
+          const basics = { name: t.product, description: t.description, category: "home", brand: t.brand };
+          const expectValues = async values => {
+            for (const [key, value] of Object.entries(values))
+              await expect(page.locator(field(key))).toHaveValue(value);
+          };
           const progress = page.locator("ol:has(li[aria-current=step])");
           const skip = page.locator("a.dash-skip[href='#vendor-frame-content']");
           const pageDirection = lang === "ar" ? "rtl" : "ltr";
@@ -221,12 +232,11 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(head).toHaveText(t.images);
           const mainImageStatus = page.locator("main").getByRole("status");
           await expect(mainImageStatus).toBeEmpty();
+          await expect(page.locator("main input[type=file]")).toHaveCount(0);
+          await expect(previewImages).toHaveCount(0);
           await expect(head).toBeFocused();
           await back.press("Enter");
-          await expect(page.locator(field("name"))).toHaveValue(t.product);
-          await expect(page.locator(field("category"))).toHaveValue("home");
-          await expect(page.locator(field("description"))).toHaveValue(t.description);
-          await expect(page.locator(field("brand"))).toHaveValue(t.brand);
+          await expectValues(basics);
           await next.press("Enter");
           await expect(head).toHaveText(t.images);
           await page.getByRole("button", { name: `${t.select} · ${t.a}` }).press("Enter");
@@ -246,9 +256,7 @@ export default async function check({ origin, people, as, addPerson }) {
             if (viewport.width === 390 && sample === "a") await capture(page, name, "images-main-a");
           }
           await expect(page.getByRole("button", { name: t.main, exact: true })).toHaveCount(0);
-          await expect(preview.getByRole("img")).toHaveCount(2);
-          await expect(preview.getByRole("img").first()).toHaveAttribute("alt", t.b);
-          await expect(preview.getByRole("img").last()).toHaveAttribute("alt", t.a);
+          await expectPromotedImages();
           await expect(preview.getByRole("heading", { name: t.product })).toBeVisible();
           await expect(preview.getByText(t.brand, { exact: true })).toBeVisible();
           const populatedSlot = await preview.getByRole("img").first().boundingBox();
@@ -299,11 +307,13 @@ export default async function check({ origin, people, as, addPerson }) {
           await expect(stock).toBeFocused();
           await expect(stock).toHaveAttribute("aria-invalid", "true");
           await expect(stock).toHaveAttribute("aria-describedby", field("stock").slice(1) + "-error");
+          await expectValues({ price: rawPrice, stock: "-2" });
           await captureValidationViewport(page, name, "stock-error", skip);
           await capture(page, name, "stock-error");
           await stock.fill("1.5");
           await next.press("Enter");
           await expect(stock).toBeFocused();
+          await expectValues({ price: rawPrice, stock: "1.5" });
           await stock.fill(rawStock);
           await next.press("Enter");
           await expect(head).toHaveText(t.shipping);
@@ -473,15 +483,53 @@ export default async function check({ origin, people, as, addPerson }) {
             await page.goForward();
             await expect(width).toHaveValue("12");
           }
+          await expect(head).toHaveText(t.shipping);
+          for (const [stage, focus] of [[t.pricing, next], [t.images, head], [t.basics, head]]) {
+            await back.press("Enter");
+            await expect(head).toHaveText(stage);
+            await expect(focus).toBeFocused();
+            await expectPromotedImages();
+          }
+          await expectValues(basics);
+          await expect(preview.getByText(t.description, { exact: true })).toBeVisible();
+          await page.goForward();
+          await expect(head).toHaveText(t.images);
+          await expect(page.locator("#product-review-image-b").getByText(t.main, { exact: true })).toBeVisible();
+          await expect(page.locator("#product-review-image-b + #product-review-image-a")).toHaveCount(1);
+          await expectPromotedImages();
+          await page.goForward();
+          await expect(head).toHaveText(t.pricing);
+          await expectValues({ price: rawPrice, stock: rawStock });
+          await page.goForward();
+          await expect(head).toHaveText(t.shipping);
+          await expectValues({ width: "12", weight: "2.5" });
+          await expectPromotedImages();
+          console.log(`ok - ${name}: full Back/Forward retained all fields and promoted image order`);
           assert.deepEqual(await browserStorage(page), storage, "review leaves existing browser storage unchanged");
           await page.getByRole("link", { name: t.exit, exact: true }).press("Enter");
           await expect(page.locator(entry)).toBeFocused();
           await page.locator(entry).click();
-          await expect(page.locator(field("name"))).toHaveValue("");
+          await expectValues({ name: "", description: "", category: "", brand: "" });
           await expect(preview).toContainText(t.empty);
+          await page.locator(field("name")).fill(t.product);
+          await page.locator(field("category")).selectOption("home");
+          await next.press("Enter");
+          await expect(head).toHaveText(t.images);
+          await expect(previewImages).toHaveCount(0);
+          await next.press("Enter");
+          await expect(head).toHaveText(t.pricing);
+          await expectValues({ price: "", stock: "" });
+          await price.fill("1");
+          await stock.fill("0");
+          await next.press("Enter");
+          await expect(head).toHaveText(t.shipping);
+          await expectValues({ width: "", weight: "" });
+          await page.getByRole("link", { name: t.exit, exact: true }).press("Enter");
+          await expect(page.locator(entry)).toBeFocused();
+          assert.deepEqual(await browserStorage(page), storage, "review leaves existing browser storage unchanged");
           page.off("request", reviewRequest);
           assert.deepEqual(unexpected, []);
-          console.log(`ok - ${name}: Basics, image promotion and ordering, pricing and stock recovery, Shipping history, exit and zero writes`);
+          console.log(`ok - ${name}: fresh entry after exit cleared all prior fields and images with zero write requests`);
         });
       }
     }
